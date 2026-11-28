@@ -45,10 +45,19 @@ export const snapshotSchema = z.strictObject({
   month: monthSchema,
   pulled_at: z.iso.datetime({ offset: true }),
   profile: z.strictObject({
-    income_rm: rm.optional(),
     commitments: z.array(commitmentSchema),
   }),
   log: z.strictObject({
+    /** One entry per time money arrived in the month. */
+    income: z.array(
+      z.strictObject({
+        date: z.iso.date(),
+        /** Net: what reached the bank. Totals use this. */
+        amount_rm: rm,
+        gross_rm: rm.optional(),
+        note: z.string().optional(),
+      }),
+    ),
     /** `amount_rm` only when it differed from the usual amount. */
     paid: z.array(z.strictObject({ commitment_id: idSchema, amount_rm: rm.optional() })),
     savings: z.array(
@@ -92,6 +101,14 @@ const monthShape = {
   top_merchants: z.array(merchantTotal),
   unmatched_merchants: z.array(merchantTotal),
   excluded_as_commitment: z.array(merchantTotal),
+  income: z.array(
+    z.strictObject({
+      date: z.iso.date(),
+      amount_sen: sen,
+      gross_sen: sen.nullable(),
+      note: z.string().nullable(),
+    }),
+  ),
   savings: z.array(named),
   commitments: z.array(
     z.strictObject({

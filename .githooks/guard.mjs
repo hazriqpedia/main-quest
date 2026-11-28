@@ -1,0 +1,166 @@
+/**
+ * Stops personal data from entering git. Plain JavaScript so any Node can run it.
+ *
+ *   node .githooks/guard.mjs staged              pre-commit
+ *   node .githooks/guard.mjs message <file>      commit-msg
+ *   node .githooks/guard.mjs push                pre-push (ref lines on stdin)
+ *   node .githooks/guard.mjs all                 audit: every committable file and all history
+ *
+ * The private values it looks for are read from your data folder at run time.
+ * This file contains none of them, and matches are never printed.
+ */
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+const list = (...args) => git(...args).split('\0').filter(Boolean)
+const ROOT = git('rev-parse', '--show-toplevel').trim()
+const DATA = resolve(process.env.MAIN_QUEST_DATA || join(ROOT, 'data'))
+
+// ---- 1. Files that must never be committed ----
+
+const ALLOWED_FOLDERS = /^fixtures\//
+const BLOCKED_PATHS = [
+  [/(^|\/)(data|\.demo)(\/|$)/i, 'data folder'],
+  [/\.(csv|tsv|pdf|numbers|xlsx?|zip)$/i, 'export or document'],
+  [/(^|\/)(life-hub[^/]*|moneyPersonal_appData[^/]*|[^/]*\.backup\.json)$/i, 'personal export'],
+  [/(^|\/)\.env(\.[^/]*)?$/i, 'environment file'],
+]
+const IMAGE = /\.(png|jpe?g|heic|gif|webp)$/i
+
+function pathProblem(path) {
+  if (ALLOWED_FOLDERS.test(path)) return
+  if (IMAGE.test(path) && !path.startsWith('assets/')) return 'image outside assets/ (screenshots can show data)'
+  return BLOCKED_PATHS.find(([pattern]) => pattern.test(path))?.[1]
+}
+
+// ---- 2. Things that look sensitive wherever they appear ----
+
+const PATTERNS = [
+  [/\b\d{6}-\d{2}-\d{4}\b/, 'looks like a Malaysian IC number'],
+  [/notion\.(so|site|com)\/\S*[0-9a-f]{32}/i, 'link to a private Notion page'],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'private key'],
+  [/\b(sk-ant-|ghp_|github_pat_|ntn_|secret_)[A-Za-z0-9_-]{16,}/, 'access token'],
+  [/\b[A-Za-z0-9._%+-]+@(?!example\.com\b|anthropic\.com\b)[A-Za-z0-9.-]+\.(com|my|net|org|io)\b(?!:)/, 'email address'],
+]
+
+// ---- 3. Your own values, read from the data folder ----
+
+const NUMBER = /(?<![\w.])(\d{1,3}(,\d{3})+|\d+)(\.\d+)?(?![\w]|\.\d)/g
+
+/** Only distinctive figures: round amounts and years would match ordinary code. */
+function distinctive(text) {
+  const value = Number(text.replaceAll(',', ''))
+  const digits = String(value).replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length
+  const isYear = Number.isInteger(value) && value >= 1900 && value <= 2100
+  return !isYear && (digits >= 5 || (value >= 1000 && digits >= 4)) ? value : undefined
+}
+
+function readTree(path, files = []) {
+  if (!existsSync(path)) return files
+  for (const name of readdirSync(path)) {
+    const child = join(path, name)
+    if (statSync(child).isDirectory()) readTree(child, files)
+    else if (/\.(md|json|csv|txt)$/i.test(name)) files.push(child)
+  }
+  return files
+}
+
+function privateValues() {
+  const numbers = new Set()
+  const terms = []
+  for (const file of readTree(DATA)) {
+    const text = readFileSync(file, 'utf8')
+    if (file === join(DATA, 'private-terms.txt')) {
+      for (const line of text.split('\n').map((l) => l.trim())) {
+        if (line && !line.startsWith('#')) terms.push(line)
+      }
+      continue
+    }
+    // Hashes are long digit runs that mean nothing.
+    for (const [match] of text.replace(/\b[0-9a-f]{32,}\b/gi, '').matchAll(NUMBER)) {
+      const value = distinctive(match)
+      if (value === undefined) continue
+      numbers.add(value)
+      numbers.add(Math.round(value * 100)) // the same amount stored as sen
+    }
+  }
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return {
+    numbers,
+    terms: terms.map((term) => new RegExp(`(?<![A-Za-z0-9])${escape(term)}(?![A-Za-z0-9])`, 'i')),
+  }
+}
+
+const mine = privateValues()
+const problems = []
+
+function scanText(label, text, { lockfile = false } = {}) {
+  if (lockfile) return // generated from the registry: version numbers and hashes only
+  text.split('\n').forEach((line, i) => {
+    const at = `${label}:${i + 1}`
+    for (const [pattern, what] of PATTERNS) if (pattern.test(line)) problems.push(`${at}  ${what}`)
+    if (mine.terms.some((term) => term.test(line))) problems.push(`${at}  a term from private-terms.txt`)
+    for (const [match] of line.matchAll(NUMBER)) {
+      if (mine.numbers.has(Number(match.replaceAll(',', '')))) {
+        problems.push(`${at}  a figure that also appears in your data folder`)
+      }
+    }
+  })
+}
+
+function scanFile(path, read, label = path) {
+  const reason = pathProblem(path)
+  if (reason) return void problems.push(`${label}  ${reason}`)
+  if (IMAGE.test(path)) return
+  scanText(label, read(), { lockfile: path === 'package-lock.json' })
+}
+
+/** Every file and message in the given commits, including content later removed. */
+function scanCommits(range) {
+  for (const sha of git('rev-list', ...range).split('\n').filter(Boolean)) {
+    const short = sha.slice(0, 7)
+    scanText(`commit ${short} message`, git('log', '-1', '--format=%B', sha).replace(/^Co-Authored-By:.*$/gim, ''))
+    for (const path of list('diff-tree', '--root', '--no-commit-id', '-r', '-z', '--name-only', '--diff-filter=ACMRT', sha)) {
+      scanFile(path, () => git('show', `${sha}:${path}`), `commit ${short} ${path}`)
+    }
+  }
+}
+
+const [mode, argument] = process.argv.slice(2)
+
+if (mode === 'staged') {
+  for (const path of list('diff', '--cached', '--name-only', '-z', '--diff-filter=ACMRT')) {
+    scanFile(path, () => git('show', `:${path}`))
+  }
+} else if (mode === 'message') {
+  const message = readFileSync(argument, 'utf8').replace(/^#.*$/gm, '').replace(/^Co-Authored-By:.*$/gim, '')
+  scanText('commit message', message)
+} else if (mode === 'push') {
+  for (const line of readFileSync(0, 'utf8').split('\n').filter(Boolean)) {
+    const [, local, , remote] = line.split(' ')
+    if (/^0+$/.test(local)) continue // deleting a branch sends nothing
+    scanCommits(/^0+$/.test(remote) ? [local, '--not', '--remotes'] : [local, `^${remote}`])
+  }
+} else if (mode === 'all') {
+  process.chdir(ROOT)
+  for (const path of list('ls-files', '-co', '--exclude-standard', '-z')) {
+    if (existsSync(path)) scanFile(path, () => readFileSync(path, 'utf8'))
+  }
+  if (git('rev-list', '--all', '--max-count=1').trim()) scanCommits(['--all'])
+} else {
+  console.error('usage: guard.mjs staged | message <file> | push | all')
+  process.exit(2)
+}
+
+if (problems.length > 0) {
+  console.error('Blocked: this may contain personal data (values are not shown).')
+  for (const problem of [...new Set(problems)].slice(0, 40)) console.error(`  ${problem}`)
+  console.error('Fix the file. Do not bypass with --no-verify unless you have checked the line yourself.')
+  process.exit(1)
+}
+
+if (mode === 'all') {
+  console.log(`Clean. Checked against ${mine.numbers.size} private figures and ${mine.terms.length} private terms.`)
+}

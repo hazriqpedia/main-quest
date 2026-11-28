@@ -9,3 +9,12 @@ node_modules/
 
 # Throwaway output of `npm run demo` (invented data)
 /.demo
+
+# Exports and documents that tend to hold personal data
+*.pdf
+*.numbers
+*.xlsx
+moneyPersonal_appData*
+*.backup.json
+life-hub*.md
+.env*

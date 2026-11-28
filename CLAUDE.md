@@ -11,6 +11,7 @@ A private monthly life review (money now; health and career later). Claude Code 
 - **Scripts are offline.** No network calls in code. Notion is reached only through the Notion MCP, by Claude.
 - **Ask before every Notion write.**
 - **Privacy.** Nothing from `data/` goes into committed files, commit messages, fixtures, tests or web searches. Fixtures are invented from scratch, never copied and tweaked from real data.
+- **The guard stays on.** Git hooks block personal data in files, messages and pushes. Never use `--no-verify` or weaken `.githooks/` to get a commit through; fix the content or ask the user. Run `npm run guard` before any commit or push.
 - **Not financial or medical advice.** Be a thinking partner.
 
 ## Tone

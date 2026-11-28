@@ -5,7 +5,7 @@ description: Close a month of money - Belanja CSV plus Notion snapshot into a va
 
 # Money close
 
-Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last calendar month that has ended, and say which you picked.
+Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last calendar month that has ended, and say which you picked. If that month is already closed and the Life Hub has income dated in the current month, offer a preview of the current month instead.
 
 A month that has not ended can only be previewed (steps 1 to 4). Say so up front.
 
@@ -17,7 +17,10 @@ A month that has not ended can only be previewed (steps 1 to 4). Say so up front
 
 ## 2. Snapshot Notion
 
-- Read the Life Hub through the Notion MCP and write `data/notion-snapshots/YYYY-MM.json` as described in `docs/notion-life-hub.md`. Copy values as they are, in RM.
+- Run the `life-events` skill first, so the snapshot includes current event dates.
+- Take every Income row dated in the month. If there is none, ask whether the row is missing before going on.
+- Read the Life Hub through the Notion MCP and write `data/notion-snapshots/YYYY-MM.json` following the "Snapshot mapping" table in `docs/notion-life-hub.md`. Copy values as they are, in RM.
+- Before writing it, show the goals' current values and ask whether they are up to date.
 - If a snapshot already exists, ask before replacing it.
 - If something is missing or ambiguous in Notion, ask. Do not guess amounts.
 - If Notion is unavailable, say so and help the user fill the snapshot by hand.
@@ -63,4 +66,4 @@ For a revision, add `--revise "reason"` using the user's reason.
 
 ## 7. Notion review row
 
-Show the row you would add to the Review log and write it only after a clear yes.
+Show the row you would add to the Review log (a row in the Life Hub's Review log table; fields in `docs/notion-life-hub.md`) and write it only after a clear yes.

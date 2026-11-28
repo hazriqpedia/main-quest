@@ -3,7 +3,6 @@
   "month": "2026-10",
   "pulled_at": "2026-10-31T12:00:00+08:00",
   "profile": {
-    "income_rm": 4000,
     "commitments": [
       {
         "id": "rent",
@@ -33,6 +32,13 @@
     ]
   },
   "log": {
+    "income": [
+      {
+        "date": "2026-10-25",
+        "amount_rm": 4000,
+        "note": "salary"
+      }
+    ],
     "paid": [
       {
         "commitment_id": "rent"

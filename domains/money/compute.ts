@@ -187,6 +187,7 @@ export type MonthNumbers = Pick<
   | 'top_merchants'
   | 'unmatched_merchants'
   | 'excluded_as_commitment'
+  | 'income'
   | 'savings'
   | 'commitments'
   | 'goals'
@@ -206,8 +207,20 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   const fixed = sum(commitments.map((c) => c.paid_sen ?? 0))
   const variable = sum(counted.map((t) => t.amountSen))
   const saved = sum(savings.map((s) => s.amount_sen))
-  const income =
-    snapshot.profile.income_rm === undefined ? null : toSen(snapshot.profile.income_rm)
+  const received = snapshot.log.income
+    .map((entry) => {
+      if (!entry.date.startsWith(`${month}-`)) {
+        throw new Error(`Income dated ${entry.date} does not belong to ${month}.`)
+      }
+      return {
+        date: entry.date,
+        amount_sen: toSen(entry.amount_rm),
+        gross_sen: entry.gross_rm === undefined ? null : toSen(entry.gross_rm),
+        note: entry.note ?? null,
+      }
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const income = received.length === 0 ? null : sum(received.map((entry) => entry.amount_sen))
   const leftOver = income === null ? null : income - fixed - variable - saved
 
   const byCategory = categoryTotals(counted)
@@ -262,8 +275,19 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     }
   }
 
-  if (income === null) info('no_income', 'No income in the snapshot, so left-over is unknown.')
-  else if (leftOver! < 0) warn('overspent', `Spending plus savings exceed income by ${rmText(-leftOver!)}.`)
+  if (income === null) {
+    info('no_income', `No income dated in ${month}, so left-over is unknown.`)
+  } else {
+    if (leftOver! < 0) warn('overspent', `Spending plus savings exceed income by ${rmText(-leftOver!)}.`)
+
+    const last = history.find((m) => m.month === addMonths(month, -1))
+    const before = last?.totals.income_sen
+    if (last && before != null && before !== income) {
+      const message = `Income is ${rmText(Math.abs(income - before))} ${income > before ? 'higher' : 'lower'} than in ${last.month} (${rmText(before)}).`
+      if (income > before) info('income_changed', message)
+      else warn('income_changed', message)
+    }
+  }
 
   return {
     totals: {
@@ -281,6 +305,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     top_merchants: groupByMerchant(counted).slice(0, THRESHOLDS.topMerchants),
     unmatched_merchants: unmatched,
     excluded_as_commitment: groupByMerchant(excluded),
+    income: received,
     savings,
     commitments,
     goals: snapshot.goals.map((goal) => goalProgress(month, goal)),

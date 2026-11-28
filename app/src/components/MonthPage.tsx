@@ -1,5 +1,5 @@
 import type { MonthView } from '../../shared.ts'
-import { monthLabel, quantity, rm } from '../format.ts'
+import { dayLabel, monthLabel, quantity, rm } from '../format.ts'
 import { CategoryBars, CategoryTable } from './Categories.tsx'
 import { SpendChart } from './SpendChart.tsx'
 import { Card, Section, Tag, XpBar } from './ui.tsx'
@@ -39,7 +39,15 @@ export function MonthPage({ month, history }: { month: MonthView; history: Month
   return (
     <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Income" value={rm(totals.income_sen)} />
+        <Stat
+          label="Income"
+          value={rm(totals.income_sen)}
+          note={
+            month.income.length === 0
+              ? 'Nothing received yet'
+              : `Received ${month.income.map((entry) => dayLabel(entry.date)).join(', ')}`
+          }
+        />
         <Stat
           label="Spend"
           value={rm(totals.spend_sen)}

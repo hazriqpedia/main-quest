@@ -24,7 +24,7 @@ main-quest/
 │   ├── health-review/        # later: Oura / Apple Health exports
 │   ├── career-plan/          # later
 │   ├── goals-review/         # later
-│   └── life-events/          # later: Raya, renewals, trips -> heads-up + sinking funds
+│   └── life-events/          # keeps Events current: Raya, trips -> heads-up + sinking funds
 ├── core/                     # shared: paths, month boundary, goal/event/review schemas
 ├── domains/{money,health,career}/   # scripts + schemas per domain (health, career later)
 ├── app/                      # local read-only dashboard

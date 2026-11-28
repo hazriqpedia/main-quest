@@ -105,9 +105,61 @@ describe('draft', () => {
   it('rejects a snapshot that does not match the schema', () => {
     const path = paths.snapshot('2026-10')
     const snapshot = JSON.parse(readFileSync(path, 'utf8'))
-    snapshot.profile.income_rm = '4000'
+    snapshot.log.income[0].amount_rm = '4000'
     writeFileSync(path, JSON.stringify(snapshot))
     expect(() => draft(paths, '2026-10', NOW)).toThrow('schema')
+  })
+})
+
+describe('income', () => {
+  function setIncome(month: string, income: object[]) {
+    const path = paths.snapshot(month)
+    const snapshot = JSON.parse(readFileSync(path, 'utf8'))
+    snapshot.log.income = income
+    writeFileSync(path, JSON.stringify(snapshot))
+  }
+
+  it('totals every dated entry and flags a change from last month', () => {
+    closeMonth('2026-09')
+    setIncome('2026-10', [
+      { date: '2026-10-25', amount_rm: 4000, note: 'salary' },
+      { date: '2026-10-02', amount_rm: 250.5 },
+    ])
+    const result = draft(paths, '2026-10', NOW)
+
+    expect(result.totals.income_sen).toBe(425050)
+    expect(result.income.map((entry) => entry.date)).toEqual(['2026-10-02', '2026-10-25'])
+    expect(result.flags).toContainEqual({
+      code: 'income_changed',
+      severity: 'info',
+      message: 'Income is RM 250.50 higher than in 2026-09 (RM 4000.00).',
+    })
+  })
+
+  it('keeps gross pay for the record but totals net', () => {
+    setIncome('2026-10', [{ date: '2026-10-25', amount_rm: 4000, gross_rm: 4800 }])
+    const result = draft(paths, '2026-10', NOW)
+    expect(result.totals.income_sen).toBe(400000)
+    expect(result.income[0]?.gross_sen).toBe(480000)
+  })
+
+  it('warns when income drops', () => {
+    closeMonth('2026-09')
+    setIncome('2026-10', [{ date: '2026-10-25', amount_rm: 3000 }])
+    const flag = draft(paths, '2026-10', NOW).flags.find((f) => f.code === 'income_changed')
+    expect(flag?.severity).toBe('warn')
+  })
+
+  it('leaves left-over unknown until income arrives', () => {
+    setIncome('2026-10', [])
+    const result = draft(paths, '2026-10', NOW)
+    expect(result.totals).toMatchObject({ income_sen: null, left_over_sen: null })
+    expect(codes(result.flags)).toContain('no_income')
+  })
+
+  it('rejects income dated in another month', () => {
+    setIncome('2026-10', [{ date: '2026-09-25', amount_rm: 4000 }])
+    expect(() => draft(paths, '2026-10', NOW)).toThrow('does not belong')
   })
 })
 

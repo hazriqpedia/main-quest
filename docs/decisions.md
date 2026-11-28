@@ -12,7 +12,17 @@
 - **Look:** money_splitter's dark base, with a pixel sword, pixel wordmark and XP bars. See `design.md`.
 - **Dashboard:** a backbone now rather than after real months, so it may change as the month schema settles. The dev server reads data through one GET endpoint instead of a symlink, and there is no build, so data cannot end up in a bundle.
 - **Notion:** `.mcp.json` holds the server address so a clone only needs to sign in.
+- **Life Hub:** one page with simple tables and a monthly checklist, started by pasting `notion-starter.md`, instead of separate databases. Easier to set up; no sorting, filtering or relations.
+- **Income:** dated rows instead of one figure, so history is kept and a change is flagged. A row counts in the calendar month of its date.
+- **Net and gross:** totals use net pay. Gross is optional and recorded only.
+- **About and Body:** context only; kept out of money records.
+- **Events:** Claude proposes dates and roll-forwards, you approve each batch. It never invents a cost.
 - **Install:** `.npmrc` is not needed, but adding or updating packages may need `npm install --legacy-peer-deps` (npm 11.3 crashes resolving vitest's optional peers). `npm ci` works as is.
+
+## 2026-11-29
+
+- **Personal-data guard:** pre-commit, commit-msg and pre-push hooks (`.githooks/guard.mjs`). They check against the figures in the local data folder, so no private value is stored in the repo. `npm run guard` audits everything.
+- **Direction agreed, not built yet:** replace the Notion Life Hub with editing screens in this app, saving to files in the data folder. Screens: This month, Setup, Goals, Review. money_personal was a proof of concept to borrow from. Until then the Notion flow described elsewhere still applies.
 
 ## Open
 

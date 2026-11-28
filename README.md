@@ -87,11 +87,29 @@ The repo ships with Notion's MCP server configured in `.mcp.json`. It holds an a
 
 If you already use the Notion connector from your claude.ai account, that works too; you only need one.
 
-Then create the pages. You can ask Claude:
+### Set up your Life Hub
 
-> Set up a "Life Hub" in my Notion following docs/notion-life-hub.md. Show me the structure before creating anything.
+It is a single Notion page. Copy the starter and paste it into an empty page:
 
-Fill in your income, fixed bills, installments, subscriptions, annual renewals, goals and events. The expected fields are in [docs/notion-life-hub.md](docs/notion-life-hub.md).
+```bash
+pbcopy < docs/notion-starter.md   # macOS; or open the file and copy its text
+```
+
+The starter comes with common commitments, goals and events already listed, and amounts left blank. Fill them in, and delete what does not apply. **Fill it in Notion only**, never in the file, which is committed.
+
+| Section | You put in it | How often |
+|---|---|---|
+| About (under Profile) | Optional background: birthday, height, job | When it changes |
+| Income (under Profile) | A dated row for each salary or other income, net and optionally gross | When it arrives |
+| Body (under Profile) | Optional dated weight rows | When you like |
+| Commitments | Bills, installments, subscriptions, annual renewals | When they change |
+| Monthly log | A checklist of what you paid, and notes | A new block each month |
+| Savings | Each transfer | During the month |
+| Goals | Target and current progress | Update before closing |
+| Events | Costs and your own plans; Claude keeps dates current | When needed |
+| Review log | Nothing: Claude writes it | At each close |
+
+Other ways to create the page, the routine and how to avoid counting something twice are in [docs/notion-life-hub.md](docs/notion-life-hub.md).
 
 ### 3. Match your expense export
 
@@ -120,8 +138,8 @@ The first month has nothing to compare against. Trends appear from the second an
 
 ## Every month after that
 
-1. During the month: log bills and savings in Notion, and spending in your tracker.
-2. In the first days of the next month: export the CSV.
+1. During the month: add a dated income row when salary arrives, tick off bills and add savings in Notion, and log spending in your tracker.
+2. In the first days of the next month: export the CSV and update each goal's current value in Notion.
 3. Run `/money-close YYYY-MM`.
 4. `npm run dev` to look back at it.
 
@@ -145,7 +163,10 @@ It runs only on your machine through the dev server. There is deliberately no bu
 
 ## Privacy
 
-- `data/` is git-ignored, and a pre-commit hook rejects it and any CSV outside `fixtures/`.
+- `data/` is git-ignored.
+- **A guard checks every commit, commit message and push.** It rejects data folders, exports (CSV, PDF, spreadsheets, backups), screenshots, IC numbers, private Notion links, tokens and email addresses. It also rejects distinctive figures found in your own `data/` folder, and any word you list in `data/private-terms.txt` (employer, birthday, names).
+- Run `npm run guard` to audit every committable file and the whole history.
+- **It is a safety net, not a guarantee.** Round amounts, small figures and anything not listed can get through. The hooks only work after `npm ci`, and `--no-verify` skips them. Still read what you commit.
 - The scripts work offline.
 - **Claude is not offline.** When Claude Code reads your CSV, Notion data or month files, that content is processed by Anthropic's service. Check that you are comfortable with your account's data settings first.
 - **Back up `data/` yourself.** Because git ignores it, nothing else is keeping a copy.
@@ -169,11 +190,11 @@ It runs only on your machine through the dev server. There is deliberately no bu
 | Path | Contents |
 |---|---|
 | `CLAUDE.md` | The rules Claude follows here |
-| `.claude/skills/` | `money-close` and `merchant-rules` |
+| `.claude/skills/` | `money-close`, `merchant-rules` and `life-events` |
 | `core/`, `domains/money/` | Scripts and schemas |
 | `app/` | Dashboard |
 | `fixtures/` | Invented data for tests and the demo |
-| `docs/` | [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Notion](docs/notion-life-hub.md) |
+| `docs/` | [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Notion](docs/notion-life-hub.md) · [Notion starter](docs/notion-starter.md) |
 | `data/` | Your data. Never committed |
 
 Claude is a thinking partner here, not a financial advisor or a doctor.

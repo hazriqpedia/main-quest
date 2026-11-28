@@ -9,7 +9,7 @@ const networkModules = ['http', 'https', 'http2', 'net', 'tls', 'dgram', 'dns']
 export default tseslint.config(
   { ignores: ['node_modules', 'data', '.demo'] },
   {
-    files: ['**/*.{js,ts,tsx}'],
+    files: ['**/*.{js,mjs,ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: { globals: globals.node },
     rules: {

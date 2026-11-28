@@ -16,7 +16,8 @@
     "test": "vitest",
     "test:run": "vitest run",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit && tsc -p app --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p app --noEmit",
+    "guard": "node .githooks/guard.mjs all"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",

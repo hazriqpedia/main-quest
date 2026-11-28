@@ -8,6 +8,12 @@ export const rm = (sen: number | null) =>
 export const quantity = (value: number, unit: string) =>
   unit === 'sen' ? rm(value) : `${plain.format(value)} ${unit}`
 
+/** "2026-10-25" -> "25 Oct" */
+export function dayLabel(date: string) {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year!, month! - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
 export function monthLabel(month: string, style: 'long' | 'short' = 'long') {
   const [year, index] = month.split('-').map(Number)
   return new Date(year!, index! - 1, 1).toLocaleDateString('en-GB', {

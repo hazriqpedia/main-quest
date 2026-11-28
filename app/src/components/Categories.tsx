@@ -70,6 +70,7 @@ export function CategoryTable({ months }: { months: MonthView[] }) {
               ['Variable total', 'variable_sen'],
               ['Fixed', 'fixed_sen'],
               ['Spend', 'spend_sen'],
+              ['Income', 'income_sen'],
             ] as const
           ).map(([label, key]) => (
             <tr key={key} className="border-t border-zinc-800">
