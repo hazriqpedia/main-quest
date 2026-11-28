@@ -1,0 +1,110 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1. Setup (install + data folders)",
+      "type": "shell",
+      "command": "npm ci && npm run money:init",
+      "problemMatcher": []
+    },
+    {
+      "label": "2. Demo in terminal (invented data)",
+      "type": "npm",
+      "script": "demo",
+      "problemMatcher": []
+    },
+    {
+      "label": "Dashboard server",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated"
+      },
+      "problemMatcher": {
+        "pattern": {
+          "regexp": "^(.+):(\\d+):(\\d+):\\s+(error|warning):\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "VITE",
+          "endsPattern": "ready in"
+        }
+      }
+    },
+    {
+      "label": "Money: draft a month",
+      "type": "shell",
+      "command": "npm",
+      "args": [
+        "run",
+        "money:draft",
+        "--",
+        "${input:month}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Money: close a month",
+      "type": "shell",
+      "command": "npm",
+      "args": [
+        "run",
+        "money:close",
+        "--",
+        "${input:month}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Open design preview",
+      "type": "process",
+      "command": "open",
+      "args": [
+        "${workspaceFolder}/docs/design-preview.html"
+      ],
+      "linux": {
+        "command": "xdg-open"
+      },
+      "windows": {
+        "command": "cmd",
+        "args": [
+          "/c",
+          "start",
+          "",
+          "${workspaceFolder}\\docs\\design-preview.html"
+        ]
+      },
+      "presentation": {
+        "reveal": "silent"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Checks (test, lint, typecheck)",
+      "type": "shell",
+      "command": "npm run test:run && npm run lint && npm run typecheck",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": [
+        "$tsc",
+        "$eslint-stylish"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "month",
+      "type": "promptString",
+      "description": "Month as YYYY-MM"
+    }
+  ]
+}

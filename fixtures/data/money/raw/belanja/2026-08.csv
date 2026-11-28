@@ -1,0 +1,11 @@
+Date,Merchant,Category,Amount,Payment Method
+2026-08-01,Contoh Mart,Groceries,185.00,Card
+2026-08-03,Kedai Kopi Contoh,Food,18.50,Cash
+2026-08-05,FUEL STATION DEMO,Transport,90.00,Card
+2026-08-08,Sample Burger,Others,32.90,Apple Pay
+2026-08-10,Contoh Mart,Groceries,142.30,Card
+2026-08-12,Demo Electric Co,Bills,120.00,Online
+2026-08-15,Pasar Malam Stall,Others,25.00,Apple Pay
+2026-08-18,Sample Burger,Others,41.20,Apple Pay
+2026-08-22,Pretend Pharmacy,Health,56.40,Card
+2026-08-30,Kedai Kopi Contoh,Food,22.00,Cash

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="32" height="32" role="img" aria-label="main-quest">
+  <rect width="16" height="16" rx="3.5" fill="#18181b"/>
+  <g shape-rendering="crispEdges">
+    <path fill="#f4f4f5" d="M7 1h1v1h-1zM6 2h2v1h-2zM6 3h2v1h-2zM6 4h2v1h-2zM6 5h2v1h-2zM6 6h2v1h-2zM6 7h2v1h-2zM6 8h2v1h-2zM6 9h2v1h-2zM6 10h2v1h-2z"/>
+    <path fill="#a1a1aa" d="M8 1h1v1h-1zM8 2h2v1h-2zM8 3h2v1h-2zM8 4h2v1h-2zM8 5h2v1h-2zM8 6h2v1h-2zM8 7h2v1h-2zM8 8h2v1h-2zM8 9h2v1h-2zM8 10h2v1h-2z"/>
+    <path fill="#d4d4d8" d="M3 10h1v1h-1zM12 10h1v1h-1zM3 11h10v1h-10zM6 14h4v1h-4z"/>
+    <path fill="#71717a" d="M7 12h2v1h-2zM7 13h2v1h-2z"/>
+  </g>
+</svg>

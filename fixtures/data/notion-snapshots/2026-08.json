@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "month": "2026-08",
+  "pulled_at": "2026-08-31T12:00:00+08:00",
+  "profile": {
+    "income_rm": 4000,
+    "commitments": [
+      {
+        "id": "rent",
+        "name": "Rent",
+        "kind": "bill",
+        "amount_rm": 900
+      },
+      {
+        "id": "electricity",
+        "name": "Electricity",
+        "kind": "bill",
+        "amount_rm": 110
+      },
+      {
+        "id": "streaming",
+        "name": "Streaming",
+        "kind": "subscription",
+        "amount_rm": 35
+      },
+      {
+        "id": "road-tax",
+        "name": "Road tax",
+        "kind": "annual",
+        "amount_rm": 240,
+        "due_month": 12
+      }
+    ]
+  },
+  "log": {
+    "paid": [
+      {
+        "commitment_id": "rent"
+      },
+      {
+        "commitment_id": "electricity",
+        "amount_rm": 120
+      },
+      {
+        "commitment_id": "streaming"
+      }
+    ],
+    "savings": [
+      {
+        "name": "Emergency fund",
+        "amount_rm": 500,
+        "goal_id": "emergency-fund"
+      }
+    ]
+  },
+  "goals": [
+    {
+      "id": "emergency-fund",
+      "name": "Emergency fund",
+      "domain": "money",
+      "unit": "RM",
+      "target": 10000,
+      "current": 3000,
+      "deadline": "2027-12-31",
+      "monthly_contribution": 500
+    },
+    {
+      "id": "run-100km",
+      "name": "Run 100 km",
+      "domain": "health",
+      "unit": "km",
+      "target": 100,
+      "current": 21
+    }
+  ],
+  "events": [
+    {
+      "id": "holiday",
+      "name": "Year-end trip",
+      "date": "2026-12-20",
+      "estimated_cost_rm": 1500,
+      "saved_rm": 300
+    },
+    {
+      "id": "raya",
+      "name": "Raya",
+      "date": "2027-03-10",
+      "estimated_cost_rm": 2000
+    }
+  ]
+}

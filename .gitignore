@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+
+# Personal data. Never committed. No trailing slash, so a symlink named data is ignored too.
+/data
+
+# Claude Code local overrides
+.claude/settings.local.json
+
+# Throwaway output of `npm run demo` (invented data)
+/.demo

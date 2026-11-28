@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "match": "sample burger",
+      "category": "food"
+    },
+    {
+      "match": "demo electric",
+      "category": "bills",
+      "commitment_id": "electricity"
+    }
+  ]
+}

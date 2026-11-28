@@ -1,0 +1,14 @@
+#!/bin/sh
+# Blocks personal data from being committed: anything under a data/ path, and any CSV.
+# Fake data under fixtures/ is allowed.
+blocked=$(git diff --cached --name-only --diff-filter=ACMRT -z |
+  tr '\0' '\n' |
+  grep -iE '(^|/)data(/|$)|\.csv$' |
+  grep -v '^fixtures/')
+
+if [ -n "$blocked" ]; then
+  echo "pre-commit: refusing to commit personal data:" >&2
+  echo "$blocked" | sed 's/^/  /' >&2
+  echo "Unstage with: git rm --cached <path>" >&2
+  exit 1
+fi

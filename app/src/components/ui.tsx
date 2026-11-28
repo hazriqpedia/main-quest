@@ -1,0 +1,43 @@
+import type { ReactNode } from 'react'
+
+export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="mt-8">
+      <div className="mb-3 flex items-end justify-between gap-4 border-b border-zinc-800/50 pb-2.5">
+        <h2 className="text-base font-medium text-zinc-300">{title}</h2>
+        {aside && <div className="text-xs text-zinc-500">{aside}</div>}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`rounded-xl border border-zinc-800/50 bg-zinc-900/50 p-4 ${className}`}>{children}</div>
+}
+
+export function Tag({ children }: { children: ReactNode }) {
+  return (
+    <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-zinc-400">
+      {children}
+    </span>
+  )
+}
+
+/** Ten square segments, rounded down so progress is never overstated. */
+export function XpBar({ percent, label }: { percent: number; label: string }) {
+  return (
+    <div
+      className="mt-1.5 flex gap-[3px]"
+      role="progressbar"
+      aria-label={label}
+      aria-valuenow={percent}
+      aria-valuemin={0}
+      aria-valuemax={100}
+    >
+      {Array.from({ length: 10 }, (_, i) => (
+        <span key={i} className={`h-2.5 flex-1 ${i < Math.floor(percent / 10) ? 'bg-zinc-100' : 'bg-zinc-800'}`} />
+      ))}
+    </div>
+  )
+}

@@ -1,0 +1,63 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Dashboard (your data)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5175/",
+      "webRoot": "${workspaceFolder}/app",
+      "preLaunchTask": "Dashboard server"
+    },
+    {
+      "name": "Dashboard (invented data)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5175/?data=fixtures",
+      "webRoot": "${workspaceFolder}/app",
+      "preLaunchTask": "Dashboard server"
+    },
+    {
+      "name": "Debug: demo",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/domains/money/cli.ts",
+      "args": [
+        "demo"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug: draft a month",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/domains/money/cli.ts",
+      "args": [
+        "draft",
+        "${input:month}"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Debug: current test file",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
+      "args": [
+        "run",
+        "${relativeFile}"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "month",
+      "type": "promptString",
+      "description": "Month as YYYY-MM"
+    }
+  ]
+}

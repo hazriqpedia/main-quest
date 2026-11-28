@@ -1,0 +1,29 @@
+/** A month is a calendar month, written `YYYY-MM`. Dates are plain local dates, never UTC-shifted. */
+const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/
+
+export function isMonth(value: string): boolean {
+  return MONTH.test(value)
+}
+
+/** Months since year 0, so months can be compared and subtracted. */
+export function monthIndex(month: string): number {
+  const match = MONTH.exec(month)
+  if (!match) throw new Error(`Not a month (expected YYYY-MM): "${month}"`)
+  return Number(match[1]) * 12 + Number(match[2]) - 1
+}
+
+export function addMonths(month: string, count: number): string {
+  const index = monthIndex(month) + count
+  const year = Math.floor(index / 12)
+  return `${year}-${String((index % 12) + 1).padStart(2, '0')}`
+}
+
+export function lastDay(month: string): number {
+  const index = monthIndex(month)
+  return new Date(Math.floor(index / 12), (index % 12) + 1, 0).getDate()
+}
+
+/** True once the local date is past the last day of the month. */
+export function monthEnded(month: string, now: Date): boolean {
+  return now.getFullYear() * 12 + now.getMonth() > monthIndex(month)
+}
