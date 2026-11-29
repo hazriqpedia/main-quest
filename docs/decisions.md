@@ -95,6 +95,8 @@
 - **Ask Claude** runs the installed Claude Code locked to reading (`--restricted`, read tools only, checked at start), on the smaller Sonnet model to be quick and light on the plan. Suggestions are cards saved on tap. Conversations are not kept by Claude Code itself, only in `data/assist/`.
 - **Claude’s view judges, not just advises** (at the user's request): each goal gets a verdict on whether it makes sense, can be done and is healthy, from figures the scripts work out (`domains/life/progress.ts`). Long is fine when it earns it. A big picture across everything sits on the Dashboard.
 - **Next year's money goals show progress now**, but do not tick themselves before their year.
+- **Spending money left is the headline** (the user's idea): take-home − bills − savings − Belanja purchases. It solves shared bills, since only the user's part is recorded. The bank view stays, second. Past closed months are not rewritten.
+- **Card statements are read by Claude, checked by a script**, not by a PDF parser: any bank's layout works, and the lines must add up to the statement's total.
 
 ## Open
 

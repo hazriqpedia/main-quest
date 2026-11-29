@@ -57,8 +57,8 @@ describe('Review', () => {
   it('answers first, with the detail closed', async () => {
     const page = await open('2026-10')
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You had RM 1,700.00 left from RM 4,000.00 income.')
-    expect(screen.getByText('You spent RM 250.00 more than usual (your last 3 months).')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You had RM 1,599.90 of spending money left.')
+    expect(screen.getByText('You paid out RM 250.00 more than usual (your last 3 months).')).toBeTruthy()
     expect(page.querySelector('details')!.open).toBe(false)
     expect(within(page.querySelector('details')!).getByText('See the details')).toBeTruthy()
   })
@@ -82,8 +82,8 @@ describe('Review', () => {
     await open('2026-10')
 
     expect(screen.getByText('preview')).toBeTruthy()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You still have RM 4,000.00 of RM 4,000.00 income.')
-    expect(screen.getByText(/After what is still to pay/)).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You have RM 1,599.90 of spending money left.')
+    expect(screen.getByText(/once everything due is paid, card statement included/)).toBeTruthy()
     const flags = within(screen.getByRole('region', { name: 'Flags' }))
     const unpaid = flags.getByText(/^Not paid yet:/).closest('li')!
     expect(within(unpaid).getByRole('link', { name: 'Fix' }).getAttribute('href')).toBe('#/month/2026-10')

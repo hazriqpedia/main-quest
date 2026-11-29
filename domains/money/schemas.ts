@@ -269,6 +269,8 @@ export const snapshotSchema = z.strictObject({
   card_statements: z.array(cardStatement),
   /** Still to pay or transfer. No amount means it has not been entered yet. */
   owed: z.array(z.strictObject({ id: idSchema, amount_rm: rm.optional() })),
+  /** Bills due with no amount yet. Absent in older snapshots. */
+  pending: z.array(idSchema).optional(),
   /** A pay change starts this month. */
   new_pay: z.boolean(),
   budget: budgetSchema,
@@ -288,7 +290,19 @@ export const flagSchema = z.strictObject({
   message: z.string(),
 })
 
+const spending = z.strictObject({
+  income_sen: sen,
+  bills_sen: sen,
+  estimated_bills: z.number().int().nonnegative(),
+  savings_sen: sen,
+  spent_sen: sen.nullable(),
+  left_sen: sen,
+  recorded_to: z.iso.date().nullable(),
+})
+
 const monthShape = {
+  /** Take-home less bills, savings and purchases. Absent in months closed before it existed. */
+  spending: spending.nullable().optional(),
   schema_version: version,
   kind: z.literal('money-month'),
   month: monthSchema,

@@ -28,27 +28,40 @@ function story(change: (log: any) => void = () => {}) {
 }
 
 describe('story', () => {
-  it('leads with what is left of the income, split four ways', () => {
+  it('leads with the spending money left, split four ways', () => {
     const result = story()
-    expect(result).toMatchObject({ so_far: true, left_sen: 170000, income_sen: 400000 })
+    // 4,000 take-home, less 1,020 bills, 500 savings and 880.10 of purchases.
+    expect(result).toMatchObject({ so_far: true, left_sen: 159990, income_sen: 400000, headline: 'You have RM 1,599.90 of spending money left.' })
     expect(result.parts.map((p) => [p.label, p.amount_sen, p.pct])).toEqual([
       ['Bills', 102000, 26],
-      ['Credit cards', 78000, 20],
+      ['Spent', 88010, 22],
       ['Saved', 50000, 13],
-      ['Left', 170000, 43],
+      ['Left', 159990, 40],
     ])
   })
 
-  it('says how spending compares with usual', () => {
-    // Earlier months spent 1,540, 1,550 and 1,560 on average RM 1,550.
-    expect(story().usual).toEqual({ tone: 'more', text: 'You spent RM 250.00 more than usual (your last 3 months).' })
-    expect(story((log) => (log.card_statements[0].amount_rm = 300)).usual.tone).toBe('less')
-    expect(story((log) => (log.card_statements[0].amount_rm = 540)).usual).toEqual({ tone: 'same', text: 'You spent about the same as usual.' })
+  it('says to add the export when nothing is counted yet', () => {
+    rmSync(paths.csv('2026-10'))
+    expect(story().headline).toBe('RM 2,480.00 to spend this month, before any purchases are counted.')
   })
 
-  it('says what would be left once everything is paid', () => {
-    expect(story().after).toBeNull()
-    expect(story((log) => (log.settled = [])).after).toBe('After what is still to pay: RM 1,700.00 left.')
+  it('keeps the bank view for a month closed before spending money was worked out', () => {
+    const old = preview(paths, '2026-10')
+    delete old.spending
+    expect(storyOf(old).headline).toBe('You still have RM 1,700.00 of RM 4,000.00 income.')
+    expect(storyOf(old).parts.map((p) => p.label)).toEqual(['Bills', 'Credit cards', 'Saved', 'Left'])
+  })
+
+  it('says how paying out compares with usual', () => {
+    // Earlier months paid out 1,540, 1,550 and 1,560, on average RM 1,550.
+    expect(story().usual).toEqual({ tone: 'more', text: 'You paid out RM 250.00 more than usual (your last 3 months).' })
+    expect(story((log) => (log.card_statements[0].amount_rm = 300)).usual.tone).toBe('less')
+    expect(story((log) => (log.card_statements[0].amount_rm = 540)).usual).toEqual({ tone: 'same', text: 'You paid out about the same as usual.' })
+  })
+
+  it('says what the bank will hold, card statement included', () => {
+    expect(story().after).toBe('In your bank: RM 1,700.00 left, card statement included.')
+    expect(story((log) => (log.settled = [])).after).toBe('In your bank: RM 1,700.00 left once everything due is paid, card statement included.')
   })
 
   it('does not compare while things are still to pay', () => {

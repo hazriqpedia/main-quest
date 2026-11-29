@@ -112,6 +112,8 @@ export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): 
     budget: setup.budget,
     card_statements: log.card_statements,
     owed,
+    // Due, not removed, and still without an amount: counted at the usual figure when asking what is left to spend.
+    pending: commitments.filter((c) => c.variable && !entered(c) && isDue(c, month) && !log.skipped.includes(c.id)).map((c) => c.id),
     new_pay: usual?.from === month,
     ...(log.notes ? { notes: log.notes } : {}),
     goals: goals?.goals ?? [],

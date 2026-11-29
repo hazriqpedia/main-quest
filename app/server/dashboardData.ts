@@ -6,6 +6,7 @@ import { narrativeSchema } from '../../core/schemas.ts'
 import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { preview } from '../../domains/money/pipeline.ts'
+import { statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
 import { closedMonthSchema } from '../../domains/money/schemas.ts'
 import { storyOf } from '../../domains/money/story.ts'
 import type { Story } from '../../domains/money/story.ts'
@@ -27,6 +28,7 @@ export function loadMonths(paths: DataPaths): {
   /** Of the shop rules file, to save categories against. */
   rules_version: string | null
   problems: string[]
+  statements: Record<string, CardStatement[]>
 } {
   const months: MonthView[] = []
   const problems: string[] = []
@@ -59,7 +61,17 @@ export function loadMonths(paths: DataPaths): {
     }
   }
 
+  const statements: Record<string, CardStatement[]> = {}
+  for (const { month } of months) {
+    try {
+      statements[month] = statementsOf(paths, month)
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+  }
+
   return {
+    statements,
     months,
     stories: Object.fromEntries(months.map((m) => [m.month, storyOf(m)])),
     advice,

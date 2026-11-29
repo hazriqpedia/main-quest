@@ -1,5 +1,5 @@
 /** Everything the screens read and write. Every write is validated, versioned and backed up. */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
 import { parseWith, readJson, sha256, writeJson } from '../../core/files.ts'
 import { addMonths, isMonth } from '../../core/month.ts'
@@ -9,6 +9,7 @@ import { isAuto } from '../../domains/money/assemble.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { planFor } from '../../domains/money/plan.ts'
+import { statementsOf } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
 import type { MonthStates, Records, Summary } from '../shared.ts'
 
@@ -32,7 +33,7 @@ function checkMonth(month: string) {
 export function summarise(paths: DataPaths, month: string): { summary: Summary | null; problem: string | null } {
   if (!existsSync(paths.setup)) return { summary: null, problem: null }
   try {
-    const { totals, cards, owed, shares, commitments } = preview(paths, month)
+    const { totals, cards, owed, shares, commitments, spending } = preview(paths, month)
     // What each card charges by itself this month, so the screen can show it folded away.
     const auto: Summary['auto'] = {}
     for (const c of readJson(paths.setup, setupSchema).commitments.filter(isAuto)) {
@@ -42,7 +43,7 @@ export function summarise(paths: DataPaths, month: string): { summary: Summary |
       card.count += 1
       card.total_sen += paid
     }
-    return { summary: { ...totals, cards, owed, shares, auto }, problem: null }
+    return { summary: { ...totals, spending, cards, owed, shares, auto }, problem: null }
   } catch (error) {
     return { summary: null, problem: (error as Error).message }
   }
@@ -97,6 +98,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     goals: read(paths.goals, () => readJson(paths.goals, goalsFileSchema)),
     belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
     closed: existsSync(paths.monthFile(month)),
+    statements: statementsOf(paths, month),
     recent: recentAmounts(paths, month),
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
     profileVersion: versionOf(paths.profile),
@@ -191,6 +193,38 @@ export function saveShops(paths: DataPaths, value: unknown, version: unknown) {
   const replaced = new Set(added.map((rule) => rule.match.toLowerCase()))
   const rules = [...before.filter((rule) => !replaced.has(rule.match.toLowerCase())), ...added]
   return save(paths, paths.merchantRules, { schema_version: 1, rules }, version)
+}
+
+/** A card statement kept as it was sent by the bank. Reading it happens in a money review. */
+export function saveStatement(paths: DataPaths, month: string, card: unknown, pdf: unknown) {
+  checkMonth(month)
+  const path = statementPath(paths, month, card)
+  if (typeof pdf !== 'string' || pdf === '') throw new RequestError(400, 'The file is empty.')
+  const bytes = Buffer.from(pdf, 'base64')
+  if (!bytes.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new RequestError(400, 'That is not a PDF file.')
+  if (bytes.includes('/Encrypt')) {
+    throw new RequestError(400, 'This PDF has a password. Open it in Preview, choose File, Export, leave Encrypt unticked, and attach that copy.')
+  }
+  backUp(paths, path)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(`${path}.tmp`, bytes)
+  renameSync(`${path}.tmp`, path)
+}
+
+/** Takes the attached file away; a copy stays in the history folder. */
+export function removeStatement(paths: DataPaths, month: string, card: unknown) {
+  checkMonth(month)
+  const path = statementPath(paths, month, card)
+  backUp(paths, path)
+  rmSync(path, { force: true })
+}
+
+function statementPath(paths: DataPaths, month: string, card: unknown) {
+  // Only a card from Setup, which also keeps the name from being used as a path.
+  const cards = existsSync(paths.setup) ? readJson(paths.setup, setupSchema).cards : []
+  const found = cards.find((c) => c.id === card)
+  if (!found) throw new RequestError(400, 'That card is not in Setup.')
+  return paths.statementPdf(month, found.id)
 }
 
 /** Parsed before it is saved, so a wrong file or column shows up straight away. */

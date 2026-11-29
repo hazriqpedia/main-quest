@@ -40,6 +40,9 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     state: join(base, 'state.json'),
     log: (month: string) => join(logs, `${month}.json`),
     csv: (month: string) => join(money, 'raw', 'belanja', `${month}.csv`),
+    /** A card statement as attached, and the lines copied out of it. By the month it is paid. */
+    statementPdf: (month: string, card: string) => join(money, 'raw', 'statements', `${month}-${card}.pdf`),
+    statementLines: (month: string, card: string) => join(money, 'statements', `${month}-${card}.json`),
     /** The inputs as they were when the month was closed. */
     snapshot: (month: string) => join(snapshots, `${month}.json`),
     monthFile: (month: string) => join(months, `${month}.json`),

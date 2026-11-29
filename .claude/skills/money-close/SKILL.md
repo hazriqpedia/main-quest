@@ -7,7 +7,7 @@ description: Review a month of money and give personal advice - a preview while 
 
 Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last calendar month that has ended, and say which you picked. If that month is already closed and this month has income saved, offer a preview of this month instead.
 
-**A month that has not ended is a preview:** do steps 1 to 4, skip 5. Advice is written for previews too.
+**A month that has not ended is a preview:** do steps 1 to 5, skip 6. Advice is written for previews too.
 
 **Everything you produce goes into files the app shows.** The user reads it on **Review**, not in the terminal. Never leave advice, questions or category suggestions only in the chat.
 
@@ -18,7 +18,35 @@ Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last cale
 - If `data/money/months/YYYY-MM.json` exists the month is closed. Stop and ask whether they want a revision, and why.
 - Run the `life-events` skill so upcoming events are current.
 
-## 2. Numbers
+## 2. Card statement
+
+```
+npm run money:statement -- YYYY-MM
+```
+
+Statements are attached on This month, under the month they are **paid**. For each card with a `pdf` and no `check`:
+
+1. Read the PDF.
+2. Write the file named in `write_lines_to`:
+
+```json
+{
+  "schema_version": 1,
+  "source_sha": "<source_sha from the command>",
+  "previous_balance_rm": 0,
+  "total_due_rm": 0,
+  "lines": [{ "date": "YYYY-MM-DD", "description": "as printed", "amount_rm": 0, "kind": "purchase" }]
+}
+```
+
+- Every transaction line: charges positive; payments and refunds negative. `kind`: `purchase`, `fee` (interest, late, annual, tax on the card), `payment`, `refund`.
+- Use the transaction date when shown, with the year from the statement date.
+- `total_due_rm` is the statement's new balance; `previous_balance_rm` the balance it started from.
+- **Never copy the name, address, card or account numbers** into this file or the chat.
+
+3. Run the command again. `read_ok` must be true (previous balance plus every line equals the total). If it is not, read the PDF again for a missed or misread line. Never change an amount to make it fit; if it still does not, say so.
+
+## 3. Numbers
 
 ```
 npm run money:draft -- YYYY-MM
@@ -27,17 +55,17 @@ npm run money:facts -- YYYY-MM
 
 Fix problems at the source, through the app. A missing-column or unknown-type error on a Belanja file means `domains/money/columns.ts` needs updating.
 
-## 3. Shops without a category
+## 4. Shops without a category
 
-For each name in the draft's `unmatched_merchants`, decide a category from `docs/categories.md`, or `null` when you cannot tell. Put them in the narrative's `shops` list (step 4). The user checks and saves them on Review; do not edit `merchant_rules.json` yourself unless asked. Do not search the web for shop names without permission.
+For each name in the draft's `unmatched_merchants`, decide a category from `docs/categories.md`, or `null` when you cannot tell. Put them in the narrative's `shops` list (step 5). The user checks and saves them on Review; do not edit `merchant_rules.json` yourself unless asked. Do not search the web for shop names without permission.
 
-## 4. Advise
+## 5. Advise
 
 ### Read everything first
 
 | Read | For |
 |---|---|
-| `months/YYYY-MM.facts.json` | Pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
+| `months/YYYY-MM.facts.json` | Spending money left (`spending_money`), the statement check (`statement_check`), pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
 | `months/YYYY-MM.draft.json` | This month: where the money went, flags, shops |
 | `money/log/*.json` | The user's notes and answers to earlier questions |
 | `money/setup.json` | Every regular payment: look for overlaps and things worth questioning |
@@ -50,6 +78,8 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 
 Work through each of these. Keep only what is true and useful for **this** person this month.
 
+- **Lead with spending money left** (`spending_money`): take-home less bills, savings and what was bought. It reflects this month; purchases counted only up to `recorded_to`, and anything missing from Belanja makes it look better than it is. The bank figures (what is paid and owed, card statement included) are a second, separate question: will the account cover it?
+- **Statement check** (`statement_check`): what is not in Belanja (name the biggest), fees or interest, charges that look doubled or unfamiliar (ask), subscriptions whose price differs from Setup. A line paid for more than was recorded is usually other people's share: never count it against the user, and suggest keeping their money aside until the bill.
 - **This month:** why did it end up like this? Separate the one-off from what repeats.
 - **Cards:** what the statement says about last month, and what is already on its way to the next one.
 - **Commitments:** how much of take-home is spoken for; what ends soon and what to do with the freed money before it gets absorbed; subscriptions or cover that overlap.
@@ -94,16 +124,16 @@ Rules for every point:
 - Be honest and kind. Say plainly when something is a problem. No guilt, no hype.
 - Everyday words, no finance or app terms. Speak to the user as "you".
 - Quote only figures from the facts, the draft or earlier month files (sen shown as RM, with thousands separators). Never add, subtract or estimate; if you need a number, add it to `domains/money/insights.ts` with a test.
-- Say how much you know: with no closed month, nothing is a pattern yet. A card statement is last month's spending, so it will not match this month's Belanja.
+- Say how much you know: with no closed month, nothing is a pattern yet. A card statement is last month's spending, so compare it with last month's Belanja, never this month's.
 - Not financial advice: do not recommend specific products or investments.
 
-## 5. Close (only after the month has ended)
+## 6. Close (only after the month has ended)
 
 Go through every `warn` flag with the user first. Unticked items are not counted, so only close with items owed if they really were not paid. If an account has not been checked for over three months, suggest **Check balance** on Savings.
 
 Rewrite the narrative against a fresh draft, tell the user it is on Review, and take their edits. After they agree: `npm run money:close -- YYYY-MM`.
 
-If it reports different numbers, an input changed: repeat from step 2. For a revision, add `--revise "reason"` using the user's reason.
+If it reports different numbers, an input changed: repeat from step 3. For a revision, add `--revise "reason"` using the user's reason.
 
 ## Reply
 

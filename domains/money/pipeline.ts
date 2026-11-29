@@ -1,4 +1,5 @@
 /** The file side of the money close: read inputs, write drafts, closed months and state. */
+import { statementsOf } from './statement-file.ts'
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
@@ -265,7 +266,7 @@ export function savingsFacts(paths: DataPaths, now = new Date()) {
 export function facts(paths: DataPaths, month: string, now = new Date()) {
   const current = existsSync(paths.monthFile(month)) ? readJson(paths.monthFile(month), closedMonthSchema) : preview(paths, month, now)
   const setup = readJson(paths.setup, setupSchema)
-  const result = adviceFacts({
+  const worked = adviceFacts({
     month,
     setup,
     profile: existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null,
@@ -274,6 +275,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
     current,
     history: closedMonths(paths),
   })
+  const result = { ...worked, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
   writeJson(paths.facts(month), result)
   return result
 }

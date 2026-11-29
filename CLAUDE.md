@@ -42,7 +42,9 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 |---|---|---|
 | `money/setup.json` | Pay history and payday, savings plan, cards, payments | Setup screen |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
-| `money/raw/belanja/YYYY-MM.csv` | Optional expense export | user |
+| `money/raw/belanja/YYYY-MM.csv` | Expense export; what spending money left counts | user |
+| `money/raw/statements/YYYY-MM-<card>.pdf` | Card statement as the bank sent it, by the month it is paid | This month screen |
+| `money/statements/YYYY-MM-<card>.json` | Its lines, without personal details | Claude |
 | `accounts.json` | Savings and investment accounts with their purpose and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
 | `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
 | `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
@@ -67,7 +69,12 @@ Money is stored as integer sen (`*_sen`) in results and as RM (`*_rm`) in inputs
 
 ## How money is counted
 
-The rule the user gave: left over = income − what is actually paid that month − savings. "If I earn 10,000 and my card statement is 6,000, my balance is 4,000", even though that statement is for last month.
+Two questions, two figures:
+
+- **Spending money left** (`domains/money/spending.ts`), the headline: take-home − every bill of the month (on a card or not) − savings − purchases in the Belanja export. Bills still waiting for an amount count at the usual one. Card statements are not part of it. A shared bill counts only the part recorded in Belanja. Months closed before it existed keep the bank view.
+- **In your bank**: what is actually paid and owed this month, card statements included (the rule below). It still drives usual spending, readiness and the score, as the safer figure.
+
+The bank rule the user gave: left over = income − what is actually paid that month − savings. "If I earn 10,000 and my card statement is 6,000, my balance is 4,000", even though that statement is for last month.
 
 - **Only what is ticked counts.** Bills, card statements and savings enter the totals once ticked (`settled`); `left_after_sen` is what will remain once the rest is paid too. Salary is counted without a tick.
 - **Money out** = payments from the bank + card statements ticked this month. A statement is for the **previous** month's usage.
@@ -80,7 +87,8 @@ The rule the user gave: left over = income − what is actually paid that month 
 - **Put in versus earned:** a check that differs from what was expected counts as neither until the user says where it came from (`added`). Imported balances only draw history and are never asked about. A yearly rate needs 12 months of known put-in.
 - **Money health score** (`domains/money/health.ts`): the eight parts and bands of the Financial Health Network's FinHealth Score (our wording; private use), measured from records where possible and otherwise asked, plus a ninth for spread (`spread.ts`). Equal weights; no score from fewer than three parts. Claude explains it, never recalculates it.
 - **Gold** is held as GAP, physical or Wealth Card (`domains/money/gold.ts`). Value is grams times a buy-back price the user typed; nothing is looked up. Cost leaves at the average when sold. The history line of the total leaves gold out.
-- **Belanja** gives spending categories only. It is never added to money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
+- **Card statements** attached on This month (`money/raw/statements/<month paid>-<card>.pdf`) are copied into lines during `/money-close` and checked by `domains/money/statement.ts`: the lines must add up to the statement's total before anything is concluded. Never copy names, addresses or card numbers out of one.
+- **Belanja** gives spending money left and categories. It is never added to the bank's money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
 
 ## Code
 
@@ -89,6 +97,8 @@ TypeScript run directly by Node 24, no build step: use `.ts` import extensions a
 The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
 
 **Tests live in the repo.** A bug gets a failing test before the fix. Rules are tested in `domains/`, the save service in `app/server/`, and what the screen shows in `app/src/pages/*.test.tsx` (real screen, real save service, throwaway data). A throwaway browser script is fine for looking at layout, but is not a test. `npm run test:coverage` shows what is not covered.
+
+**Check cheaply.** The user runs this only on their own Mac, in Safari: do not test or screenshot phone widths. Tests are the proof; take a screenshot only when a layout really changed, one laptop width, one page. Keep command output short.
 
 After any code change, all three must pass:
 

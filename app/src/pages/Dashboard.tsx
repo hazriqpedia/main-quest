@@ -243,7 +243,10 @@ export function Dashboard() {
           <Panel title={`${monthLabel(month.month)}${month.story.so_far ? ' so far' : ''}`} href={`#/review/${month.month}`} open="Review →">
             {month.story.left_sen !== null && (
               <p className="text-2xl font-semibold tabular-nums">
-                {rm(month.story.left_sen)} <span className="text-sm font-normal text-zinc-500">{month.story.left_sen < 0 ? 'short' : 'left'}</span>
+                {rm(month.story.left_sen)}{' '}
+                <span className="text-sm font-normal text-zinc-500">
+                  {month.story.parts.some((p) => p.label === 'Spent') ? (month.story.left_sen < 0 ? 'over your spending money' : 'to spend') : month.story.left_sen < 0 ? 'short' : 'left'}
+                </span>
               </p>
             )}
             {month.story.after && <p className="text-xs text-zinc-400">{month.story.after}</p>}

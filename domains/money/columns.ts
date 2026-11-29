@@ -11,6 +11,9 @@ export const BELANJA_COLUMNS = {
   merchant: 'Notes',
 } as const
 
+/** How it was paid. Optional: only used to check card statements. */
+export const METHOD_COLUMN = 'Payment Method'
+
 /** Row types. Only expenses are spending; money coming in or moving between accounts is not. */
 export const SPENDING_TYPE = 'expense'
 export const OTHER_TYPES = ['income', 'transfer']

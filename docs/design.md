@@ -41,6 +41,12 @@ Review and Savings answer a question, so they lead with the answer.
 - A month that is not closed is labelled **preview**, and shows everything a closed one would.
 - Anything the user can fix links to where it is fixed.
 
+## Money figures
+
+- **Spending money left** is the headline on This month, Review and the Dashboard, with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
+- A card statement is attached under its card; one line says what the check found. The full check is on Review, each list folded with a sentence on why it matters.
+- About lists every skill: what it does, what it makes, when. A test keeps it complete.
+
 ## Dashboard and Ask Claude
 
 - The front page is read-only, nothing to type. Main column: what needs the user (with when it was last done; the full list folded), Claude's top point from each review, open goals, what is coming. Side column: if pay stopped, savings, this month, health. Each part opens its page.

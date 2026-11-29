@@ -77,7 +77,11 @@ The app opens on the **Dashboard**: what needs you (a new Apple Health export on
 
 ## How money is counted
 
-**Left = income − what you actually paid this month − savings.**
+Two figures answer two questions.
+
+**Spending money left = take-home − bills − savings − what you bought (Belanja).** This is the headline. It reflects this month, and a shared bill counts only your part. Anything missing from Belanja makes it look better than it is.
+
+**In your bank = income − what you actually paid this month − savings**, card statement included.
 
 | Counted as money out | When |
 |---|---|
@@ -87,7 +91,11 @@ The app opens on the **Dashboard**: what needs you (a new Apple Health export on
 
 Bills you must go and pay (even by card) are listed under **Bills** with their own tick, and savings have a tick for the transfer. Set a budget split in Setup (50/30/20 to start) and Review compares your spending and savings against it. Things a card charges by itself, such as subscriptions and instalments, are listed under that card and tick when you tick the card. In Setup you can switch this per payment, and give each card its statement and due days.
 
-A Belanja export is optional and gives spending **categories** only.
+A Belanja export gives what you bought and its categories.
+
+### Card statements
+
+Attach the bank's PDF on This month, under the card, in the month you pay it. If it has a password, export a copy without one first. Then run `/money-close`: Claude copies the transaction lines (never your name or card number), a script checks they add up to the statement's total and matches them with Belanja, and Review shows what is missing, what looks like other people's share, and any fees. The PDF stays in `data/money/raw/statements/`; reading it sends it to Anthropic.
 
 ### Belanja or another expense app
 

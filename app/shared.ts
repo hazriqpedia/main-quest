@@ -12,6 +12,7 @@ import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Plan } from '../domains/money/plan.ts'
+import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
 import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, GoldKind, Holds, MonthLog, PayChange, Purpose, SavingsView, Setup } from '../domains/money/schemas.ts'
 
@@ -72,10 +73,13 @@ export interface DashboardData {
   months: MonthView[]
   /** Files that could not be read, so one bad file does not blank the page. */
   problems: string[]
+  /** By month: the attached card statements. */
+  statements: Record<string, CardStatement[]>
 }
 
 /** The month's totals so far, worked out by the scripts. */
 export type Summary = ClosedMonth['totals'] & {
+  spending: ClosedMonth['spending']
   cards: ClosedMonth['cards']
   owed: ClosedMonth['owed']
   shares: ClosedMonth['shares']
@@ -99,6 +103,8 @@ export interface Records {
   /** Null when no export has been added for the month. */
   belanjaRows: number | null
   closed: boolean
+  /** Card statements attached for this month and what checking them found. */
+  statements: CardStatement[]
   /** Latest entered amount of each variable bill, as a hint. */
   recent: Record<string, number>
   profile: Profile | null
@@ -142,3 +148,5 @@ export interface HomeData {
   view: { overall: NonNullable<LifeView['overall']>; written_on: string; older: boolean; questions: string[] } | null
   problems: string[]
 }
+
+export type { CardStatement }

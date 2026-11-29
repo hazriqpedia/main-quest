@@ -13,6 +13,7 @@
     "money:init": "node --disable-warning=ExperimentalWarning domains/money/cli.ts init",
     "money:draft": "node --disable-warning=ExperimentalWarning domains/money/cli.ts draft",
     "money:facts": "node --disable-warning=ExperimentalWarning domains/money/cli.ts facts",
+    "money:statement": "node --disable-warning=ExperimentalWarning domains/money/statement-cli.ts",
     "money:savings": "node --disable-warning=ExperimentalWarning domains/money/cli.ts savings",
     "life:facts": "node --disable-warning=ExperimentalWarning domains/life/cli.ts",
     "life:health": "node --disable-warning=ExperimentalWarning domains/life/health-cli.ts",

@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
-import { readRecords, saveLog, summarise } from '../../server/records.ts'
+import { readRecords, saveLog, saveStatement, summarise } from '../../server/records.ts'
+import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
 import { MonthForm } from './ThisMonth.tsx'
 
@@ -27,6 +28,14 @@ beforeEach(() => {
     else if (pathname === '/api/log' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       body = { version: saveLog(paths, month, sent.value, sent.version, sent.correcting), ...summarise(paths, month) }
+    } else if (pathname === '/api/statement' && options?.method === 'PUT') {
+      const sent = JSON.parse(options.body!)
+      try {
+        saveStatement(paths, month, sent.card, sent.pdf)
+      } catch (error) {
+        return { ok: false, status: 400, json: async () => ({ error: (error as Error).message }) }
+      }
+      body = { statements: statementsOf(paths, month) }
     } else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
@@ -121,6 +130,38 @@ describe('This month: side column', () => {
     expect(summary.getByText(/after what’s still to pay/)).toBeTruthy()
     // 500 of 4,000 is 13% against a 20% target.
     expect(summary.getByLabelText('13%, below your 20% target').className).toContain('text-red-400')
+  })
+})
+
+describe('This month: spending money left', () => {
+  it('takes bills and savings off the take-home before anything is ticked', async () => {
+    await open()
+    const card = await screen.findByRole('region', { name: 'Spending money left' })
+    type('Demo card statement', '700')
+    // The statement is last month's purchases, so it does not change what is left to spend.
+    await waitFor(() => expect(card.textContent).toContain('Take-home'), SAVED)
+    const before = card.textContent
+    expect(before).toContain('All bills')
+    tick('Demo card paid')
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(card.textContent).toBe(before)
+  })
+})
+
+describe('This month: card statement', () => {
+  const pdf = (body: string) => new File([`%PDF-1.7\n${body}`], 'statement.pdf', { type: 'application/pdf' })
+
+  it('attaches the bank’s PDF to the card, and says how to have it checked', async () => {
+    await open()
+    fireEvent.change(await screen.findByLabelText('Demo card statement file'), { target: { files: [pdf('invented')] } })
+    expect(await screen.findByText('Statement attached ✓')).toBeTruthy()
+    expect(screen.getByText('/money-close 2026-11')).toBeTruthy()
+  })
+
+  it('refuses a locked PDF and says what to do', async () => {
+    await open()
+    fireEvent.change(await screen.findByLabelText('Demo card statement file'), { target: { files: [pdf('/Encrypt 4 0 R')] } })
+    expect((await screen.findByRole('alert')).textContent).toContain('password')
   })
 })
 

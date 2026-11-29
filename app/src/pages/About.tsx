@@ -2,15 +2,57 @@ const PAGES = [
   ['Dashboard', 'The front page: what needs you, with when it was last done, what Claude would do first, and how money, work and health stand.'],
   ['✳ Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals year by year with what happened; Career, with how long your money would last if pay stopped, a learning plan and wins; and Health, with a weight goal and weekly habits.'],
-  ['This month', 'Your pay, bills, cards and savings for one month. Tick things as you pay them; it saves as you type.'],
-  ['Review', 'How the month is going: what is left, flags, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
+  ['This month', 'Your pay, bills, cards and savings for one month. At the side: spending money left (take-home less bills, savings and what you bought), then what is in your bank. Tick things as you pay them; add your Belanja export and attach your card statement here.'],
+  ['Review', 'How the month is going: spending money left, flags, the card statement check, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
   ['Savings', 'Your savings by what they are for, with their history. Tap one for its graph. At the top: a score out of 100, how spread out you are, and Claude’s view. Record balance checks, dividends, withdrawals and gold here; ticked savings add themselves.'],
   ['Setup', 'The person icon. About you, work and pay history, and the things you pay regularly. Fill it in once.'],
 ]
 
+/** Every skill in `.claude/skills`; a test keeps this list complete. */
+export const SKILLS = [
+  {
+    name: 'money-close',
+    argument: 'YYYY-MM',
+    what: 'Reviews a month of money. Reads an attached card statement and checks it against Belanja. Once the month has ended, also saves it for good.',
+    makes: 'Personal advice, warnings, questions, shop categories and the statement check, on Review and the Dashboard.',
+    when: 'Any time for a preview; after the month ends to close it.',
+  },
+  {
+    name: 'savings-review',
+    what: 'Looks over your savings: whether to worry, how you compare for your age in Malaysia, each account, spread, and Hajj. May look up public figures.',
+    makes: 'The score, Claude’s view, a few options for new money and questions, on Savings.',
+    when: 'Monthly, or after updating your balances.',
+  },
+  {
+    name: 'life-review',
+    what: 'Judges each goal (does it make sense, can it be done, is it healthy), shows what moved and what to do next, using goals, work, money and health. Picks up a newer Apple Health export.',
+    makes: 'Claude’s view on Goals, Career, Health and the Dashboard, with suggestions you can add and questions to answer.',
+    when: 'Monthly, or after changing goals or answering questions.',
+  },
+  {
+    name: 'merchant-rules',
+    what: 'Sorts shops that have no category, so less is filed under “other”.',
+    makes: 'A list of proposed categories; saved only after you agree.',
+    when: 'When Review says shops have no category.',
+  },
+  {
+    name: 'life-events',
+    what: 'Keeps the dates ahead current: rolls past ones forward and flags costs you have not given.',
+    makes: 'The Coming up list on the Dashboard and Review; it asks before changing anything.',
+    when: 'Now and then, or when plans change. A money close runs it too.',
+  },
+  {
+    name: 'design-review',
+    what: 'Reviews a screen from three sides: you, product and design. For improving the app, not about your records.',
+    makes: 'One ranked list of improvements in the chat; nothing changes until you pick.',
+    when: 'When a screen feels wrong.',
+  },
+]
+
 const STEPS = [
   ['Set up', 'Add your pay, cards and payments once.'],
-  ['Pay', 'Each month, type what varies and tick what you have paid or transferred.'],
+  ['Pay', 'Each month, type what varies and tick what you have paid or transferred. For a shared bill, keep only your part in Belanja.'],
+  ['Attach', 'Add the Belanja export, and the card statement when it arrives.'],
   ['Review', 'Run /money-close in Claude Code for advice, any time. After the month ends it also saves the month for good.'],
 ]
 
@@ -55,6 +97,35 @@ export function About() {
           ))}
         </ol>
       </div>
+
+      <hr className="border-zinc-800" />
+
+      <div className="space-y-5">
+        <div>
+          <p className={label}>Skills</p>
+          <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+            Type one in Claude Code, opened in the main-quest folder. What it writes appears in the app.
+          </p>
+        </div>
+        {SKILLS.map((skill) => (
+          <div key={skill.name}>
+            <p className="mb-1">
+              <code className="rounded bg-zinc-900 px-1.5 py-0.5 text-sm text-zinc-100">
+                /{skill.name}
+                {skill.argument && ` ${skill.argument}`}
+              </code>
+            </p>
+            <p className="text-sm leading-relaxed text-zinc-400">{skill.what}</p>
+            <dl className="mt-1 space-y-0.5 text-xs leading-relaxed">
+              <div><dt className="inline text-zinc-500">Makes: </dt><dd className="inline text-zinc-400">{skill.makes}</dd></div>
+              <div><dt className="inline text-zinc-500">When: </dt><dd className="inline text-zinc-400">{skill.when}</dd></div>
+            </dl>
+          </div>
+        ))}
+        <p className="text-xs text-zinc-500">For a quick question there is no skill to remember: use <a href="#/ask" className="underline underline-offset-2">✳ Ask Claude</a>.</p>
+      </div>
+
+      <hr className="border-zinc-800" />
 
       <p className="text-xs leading-relaxed text-zinc-600">
         Anything Claude reads, in a review or in Ask Claude, is processed by Anthropic. Not financial or medical advice. Made by{' '}

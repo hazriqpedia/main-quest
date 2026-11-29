@@ -1,27 +1,17 @@
 /** The month in plain words: the answer first, then flags and advice, with the figures folded away. */
 import { useCallback, useEffect, useState } from 'react'
-import type { Advice as Written, DashboardData, MonthView, Story } from '../../shared.ts'
+import type { Advice as Written, CardStatement, DashboardData, MonthView, Story } from '../../shared.ts'
 import { api } from '../api.ts'
 import { Advice } from '../components/Advice.tsx'
 import { Flags } from '../components/Flags.tsx'
 import { MonthDetails } from '../components/MonthDetails.tsx'
 import { ShopSorter } from '../components/ShopSorter.tsx'
+import { StatementCheck } from '../components/StatementCheck.tsx'
 import { Card, SAVED_TARGET, Tag } from '../components/ui.tsx'
 import { monthLabel, rm } from '../format.ts'
 
 /** Greys only; the key beside the bar names each part. */
-const SHADE = { Bills: 'bg-zinc-100', 'Credit cards': 'bg-zinc-400', Saved: 'bg-zinc-600', Left: 'bg-zinc-800' }
-
-function headline({ so_far, income_sen, left_sen }: Story) {
-  if (income_sen === null || left_sen === null) return 'No income entered for this month yet.'
-  if (left_sen < 0) {
-    const verb = so_far ? 'have paid out' : 'paid out'
-    return `You ${verb} ${rm(-left_sen)} more than your ${rm(income_sen)} income.`
-  }
-  return so_far
-    ? `You still have ${rm(left_sen)} of ${rm(income_sen)} income.`
-    : `You had ${rm(left_sen)} left from ${rm(income_sen)} income.`
-}
+const SHADE = { Bills: 'bg-zinc-100', 'Credit cards': 'bg-zinc-400', Spent: 'bg-zinc-400', Saved: 'bg-zinc-600', Left: 'bg-zinc-800' }
 
 function Split({ parts }: { parts: Story['parts'] }) {
   const whole = parts.reduce((sum, p) => sum + Math.max(p.amount_sen, 0), 0)
@@ -74,7 +64,8 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function Answer({ view, story, history, advice, version, reload }: {
+function Answer({ view, story, history, advice, version, reload, statements }: {
+  statements: CardStatement[]
   view: MonthView
   story: Story
   history: MonthView[]
@@ -91,7 +82,7 @@ function Answer({ view, story, history, advice, version, reload }: {
         {monthLabel(view.month)}
         {open && <Tag>preview</Tag>}
       </p>
-      <h1 className="mt-1 text-2xl font-semibold leading-snug text-zinc-100">{headline(story)}</h1>
+      <h1 className="mt-1 text-2xl font-semibold leading-snug text-zinc-100">{story.headline}</h1>
       {story.after && <p className="mt-1 text-sm text-zinc-400">{story.after}</p>}
       {open && <p className="mt-1 text-xs text-zinc-500">The month is not closed yet, so this can still change.</p>}
       <Split parts={story.parts} />
@@ -104,6 +95,7 @@ function Answer({ view, story, history, advice, version, reload }: {
       )}
 
       <Flags month={view} canSort={view.unmatched_merchants.length > 0} />
+      <StatementCheck statements={statements} />
       <Advice month={view} advice={advice} />
       {open && <ShopSorter month={view} suggested={advice?.narrative.shops ?? []} version={version} onSaved={reload} />}
 
@@ -171,6 +163,7 @@ export function Review({ month }: { month: string }) {
           advice={data.advice[month]}
           version={data.rules_version}
           reload={load}
+          statements={data.statements?.[month] ?? []}
         />
       ) : (
         <Card className="text-sm text-zinc-400">

@@ -6,6 +6,8 @@ import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
+import { SpendingCard } from '../components/SpendingCard.tsx'
+import { StatementAttach } from '../components/StatementAttach.tsx'
 import { Icon } from '../components/icons.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
@@ -267,13 +269,15 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
 
   const aside = (
     <>
+      <SpendingCard spending={s?.spending ?? null} />
+
       <Card className="p-5">
         <div className="flex items-baseline justify-between">
-          <span className={heading}>Left</span>
+          <span className={heading}>In your bank</span>
           {s?.shares && <span className="text-xs tabular-nums text-zinc-500">{s.shares.left_pct}%</span>}
         </div>
-        <div className="text-3xl font-semibold tabular-nums">{rm(s?.left_over_sen ?? null)}</div>
-        <div className="text-xs tabular-nums text-zinc-500">of {rm(s?.income_sen ?? null)} income</div>
+        <div data-testid="bank-left" className="text-xl font-semibold tabular-nums">{rm(s?.left_over_sen ?? null)}</div>
+        <div className="text-xs tabular-nums text-zinc-500">of {rm(s?.income_sen ?? null)} income, after what you have ticked</div>
         {s && s.left_after_sen !== s.left_over_sen && (
           <div className="text-xs tabular-nums text-zinc-500">{rm(s.left_after_sen)} after what’s still to pay</div>
         )}
@@ -347,8 +351,8 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const bar = (
     <div className="flex items-center justify-between gap-3 text-sm">
       <span>
-        <span className="text-xs text-zinc-500">Left </span>
-        <span className="font-semibold tabular-nums">{rm(s?.left_over_sen ?? null)}</span>
+        <span className="text-xs text-zinc-500">To spend </span>
+        <span className="font-semibold tabular-nums">{rm(s?.spending?.left_sen ?? null)}</span>
       </span>
       {owed.length > 0 && <span className="text-xs font-medium text-red-400">{owed.length} to pay</span>}
       <span className="text-xs text-zinc-500">{status || (s && owed.length === 0 ? <AllPaid /> : '')}</span>
@@ -460,6 +464,9 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                       </details>
                     )}
                     {removedLine(removed.filter((c) => c.card_id === card.id && isAuto(c)))}
+                    {records.statements?.filter((found) => found.card_id === card.id).map((found) => (
+                      <StatementAttach key={card.id} found={found} month={month} onChange={(statements) => setRecords({ ...records, statements })} />
+                    ))}
                   </Card>
                 )
               })}
@@ -500,7 +507,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           </Card>
         </Section>
 
-        <Section title="Transactions" icon="transactions" aside="Optional. For spending categories">
+        <Section title="Transactions" icon="transactions" aside="What spending money left counts">
             <label
               className={`flex cursor-pointer items-center justify-center rounded-xl border border-dashed p-3 text-sm ${dragging ? 'border-zinc-400 text-zinc-200' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}
               onDragOver={(e) => { e.preventDefault(); setDragging(true) }}

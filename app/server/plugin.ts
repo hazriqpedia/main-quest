@@ -5,6 +5,7 @@ import { runDemo } from '../../domains/money/demo.ts'
 import { loadMonths } from './dashboardData.ts'
 import { importHealth } from '../../domains/life/health-import.ts'
 import { readHome } from './home.ts'
+import { statementsOf } from '../../domains/money/statement-file.ts'
 import { applyProposal, ask, listConversations, readConversation, removeConversation } from './assist.ts'
 import {
   RequestError,
@@ -12,6 +13,8 @@ import {
   planOf,
   readRecords,
   saveBelanja,
+  saveStatement,
+  removeStatement,
   saveShops,
   saveLog,
   saveProfile,
@@ -24,16 +27,18 @@ import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
 const MAX_BODY = 2 * 1024 * 1024
+/** A bank statement sent as text is about a third larger than the file. */
+const MAX_STATEMENT = 15 * 1024 * 1024
 let importing = false
 /** One answer at a time: each one uses your Claude plan. */
 let answering = false
 
-async function readBody(request: AsyncIterable<unknown>): Promise<Record<string, unknown>> {
+async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of request) {
     size += (chunk as Buffer).length
-    if (size > MAX_BODY) throw new RequestError(413, 'That file is too large.')
+    if (size > limit) throw new RequestError(413, 'That file is too large.')
     chunks.push(chunk as Buffer)
   }
   try {
@@ -58,6 +63,7 @@ async function readBody(request: AsyncIterable<unknown>): Promise<Record<string,
  *   GET  /api/life, PUT /api/life    goals by year, learning, wins
  *   GET  /api/about, PUT /api/about  what the user has told us
  *   PUT  /api/shops                categories the user agreed to
+ *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *
  * Registered inside configureServer, so it sits behind Vite's host check.
@@ -99,7 +105,7 @@ export function localApi(): Plugin {
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
           checkWrite(request.headers)
           if (demo) return send(403, { error: 'Invented data cannot be changed.' })
-          const body = await readBody(request)
+          const body = await readBody(request, route === 'PUT /statement' ? MAX_STATEMENT : MAX_BODY)
 
           if (route === 'POST /health-import') {
             // Takes no path from the browser: only the folder already used.
@@ -167,6 +173,14 @@ export function localApi(): Plugin {
           if (route === 'PUT /log') {
             const version = saveLog(paths, month, body.value, body.version, body.correcting === true)
             return send(200, { version, ...summarise(paths, month) })
+          }
+          if (route === 'PUT /statement') {
+            saveStatement(paths, month, body.card, body.pdf)
+            return send(200, { statements: statementsOf(paths, month) })
+          }
+          if (route === 'POST /statement-remove') {
+            removeStatement(paths, month, body.card)
+            return send(200, { statements: statementsOf(paths, month) })
           }
           if (route === 'PUT /belanja') {
             const rows = saveBelanja(paths, month, body.csv, body.correcting === true)

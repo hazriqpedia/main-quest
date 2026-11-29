@@ -39,8 +39,8 @@ describe('parseBelanja', () => {
   it('reads the shop from Notes, without the Apple Pay prefix', () => {
     const csv = '\uFEFF' + belanja(line('2026-10-01', '12.5', 'food', 'Apple Pay - Kedai Contoh'), line('2026-10-02', '5', 'groceries', '"Mart, Contoh"'))
     expect(parseBelanja(csv)).toEqual([
-      { date: '2026-10-01', merchant: 'Kedai Contoh', rawCategory: 'food', amountSen: 1250 },
-      { date: '2026-10-02', merchant: 'Mart, Contoh', rawCategory: 'groceries', amountSen: 500 },
+      { date: '2026-10-01', merchant: 'Kedai Contoh', rawCategory: 'food', amountSen: 1250, method: 'card' },
+      { date: '2026-10-02', merchant: 'Mart, Contoh', rawCategory: 'groceries', amountSen: 500, method: 'card' },
     ])
   })
 

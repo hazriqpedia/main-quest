@@ -1,5 +1,6 @@
 /** Pure math: parsed inputs in, month numbers out. No file or clock access. */
 import { addMonths, lastDay, monthIndex } from '../../core/month.ts'
+import { spendingLeft } from './spending.ts'
 import type { Goal } from '../../core/schemas.ts'
 import { cardDueDate, dayIn, savingKey } from './assemble.ts'
 import type { Categorized } from './categorize.ts'
@@ -193,6 +194,7 @@ export interface ComputeInput {
 
 export type MonthNumbers = Pick<
   DraftMonth,
+  | 'spending'
   | 'totals'
   | 'variable_by_category_sen'
   | 'top_merchants'
@@ -267,6 +269,14 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   const leftOver = income === null ? null : income - bank - statements - saved
   const leftAfter = income === null ? null : income - planned
 
+  const spending = spendingLeft({
+    income_sen: income,
+    commitments,
+    pending: snapshot.pending ?? [],
+    savings,
+    purchases: transactions ? counted : null,
+  })
+
   const owed = snapshot.owed.map((o) => {
     const card = snapshot.cards.find((c) => c.id === o.id)
     const commitment = snapshot.commitments.find((c) => c.id === o.id)
@@ -301,7 +311,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   }
   for (const card of snapshot.cards) {
     if (!cards.some((c) => c.id === card.id)) {
-      warn('statement_missing', `No ${card.name} statement entered yet, so what is left looks higher than it is.`)
+      warn('statement_missing', `No ${card.name} statement entered yet, so your bank balance looks better than it is.`)
     }
   }
 
@@ -377,7 +387,8 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   if (income === null) {
     info('no_income', 'No income entered, so we cannot tell what is left.')
   } else {
-    if (leftAfter! < 0) warn('overspent', `Bills, cards and savings come to ${rmText(-leftAfter!)} more than you earned.`)
+    if (spending && spending.left_sen < 0) warn('spending_over', `You have used ${rmText(-spending.left_sen)} more than your spending money.`)
+    if (leftAfter! < 0) warn('overspent', `In your bank, bills, the card statement and savings come to ${rmText(-leftAfter!)} more than you earned.`)
 
     const last = history.find((m) => m.month === addMonths(month, -1))
     const before = last?.totals.income_sen
@@ -389,6 +400,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   }
 
   return {
+    spending,
     totals: {
       income_sen: income,
       bank_sen: bank,

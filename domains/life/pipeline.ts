@@ -187,6 +187,7 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
     money: {
       this_month: money && {
         pay: money.pay,
+        spending_money: money.spending_money,
         fixed: money.fixed,
         everyday: money.everyday,
         savings_plan: money.savings_plan,

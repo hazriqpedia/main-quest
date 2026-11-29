@@ -166,6 +166,8 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
       short_of_goal_each_month_sen: goal === null ? null : Math.max(goal - plan.totals.savings_sen, 0),
     },
     outgoings: usual,
+    /** Take-home less bills, savings and purchases: the figure to lead with. */
+    spending_money: current.spending ?? null,
     everyday: {
       room_each_month_sen: plan.totals.left_sen,
       logged_this_month_sen: sum(Object.values(current.variable_by_category_sen)),

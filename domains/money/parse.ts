@@ -1,5 +1,5 @@
 import { parse } from 'csv-parse/sync'
-import { BELANJA_COLUMNS, NOTE_PREFIX, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE } from './columns.ts'
+import { BELANJA_COLUMNS, METHOD_COLUMN, NOTE_PREFIX, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE } from './columns.ts'
 
 export interface Transaction {
   /** YYYY-MM-DD */
@@ -8,6 +8,8 @@ export interface Transaction {
   rawCategory: string
   /** Positive is spending, negative is a refund. */
   amountSen: number
+  /** card, cash, transfer… when the export says. */
+  method?: string
 }
 
 /** "RM 1,234.50" -> 123450, without float arithmetic. */
@@ -59,6 +61,8 @@ export function parseBelanja(csv: string): Transaction[] {
     )
   }
 
+  const method = header.indexOf(METHOD_COLUMN.toLowerCase())
+
   return rows.slice(1).flatMap((row, i) => {
     const cell = (key: keyof typeof BELANJA_COLUMNS) => row[position(key)] ?? ''
     try {
@@ -71,6 +75,7 @@ export function parseBelanja(csv: string): Transaction[] {
         merchant: cell('merchant').replace(NOTE_PREFIX, '') || '(no note)',
         rawCategory: cell('category'),
         amountSen: parseAmount(cell('amount')),
+        ...(method >= 0 && row[method] ? { method: row[method].toLowerCase() } : {}),
       }
     } catch (error) {
       throw new Error(`CSV data row ${i + 1}: ${(error as Error).message}`, { cause: error })
