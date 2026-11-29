@@ -1,6 +1,4 @@
 /** Plan a usual month: what comes in, what must be paid, what is bought, and what is left. */
-import { useState } from 'react'
-import type { Setup } from '../../shared.ts'
 import { demo } from '../api.ts'
 import { AccountInput } from '../components/AccountInput.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
@@ -16,21 +14,13 @@ import { rm } from '../format.ts'
 import { useSetupForm } from '../useSetupForm.ts'
 
 export function Planning({ month }: { month: string }) {
-  // The payments as saved, for naming what each card already carries.
-  const [commitments, setCommitments] = useState<Setup['commitments']>([])
-  const { money, change, status, plan, planView, accounts, error } = useSetupForm(month, (records) => setCommitments(records.setup?.commitments ?? []))
+  const { money, change, status, plan, planView, accounts, error } = useSetupForm(month)
 
   if (!money || !planView) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
 
-  // Names follow what is on screen, so a payment just added or renamed shows at once.
-  const onCards = money.rows
-    .filter((r) => r.id)
-    .map((r) => ({ ...commitments.find((c) => c.id === r.id), id: r.id, name: r.name, card_id: money.cards.find((c) => c.key === r.card)?.id }) as Setup['commitments'][number])
-  const cards = money.cards.filter((c) => c.id && c.name.trim())
-
   const aside = (
     <>
-      <PlanSummary plan={plan} cards={cards} />
+      <PlanSummary plan={plan} />
       <SaveLine status={status} />
     </>
   )
@@ -68,7 +58,7 @@ export function Planning({ month }: { month: string }) {
       )}
 
       <fieldset disabled={demo} className="min-w-0">
-        <Everyday money={money} change={change} plan={plan} commitments={onCards} />
+        <Everyday money={money} change={change} plan={plan} />
 
         <Section title="Savings each month" icon="savings" aside="Pick an account; ticked months add to it">
           <Card className="space-y-2">

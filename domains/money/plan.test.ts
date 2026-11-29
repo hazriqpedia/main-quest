@@ -53,6 +53,30 @@ describe('a usual month as planned', () => {
     expect(plan.spread.at(-1)).toMatchObject({ key: 'left', pct: 27 })
   })
 
+  it('lays the month on one sheet that adds up with what is left', () => {
+    expect(plan.sheet.map((r) => [r.label, r.sen])).toEqual([
+      ['Blue card', 110000],
+      ['Red card', 2000],
+      ['Rent', 150000],
+      ['Yearly ones, spread', 2000],
+      ['Bank or cash spending', 3000],
+      ['Savings', 100000],
+    ])
+    expect(plan.sheet.reduce((total, r) => total + r.sen, 0) + plan.totals.balance_sen!).toBe(plan.totals.pay_sen)
+    expect(plan.cards.blue!.parts).toEqual([
+      { label: 'Installments', sen: 20000, names: ['Sofa'] },
+      { label: 'Utilities', sen: 10000, names: ['Power'] },
+    ])
+  })
+
+  it('shows each month as it will fall: yearly ones in full, finished installments gone', () => {
+    expect(plan.forecast.map((m) => m.month)).toEqual(['2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04'])
+    // 5000 less 1500 rent, 100 power, 200 sofa, 20 music, 1000 savings and 830 everyday.
+    expect(plan.forecast[0]!.left_sen).toBe(135000)
+    expect(plan.forecast[2]).toMatchObject({ left_sen: 111000, due: ['Road tax'] })
+    expect(plan.forecast[3]).toMatchObject({ left_sen: 155000, finished: ['Sofa'], freed_sen: 20000 })
+  })
+
   it('looks ahead to yearly bills and last installments', () => {
     expect(plan.ahead).toEqual([{ month: '2027-01', yearly: { names: ['Road tax'], sen: 24000 }, ends: { names: ['Sofa'], sen: 20000 } }])
   })

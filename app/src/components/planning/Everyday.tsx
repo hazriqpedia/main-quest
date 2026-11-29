@@ -1,8 +1,8 @@
 /** What is bought day to day in a usual month, by the card or bank that pays for it. */
 import { useState } from 'react'
 import { CATEGORIES, type Category } from '../../../../domains/money/categories.ts'
-import type { Commitment, Plan } from '../../../shared.ts'
-import { field, quiet } from '../../form.ts'
+import type { Plan } from '../../../shared.ts'
+import { field, quiet, toggleOff } from '../../form.ts'
 import { monthLabel, rm } from '../../format.ts'
 import type { EverydayRow, MoneyForm } from '../../useSetupForm.ts'
 import { MoneyInput } from '../MoneyInput.tsx'
@@ -12,12 +12,21 @@ import { Card, Section, Tag } from '../ui.tsx'
 const title = (category: string) => `${category[0]!.toUpperCase()}${category.slice(1)}`
 const labelled = 'block text-xs text-zinc-500'
 
-export function Everyday({ money, change, plan, commitments }: {
-  money: MoneyForm
-  change: (next: Partial<MoneyForm>) => void
-  plan: Plan | null
-  commitments: Commitment[]
-}) {
+/** Common things to plan for, so a line takes one tap and an amount. */
+const SUGGESTIONS: [string, Category][] = [
+  ['Food', 'food'],
+  ['Groceries', 'groceries'],
+  ['Fun', 'entertainment'],
+  ['Coffee', 'food'],
+  ['Petrol', 'transport'],
+  ['Parking', 'transport'],
+  ['Health', 'health'],
+  ['Family', 'family'],
+  ['Shopping', 'shopping'],
+  ['Travel', 'travel'],
+]
+
+export function Everyday({ money, change, plan }: { money: MoneyForm; change: (next: Partial<MoneyForm>) => void; plan: Plan | null }) {
   const [openRow, setOpenRow] = useState<string>()
   const edit = (key: string, next: Partial<EverydayRow>) => change({ everyday: money.everyday.map((e) => (e.key === key ? { ...e, ...next } : e)) })
   const add = (card: string) => {
@@ -38,6 +47,15 @@ export function Everyday({ money, change, plan, commitments }: {
           <MoneyInput plain className="w-36" label={`${row.name || 'Line'} planned`} placeholder="amount" value={row.amount} onChange={(text) => edit(row.key, { amount: text })} />
           <TrashButton label={`Remove ${row.name || 'line'}`} onClick={() => change({ everyday: money.everyday.filter((e) => e.key !== row.key) })} />
         </div>
+        {open && !row.name && (
+          <div className="flex flex-wrap gap-1.5 px-2 pb-3">
+            {SUGGESTIONS.filter(([name]) => !money.everyday.some((e) => e.name === name)).map(([name, category]) => (
+              <button key={name} type="button" className={toggleOff} onClick={() => edit(row.key, { name, category })}>
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         {open && (
           <div className="grid grid-cols-2 items-end gap-3 px-2 pb-3 sm:grid-cols-4">
             <label className={`${labelled} col-span-2`}>
@@ -67,11 +85,10 @@ export function Everyday({ money, change, plan, commitments }: {
   const places = [...money.cards.filter((c) => c.name.trim()), { key: '', id: '', name: 'Bank or cash' }]
 
   return (
-    <Section title="Everyday spending" icon="transactions" aside="A usual month. A plan only, never counted as spent">
+    <Section title="Cards and everyday spending" icon="transactions" aside="Try amounts freely: a simulation, never counted as spent">
       <div className="space-y-3">
         {places.map((place) => {
           const info = place.key ? plan?.cards[place.id] : undefined
-          const charged = place.key ? commitments.filter((c) => c.card_id === place.id && plan?.commitments[c.id]?.status === 'current') : []
           const total = place.key ? info?.estimate_sen : plan?.bank.everyday_sen
           return (
             <Card key={place.key || 'bank'} className="py-3">
@@ -83,18 +100,18 @@ export function Everyday({ money, change, plan, commitments }: {
                     {info?.last && ` · ${info.last.from === 'statement' ? 'statement charged' : 'you paid'} ${rm(info.last.sen)} in ${monthLabel(info.last.month)}`}
                   </p>
                 </div>
-                {charged.length > 0 && (
-                  <details className="mt-1 border-b border-zinc-800/40 pb-1">
-                    <summary className="cursor-pointer py-1 text-xs text-zinc-500 hover:text-zinc-300">
-                      Payments on this card · {charged.length} · {rm(info!.monthly_sen)}
-                    </summary>
-                    {charged.map((c) => (
-                      <p key={c.id} className="flex justify-between gap-3 py-0.5 text-xs text-zinc-500">
-                        <span className="truncate">{c.name}</span>
-                        <span className="tabular-nums">{rm(plan!.commitments[c.id]!.monthly_sen)}</span>
-                      </p>
+                {info && info.parts.length > 0 && (
+                  <div className="mt-1 border-b border-zinc-800/40 pb-1">
+                    {info.parts.map((part) => (
+                      <details key={part.label}>
+                        <summary className="flex cursor-pointer items-center gap-2 py-1 text-sm text-zinc-500 hover:text-zinc-300">
+                          <span className="flex-1">{part.label} <span className="text-xs">· {part.names.length}</span></span>
+                          <span className="pr-9 tabular-nums">{rm(part.sen)}</span>
+                        </summary>
+                        <p className="pb-1 text-xs text-zinc-500">{part.names.join(', ')}</p>
+                      </details>
                     ))}
-                  </details>
+                  </div>
                 )}
                 <div className="mt-1">{money.everyday.filter((e) => e.card === place.key).map(line)}</div>
                 <button type="button" aria-label={`Add a line to ${place.name}`} className={quiet} onClick={() => add(place.key)}>+ Line</button>

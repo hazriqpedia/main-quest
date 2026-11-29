@@ -58,6 +58,7 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
       where_it_goes: plan.spread,
       checks: plan.checks,
       ahead: plan.ahead,
+      month_by_month: plan.forecast,
       cards: setup.cards.map((card) => ({ name: card.name, ...plan.cards[card.id]! })),
       bank: plan.bank,
     },

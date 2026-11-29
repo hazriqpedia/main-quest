@@ -1,6 +1,6 @@
 /** A usual month as planned: what comes in, where it goes, and what looks off. Pure. */
 import { addMonths, monthIndex } from '../../core/month.ts'
-import { isCurrent, payFor } from './assemble.ts'
+import { isCurrent, isUtility, payFor } from './assemble.ts'
 import { COMMITMENT_KINDS, type Commitment, type Setup } from './schemas.ts'
 
 const toSen = (rm: number) => Math.round(rm * 100)
@@ -66,6 +66,8 @@ export interface Plan {
       /** What a usual statement should come to: payments plus everyday spending. */
       estimate_sen: number
       last: LastStatement | null
+      /** What it already carries, by what it is: the lines of its bill besides everyday ones. */
+      parts: { label: string; sen: number; names: string[] }[]
     }
   >
   /** Paid from the bank or in cash. Savings are counted apart. */
@@ -84,6 +86,13 @@ export interface Plan {
   budget: { needs_sen: number; wants_sen: number; savings_sen: number } | null
   /** Where take-home goes, largest first, then what is left. */
   spread: { key: string; label: string; sen: number; pct: number | null }[]
+  /** The month on one sheet: each card's usual bill, each bank payment, everyday cash and savings. */
+  sheet: { key: string; label: string; sen: number }[]
+  /**
+   * This month and the five after, if nothing else changes: yearly payments in full in the month
+   * they fall due, finished installments gone.
+   */
+  forecast: { month: string; left_sen: number | null; due: string[]; finished: string[]; freed_sen: number }[]
   /** Yearly bills and last installments coming up, by month. */
   ahead: {
     month: string
@@ -111,6 +120,31 @@ function aheadOf(commitments: Commitment[], month: string): Plan['ahead'] {
       ends: group(live.filter((c) => c.kind === 'installment' && c.ends === at)),
     }))
     .filter((m) => m.yearly || m.ends)
+}
+
+const CARD_PARTS: [string, (c: Commitment) => boolean][] = [
+  ['Installments', (c) => c.kind === 'installment'],
+  ['Utilities', isUtility],
+  ['Other bills', (c) => c.kind === 'bill' && !isUtility(c)],
+  ['Insurance', (c) => c.kind === 'insurance'],
+  ['Subscriptions', (c) => c.kind === 'subscription'],
+]
+
+function forecastOf(setup: Setup, month: string): Plan['forecast'] {
+  const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm))) + sum(setup.everyday.map((e) => toSen(e.amount_rm)))
+  return Array.from({ length: AHEAD_MONTHS }, (_, i) => {
+    const at = addMonths(month, i)
+    const due = setup.commitments.filter((c) => isCurrent(c, at) && (!c.due_months || c.due_months.includes(Number(at.slice(5)))))
+    const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1))
+    const pay = payFor(setup.pay, at)
+    return {
+      month: at,
+      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm))) - everyMonth : null,
+      due: due.filter((c) => c.due_months && c.due_months.length <= 2).map((c) => c.name),
+      finished: finished.map((c) => c.name),
+      freed_sen: sum(finished.map((c) => toSen(c.amount_rm))),
+    }
+  })
 }
 
 function checksOf(setup: Setup, plan: Omit<Plan, 'checks'>): Plan['checks'] {
@@ -191,6 +225,10 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
           everyday_sen: everyday(lines),
           estimate_sen: monthly(on) + everyday(lines),
           last: lastStatements.find((s) => s.card_id === card.id) ?? null,
+          parts: CARD_PARTS.flatMap(([label, fits]) => {
+            const found = on.filter(fits)
+            return found.length ? [{ label, sen: monthly(found), names: found.map((c) => c.name) }] : []
+          }),
         },
       ]
     }),
@@ -215,6 +253,15 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     .sort((a, b) => b[1] - a[1])
     .map(([label, sen]) => ({ key: label.toLowerCase(), label, sen, pct: share(sen) }))
   if (balanceSen !== null && balanceSen > 0) spread.push({ key: 'left', label: 'Left', sen: balanceSen, pct: share(balanceSen) })
+
+  const fromBank = live.filter((c) => !c.card_id)
+  const sheet = [
+    ...setup.cards.map((card) => ({ key: `card-${card.id}`, label: card.name, sen: cards[card.id]!.estimate_sen })),
+    ...fromBank.filter((c) => !c.due_months).map((c) => ({ key: c.id, label: c.name, sen: commitments[c.id]!.monthly_sen })),
+    { key: 'yearly', label: 'Yearly ones, spread', sen: monthly(fromBank.filter((c) => c.due_months)) },
+    { key: 'cash', label: 'Bank or cash spending', sen: everyday(setup.everyday.filter((e) => !e.card_id)) },
+    { key: 'savings', label: 'Savings', sen: savingsSen },
+  ].filter((row) => row.sen > 0)
 
   const plan: Omit<Plan, 'checks'> = {
     month,
@@ -243,6 +290,8 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
       balance_sen: balanceSen,
     },
     spread,
+    sheet,
+    forecast: forecastOf(setup, month),
     ahead: aheadOf(setup.commitments, month),
   }
   return { ...plan, checks: checksOf(setup, plan) }

@@ -115,15 +115,12 @@ describe('This month: still to pay', () => {
 describe('This month: a checklist', () => {
   const part = (name: string) => within(screen.getByRole('region', { name: 'Totals' })).getByRole('group', { name }).textContent
 
-  it('totals every bill however it is paid', async () => {
+  it('counts utility bills only', async () => {
     await open()
-    // Rent 900 from the bank and streaming 35 on the card; electricity is not entered.
-    expect(part('All bills')).toContain('RM 935.00')
-    expect(part('Utilities')).toContain('RM 900.00')
-    expect(part('Insurance and subscriptions')).toContain('RM 35.00')
-    expect(screen.getByRole('region', { name: 'Totals' }).textContent).toContain('RM 900.00 from bank · RM 35.00 on cards, of which RM 35.00 is charged automatically')
-    expect(part('All bills')).toContain('1 bill not entered yet')
-    expect(part('All bills')).not.toContain('last month')
+    // Rent is the one entered; the streaming subscription is not a bill and electricity waits.
+    expect(part('Bills')).toContain('RM 900.00')
+    expect(part('Bills')).toContain('1 not entered yet')
+    expect(screen.getByRole('region', { name: 'Totals' }).textContent).not.toMatch(/All bills|on cards|subscription/i)
   })
 
   it('totals what comes in and goes out, ticked or not, and the saved share', async () => {

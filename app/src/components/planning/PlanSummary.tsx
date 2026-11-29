@@ -1,7 +1,6 @@
-/** The side column of Planning: what is left, the cards, where it goes and what is coming. */
+/** The side column of Planning: the month on one sheet, where it goes and the months ahead. */
 import type { Plan } from '../../../shared.ts'
 import { monthLabel, rm } from '../../format.ts'
-import { Figure } from '../Layout.tsx'
 import { Card } from '../ui.tsx'
 
 const heading = 'text-xs uppercase tracking-wider text-zinc-500'
@@ -9,42 +8,53 @@ const heading = 'text-xs uppercase tracking-wider text-zinc-500'
 /** Below nothing is said in words, not with a minus sign. */
 export const leftText = (sen: number | null) => (sen !== null && sen < 0 ? `over by ${rm(-sen)}` : rm(sen))
 
-export function PlanSummary({ plan, cards }: { plan: Plan | null; cards: { id: string; name: string }[] }) {
-  const t = plan?.totals
+function Amount({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-zinc-400">{label}</dt>
+      <dd className="tabular-nums text-zinc-100">{value}</dd>
+    </div>
+  )
+}
+
+export function PlanSummary({ plan }: { plan: Plan | null }) {
   return (
     <>
       <section aria-label="Left in this plan">
         <Card className="space-y-3 p-5">
-          <Figure label="Left in this plan" value={leftText(t?.balance_sen ?? null)} large />
+          <div>
+            <p className={heading}>Left in this plan</p>
+            <p className="text-3xl font-semibold tabular-nums">{leftText(plan?.totals.balance_sen ?? null)}</p>
+          </div>
           <dl className="space-y-1 border-t border-zinc-800/50 pt-3 text-sm">
-            {(
-              [
-                ['Take-home', t?.pay_sen],
-                ['Payments', t?.commitments_sen],
-                ['Savings', t?.savings_sen],
-                ['Everyday', t?.everyday_sen],
-              ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-3">
-                <dt className="text-zinc-400">{label}</dt>
-                <dd className="tabular-nums text-zinc-100">{rm(value ?? null)}</dd>
-              </div>
-            ))}
+            <Amount label="Take-home" value={rm(plan?.totals.pay_sen ?? null)} />
           </dl>
-          <p className="text-xs text-zinc-500">Usual amounts, yearly payments spread. What really happened is on Review.</p>
+          {plan && plan.sheet.length > 0 && (
+            <dl className="space-y-1 border-t border-zinc-800/50 pt-3 text-sm">
+              {plan.sheet.map((row) => (
+                <Amount key={row.key} label={row.label} value={rm(row.sen)} />
+              ))}
+            </dl>
+          )}
+          <p className="text-xs text-zinc-500">A usual month. What really happened is on Review.</p>
         </Card>
       </section>
 
-      {plan && cards.length > 0 && (
-        <section aria-label="Card estimates">
-          <Card className="space-y-1 p-5 text-sm">
-            <h3 className={`${heading} mb-2`}>A usual card bill</h3>
-            {cards.map((card) => (
-              <p key={card.id} className="flex justify-between gap-3">
-                <span className="text-zinc-400">{card.name}</span>
-                <span className="tabular-nums text-zinc-100">{rm(plan.cards[card.id]?.estimate_sen ?? null)}</span>
-              </p>
+      {plan && plan.forecast.length > 0 && (
+        <section aria-label="Month by month">
+          <Card className="space-y-2 p-5 text-sm">
+            <h3 className={heading}>Month by month</h3>
+            {plan.forecast.map((m) => (
+              <div key={m.month}>
+                <p className="flex justify-between gap-3">
+                  <span className="text-zinc-400">{monthLabel(m.month)}</span>
+                  <span className="tabular-nums text-zinc-100">{leftText(m.left_sen)}</span>
+                </p>
+                {m.due.length > 0 && <p className="text-xs text-zinc-500">Also due: {m.due.join(', ')}</p>}
+                {m.finished.length > 0 && <p className="text-xs text-zinc-500">Finished: {m.finished.join(', ')} · {rm(m.freed_sen)} a month back</p>}
+              </div>
             ))}
+            <p className="border-t border-zinc-800/50 pt-2 text-xs text-zinc-500">If nothing else changes. Yearly ones land in their own month here, not spread, so a month can differ from the figure above.</p>
           </Card>
         </section>
       )}
@@ -67,21 +77,6 @@ export function PlanSummary({ plan, cards }: { plan: Plan | null; cards: { id: s
                     <div className={`h-1 rounded ${part.key === 'left' ? 'bg-zinc-100' : 'bg-zinc-500'}`} style={{ width: `${Math.min(part.pct, 100)}%` }} />
                   </div>
                 )}
-              </div>
-            ))}
-          </Card>
-        </section>
-      )}
-
-      {plan && plan.ahead.length > 0 && (
-        <section aria-label="Ahead">
-          <Card className="space-y-2 p-5 text-sm">
-            <h3 className={heading}>Ahead</h3>
-            {plan.ahead.map((m) => (
-              <div key={m.month}>
-                <p className="text-zinc-300">{monthLabel(m.month)}</p>
-                {m.yearly && <p className="text-xs text-zinc-500">Also due: {m.yearly.names.join(', ')} · {rm(m.yearly.sen)}</p>}
-                {m.ends && <p className="text-xs text-zinc-500">Last payment: {m.ends.names.join(', ')} · frees {rm(m.ends.sen)} a month</p>}
               </div>
             ))}
           </Card>

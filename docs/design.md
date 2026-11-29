@@ -43,14 +43,15 @@ Review and Savings answer a question, so they lead with the answer.
 
 ## Planning
 
-- Order: Claude's view, **Check this**, everyday spending by card then bank, savings, payments, budget split. Side: **Left in this plan**, a usual card bill, where it goes (thin grey bars), ahead.
+- Order: Claude's view, **Check this**, cards and everyday spending by card then bank, savings, payments, budget split. Side: the month on one sheet ending in **Left in this plan** (like the user's old spreadsheet), where it goes (thin grey bars), month by month.
+- A card reads like its bill: installments, utilities, insurance and subscriptions (worked out, names folded), then the typed lines.
 - Call it “Left in this plan”, never “Spending money left”. Below nothing reads “over by RM …”.
-- Claude's view opens on its summary and “Worth questioning”; the rest is folded.
+- Claude's view opens on its summary and the titles under “Worth questioning”; each explanation and the rest are folded.
 - An everyday amount is typed in place; tap its name for category and what pays it.
 
 ## Money figures
 
-- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Still to pay, then money in and out, cards, all bills, savings against the target, each higher or lower than last month with an arrow and no colour, then the Review link; Review has a “← This month” link), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
+- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Still to pay, then money in and out, cards, utility bills, savings against the target, each higher or lower than last month with an arrow and no colour, then the Review link; Review has a “← This month” link), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
 - A card statement is attached under its card; one line says what the check found. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 

@@ -48,7 +48,14 @@ export function PlanViewCard({ data }: { data: PlanViewData }) {
             <p className="text-sm leading-relaxed text-zinc-200">{view.summary}</p>
             {view.questioning.length > 0 && (
               <Part title="Worth questioning">
-                <Points points={view.questioning} />
+                <div className="space-y-1 border-l border-zinc-800 pl-4">
+                  {view.questioning.map((point) => (
+                    <details key={point.title} className="text-sm leading-relaxed">
+                      <summary className="cursor-pointer text-zinc-200 hover:text-zinc-100">{point.title}</summary>
+                      <p className="pb-2 text-zinc-400">{point.detail}</p>
+                    </details>
+                  ))}
+                </div>
               </Part>
             )}
             <details className="border-t border-zinc-800/50 pt-3">

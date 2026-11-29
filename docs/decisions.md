@@ -104,6 +104,9 @@
 
 - **This month shows totals again, not a balance** (at the user's request): money in, money out, credit cards beside last month, bills from the bank, savings against the target. Review lost its tab and is linked there.
 
+- **“Bills” means utilities** (the user's correction of an “all bills” total that included subscriptions and installments).
+- **Planning is a simulation** (the user's words): laid out like their old monthly sheet, with each month ahead showing what would be left.
+
 ## Open
 
 - **Backup and encryption of `data/`:** nothing set up on purpose yet. It is not in git; check what the folder syncs to. Health totals are now in it, so settle this soon.

@@ -51,7 +51,7 @@ const type = (label: string, value: string) => {
 
 async function open() {
   render(<Planning month="2026-10" />)
-  await screen.findByRole('heading', { name: 'Everyday spending' })
+  await screen.findByRole('heading', { name: 'Cards and everyday spending' })
 }
 
 describe('Planning', () => {
@@ -72,6 +72,21 @@ describe('Planning', () => {
     expect(file().everyday.find((e: { id: string }) => e.id === 'food').amount_rm).toBe(2000)
   })
 
+  it('offers common lines, so only the amount is typed', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Add a line to Bank or cash' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Parking' }))
+    type('Parking planned', '80')
+    await waitFor(() => expect(file().everyday.at(-1)).toEqual({ id: 'parking', name: 'Parking', amount_rm: 80, category: 'transport' }), SAVED)
+  })
+
+  it('shows the month on one sheet and how the months ahead fall', async () => {
+    await open()
+    const sheet = screen.getByRole('region', { name: 'Left in this plan' }).textContent
+    for (const label of ['Demo card', 'Rent', 'Bank or cash spending', 'Savings']) expect(sheet).toContain(label)
+    expect(screen.getByRole('region', { name: 'Month by month' }).textContent).toContain('December 2026')
+  })
+
   it('adds a line to a card once it has a name and an amount', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Add a line to Demo card' }))
@@ -80,7 +95,7 @@ describe('Planning', () => {
     fireEvent.change(screen.getByPlaceholderText('Food, petrol, coffee…'), { target: { value: 'Coffee' } })
     type('Coffee planned', '70')
     await waitFor(() => expect(file().everyday.at(-1)).toEqual({ id: 'coffee', name: 'Coffee', amount_rm: 70, category: 'food', card_id: 'demo-card' }), SAVED)
-    expect(within(screen.getByRole('region', { name: 'Card estimates' })).getByText('RM 1,155.00')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Left in this plan' })).getByText('RM 1,155.00')).toBeTruthy()
   })
 
   it('removes a line', async () => {

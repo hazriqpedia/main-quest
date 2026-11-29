@@ -28,7 +28,7 @@ function Line({ label, value, sub, children }: { label: string; value: number | 
 }
 
 export function MonthTotals({ totals }: { totals: Summary['checklist'] }) {
-  const { out, cards, savings, change, all_bills: bills } = totals
+  const { out, cards, savings, change, bills } = totals
   return (
     <section aria-label="Totals">
       <Card className="space-y-3 p-5">
@@ -43,30 +43,17 @@ export function MonthTotals({ totals }: { totals: Summary['checklist'] }) {
             <Change sen={change.cards_sen} />
             {cards.waiting > 0 && <p>{cards.waiting} card{cards.waiting === 1 ? '' : 's'} not entered yet</p>}
           </Line>
-          <Line label="Bills from bank" value={totals.bank_bills.total_sen} sub>
+          <Line label="Paid from bank" value={totals.bank_bills.total_sen} sub>
             <Change sen={change.bank_bills_sen} />
           </Line>
         </div>
 
-        <div className="space-y-2 border-t border-zinc-800/50 pt-3">
-          <Line label="All bills" value={bills.total_sen}>
-            <Change sen={change.all_bills_sen} />
-            {bills.waiting > 0 && <p>{bills.waiting} bill{bills.waiting === 1 ? '' : 's'} not entered yet</p>}
+        <div className="border-t border-zinc-800/50 pt-3">
+          <Line label="Bills" value={bills.total_sen}>
+            <p>Utilities only, by card or bank</p>
+            <Change sen={change.bills_sen} />
+            {bills.waiting > 0 && <p>{bills.waiting} not entered yet</p>}
           </Line>
-          <Line label="Utilities" value={bills.utilities_sen} sub>
-            <Change sen={change.utilities_sen} />
-          </Line>
-          {(
-            [
-              ['Loans and installments', bills.installments_sen],
-              ['Insurance and subscriptions', bills.cover_sen],
-              ['Other bills', bills.other_sen],
-            ] as const
-          ).map(([label, value]) => value > 0 && <Line key={label} label={label} value={value} sub />)}
-          <p className="text-xs text-zinc-500">
-            {rm(bills.bank_sen)} from bank · {rm(bills.card_sen)} on cards
-            {bills.auto_sen > 0 && `, of which ${rm(bills.auto_sen)} is charged automatically`}. The card part is paid with a later statement.
-          </p>
         </div>
 
         <div className="border-t border-zinc-800/50 pt-3">
