@@ -2,7 +2,7 @@
  * This month's totals for the checklist: what comes in, what has to go out and how much of it is
  * paid. Everything with an amount counts, ticked or not. No balance is worked out here. Pure.
  */
-import { savingKey, isAuto } from './assemble.ts'
+import { savingKey, isAuto, isUtility } from './assemble.ts'
 import { savedStatus } from './compute.ts'
 import type { DraftMonth, MonthLog, Setup } from './schemas.ts'
 
@@ -24,12 +24,30 @@ export interface Checklist {
     waiting: number
   }
   /** Every bill of the month, however it is paid. Card ones are also inside a later statement. */
-  all_bills: { total_sen: number; bank_sen: number; card_sen: number; waiting: number }
+  all_bills: {
+    total_sen: number
+    bank_sen: number
+    card_sen: number
+    /** Of `card_sen`: what the cards charge by themselves, folded away on the screen. */
+    auto_sen: number
+    waiting: number
+    /** The same total by what it is. The four add up to `total_sen`. */
+    utilities_sen: number
+    installments_sen: number
+    cover_sen: number
+    other_sen: number
+  }
   /**
    * This month less last month. Null when there is no entry for last month, or either month still
    * waits for an amount, since a missing figure would look like a saving.
    */
-  change: { out_sen: number | null; cards_sen: number | null; bank_bills_sen: number | null; all_bills_sen: number | null }
+  change: {
+    out_sen: number | null
+    cards_sen: number | null
+    bank_bills_sen: number | null
+    all_bills_sen: number | null
+    utilities_sen: number | null
+  }
   savings: Part & { pct: number | null; target_pct: number; status: 'met' | 'near' | 'far' | null }
   /** Things to tick: how many are done, and what the rest comes to. */
   to_do: { done: number; total: number; owed_sen: number; no_amount: number }
@@ -54,6 +72,13 @@ function billsAndCards(month: DraftMonth, setup: Setup, log: MonthLog | null) {
   const bankBills = part(counted.filter((c) => !onCard(c.id)))
   const cardBills = sum(counted.filter((c) => onCard(c.id)).map((c) => c.sen))
   const cards = part(statements)
+  const of = (fits: (c: Setup['commitments'][number] | undefined) => boolean) =>
+    sum(counted.filter((c) => fits(known.get(c.id))).map((c) => c.sen))
+  const utility = (id: string) => known.has(id) && isUtility(known.get(id)!)
+  const installments = of((c) => c?.kind === 'installment')
+  const cover = of((c) => c?.kind === 'insurance' || c?.kind === 'subscription')
+  const utilities = of((c) => c !== undefined && isUtility(c))
+  const total = bankBills.total_sen + cardBills
   return {
     counted,
     statements,
@@ -61,7 +86,18 @@ function billsAndCards(month: DraftMonth, setup: Setup, log: MonthLog | null) {
     cards,
     cardsWaiting: setup.cards.length - statements.length,
     bankWaiting: waiting.filter((c) => !onCard(c.id)).length,
-    allBills: { total_sen: bankBills.total_sen + cardBills, bank_sen: bankBills.total_sen, card_sen: cardBills, waiting: waiting.length },
+    utilitiesWaiting: waiting.filter((c) => utility(c.id)).length,
+    allBills: {
+      total_sen: total,
+      bank_sen: bankBills.total_sen,
+      card_sen: cardBills,
+      auto_sen: of((c) => c !== undefined && isAuto(c)),
+      waiting: waiting.length,
+      utilities_sen: utilities,
+      installments_sen: installments,
+      cover_sen: cover,
+      other_sen: total - utilities - installments - cover,
+    },
   }
 }
 
@@ -77,6 +113,7 @@ function changeFrom(now: Totals, before: Totals | null): Checklist['change'] {
     cards_sen: less(cards, (t) => t.cards.total_sen),
     bank_bills_sen: less(bank, (t) => t.bankBills.total_sen),
     all_bills_sen: less((t) => t.allBills.waiting === 0, (t) => t.allBills.total_sen),
+    utilities_sen: less((t) => t.utilitiesWaiting === 0, (t) => t.allBills.utilities_sen),
   }
 }
 

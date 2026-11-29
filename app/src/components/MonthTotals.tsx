@@ -48,13 +48,25 @@ export function MonthTotals({ totals }: { totals: Summary['checklist'] }) {
           </Line>
         </div>
 
-        <div className="border-t border-zinc-800/50 pt-3">
+        <div className="space-y-2 border-t border-zinc-800/50 pt-3">
           <Line label="All bills" value={bills.total_sen}>
-            <p>{rm(bills.bank_sen)} from bank · {rm(bills.card_sen)} on cards</p>
             <Change sen={change.all_bills_sen} />
             {bills.waiting > 0 && <p>{bills.waiting} bill{bills.waiting === 1 ? '' : 's'} not entered yet</p>}
-            {bills.card_sen > 0 && <p>Card ones are paid with next month’s statement.</p>}
           </Line>
+          <Line label="Utilities" value={bills.utilities_sen} sub>
+            <Change sen={change.utilities_sen} />
+          </Line>
+          {(
+            [
+              ['Loans and installments', bills.installments_sen],
+              ['Insurance and subscriptions', bills.cover_sen],
+              ['Other bills', bills.other_sen],
+            ] as const
+          ).map(([label, value]) => value > 0 && <Line key={label} label={label} value={value} sub />)}
+          <p className="text-xs text-zinc-500">
+            {rm(bills.bank_sen)} from bank · {rm(bills.card_sen)} on cards
+            {bills.auto_sen > 0 && `, of which ${rm(bills.auto_sen)} is charged automatically`}. The card part is paid with a later statement.
+          </p>
         </div>
 
         <div className="border-t border-zinc-800/50 pt-3">

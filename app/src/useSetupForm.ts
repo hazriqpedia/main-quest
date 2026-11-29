@@ -28,6 +28,8 @@ export interface Row {
   active: boolean
   /** Undefined means the default for its kind. */
   auto: boolean | undefined
+  /** False for a bill that is not a utility. */
+  utility?: boolean
 }
 
 export interface EverydayRow {
@@ -76,6 +78,7 @@ const toMoney = (setup: SetupData | null, accounts: Records['accounts']): MoneyF
     variable: c.variable,
     active: c.active,
     auto: c.auto,
+    utility: c.utility,
   })),
   everyday: (setup?.everyday ?? []).map((e) => ({ key: `e-${e.id}`, id: e.id, name: e.name, amount: show(e.amount_rm), category: e.category, card: e.card_id ?? '' })),
 })
@@ -179,6 +182,7 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
           variable: row.variable,
           active: row.active,
           ...(card && row.auto !== undefined ? { auto: row.auto } : {}),
+          ...(row.kind === 'bill' && row.utility === false ? { utility: false } : {}),
         }
       }),
     everyday: form.everyday

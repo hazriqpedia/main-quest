@@ -37,6 +37,11 @@ export function isAuto(c: Commitment): boolean {
   return Boolean(c.card_id) && (c.auto ?? c.kind !== 'bill')
 }
 
+/** Bills are utilities unless said otherwise. */
+export function isUtility(c: Commitment): boolean {
+  return c.kind === 'bill' && c.utility !== false
+}
+
 /** Identifies a saving in the log's ticks. */
 export function savingKey(saving: { name: string; account_id?: string }): string {
   const name = saving.account_id ?? saving.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')

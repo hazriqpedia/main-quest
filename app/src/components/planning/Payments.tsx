@@ -25,6 +25,7 @@ function PaymentSummary({ row, plan, cardName }: { row: Row; plan: Plan | null; 
   const chips: ReactNode[] = []
   if (cardName && (row.auto ?? row.kind !== 'bill')) chips.push('charged automatically')
   if (row.variable) chips.push('varies')
+  if (row.kind === 'bill' && row.utility === false) chips.push('not a utility')
   if (row.months.length) chips.push(monthsText(row.months))
   if (row.dueDay) chips.push(`due ${row.dueDay}`)
   if (row.kind === 'insurance') chips.push('insurance')
@@ -152,6 +153,12 @@ export function Payments({ money, change, plan }: { money: MoneyForm; change: (n
                                 <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-400">
                                   <input type="checkbox" className="size-4 accent-zinc-100" checked={row.variable} onChange={(e) => changeRow(row.key, { variable: e.target.checked })} />
                                   Amount varies
+                                </label>
+                              )}
+                              {row.kind === 'bill' && (
+                                <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-400" title="Counted under Utilities on This month">
+                                  <input type="checkbox" className="size-4 accent-zinc-100" checked={row.utility ?? true} onChange={(e) => changeRow(row.key, { utility: e.target.checked })} />
+                                  Utility
                                 </label>
                               )}
                               {row.card && (

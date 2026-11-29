@@ -49,6 +49,8 @@ export const commitmentSchema = z.strictObject({
   auto: z.boolean().optional(),
   /** Last month an installment is paid. */
   ends: monthSchema.optional(),
+  /** A bill that is not a utility (a rotating savings group, say) says false. See `isUtility`. */
+  utility: z.boolean().optional(),
   active: z.boolean(),
   /** The amount changes monthly: counted only once entered. `amount_rm` is just the usual figure. */
   variable: z.boolean().default(false),

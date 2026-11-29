@@ -119,7 +119,9 @@ describe('This month: a checklist', () => {
     await open()
     // Rent 900 from the bank and streaming 35 on the card; electricity is not entered.
     expect(part('All bills')).toContain('RM 935.00')
-    expect(part('All bills')).toContain('RM 900.00 from bank · RM 35.00 on cards')
+    expect(part('Utilities')).toContain('RM 900.00')
+    expect(part('Insurance and subscriptions')).toContain('RM 35.00')
+    expect(screen.getByRole('region', { name: 'Totals' }).textContent).toContain('RM 900.00 from bank · RM 35.00 on cards, of which RM 35.00 is charged automatically')
     expect(part('All bills')).toContain('1 bill not entered yet')
     expect(part('All bills')).not.toContain('last month')
   })

@@ -96,6 +96,13 @@ describe('Planning', () => {
     }
   })
 
+  it('lets a bill be marked as not a utility', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /^Rent/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Utility' }))
+    await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'rent').utility).toBe(false), SAVED)
+  })
+
   it('shows what Claude would question, with the rest folded', async () => {
     await open()
     const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
