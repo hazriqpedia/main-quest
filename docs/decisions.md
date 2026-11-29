@@ -77,6 +77,15 @@
 - **Preview shows everything** (advice, questions, shop suggestions), labelled as a preview; flags are back on Review in plain words, replacing the three-item "needs your attention" list.
 - **Advice is written from worked-out facts** (`domains/money/insights.ts`) covering pay, commitments, installments ending, accounts and yearly costs, so it can be personal without Claude doing sums.
 - **Shop categories** are suggested by Claude and saved by the user on Review.
+- **Savings is sectioned by purpose** (emergency, hajj, growing, retirement, other), chosen by the user.
+- **History was imported** from the user's old spreadsheet, each date checked against its totals.
+- **Savings view is from the user's records only**: no web searches or published rates, by the user's choice. Without 12 months of known put-in it does not judge returns.
+- **Gold by kind**, priced only by what the user types; Public Gold's terms are not stated anywhere because no reliable source confirmed them.
+- **Claude's view moved to the main column**, with a score out of 100, a plain answer to "should I worry?", an age comparison and options. Sentences need room; the side column keeps totals and graphs.
+- **Public figures are now allowed** (replaces "user's records only"), at the user's request: looked up in general words, kept with sources in `benchmarks.ts`. EPF's own site refuses automated reading and by-age tables elsewhere disagree, so the retirement part uses a straight line to the age-60 figure and says so.
+- **Score borrowed** from the Financial Health Network's FinHealth Score (all rights reserved: private use, own wording, credited on screen; ask them before ever publishing it). It replaces our own mix. Spread added as a ninth part at the user's request.
+- **Answers are kept** in `data/about-me.json`, answered where asked and listed in Setup.
+- **Hajj and EPF references** in `docs/reference/`, public facts only.
 
 ## Open
 

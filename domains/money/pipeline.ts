@@ -5,13 +5,21 @@ import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../cor
 import { isMonth, monthEnded } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { SCHEMA_VERSION, goalsFileSchema, narrativeSchema, profileSchema, reviewSchema } from '../../core/schemas.ts'
-import { assemble } from './assemble.ts'
 import { accountGoals, transfersFrom } from './accounts.ts'
 import { categorize } from './categorize.ts'
-import { adviceFacts } from './insights.ts'
+import { PUBLIC, SOURCES } from './benchmarks.ts'
+import { healthScore } from './health.ts'
+import { bmiOf, hajjYear } from './hajj.ts'
+import { spreadOf } from './spread.ts'
+import type { SavingsAccount } from './savings.ts'
+import { adviceFacts, age, usualSpending } from './insights.ts'
+import { planFor } from './plan.ts'
+import { assemble } from './assemble.ts'
+import { savingsOverview } from './savings.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
 import {
+  aboutSchema,
   accountsFileSchema,
   closedMonthSchema,
   draftMonthSchema,
@@ -20,6 +28,7 @@ import {
   setupSchema,
   snapshotSchema,
   stateSchema,
+  type About,
   type ClosedMonth,
   type DraftMonth,
   type MonthLog,
@@ -125,6 +134,125 @@ export function preview(paths: DataPaths, month: string, now = new Date()): Draf
 export function draft(paths: DataPaths, month: string, now = new Date()): DraftMonth {
   const { record: result } = build(paths, month, now)
   writeJson(paths.draft(month), result)
+  return result
+}
+
+const today = (now: Date) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+
+/** The savings as they stand, and a mark that changes whenever the records do. */
+export function savings(paths: DataPaths, now = new Date()) {
+  const file = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema) : accountsFileSchema.parse({ schema_version: 1, accounts: [] })
+  const setup = existsSync(paths.setup)
+    ? readJson(paths.setup, setupSchema)
+    : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
+  const transfers = transfersFrom(monthLogs(paths), setup)
+  const date = today(now)
+  const closed = closedMonths(paths)
+  let usual: number | null = null
+  try {
+    usual = usualSpending(closed, preview(paths, date.slice(0, 7), now)).usual_monthly_sen || null
+  } catch {
+    // A month that cannot be worked out only hides how long the cushion lasts.
+  }
+  const overview = savingsOverview({ file, transfers, setup, today: date, usualMonthlySen: usual })
+
+  const month = date.slice(0, 7)
+  const plan = planFor(setup, month)
+  const pay = plan.totals.pay_sen
+  const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
+  const about = readAbout(paths)
+
+  // The last twelve months with figures: closed ones, and this one if it has been entered.
+  let open: DraftMonth | null = null
+  if (existsSync(paths.log(month))) {
+    try {
+      open = preview(paths, month, now)
+    } catch {
+      // The closed months stand on their own.
+    }
+  }
+  const months = [...closed.filter((m) => m.month !== month), ...(open ? [open] : [])].slice(-12)
+  const paid = months.filter((m) => m.totals.income_sen)
+  const earned = paid.reduce((total, m) => total + m.totals.income_sen!, 0)
+
+  const worth = (a: SavingsAccount) => (a.unit === 'RM' ? a.balance : (a.gold?.value_sen ?? 0))
+  const holds = new Map(file.accounts.map((a) => [a.id, a.holds ?? (a.unit === 'g' ? 'gold' : a.purpose === 'retirement' ? 'retirement_fund' : 'other')]))
+  const spread = spreadOf(overview.accounts.map((a) => ({ name: a.name, holds: holds.get(a.id)!, value_sen: worth(a) })))
+  const reachable = overview.accounts
+    .filter((a) => a.unit === 'RM' && a.purpose !== 'retirement')
+    .reduce((total, a) => total + a.balance, 0)
+
+  const health = healthScore({
+    spending_pct: earned > 0 ? Math.round((paid.reduce((total, m) => total + m.totals.spend_sen, 0) / earned) * 100) : null,
+    liquid_months: usual ? Math.round((reachable / usual) * 10) / 10 : null,
+    debt_pct: pay ? Math.round((plan.groups.installment / pay) * 100) : null,
+    month_after_sen: open?.totals.left_after_sen ?? closed.at(-1)?.totals.left_after_sen ?? null,
+    spread: spread.outside_retirement,
+    answers: about.score,
+  })
+
+  const turn = about.hajj?.turn_hijri
+  const born = profile?.about.birthday
+  const weight = profile?.weight.at(-1)
+
+  return {
+    file,
+    today: date,
+    based_on: sha256(JSON.stringify([file, transfers, about])),
+    overview,
+    health,
+    spread,
+    about,
+    age: age(born, month),
+    /** The user's place in the Hajj queue, in Western years, and health figures that matter to it. */
+    hajj_turn: turn
+      ? { hijri: turn, year: hajjYear(turn), age_then: born ? hajjYear(turn) - Number(born.slice(0, 4)) : null }
+      : null,
+    body: { bmi: bmiOf(weight?.kg, profile?.about.height_cm), weighed_on: weight?.date ?? null },
+  }
+}
+
+export function readAbout(paths: DataPaths): About {
+  return existsSync(paths.about) ? readJson(paths.about, aboutSchema) : aboutSchema.parse({ schema_version: 1, notes: [] })
+}
+
+/** The savings figures an advisor reads, without the month-by-month points. */
+export function savingsFacts(paths: DataPaths, now = new Date()) {
+  const { overview, based_on, today: date, health, age: years, spread, about, hajj_turn, body } = savings(paths, now)
+  const result = {
+    based_on,
+    today: date,
+    age: years,
+    health,
+    spread,
+    /** What the user has told us: read it before advising. */
+    about,
+    hajj_turn,
+    body,
+    hajj: overview.hajj,
+    /** Public figures, with sources. Check them again if `as_of` is old. */
+    public: PUBLIC,
+    /** Names to cite in an option's `source`. */
+    source_names: Object.keys(SOURCES),
+    total_sen: overview.total_sen,
+    change_year_sen: overview.change_year_sen,
+    change_measured_from: overview.change_from,
+    gold: overview.gold,
+    sections: overview.sections,
+    cushion: overview.cushion,
+    this_year: overview.year,
+    total_at_year_end: overview.history.filter((p) => p.month.endsWith('-12')),
+    accounts: overview.accounts.map(({ series: points, history, ...account }) => ({
+      ...account,
+      put_in_line: undefined,
+      first_record: points[0]?.month ?? null,
+      at_year_end: points.filter((p) => p.month.endsWith('-12')),
+      records: history.length,
+      latest_entries: history.slice(0, 6).map(({ date: on, type, amount, difference, added, note }) => ({ date: on, type, amount, difference, added, note })),
+    })),
+  }
+  writeJson(paths.savingsFacts, result)
   return result
 }
 

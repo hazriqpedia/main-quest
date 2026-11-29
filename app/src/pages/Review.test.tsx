@@ -9,6 +9,7 @@ import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { loadMonths } from '../../server/dashboardData.ts'
 import { saveShops } from '../../server/records.ts'
+import { loadAbout, saveAbout } from '../../server/savings.ts'
 import { Review } from './Review.tsx'
 
 let root: string
@@ -20,6 +21,13 @@ beforeEach(() => {
   runDemo(root)
   paths = dataPaths(root)
   vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    if (new URL(url, 'http://localhost').pathname === '/api/about') {
+      if (options?.method === 'PUT') {
+        const sent = JSON.parse(options.body!)
+        saveAbout(paths, sent.value, sent.version)
+      }
+      return { ok: true, status: 200, json: async () => loadAbout(paths) }
+    }
     if (new URL(url, 'http://localhost').pathname === '/api/shops' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       saveShops(paths, sent.value, sent.version)
@@ -93,6 +101,18 @@ describe('Review', () => {
     expect(advice.getByText('Food is where this month differed most.')).toBeTruthy()
     expect(advice.getByText(/Is the year-end trip booked/)).toBeTruthy()
     expect(advice.getByText(/Things have changed since this was written/)).toBeTruthy()
+  })
+
+  it('keeps an answer to Claude’s question', async () => {
+    reopen()
+    await open('2026-10')
+    const box = await screen.findByRole('textbox', { name: /Answer: Is the year-end trip booked/ })
+
+    fireEvent.change(box, { target: { value: 'Invented answer.' } })
+    fireEvent.click(within(box.closest('form')!).getByRole('button', { name: 'Save' }))
+
+    expect(await screen.findByText(/You said: Invented answer\./)).toBeTruthy()
+    expect(JSON.parse(readFileSync(paths.about, 'utf8')).notes[0].question).toContain('year-end trip')
   })
 
   it('says how to get advice when there is none', async () => {

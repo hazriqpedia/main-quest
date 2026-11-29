@@ -1,5 +1,6 @@
 /** Everything Claude wrote about the month, including what it wants to know. */
 import type { Advice as Written, MonthView, Point } from '../../shared.ts'
+import { Questions } from './about/Questions.tsx'
 import { Card, Tag } from './ui.tsx'
 
 function Points({ title, points }: { title: string; points: Point[] }) {
@@ -52,10 +53,10 @@ export function Advice({ month, advice }: { month: MonthView; advice: Written | 
           <Points title="Ahead" points={advice.narrative.coming_up} />
           {open && advice.narrative.questions.length > 0 && (
             <>
-              <Points title="Claude is asking" points={advice.narrative.questions} />
-              <p className="mt-2 text-xs text-zinc-500">
-                Answer in <a href={`#/month/${month.month}`} className="text-zinc-300 underline">this month’s notes</a> or tell Claude; the next advice uses it.
-              </p>
+              <div className="mt-5">
+                <h3 className="mb-2 text-sm font-medium text-zinc-100">Claude is asking</h3>
+                <Questions questions={advice.narrative.questions} />
+              </div>
             </>
           )}
           <p className="mt-5 text-xs text-zinc-600">A second opinion, not financial advice.</p>

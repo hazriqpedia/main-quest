@@ -27,11 +27,19 @@ export interface FactsInput {
   history: ClosedMonth[]
 }
 
-function age(birthday: string | undefined, month: string): number | null {
+export function age(birthday: string | undefined, month: string): number | null {
   if (!birthday) return null
   const end = `${month}-${String(lastDay(month)).padStart(2, '0')}`
   const years = Number(end.slice(0, 4)) - Number(birthday.slice(0, 4))
   return end.slice(5) < birthday.slice(5) ? years - 1 : years
+}
+
+/** Money out in a usual month: the closed months, or failing that this one. */
+export function usualSpending(closed: ClosedMonth[], current: DraftMonth | ClosedMonth) {
+  const recent = [...closed].sort((a, b) => a.month.localeCompare(b.month)).slice(-3)
+  return recent.length
+    ? { usual_monthly_sen: Math.round(sum(recent.map((m) => m.totals.spend_sen)) / recent.length), basis: `average of ${recent.length} closed month(s)` }
+    : { usual_monthly_sen: current.totals.spend_sen, basis: current.status === 'draft' ? 'this month so far' : 'this month' }
 }
 
 export function adviceFacts({ month, setup, profile, accounts, transfers, current, history }: FactsInput) {
@@ -74,10 +82,7 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
     )
 
   const closed = [...history].filter((m) => m.month < month).sort((a, b) => a.month.localeCompare(b.month))
-  const recent = closed.slice(-3)
-  const usual = recent.length
-    ? { usual_monthly_sen: Math.round(sum(recent.map((m) => m.totals.spend_sen)) / recent.length), basis: `average of ${recent.length} closed month(s)` }
-    : { usual_monthly_sen: current.totals.spend_sen, basis: current.status === 'draft' ? 'this month so far' : 'this month' }
+  const usual = usualSpending(closed, current)
 
   const year = month.slice(0, 4)
   const list = accounts.map((account) => {

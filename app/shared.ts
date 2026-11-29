@@ -2,38 +2,40 @@
 import type { z } from 'zod'
 import type { goalsFileSchema, Narrative, Point, profileSchema } from '../core/schemas.ts'
 import type { Movement } from '../domains/money/accounts.ts'
+import type { Health, ScoreQuestion } from '../domains/money/health.ts'
+import type { Spread } from '../domains/money/spread.ts'
+import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Plan } from '../domains/money/plan.ts'
 import type { Story } from '../domains/money/story.ts'
-import type { Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, MonthLog, PayChange, Setup } from '../domains/money/schemas.ts'
+import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, GoldKind, Holds, MonthLog, PayChange, Purpose, SavingsView, Setup } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
 export type Commitment = Setup['commitments'][number]
 export type { MonthLog, PayChange, Plan, Setup }
 
-export type { Story, Account, AccountEntry, AccountsFile, Narrative, Point }
+export type { Story, Account, AccountEntry, AccountsFile, Narrative, Point, Movement, SavingsOverview, SavingsView, Purpose, GoldKind, Health, About, Holds, Spread, ScoreQuestion }
 
-export interface AccountView {
-  id: string
-  name: string
-  unit: 'RM' | 'g'
-  /** Sen, or hundredths of a gram. */
-  balance: number
-  checked: string | null
-  /** Not checked against the real account for over three months. */
-  stale: boolean
-  history: Movement[]
-  goal: { target: number; by: string | null; percent: number; remaining: number; per_month: number | null } | null
-  year: { in: number; dividend: number; out: number }
+export type AccountView = SavingsAccount
+
+export interface AboutData {
+  about: About
+  version: string | null
 }
 
-export interface SavingsData {
-  accounts: AccountView[]
-  /** Sen, across ringgit accounts. */
-  total_sen: number
+export interface SavingsData extends SavingsOverview {
+  health: Health
+  spread: Spread
+  about: About
+  about_version: string | null
   /** What the screen edits and sends back. */
   file: AccountsFile
   version: string | null
   today: string
+  view: SavingsView | null
+  /** The records changed after the view was written. */
+  view_outdated: boolean
+  /** Reading the view failed: the figures still show. */
+  problem: string | null
 }
 
 /** What Claude wrote about a month, for a preview or a closed month. */

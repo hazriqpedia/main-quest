@@ -4,9 +4,15 @@ import type { ReactNode } from 'react'
  * Main content with a summary that stays in view: a right column on wide screens,
  * a bar along the bottom on narrow ones.
  */
-export function WithAside({ children, aside, bar }: { children: ReactNode; aside: ReactNode; bar: ReactNode }) {
+export function WithAside({ children, aside, bar, wide }: {
+  children: ReactNode
+  aside: ReactNode
+  bar: ReactNode
+  /** A roomier column, for graphs. */
+  wide?: boolean
+}) {
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8">
+    <div className={`lg:grid lg:gap-8 ${wide ? 'lg:grid-cols-[minmax(0,1fr)_28rem]' : 'lg:grid-cols-[minmax(0,1fr)_21rem]'}`}>
       <div className="min-w-0 pb-24 lg:pb-0">{children}</div>
       <aside className="hidden lg:block">
         <div className="sticky top-[calc(var(--header,3.5rem)+1.5rem)] max-h-[calc(100vh-var(--header,3.5rem)-2.5rem)] space-y-4 overflow-y-auto">{aside}</div>

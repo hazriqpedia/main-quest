@@ -37,7 +37,7 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 
 ## Seeing it
 
-The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings shows what is in each account and how far each goal is; ticking a saving updates it without any extra step.
+The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings groups the accounts by what they are for, shows their history back to 2019, and helps decide whether to keep going, add more, hold or look again; ticking a saving updates it without any extra step.
 
 ## The coach (planned)
 

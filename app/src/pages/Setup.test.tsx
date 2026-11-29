@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { planOf, readRecords, saveProfile, saveSetup } from '../../server/records.ts'
+import { loadAbout, saveAbout } from '../../server/savings.ts'
 import { Setup } from './Setup.tsx'
 
 let root: string
@@ -46,7 +47,10 @@ beforeEach(() => {
     if (pathname === '/api/records') body = readRecords(paths, month)
     else if (pathname === '/api/setup') body = { version: saveSetup(paths, sent.value, sent.version), plan: planOf(paths, month) }
     else if (pathname === '/api/profile') body = { version: saveProfile(paths, sent.value, sent.version) }
-    else throw new Error(`Unexpected request ${pathname}`)
+    else if (pathname === '/api/about') {
+      if (options?.method === 'PUT') saveAbout(paths, sent.value, sent.version)
+      body = loadAbout(paths)
+    } else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
 })
@@ -139,5 +143,28 @@ describe('Setup: work and pay', () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Remove Tester · Example Co' }))
     await waitFor(() => expect(career()).toHaveLength(1), SAVED)
+  })
+})
+
+describe('Setup: what Claude knows', () => {
+  const stored = () => JSON.parse(readFileSync(paths.about, 'utf8'))
+
+  it('adds a note, records the Hajj turn, and forgets one', async () => {
+    render(<Setup month="2026-10" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ Something Claude should know' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Something Claude should know' }), { target: { value: 'Invented wish.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stored().notes[0].text).toBe('Invented wish.'))
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Registered for Hajj' }))
+    const year = await screen.findByRole('textbox', { name: 'Hajj turn year' })
+    fireEvent.change(year, { target: { value: '1500' } })
+    fireEvent.blur(year)
+    await waitFor(() => expect(stored().hajj).toEqual({ registered: true, turn_hijri: 1500 }))
+
+    vi.stubGlobal('confirm', () => true)
+    fireEvent.click(screen.getByRole('button', { name: 'Forget: Invented wish.' }))
+    await waitFor(() => expect(stored().notes).toEqual([]))
   })
 })

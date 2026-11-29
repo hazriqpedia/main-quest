@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { dataPaths } from '../../core/paths.ts'
 import { runDemo } from './demo.ts'
-import { close, draft, facts, init } from './pipeline.ts'
+import { close, draft, facts, init, savingsFacts } from './pipeline.ts'
 import type { ClosedMonth, DraftMonth } from './schemas.ts'
 
 const USAGE = `Usage:
@@ -10,6 +10,7 @@ const USAGE = `Usage:
   npm run money:init
   npm run money:draft -- YYYY-MM
   npm run money:facts -- YYYY-MM
+  npm run money:savings
   npm run money:close -- YYYY-MM [--revise "why"]`
 
 const rm = (sen: number | null) => (sen === null ? 'unknown' : `RM ${(sen / 100).toFixed(2)}`)
@@ -49,6 +50,9 @@ try {
   } else if (command === 'facts' && month) {
     console.log(JSON.stringify(facts(paths, month), null, 2))
     console.log(`Written: ${paths.facts(month)}`)
+  } else if (command === 'savings') {
+    console.log(JSON.stringify(savingsFacts(paths), null, 2))
+    console.log(`Written: ${paths.savingsFacts}`)
   } else if (command === 'close' && month) {
     const result = close(paths, month, { reviseReason: values.revise })
     console.log(`Closed ${month} (revision ${result.revision}): ${paths.monthFile(month)}`)

@@ -1,0 +1,92 @@
+---
+name: savings-review
+description: Look over the savings and investments - is it all right for the user's age in Malaysia, should they worry, what to do for each account, and a few options for new money. Use when the user asks about their savings, investments, gold, retirement or Hajj, whether they are doing OK, or where to invest.
+---
+
+# Savings review
+
+Follow `CLAUDE.md`. The result goes into a file the Savings screen shows at the top. The user reads it there, not in the terminal.
+
+## 1. Numbers
+
+```
+npm run money:savings
+```
+
+This writes `data/savings.facts.json`: the score and its parts (`health`), age, Hajj savings against the full cost, each account, and the public figures (`public`) with their sources. Also read:
+
+- `data/about-me.json` (also `about` in the facts): wishes, faith, goals, answers to earlier questions, Hajj registration. **Follow it, and never ask again what is answered there.**
+- `docs/reference/hajj.md` and `docs/reference/epf.md`: how those work. Public figures may be quoted from them or from `public`; update them (with the date) when you learn something new. Nothing personal goes into them.
+- `data/profile.json`: age, work, pay history.
+- `data/money/setup.json`: what goes in each month, instalments and when they end, insurance or takaful.
+- `data/goals.json`, `data/money/log/*.json` notes, and the previous `data/savings.view.json`: what was said before and whether it happened.
+
+## 2. Public figures
+
+Use `public` from the facts. If `as_of` is more than six months old, a season or rate has since been announced, or something you need is missing, search the web:
+
+- **Search only for public facts, in general words** ("Tabung Haji distribution 2026"). Never put the user's figures, age, name, employer or accounts in a search or a URL.
+- Prefer official sources; say when only guides or news confirm a figure, or when they disagree.
+- Update `domains/money/benchmarks.ts` with the figure, its address in `SOURCES` and a new `as_of` (run the tests), and tell the user what changed. Never quote a public figure that is not in that file.
+
+## 3. Judge
+
+### The whole picture
+
+- **Should they worry?** Start from `health.worried` and the parts scoring under 75; explain in plain words what is fine and what is not. Never argue with the score: if it seems wrong, say what it cannot see. If parts are unanswered, say the score is partial and ask them to answer the quick questions.
+- **Spread** (`spread`): what the money is in and how much sits in one place outside retirement. Say what leaning on one place risks, and that many small accounts are not the same as being spread. At most one step.
+- **Work and income risk:** read the answers and profile. If their work feels insecure, say how long the money they can reach would last, and what to avoid locking away or committing to until it settles.
+- **Their next big things** (home, travel, time off): say what each needs first, without pushing. Waiting is a valid choice.
+- **For their age, in Malaysia:** retirement savings against the EPF age-60 figures, the cushion, instalments. The score's retirement line is a rough straight-line guide, not EPF's table: say so if you lean on it, and suggest checking the target in i-Akaun.
+- **Hajj**, if it is their goal: cost against what is saved; registration and the turn (`hajj_turn`: the Western year and their age then); the 2029 reorder, appeals and health screening from the reference. Be honest if the turn is very far off, and say what could change it, with hope but no promises. If `body.bmi` is above the screening figure, say so once, gently, as something to take to a doctor early: never judge, never prescribe.
+- **Dates:** anything that expires soon (tax relief before 31 December, queue rules).
+- For retirement, the score no longer has its own part: compare EPF with the age-60 figures yourself, quoting them.
+
+### Each account
+
+- **What is it for** (its purpose), and is it doing that job? A cushion needs to be reachable; growth money can swing; retirement is locked.
+- **Which way has it gone** (`change_year`, `at_year_end`, `high`, `low`)? `change_year` is measured from `change_from`, which can be much older than a year, and year-end figures are carried forward when nothing was recorded: name the month. A fall can be a withdrawal, not a loss.
+- **Put in against earned** (`growth`, `rate_pct`). With less than 12 months of known put-in, do not judge returns.
+- **Goal**, and overlap with other accounts. **Gold:** cost against value only where prices are typed in.
+
+Verdicts: `keep` (doing its job), `add` (worth more, and why now), `hold` (leave it), `look` (check or decide).
+
+### Options for new money
+
+Up to 4, fitted to this person: their purpose gaps, dates, tax position and preferences.
+
+- Respect their wishes (for example Shariah-compliant only). If you cannot confirm that something qualifies, leave it out or say it needs checking.
+- Name kinds of saving and public institutions (Tabung Haji, EPF, PRS). Do not name a private fund company or a particular fund.
+- Every option has a **good** and a **watch out** (locked in, can fall, not guaranteed, limits), and a `source` when it quotes a figure: one of `source_names` (never a web address).
+- "Pay down the card first" or "keep more in cash" are valid options when true.
+- Past rates are not promises. Never tell the user to buy; they decide. Not financial advice.
+
+## 4. Write
+
+`data/savings.view.json`:
+
+```json
+{
+  "schema_version": 1,
+  "written_on": "YYYY-MM-DD",
+  "based_on": "<based_on from the facts>",
+  "summary": "Where you stand, in two or three sentences.",
+  "worry": "Why, or why not, in two sentences.",
+  "for_your_age": "How this compares for your age in Malaysia.",
+  "points": [{ "title": "...", "detail": "..." }],
+  "accounts": [{ "id": "...", "verdict": "keep", "why": "...", "step": "..." }],
+  "options": [{ "name": "...", "why": "...", "good": "...", "watch_out": "...", "source": "tabung_haji" }],
+  "questions": ["..."]
+}
+```
+
+- `points`: up to 3, the things to do, most important first. `questions`: up to 3.
+- `why`: one or two sentences with the account's own figures. `step`: one small thing, or leave it out.
+- Be encouraging where earned, plain where something is off. If a sentence would be true for anyone, cut it.
+- Everyday words. Speak to the user as "you". Warm, no guilt; respectful about faith, never preachy, and give no religious rulings.
+- `questions` are saved with their answers: word them to stand alone, and ask only what changes your advice.
+- Quote only figures from the facts, the references or setup (sen shown as RM with thousands separators; account balances and goals are hundredths). Never add, subtract or estimate: add a missing number to `domains/money/savings.ts`, `health.ts` or `hajj.ts` with a test.
+
+## Reply
+
+Say it is on Savings (`http://localhost:5175/#/savings`), give the score and the one thing that matters, list what only the user can answer, and link the public sources you relied on.

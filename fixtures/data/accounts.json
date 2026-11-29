@@ -1,21 +1,40 @@
 {
   "schema_version": 1,
+  "cushion_rm": 12000,
   "accounts": [
     {
       "id": "emergency-fund",
       "name": "Emergency fund",
       "unit": "RM",
-      "goal": {
-        "target": 10000,
-        "by": "2027-12"
-      },
+      "purpose": "emergency",
+      "goal": { "target": 10000, "by": "2027-12" },
       "entries": [
-        {
-          "id": "demo-start",
-          "date": "2026-06-30",
-          "type": "check",
-          "amount": 2000
-        }
+        { "id": "h1", "date": "2023-06-30", "type": "check", "amount": 400, "imported": true },
+        { "id": "h2", "date": "2024-06-30", "type": "check", "amount": 900, "imported": true },
+        { "id": "h3", "date": "2025-06-30", "type": "check", "amount": 1500, "imported": true },
+        { "id": "demo-start", "date": "2026-06-30", "type": "check", "amount": 2000, "imported": true }
+      ]
+    },
+    {
+      "id": "demo-fund",
+      "name": "Demo unit trust",
+      "unit": "RM",
+      "purpose": "growing",
+      "entries": [
+        { "id": "f1", "date": "2024-03-31", "type": "check", "amount": 1000, "imported": true },
+        { "id": "f2", "date": "2025-03-31", "type": "check", "amount": 1150, "imported": true },
+        { "id": "f3", "date": "2026-06-30", "type": "check", "amount": 1200, "imported": true },
+        { "id": "f4", "date": "2026-10-15", "type": "check", "amount": 1300 }
+      ]
+    },
+    {
+      "id": "demo-gold",
+      "name": "Demo gold",
+      "unit": "g",
+      "purpose": "growing",
+      "entries": [
+        { "id": "g1", "date": "2024-02-01", "type": "in", "kind": "gap", "amount": 2, "paid_rm": 600, "imported": true },
+        { "id": "g2", "date": "2025-02-01", "type": "in", "kind": "physical", "amount": 4.25, "paid_rm": 1500, "imported": true }
       ]
     }
   ]

@@ -1,0 +1,245 @@
+/**
+ * Everything the Savings screen and its advice need. Pure. Money is sen; an account held in
+ * grams is in hundredths of a gram. History is by month.
+ */
+import { addMonths, monthIndex } from '../../core/month.ts'
+import { growth, ledger, series, type Growth, type Movement, type Transfer } from './accounts.ts'
+import { PUBLIC } from './benchmarks.ts'
+import { goalProgress } from './compute.ts'
+import { goldByKind, type Gold } from './gold.ts'
+import { PURPOSES, type Account, type AccountsFile, type Purpose, type Setup } from './schemas.ts'
+
+/** A balance older than this is worth checking again. */
+export const STALE_DAYS = 35
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+const toSen = (rm: number) => Math.round(rm * 100)
+
+export interface SavingsAccount {
+  id: string
+  name: string
+  unit: Account['unit']
+  purpose: Purpose
+  balance: number
+  checked: string | null
+  stale: boolean
+  history: Movement[]
+  series: { month: string; balance: number }[]
+  /** Your own money over time, from where it is known. Null when it cannot be drawn honestly. */
+  put_in_line: { month: string; value: number }[] | null
+  change_year: number | null
+  /** The month of the figure that change is measured from: it may be older than a year. */
+  change_from: string | null
+  high: { month: string; balance: number } | null
+  low: { month: string; balance: number } | null
+  growth: Growth
+  /** What it earned in the last year, per hundred held. Only with a full year known. */
+  rate_pct: number | null
+  /** Put in each month by the savings plan. */
+  monthly_sen: number
+  goal: { target: number; by: string | null; percent: number; remaining: number; per_month: number | null } | null
+  gold: Gold | null
+  /** Gold only: what it was worth at the prices typed in, by month. */
+  value_series: { month: string; value: number }[]
+}
+
+export interface SavingsOverview {
+  accounts: SavingsAccount[]
+  total_sen: number
+  /** Included in the total, at the prices typed in. */
+  gold: { value_sen: number; price_date: string } | null
+  /** Ringgit accounts only: gold prices do not go back far enough. */
+  history: { month: string; total_sen: number }[]
+  change_year_sen: number | null
+  /** The oldest figure the change compares with. */
+  change_from: string | null
+  sections: {
+    purpose: Purpose
+    total_sen: number
+    share_pct: number
+    change_year_sen: number | null
+    change_from: string | null
+    ids: string[]
+  }[]
+  cushion: { target_sen: number; held_sen: number; percent: number; months_covered: number | null } | null
+  /** Hajj savings against this season's full cost, before any assistance. */
+  hajj: { season: string; cost_sen: number; held_sen: number; percent: number; short_sen: number; months_to_go: number | null } | null
+  year: { put_in_sen: number; earned_sen: number; unexplained: number }
+}
+
+const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000
+
+function putInLine(moves: Movement[], points: SavingsAccount['series'], known: Growth): SavingsAccount['put_in_line'] {
+  if (!known.from || known.unexplained > 0) return null
+  const oldest = [...moves].reverse()
+  const start = oldest.findIndex((m) => m.date === known.from && m.type === 'check')
+  const later = oldest.slice(start + 1)
+  if (start < 0 || later.length === 0) return null
+
+  const own = (m: Movement) =>
+    m.type === 'out' ? -m.amount : m.type === 'in' || m.type === 'transfer' ? m.amount : m.type === 'check' ? (m.added ?? 0) : 0
+  return points
+    .filter((p) => p.month >= known.from!.slice(0, 7))
+    .map((p) => ({ month: p.month, value: oldest[start]!.after + sum(later.filter((m) => m.date.slice(0, 7) <= p.month).map(own)) }))
+}
+
+export function savingsOverview({ file, transfers, setup, today, usualMonthlySen }: {
+  file: AccountsFile
+  transfers: Transfer[]
+  setup: Setup
+  today: string
+  /** Usual money out in a month, for how long a cushion lasts. */
+  usualMonthlySen: number | null
+}): SavingsOverview {
+  const month = today.slice(0, 7)
+  const lastYear = addMonths(month, -12)
+  const books = new Map(file.accounts.map((a) => [a.id, ledger(a, transfers)]))
+
+  const accounts = file.accounts.map((account): SavingsAccount => {
+    const book = books.get(account.id)!
+    // A transfer for this month is dated at its end; the line stops at this month.
+    const points = series(book, month)
+    const before = points.find((p) => p.month === lastYear)
+    const known = growth(book)
+    const ordered = [...points].sort((a, b) => a.balance - b.balance || a.month.localeCompare(b.month))
+    const monthly = sum(setup.savings_plan.filter((s) => s.account_id === account.id).map((s) => toSen(s.amount_rm)))
+
+    const aYearAgo = `${lastYear}${today.slice(7)}`
+    const recent = growth(book, aYearAgo)
+    const base = before ? before.balance + recent.put_in / 2 : 0
+    const fullYear = known.from !== null && known.from <= aYearAgo && recent.unexplained === 0
+
+    const progress = account.goal
+      ? goalProgress(month, {
+          id: account.id,
+          name: account.name,
+          domain: 'money',
+          unit: account.unit,
+          target: account.goal.target,
+          current: Math.max(book.balance, 0) / 100,
+          ...(account.goal.by ? { deadline: `${account.goal.by}-28` } : {}),
+          ...(monthly ? { monthly_contribution: monthly / 100 } : {}),
+        })
+      : null
+
+    return {
+      id: account.id,
+      name: account.name,
+      unit: account.unit,
+      purpose: account.purpose,
+      balance: book.balance,
+      checked: book.checked,
+      stale: account.unit === 'RM' && (!book.checked || days(book.checked, today) > STALE_DAYS),
+      history: book.history,
+      series: points,
+      put_in_line: account.unit === 'RM' ? putInLine(book.history, points, known) : null,
+      change_year: before ? points.at(-1)!.balance - before.balance : null,
+      change_from: before ? (book.history.find((m) => m.date.slice(0, 7) <= lastYear)?.date.slice(0, 7) ?? null) : null,
+      // The month it was first reached.
+      high: ordered.length ? ordered.find((p) => p.balance === ordered.at(-1)!.balance)! : null,
+      low: ordered[0] ?? null,
+      growth: known,
+      rate_pct: account.unit === 'RM' && fullYear && base > 0 ? Math.round((recent.earned / base) * 1000) / 10 : null,
+      monthly_sen: monthly,
+      goal:
+        progress && account.goal
+          ? {
+              target: toSen(account.goal.target),
+              by: account.goal.by ?? null,
+              percent: progress.percent,
+              remaining: Math.max(toSen(account.goal.target) - book.balance, 0),
+              per_month: account.unit === 'RM' ? progress.required_per_month : null,
+            }
+          : null,
+      gold: account.unit === 'g' ? goldByKind(account, today) : null,
+      value_series:
+        account.unit === 'g'
+          ? points.flatMap(({ month: m }) => {
+              const { value_sen } = goldByKind(account, m === month ? today : `${m}-31`)
+              return value_sen === null ? [] : [{ month: m, value: value_sen }]
+            })
+          : [],
+    }
+  })
+
+  const ringgit = accounts.filter((a) => a.unit === 'RM')
+  const golds = accounts.flatMap((a) => (a.gold?.value_sen != null ? [a.gold] : []))
+  const gold = golds.length
+    ? { value_sen: sum(golds.map((g) => g.value_sen!)), price_date: golds.map((g) => g.price_date!).sort()[0]! }
+    : null
+  /** What an account adds to a total, in sen. */
+  const worth = (a: SavingsAccount) => (a.unit === 'RM' ? a.balance : (a.gold?.value_sen ?? 0))
+  const total = sum(accounts.map(worth))
+
+  const first = ringgit.flatMap((a) => (a.series[0] ? [a.series[0].month] : [])).sort()[0]
+  const history: SavingsOverview['history'] = []
+  const at = ringgit.map((a) => new Map(a.series.map((p) => [p.month, p.balance])))
+  for (let m = first ?? addMonths(month, 1); monthIndex(m) <= monthIndex(month); m = addMonths(m, 1)) {
+    history.push({ month: m, total_sen: sum(at.map((points) => points.get(m) ?? 0)) })
+  }
+
+  /** An account with nothing in it a year ago says nothing about how old the comparison is. */
+  const oldest = (list: SavingsAccount[]) =>
+    list.flatMap((a) => (a.unit === 'RM' && a.change_from ? [a.change_from] : [])).sort()[0] ?? null
+  const changeOf = (list: SavingsAccount[]) => {
+    const known = list.filter((a) => a.unit === 'RM' && a.change_year !== null)
+    return known.length ? sum(known.map((a) => a.change_year!)) : null
+  }
+  const sections = PURPOSES.flatMap((purpose) => {
+    const own = accounts.filter((a) => a.purpose === purpose)
+    if (!own.length) return []
+    const held = sum(own.map(worth))
+    return [
+      {
+        purpose,
+        total_sen: held,
+        share_pct: total > 0 ? Math.round((held / total) * 100) : 0,
+        change_year_sen: changeOf(own),
+        change_from: oldest(own),
+        ids: own.map((a) => a.id),
+      },
+    ]
+  })
+
+  const aYear = history.find((p) => p.month === lastYear)
+  const emergency = sections.find((s) => s.purpose === 'emergency')?.total_sen ?? 0
+  const pilgrims = accounts.filter((a) => a.purpose === 'hajj')
+  const pilgrimHeld = sum(pilgrims.map(worth))
+  const pilgrimCost = toSen(PUBLIC.hajj.full_cost_rm)
+  const pilgrimShort = Math.max(pilgrimCost - pilgrimHeld, 0)
+  const pilgrimMonthly = sum(pilgrims.map((a) => a.monthly_sen))
+  const thisYear = ringgit.map((a) => growth(books.get(a.id)!, `${today.slice(0, 4)}-01-01`))
+
+  return {
+    accounts,
+    total_sen: total,
+    gold,
+    history,
+    change_year_sen: aYear ? history.at(-1)!.total_sen - aYear.total_sen : null,
+    change_from: oldest(accounts),
+    sections,
+    cushion: file.cushion_rm
+      ? {
+          target_sen: toSen(file.cushion_rm),
+          held_sen: emergency,
+          percent: Math.min(Math.floor((emergency / toSen(file.cushion_rm)) * 100), 100),
+          months_covered: usualMonthlySen && usualMonthlySen > 0 ? Math.round((emergency / usualMonthlySen) * 10) / 10 : null,
+        }
+      : null,
+    hajj: pilgrims.length
+      ? {
+          season: PUBLIC.hajj.season,
+          cost_sen: pilgrimCost,
+          held_sen: pilgrimHeld,
+          percent: Math.min(Math.floor((pilgrimHeld / pilgrimCost) * 100), 100),
+          short_sen: pilgrimShort,
+          months_to_go: pilgrimShort === 0 ? 0 : pilgrimMonthly > 0 ? Math.ceil(pilgrimShort / pilgrimMonthly) : null,
+        }
+      : null,
+    year: {
+      put_in_sen: sum(thisYear.map((g) => g.put_in)),
+      earned_sen: sum(thisYear.map((g) => g.earned)),
+      unexplained: sum(ringgit.map((a) => a.growth.unexplained)),
+    },
+  }
+}

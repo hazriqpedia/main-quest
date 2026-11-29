@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SOURCES, type SourceName } from './benchmarks.ts'
 import {
   SCHEMA_VERSION,
   eventSchema,
@@ -66,29 +67,116 @@ export const payChangeSchema = z.strictObject({
 })
 
 const dayOfMonth = z.number().int().min(1).max(31)
+/** What each account is for. The Savings screen is sectioned by this. */
+export const PURPOSES = ['emergency', 'hajj', 'growing', 'retirement', 'other'] as const
+/** Gold is held three ways, each with its own price. */
+export const GOLD_KINDS = ['gap', 'physical', 'card'] as const
+
+/** What the money is actually in, for how spread out it is. */
+export const HOLDS = ['cash', 'savings_fund', 'retirement_fund', 'invest_fund', 'crypto', 'gold', 'other'] as const
+
 export const accountEntrySchema = z.strictObject({
   id: z.string().min(1),
   date: z.iso.date(),
-  /** check: what the account showed. The rest move money: added, paid out by the provider, taken out. */
-  type: z.enum(['check', 'in', 'dividend', 'out']),
-  /** In the account's unit: RM or grams. */
+  /**
+   * check: what the account showed. in, dividend, out: money (or gold) added, paid out by the
+   * provider, taken out or sold. price: what a gram of one kind of gold would sell for.
+   */
+  type: z.enum(['check', 'in', 'dividend', 'out', 'price']),
+  /** In the account's unit (RM or grams); for a price, RM per gram. */
   amount: z.number().nonnegative(),
   note: z.string().optional(),
   /** When it was recorded, set by the server. Orders it against ticks on the same day. */
   at: z.iso.datetime().optional(),
+  /** From old records: it draws the history, and is never asked about. */
+  imported: z.boolean().optional(),
+  /**
+   * On a check that differed from what was expected: how much of the difference was your own
+   * money (negative if you took it out). The rest was earned or lost. Absent means not said.
+   */
+  added: z.number().optional(),
+  kind: z.enum(GOLD_KINDS).optional(),
+  /** Gold only: RM paid when buying, or received when selling. */
+  paid_rm: z.number().nonnegative().optional(),
 })
 
-export const accountSchema = z.strictObject({
-  id: idSchema,
-  name: z.string().trim().min(1),
-  unit: z.enum(['RM', 'g']),
-  goal: z.strictObject({ target: z.number().positive(), by: monthSchema.optional() }).optional(),
-  entries: z.array(accountEntrySchema),
-})
+export const accountSchema = z
+  .strictObject({
+    id: idSchema,
+    name: z.string().trim().min(1),
+    unit: z.enum(['RM', 'g']),
+    purpose: z.enum(PURPOSES).default('other'),
+    holds: z.enum(HOLDS).optional(),
+    goal: z.strictObject({ target: z.number().positive(), by: monthSchema.optional() }).optional(),
+    entries: z.array(accountEntrySchema),
+  })
+  .refine((a) => a.unit === 'g' || a.entries.every((e) => e.type !== 'price' && !e.kind), {
+    message: 'gold prices and kinds belong to an account kept in grams',
+  })
+  .refine((a) => a.unit === 'RM' || a.entries.every((e) => e.type === 'check' || e.kind), {
+    message: 'say which kind of gold',
+  })
 
 export const accountsFileSchema = z
-  .strictObject({ schema_version: version, accounts: z.array(accountSchema) })
+  .strictObject({
+    schema_version: version,
+    accounts: z.array(accountSchema),
+    /** The safety cushion the emergency accounts should add up to. */
+    cushion_rm: z.number().positive().optional(),
+  })
   .refine((v) => new Set(v.accounts.map((a) => a.id)).size === v.accounts.length, { message: 'two accounts share an id' })
+
+export const VERDICTS = ['keep', 'add', 'hold', 'look'] as const
+
+/** What Claude thinks about the savings. Shown on Savings; the user decides. */
+export const savingsViewSchema = z.strictObject({
+  schema_version: version,
+  written_on: z.iso.date(),
+  /** `based_on` of the facts it was written from. */
+  based_on: z.string(),
+  summary: z.string().min(1),
+  points: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).default([]),
+  accounts: z.array(
+    z.strictObject({ id: idSchema, verdict: z.enum(VERDICTS), why: z.string().min(1), step: z.string().min(1).optional() }),
+  ),
+  questions: z.array(z.string().min(1)).default([]),
+  /** The answer, in words, to "should I be worried?". The score itself comes from the scripts. */
+  worry: z.string().min(1).optional(),
+  /** How this compares for someone of the user's age, from public figures. */
+  for_your_age: z.string().min(1).optional(),
+  /** Choices to think about for new money. Never an instruction to buy. */
+  options: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1),
+        why: z.string().min(1),
+        good: z.string().min(1),
+        watch_out: z.string().min(1),
+        /** A name from `SOURCES` in benchmarks.ts. */
+        source: z.enum(Object.keys(SOURCES) as [SourceName, ...SourceName[]]).optional(),
+      }),
+    )
+    .max(4)
+    .default([]),
+})
+
+/** What the user has told us about themselves: answers, wishes, and the score questions. */
+export const aboutSchema = z.strictObject({
+  schema_version: version,
+  notes: z.array(
+    z.strictObject({
+      id: z.string().min(1),
+      /** What was asked, when this answers a question. */
+      question: z.string().min(1).optional(),
+      text: z.string().trim().min(1),
+      updated: z.iso.date(),
+    }),
+  ),
+  /** The user's own answers to the score questions, as points out of 100. */
+  score: z.partialRecord(z.enum(['bills', 'goals', 'debt', 'credit', 'insurance', 'plans']), z.number().min(0).max(100)).default({}),
+  /** Registration for Hajj, as Tabung Haji shows it. */
+  hajj: z.strictObject({ registered: z.boolean(), turn_hijri: z.number().int().min(1440).max(1600).optional() }).optional(),
+})
 
 /** How take-home pay is meant to be split, in percent. */
 export const budgetSchema = z
@@ -355,6 +443,11 @@ export type Setup = z.infer<typeof setupSchema>
 export type MonthLog = z.infer<typeof logSchema>
 export type Account = z.infer<typeof accountSchema>
 export type AccountEntry = z.infer<typeof accountEntrySchema>
+export type Purpose = (typeof PURPOSES)[number]
+export type Holds = (typeof HOLDS)[number]
+export type About = z.infer<typeof aboutSchema>
+export type SavingsView = z.infer<typeof savingsViewSchema>
+export type GoldKind = (typeof GOLD_KINDS)[number]
 export type AccountsFile = z.infer<typeof accountsFileSchema>
 export type Commitment = z.infer<typeof commitmentSchema>
 export type PayChange = z.infer<typeof payChangeSchema>

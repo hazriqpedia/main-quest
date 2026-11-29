@@ -1,10 +1,11 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
+import { savingsFacts } from '../../domains/money/pipeline.ts'
 import { readRecords, saveLog } from './records.ts'
-import { readSavings, saveAccounts } from './savings.ts'
+import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
 
 let root: string
 let paths: DataPaths
@@ -38,10 +39,28 @@ describe('savings', () => {
     expect(saved).not.toContain('2000-01-01')
   })
 
-  it('reports goal progress and this year’s money in', () => {
+  it('reports goal progress and what was put in', () => {
     expect(fund().goal).toMatchObject({ target: 1000000, by: '2027-12', percent: 40, remaining: 600000 })
-    expect(fund().year).toEqual({ in: 200000, dividend: 0, out: 0 })
+    expect(fund().growth).toMatchObject({ put_in: 200000, earned: 0 })
     expect(fund().stale).toBe(true)
+  })
+
+  it('shows Claude’s view and says when the records have moved on', () => {
+    const { based_on } = savingsFacts(paths)
+    const view = { schema_version: 1, written_on: '2026-11-15', based_on, summary: 'Invented.', accounts: [{ id: 'emergency-fund', verdict: 'keep', why: 'Because.' }] }
+    writeFileSync(paths.savingsView, JSON.stringify(view))
+    expect(readSavings(paths)).toMatchObject({ view_outdated: false, problem: null })
+
+    tickNovember(true)
+    expect(readSavings(paths).view_outdated).toBe(true)
+  })
+
+  it('still shows the figures when the view cannot be read', () => {
+    writeFileSync(paths.savingsView, '{}')
+    const data = readSavings(paths)
+    expect(data.view).toBeNull()
+    expect(data.problem).toContain('savings.view.json')
+    expect(data.accounts).toHaveLength(3)
   })
 
   it('saves entries, stamps new ones and refuses a stale page', () => {
@@ -51,7 +70,7 @@ describe('savings', () => {
 
     const entries = JSON.parse(readFileSync(paths.accounts, 'utf8')).accounts[0].entries
     expect(entries[0].at).toBeUndefined()
-    expect(entries[1].at).toBeDefined()
+    expect(entries.at(-1).at).toBeDefined()
     expect(fund().balance).toBe(390000)
     expect(() => saveAccounts(paths, file, version)).toThrow('changed somewhere else')
   })
@@ -62,3 +81,30 @@ describe('savings', () => {
     expect(() => saveAccounts(paths, file, version)).toThrow('schema')
   })
 })
+
+describe('about me', () => {
+  const about = { schema_version: 1, notes: [{ id: 'a', question: 'Invented?', text: 'Invented answer.', updated: '2026-11-01' }], score: { bills: 100 }, hajj: { registered: true, turn_hijri: 1500 } }
+
+  it('keeps answers, and the score uses them', () => {
+    const before = readSavings(paths).health.answered
+    saveAbout(paths, about, null)
+
+    expect(loadAbout(paths).about.notes[0]!.text).toBe('Invented answer.')
+    expect(readSavings(paths).health.answered).toBe(before + 1)
+    expect(savingsFacts(paths).hajj_turn).toMatchObject({ hijri: 1500, year: 2077 })
+  })
+
+  it('marks the written view as older when an answer changes', () => {
+    const { based_on } = savingsFacts(paths)
+    writeFileSync(paths.savingsView, JSON.stringify({ schema_version: 1, written_on: '2026-11-15', based_on, summary: 'Invented.', accounts: [] }))
+    saveAbout(paths, about, null)
+    expect(readSavings(paths).view_outdated).toBe(true)
+  })
+
+  it('refuses an empty answer or a stale page', () => {
+    expect(() => saveAbout(paths, { schema_version: 1, notes: [{ id: 'a', text: '  ', updated: '2026-11-01' }] }, null)).toThrow()
+    saveAbout(paths, about, null)
+    expect(() => saveAbout(paths, about, null)).toThrow('changed somewhere else')
+  })
+})
+

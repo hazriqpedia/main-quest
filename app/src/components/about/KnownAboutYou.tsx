@@ -1,0 +1,87 @@
+/** Everything Claude has been told, to read, correct or add to. */
+import { useState } from 'react'
+import { demo } from '../../api.ts'
+import { field, quiet, secondary, today } from '../../form.ts'
+import { TrashButton } from '../rows.tsx'
+import { Card } from '../ui.tsx'
+import { useAbout } from './useAbout.ts'
+
+export function KnownAboutYou() {
+  const { about, save, error } = useAbout()
+  const [editing, setEditing] = useState<string>()
+  const [text, setText] = useState('')
+  const [turn, setTurn] = useState<string>()
+  if (!about) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
+
+  const write = (id: string) => {
+    const value = text.trim()
+    if (!value) return setEditing(undefined)
+    void save((before) => ({
+      ...before,
+      notes: id === 'new'
+        ? [...before.notes, { id: crypto.randomUUID(), text: value, updated: today() }]
+        : before.notes.map((n) => (n.id === id ? { ...n, text: value, updated: today() } : n)),
+    })).then(() => setEditing(undefined), () => undefined)
+  }
+  const editor = (id: string, label: string) => (
+    <form className="flex items-start gap-2" onSubmit={(e) => { e.preventDefault(); write(id) }}>
+      <textarea autoFocus rows={2} aria-label={label} className={`${field} flex-1`} value={text} onChange={(e) => setText(e.target.value)} />
+      <button type="submit" className={secondary} disabled={demo}>Save</button>
+    </form>
+  )
+  const saveHajj = (registered: boolean, year: string) => {
+    const number = Number(year)
+    void save((before) => ({
+      ...before,
+      hajj: { registered, ...(registered && number >= 1440 && number <= 1600 ? { turn_hijri: number } : {}) },
+    })).catch(() => undefined)
+  }
+  const year = turn ?? String(about.hajj?.turn_hijri ?? '')
+
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-300">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" className="size-4 accent-zinc-100" disabled={demo} checked={about.hajj?.registered ?? false} onChange={(e) => saveHajj(e.target.checked, year)} />
+          Registered for Hajj
+        </label>
+        {about.hajj?.registered && (
+          <label className="flex items-center gap-2 text-xs text-zinc-500">
+            Turn (Hijri year)
+            <input inputMode="numeric" aria-label="Hajj turn year" className={`${field} w-20`} value={year} onChange={(e) => setTurn(e.target.value)} onBlur={() => turn !== undefined && saveHajj(true, turn)} />
+          </label>
+        )}
+      </div>
+      <ul className="divide-y divide-zinc-800/40">
+        {about.notes.map((note) => (
+          <li key={note.id} className="group py-2">
+            {note.question && <p className="text-xs text-zinc-500">{note.question}</p>}
+            {editing === note.id ? (
+              editor(note.id, note.question ?? 'Note')
+            ) : (
+              <div className="flex items-start gap-2">
+                <button type="button" className="min-w-0 flex-1 cursor-pointer text-left text-sm text-zinc-300 hover:text-zinc-100" onClick={() => { setText(note.text); setEditing(note.id) }}>
+                  {note.text}
+                </button>
+                {!demo && (
+                  <TrashButton
+                    label={`Forget: ${note.text}`}
+                    onClick={() => {
+                      if (window.confirm('Forget this?')) void save((before) => ({ ...before, notes: before.notes.filter((n) => n.id !== note.id) }))
+                    }}
+                  />
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {editing === 'new' ? (
+        editor('new', 'Something Claude should know')
+      ) : (
+        <button type="button" className={quiet} disabled={demo} onClick={() => { setText(''); setEditing('new') }}>+ Something Claude should know</button>
+      )}
+      {error && <p role="alert" className="text-xs text-zinc-300">Not saved: {error}</p>}
+    </Card>
+  )
+}

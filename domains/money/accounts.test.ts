@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { accountsFileSchema, logSchema, setupSchema } from './schemas.ts'
-import { accountGoals, ledger, transfersFrom, type Transfer } from './accounts.ts'
+import { accountGoals, growth, ledger, series, transfersFrom, type Transfer } from './accounts.ts'
 
-type Entry = { date: string; type: 'check' | 'in' | 'dividend' | 'out'; amount: number; at?: string; note?: string }
+type Entry = { date: string; type: 'check' | 'in' | 'dividend' | 'out'; amount: number; at?: string; note?: string; imported?: boolean; added?: number; kind?: string }
 
 const account = (entries: Entry[], extra: object = {}) =>
   accountsFileSchema.parse({
@@ -60,7 +60,7 @@ describe('balance', () => {
   })
 
   it('never adds a ringgit transfer to an account held in grams', () => {
-    const gold = account([{ date: '2026-09-01', type: 'check', amount: 31.25 }, { date: '2026-10-01', type: 'in', amount: 1 }], { unit: 'g' })
+    const gold = account([{ date: '2026-09-01', type: 'check', amount: 31.25 }, { date: '2026-10-01', type: 'in', amount: 1, kind: 'gap' } as Entry], { unit: 'g' })
     expect(ledger(gold, [transfer('2026-10', 500)]).balance).toBe(3225)
   })
 })
@@ -96,5 +96,70 @@ describe('goals from accounts', () => {
     expect(accountGoals([withGoal], [transfer('2026-10', 100)], setup, '2026-10')).toEqual([
       { id: 'fund', name: 'Fund', domain: 'money', unit: 'RM', target: 4000, current: 1100, deadline: '2027-02-28', monthly_contribution: 100 },
     ])
+  })
+})
+
+describe('what you put in, and what it earned', () => {
+  const opening: Entry = { date: '2026-01-15', type: 'check', amount: 1000, imported: true }
+
+  it('knows money put in, dividends, and a check difference that was explained', () => {
+    const result = growth(ledger(account([
+      opening,
+      { date: '2026-02-01', type: 'in', amount: 100 },
+      { date: '2026-03-01', type: 'dividend', amount: 40 },
+      // Expected 1,240 with 100 ticked; shows 1,300: 50 was yours, 10 earned.
+      { date: '2026-05-01', type: 'check', amount: 1300, added: 50 },
+    ]), [transfer('2026-04', 100)]))
+
+    expect(result).toEqual({ from: '2026-01-15', put_in: 25000, earned: 5000, unexplained: 0 })
+  })
+
+  it('counts money taken out against what you put in, and a loss as a loss', () => {
+    const result = growth(ledger(account([
+      opening,
+      { date: '2026-02-01', type: 'out', amount: 300 },
+      { date: '2026-03-01', type: 'check', amount: 650, added: 0 },
+    ]), []))
+
+    expect(result).toMatchObject({ put_in: -30000, earned: -5000 })
+  })
+
+  it('counts an unexplained difference as neither', () => {
+    const result = growth(ledger(account([opening, { date: '2026-03-01', type: 'check', amount: 1200 }]), []))
+    expect(result).toEqual({ from: '2026-01-15', put_in: 0, earned: 0, unexplained: 1 })
+  })
+
+  it('starts knowing only after the old records', () => {
+    const result = growth(ledger(account([
+      { date: '2020-01-01', type: 'check', amount: 500, imported: true },
+      opening,
+      { date: '2026-02-01', type: 'in', amount: 10 },
+    ]), []))
+    expect(result).toMatchObject({ from: '2026-01-15', put_in: 1000, unexplained: 0 })
+  })
+
+  it('never asks about old records', () => {
+    const { history } = ledger(account([{ date: '2020-01-01', type: 'check', amount: 500, imported: true }, opening]), [])
+    expect(history.map((m) => m.difference)).toEqual([null, null])
+  })
+})
+
+describe('history over time', () => {
+  const entries: Entry[] = [
+    { date: '2026-01-15', type: 'check', amount: 1000, imported: true },
+    { date: '2026-03-10', type: 'check', amount: 1500, imported: true },
+  ]
+
+  it('has a figure for every month, carried forward between records', () => {
+    expect(series(ledger(account(entries), []), '2026-04')).toEqual([
+      { month: '2026-01', balance: 100000 },
+      { month: '2026-02', balance: 100000 },
+      { month: '2026-03', balance: 150000 },
+      { month: '2026-04', balance: 150000 },
+    ])
+  })
+
+  it('is empty for an account with nothing recorded', () => {
+    expect(series(ledger(account([]), []), '2026-04')).toEqual([])
   })
 })

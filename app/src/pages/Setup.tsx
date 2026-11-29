@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DEFAULT_BUDGET } from '../../../domains/money/schemas.ts'
 import type { Commitment, Plan, Profile, Records, Setup as SetupData } from '../../shared.ts'
+import { KnownAboutYou } from '../components/about/KnownAboutYou.tsx'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { savingKey } from '../../../domains/money/assemble.ts'
 import { api, demo } from '../api.ts'
@@ -353,6 +354,7 @@ export function Setup({ month }: { month: string }) {
 
   const steps: [string, string, boolean][] = [
     ['about', 'About you', Boolean(about.birthday || about.height)],
+    ['known', 'What Claude knows', false],
     ['work', 'Work and pay', money.pay.length > 0 && about.jobs.length > 0],
     ['savings', 'Savings', money.savings.length > 0],
     ['payments', 'Payments', money.rows.length > 0],
@@ -418,6 +420,12 @@ export function Setup({ month }: { month: string }) {
                 </p>
               )}
             </Card>
+          </Section>
+        </div>
+
+        <div id="known" className="scroll-mt-20">
+          <Section title="What Claude knows about you" icon="notes" aside="Used in every review">
+            <KnownAboutYou />
           </Section>
         </div>
 

@@ -41,6 +41,7 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 | `months/YYYY-MM.draft.json` | This month: where the money went, flags, shops |
 | `money/log/*.json` | The user's notes and answers to earlier questions |
 | `money/setup.json` | Every regular payment: look for overlaps and things worth questioning |
+| `about-me.json` | Wishes, faith, goals and answers to earlier questions: follow them, never ask again |
 | `profile.json` | Age, jobs and highlights, skills, certifications, education, weight |
 | `accounts.json`, `goals.json` | Targets, what has been taken out, events ahead |
 | Earlier `months/*.narrative.json` and `reviews/` | What was suggested before, and whether it happened |

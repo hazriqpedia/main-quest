@@ -1,339 +1,238 @@
-/** Accounts, what is in them, and the goals on them. Lines to read; tap one to change it. */
-import { useEffect, useState, type FormEvent } from 'react'
-import type { Account, AccountEntry, AccountsFile, AccountView, SavingsData } from '../../shared.ts'
+/** Savings sectioned by what they are for, with the picture or the one you picked beside them. */
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import type { Account, AccountsFile, AccountView, SavingsData } from '../../shared.ts'
 import { api, demo } from '../api.ts'
-import { MoneyInput } from '../components/MoneyInput.tsx'
-import { MonthInput } from '../components/MonthInput.tsx'
-import { TrashButton } from '../components/rows.tsx'
-import { Card, XpBar } from '../components/ui.tsx'
-import { amount, field, primary, quiet, required, show, shortMonth, slug } from '../form.ts'
-import { monthLabel, quantity, rm, shortDate } from '../format.ts'
+import { WithAside } from '../components/Layout.tsx'
+import { AccountPanel } from '../components/savings/AccountPanel.tsx'
+import { CushionForm, NewAccount, UpdateAll } from '../components/savings/forms.tsx'
+import { SpreadReport } from '../components/savings/SpreadReport.tsx'
+import { SHADES, Summary } from '../components/savings/Summary.tsx'
+import { ViewCard } from '../components/savings/ViewCard.tsx'
+import { changed, held, PURPOSE, VERDICT } from '../components/savings/words.ts'
+import { Card, Tag, XpBar } from '../components/ui.tsx'
+import { quiet } from '../form.ts'
+import { rm } from '../format.ts'
 
-type Action = AccountEntry['type'] | 'edit'
+const WIDE = '(min-width: 64rem)'
 
-const ACTIONS: [Action, string][] = [
-  ['in', '+ Add money'],
-  ['dividend', '+ Dividend'],
-  ['out', '+ Withdraw'],
-  ['check', 'Check balance'],
-  ['edit', 'Name and goal'],
-]
-const WHAT = { check: 'Checked', in: 'Added', dividend: 'Dividend', out: 'Taken out', transfer: 'Saving' } as const
-const REMOVE = { check: 'balance check', in: 'added money', dividend: 'dividend', out: 'withdrawal' } as const
-
-/** Balances come in hundredths of the account's unit. */
-const held = (value: number, unit: AccountView['unit']) => (unit === 'RM' ? rm(value) : quantity(value / 100, 'g'))
-
-function AmountField({ unit, label, value, onChange }: { unit: AccountView['unit']; label: string; value: string; onChange: (text: string) => void }) {
-  return (
-    <label className="block text-xs text-zinc-500">
-      {label}
-      {unit === 'g' && ' (grams)'}
-      <span className="mt-1 block">
-        {unit === 'RM' ? (
-          <MoneyInput label={label} className="w-full" value={value} onChange={onChange} />
-        ) : (
-          <input aria-label={label} inputMode="decimal" className={`${field} w-full text-right`} value={value} onChange={(e) => onChange(e.target.value)} />
-        )}
-      </span>
-    </label>
-  )
+/** The panel sits beside the list on a wide screen and under its line on a narrow one. */
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia?.(WIDE).matches ?? true)
+  useEffect(() => {
+    const query = window.matchMedia?.(WIDE)
+    const update = () => setWide(query!.matches)
+    query?.addEventListener('change', update)
+    return () => query?.removeEventListener('change', update)
+  }, [])
+  return wide
 }
 
-/** A small form that says what is wrong instead of saving something half filled in. */
-function Form({ onSave, onCancel, children }: { onSave: () => Promise<void>; onCancel: () => void; children: React.ReactNode }) {
-  const [error, setError] = useState<string>()
-  const [busy, setBusy] = useState(false)
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    setBusy(true)
-    try {
-      await onSave()
-      onCancel()
-    } catch (reason) {
-      setError((reason as Error).message)
-      setBusy(false)
-    }
-  }
+function Line({ account, data, selected, onSelect }: { account: AccountView; data: SavingsData; selected: boolean; onSelect: () => void }) {
+  const view = data.view?.accounts.find((a) => a.id === account.id)
+  const toExplain = account.history.some((m) => m.type === 'check' && m.difference && m.added === null)
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border border-zinc-800 p-3">
-      <div className="grid gap-3 sm:grid-cols-3">{children}</div>
-      {error && <p role="alert" className="text-xs text-zinc-300">Not saved: {error}</p>}
-      <div className="flex items-center justify-end gap-4">
-        <button type="button" className={quiet} onClick={onCancel}>Cancel</button>
-        <button type="submit" disabled={busy || demo} className={primary}>Save</button>
-      </div>
-    </form>
-  )
-}
-
-const labelled = 'block text-xs text-zinc-500'
-
-function EntryForm({ type, unit, today, onSave, onCancel }: { type: AccountEntry['type']; unit: AccountView['unit']; today: string; onSave: (entry: AccountEntry) => Promise<void>; onCancel: () => void }) {
-  const [value, setValue] = useState('')
-  const [date, setDate] = useState(today)
-  const [note, setNote] = useState('')
-  const label = type === 'check' ? 'What the account shows' : 'Amount'
-  return (
-    <Form
-      onCancel={onCancel}
-      onSave={async () => {
-        if (!date) throw new Error('Pick the date.')
-        await onSave({ id: crypto.randomUUID(), type, date, amount: required(value, label), ...(note.trim() ? { note: note.trim() } : {}) })
-      }}
-    >
-      <AmountField unit={unit} label={label} value={value} onChange={setValue} />
-      <label className={labelled}>
-        Date
-        <input type="date" max={today} className={`${field} mt-1 w-full`} value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
-      <label className={labelled}>
-        Note
-        <input aria-label="Note" placeholder="optional" className={`${field} mt-1 w-full`} value={note} onChange={(e) => setNote(e.target.value)} />
-      </label>
-    </Form>
-  )
-}
-
-function EditForm({ account, onSave, onCancel }: { account: Account; onSave: (account: Account) => Promise<void>; onCancel: () => void }) {
-  const [name, setName] = useState(account.name)
-  const [target, setTarget] = useState(show(account.goal?.target))
-  const [by, setBy] = useState(account.goal?.by ?? '')
-  return (
-    <Form
-      onCancel={onCancel}
-      onSave={async () => {
-        if (!name.trim()) throw new Error('The account needs a name.')
-        const value = amount(target, 'Goal')
-        const rest = { ...account }
-        delete rest.goal
-        await onSave({ ...rest, name: name.trim(), ...(value ? { goal: { target: value, ...(by ? { by } : {}) } } : {}) })
-      }}
-    >
-      <label className={labelled}>
-        Account name
-        <input aria-label="Account name" className={`${field} mt-1 w-full`} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <AmountField unit={account.unit} label="Goal" value={target} onChange={setTarget} />
-      <label className={labelled}>
-        By
-        <span className="mt-1 block">
-          <MonthInput label="By" placeholder="optional" value={by} onChange={setBy} />
+    <button type="button" aria-expanded={selected} className={`block w-full cursor-pointer px-4 py-3 text-left hover:bg-zinc-900 ${selected ? 'bg-zinc-900' : ''}`} onClick={onSelect}>
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-zinc-200">
+          {account.name}
+          {view && <Tag>{VERDICT[view.verdict]}</Tag>}
+          {toExplain && <Tag>to explain</Tag>}
         </span>
-      </label>
-    </Form>
-  )
-}
-
-function NewAccount({ names, ids, today, onSave, onCancel }: { names: string[]; ids: string[]; today: string; onSave: (account: Account) => Promise<void>; onCancel: () => void }) {
-  const [name, setName] = useState('')
-  const [grams, setGrams] = useState(false)
-  const [value, setValue] = useState('')
-  return (
-    <Form
-      onCancel={onCancel}
-      onSave={async () => {
-        const trimmed = name.trim()
-        if (!trimmed) throw new Error('The account needs a name.')
-        if (names.includes(trimmed.toLowerCase())) throw new Error(`There is already an account called ${trimmed}.`)
-        const now = amount(value, 'In it now')
-        await onSave({
-          id: slug(trimmed, new Set(ids)),
-          name: trimmed,
-          unit: grams ? 'g' : 'RM',
-          entries: now === undefined ? [] : [{ id: crypto.randomUUID(), type: 'check', date: today, amount: now }],
-        })
-      }}
-    >
-      <label className={labelled}>
-        Account name
-        <input autoFocus aria-label="Account name" className={`${field} mt-1 w-full`} value={name} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <AmountField unit={grams ? 'g' : 'RM'} label="In it now" value={value} onChange={setValue} />
-      <label className="flex items-center gap-2 self-end pb-2 text-xs text-zinc-500">
-        <input type="checkbox" className="size-4 accent-zinc-100" checked={grams} onChange={(e) => setGrams(e.target.checked)} />
-        Counted in grams
-      </label>
-    </Form>
-  )
-}
-
-function Goal({ account }: { account: AccountView }) {
-  const goal = account.goal!
-  return (
-    <span className="mt-1.5 block">
-      <XpBar percent={goal.percent} label={`${account.name} goal`} />
-      <span className="mt-1 block text-xs tabular-nums text-zinc-500">
-        goal {held(goal.target, account.unit)} · {goal.percent}%{goal.by && ` · by ${monthLabel(goal.by)}`}
+        <span className="shrink-0 text-base font-medium tabular-nums">{held(account.balance, account.unit)}</span>
       </span>
-    </span>
+      <span className="mt-0.5 flex justify-between gap-3 text-xs tabular-nums text-zinc-500">
+        <span>{account.goal && `${account.goal.percent}% of goal ${held(account.goal.target, account.unit)}`}</span>
+        <span className="shrink-0">
+          {account.gold?.value_sen != null ? `worth ${rm(account.gold.value_sen)}` : account.change_year !== null && changed(account.change_year, account.change_from, data.today, account.unit)}
+        </span>
+      </span>
+      {account.goal && <XpBar percent={account.goal.percent} label={`${account.name} progress`} />}
+    </button>
   )
 }
 
-function Details({ account, record, today, save, remove }: {
-  account: AccountView
-  record: Account
-  today: string
-  save: (account: Account) => Promise<void>
-  remove: () => void
+function Section({ section, index, data, children, onCushion }: {
+  section: SavingsData['sections'][number]
+  index: number
+  data: SavingsData
+  children: ReactNode
+  onCushion: (rm: number | undefined) => Promise<void>
 }) {
-  const [action, setAction] = useState<Action>()
-  const { goal, year, unit } = account
-  const money = (value: number) => held(value, unit)
-  const thisYear = [
-    year.in > 0 && `put in ${money(year.in)}`,
-    year.dividend > 0 && `dividends ${money(year.dividend)}`,
-    year.out > 0 && `taken out ${money(year.out)}`,
-  ].filter(Boolean)
+  const [editing, setEditing] = useState(false)
+  const name = PURPOSE[section.purpose]
+  const cushion = section.purpose === 'emergency' ? data.cushion : null
 
   return (
-    <div className="space-y-3 px-4 pb-4">
-      {goal && (
-        <p className="text-sm text-zinc-300">
-          {goal.remaining === 0
-            ? 'Goal reached.'
-            : `${money(goal.remaining)} to go.${
-                goal.by && goal.by < today.slice(0, 7)
-                  ? ' The month you set has passed.'
-                  : goal.per_month === null
-                    ? ''
-                    : ` About ${rm(goal.per_month)} a month to make it.`
-              }`}
+    <section aria-label={name} className="mb-8">
+      <div className="mb-2 border-b border-zinc-800/50 pb-2">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-medium text-zinc-200">
+            <i className={`size-2.5 ${SHADES[index]}`} aria-hidden />
+            {name}
+          </h2>
+          <span className="text-base font-medium tabular-nums">{rm(section.total_sen)}</span>
+        </div>
+        <p className="flex justify-between gap-3 text-xs tabular-nums text-zinc-500">
+          <span>{section.share_pct}% of everything{section.purpose === 'retirement' && ' · locked for later'}</span>
+          {section.change_year_sen !== null && <span>{changed(section.change_year_sen, section.change_from, data.today)}</span>}
         </p>
-      )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {ACTIONS.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={action === id} disabled={demo} className={`${quiet} ${action === id ? 'text-zinc-100' : ''}`} onClick={() => setAction(action === id ? undefined : id)}>
-            {label}
-          </button>
-        ))}
+        {section.purpose === 'hajj' && data.hajj && (
+          <div className="mt-2">
+            <XpBar percent={data.hajj.percent} label="Hajj cost saved" />
+            <p className="mt-1 text-xs text-zinc-400">
+              {data.hajj.percent}% of the {rm(data.hajj.cost_sen)} full cost for {data.hajj.season.slice(0, 4)}
+              {data.hajj.short_sen === 0
+                ? ' · enough to pay in full'
+                : ` · ${rm(data.hajj.short_sen)} to go${data.hajj.months_to_go ? `, about ${data.hajj.months_to_go} month${data.hajj.months_to_go === 1 ? '' : 's'} at your plan` : ''}`}
+            </p>
+          </div>
+        )}
+        {section.purpose === 'emergency' && (
+          <div className="mt-2">
+            {cushion && (
+              <>
+                <XpBar percent={cushion.percent} label="Safety cushion" />
+                <p className="mt-1 text-xs text-zinc-400">
+                  {cushion.percent}% of {rm(cushion.target_sen)} cushion
+                  {cushion.months_covered !== null && ` · would cover ${cushion.months_covered} months of your usual spending`}
+                </p>
+              </>
+            )}
+            <button type="button" disabled={demo} className={`${quiet} mt-1`} onClick={() => setEditing(!editing)}>
+              {cushion ? 'Change target' : 'Set a cushion target'}
+            </button>
+            {editing && <CushionForm target={data.file.cushion_rm} onSave={onCushion} onCancel={() => setEditing(false)} />}
+          </div>
+        )}
       </div>
-      {action === 'edit' ? (
-        <EditForm account={record} onSave={save} onCancel={() => setAction(undefined)} />
-      ) : (
-        action && (
-          <EntryForm key={action} type={action} unit={unit} today={today} onSave={(entry) => save({ ...record, entries: [...record.entries, entry] })} onCancel={() => setAction(undefined)} />
-        )
-      )}
-
-      {thisYear.length > 0 && <p className="text-xs text-zinc-500">In {today.slice(0, 4)}: {thisYear.join(', ')}.</p>}
-      {account.history.length > 0 && (
-        <ul className="divide-y divide-zinc-800/40">
-          {account.history.map((move, index) => (
-            <li key={move.entry_id ?? `transfer-${index}`} className="group flex items-center gap-3 py-1.5 text-sm">
-              <span className="w-24 shrink-0 text-xs tabular-nums text-zinc-500">{move.type === 'transfer' ? shortMonth(move.date.slice(0, 7)) : shortDate(move.date)}</span>
-              <span className="min-w-0 flex-1 text-zinc-300">
-                {WHAT[move.type]}
-                {move.note && <span className="block text-xs text-zinc-500">{move.note}</span>}
-                {move.difference !== null && (
-                  <span className="block text-xs text-zinc-500">
-                    {move.difference === 0 ? 'matched what was expected' : `${money(Math.abs(move.difference))} ${move.difference > 0 ? 'more' : 'less'} than expected`}
-                  </span>
-                )}
-              </span>
-              <span className="tabular-nums text-zinc-300">
-                {move.type === 'out' ? '−' : move.type === 'check' ? '' : '+'}
-                {money(move.amount)}
-              </span>
-              <span className="w-7">
-                {move.entry_id && move.type !== 'transfer' && !demo && (
-                  <TrashButton
-                    label={`Remove ${REMOVE[move.type]} of ${money(move.amount)}`}
-                    onClick={() => {
-                      if (window.confirm(`Remove this ${REMOVE[move.type as keyof typeof REMOVE]}?`)) {
-                        void save({ ...record, entries: record.entries.filter((e) => e.id !== move.entry_id) })
-                      }
-                    }}
-                  />
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {!demo && (
-        <button type="button" className={quiet} onClick={remove}>Remove this account</button>
-      )}
-    </div>
+      <Card className="divide-y divide-zinc-800/40 overflow-hidden px-0 py-0">{children}</Card>
+    </section>
   )
 }
 
 export function Savings() {
   const [data, setData] = useState<SavingsData>()
   const [error, setError] = useState<string>()
-  const [open, setOpen] = useState<string>()
+  const [selected, setSelected] = useState<string>()
   const [adding, setAdding] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const wide = useWide()
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api<SavingsData>('savings')
       .then(setData)
       .catch((reason: Error) => setError(reason.message))
   }, [])
+  useEffect(load, [load])
 
   if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
 
-  const write = async (accounts: AccountsFile['accounts']) => {
-    setData(await api<SavingsData>('accounts', { method: 'PUT', body: { value: { ...data.file, accounts }, version: data.version } }))
+  const write = async (next: Partial<AccountsFile>) => {
+    setData(await api<SavingsData>('accounts', { method: 'PUT', body: { value: { ...data.file, ...next }, version: data.version } }))
   }
-  const grams = data.accounts.filter((a) => a.unit === 'g')
+  const replace = (next: Account) => write({ accounts: data.file.accounts.map((a) => (a.id === next.id ? next : a)) })
+
+  const panel = (id: string) => {
+    const account = data.accounts.find((a) => a.id === id)
+    const record = data.file.accounts.find((a) => a.id === id)
+    if (!account || !record) return null
+    return (
+      <AccountPanel
+        key={id}
+        account={account}
+        record={record}
+        data={data}
+        save={replace}
+        onClose={() => setSelected(undefined)}
+        remove={() => {
+          if (window.confirm(`Remove ${account.name} and its history? Your months are not changed.`)) {
+            setSelected(undefined)
+            void write({ accounts: data.file.accounts.filter((a) => a.id !== id) })
+          }
+        }}
+      />
+    )
+  }
+  const summary = (
+    <div className="space-y-4">
+      <Summary data={data} onUpdateAll={() => setUpdating(true)} />
+      <SpreadReport data={data} />
+    </div>
+  )
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <p className="text-sm text-zinc-500">Total in your accounts</p>
-      <p data-testid="total" className="text-3xl font-semibold tabular-nums">{rm(data.total_sen)}</p>
-      {grams.length > 0 && (
-        <p className="mt-1 text-xs text-zinc-500">Not included: {grams.map((a) => `${a.name} ${held(a.balance, 'g')}`).join(', ')}.</p>
+    <WithAside
+      wide
+      aside={selected ? panel(selected) : summary}
+      bar={
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-xs text-zinc-500">Everything you have put by</span>
+          <span className="font-semibold tabular-nums">{rm(data.total_sen)}</span>
+        </div>
+      }
+    >
+      {!wide && <div className="mb-8">{summary}</div>}
+      {wide && selected && (
+        <button type="button" className="mb-5 flex w-full cursor-pointer items-baseline justify-between gap-3 text-left" onClick={() => setSelected(undefined)}>
+          <span className="text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4">Back to everything together</span>
+          <span data-testid="total" className="text-lg font-semibold tabular-nums">{rm(data.total_sen)}</span>
+        </button>
+      )}
+      {updating && (
+        <div className="mb-8">
+          <UpdateAll
+            accounts={data.accounts}
+            today={data.today}
+            onCancel={() => setUpdating(false)}
+            onSave={(checks) =>
+              write({ accounts: data.file.accounts.map((a) => (checks.has(a.id) ? { ...a, entries: [...a.entries, checks.get(a.id)!] } : a)) })
+            }
+          />
+        </div>
       )}
 
-      <Card className="mt-6 divide-y divide-zinc-800/40 px-0 py-0">
-        {data.accounts.length === 0 && (
-          <p className="px-4 py-3 text-sm text-zinc-400">No accounts yet. Add one with what is in it today.</p>
-        )}
-        {data.accounts.map((account) => {
-          const record = data.file.accounts.find((a) => a.id === account.id)!
-          const replace = (next: Account) => write(data.file.accounts.map((a) => (a.id === next.id ? next : a)))
-          return (
-            <div key={account.id} className={open === account.id ? 'bg-zinc-900' : ''}>
-              <button type="button" aria-expanded={open === account.id} className="block w-full cursor-pointer px-4 py-3 text-left hover:bg-zinc-900" onClick={() => setOpen(open === account.id ? undefined : account.id)}>
-                <span className="flex items-baseline justify-between gap-4">
-                  <span className="min-w-0 truncate text-sm text-zinc-200">{account.name}</span>
-                  <span className="shrink-0 text-base font-medium tabular-nums">{held(account.balance, account.unit)}</span>
-                </span>
-                {account.goal && <Goal account={account} />}
-                <span className="mt-1 block text-xs text-zinc-500">
-                  {account.checked ? `checked ${shortDate(account.checked)}` : 'never checked'}
-                  {account.checked && account.stale && ' · over 3 months ago, worth checking'}
-                </span>
-              </button>
-              {open === account.id && (
-                <Details
-                  account={account}
-                  record={record}
-                  today={data.today}
-                  save={replace}
-                  remove={() => {
-                    if (window.confirm(`Remove ${account.name} and its history? Your months are not changed.`)) {
-                      void write(data.file.accounts.filter((a) => a.id !== account.id))
-                    }
-                  }}
-                />
-              )}
-            </div>
-          )
-        })}
-      </Card>
+      {data.accounts.length > 0 && (
+        <ViewCard
+          data={data}
+          onSaved={load}
+          onOpen={(id) => {
+            setSelected(id)
+            // On a phone the panel opens down the list.
+            if (!wide) requestAnimationFrame(() => document.getElementById(`saving-${id}`)?.scrollIntoView({ block: 'start' }))
+          }}
+        />
+      )}
 
-      <div className="mt-3">
-        {adding ? (
-          <NewAccount names={data.file.accounts.map((a) => a.name.toLowerCase())} ids={data.file.accounts.map((a) => a.id)} today={data.today} onSave={(account) => write([...data.file.accounts, account])} onCancel={() => setAdding(false)} />
-        ) : (
-          <button type="button" disabled={demo} className={quiet} onClick={() => setAdding(true)}>+ Account</button>
-        )}
-      </div>
+      {data.accounts.length === 0 && <p className="mb-4 text-sm text-zinc-400">No accounts yet. Add one with what is in it today.</p>}
+      {data.sections.map((section, index) => (
+        <Section key={section.purpose} section={section} index={index} data={data} onCushion={(value) => write({ cushion_rm: value })}>
+          {section.ids.map((id) => {
+            const account = data.accounts.find((a) => a.id === id)!
+            return (
+              <div key={id} id={`saving-${id}`} className="scroll-mt-28">
+                <Line account={account} data={data} selected={selected === id} onSelect={() => setSelected(selected === id ? undefined : id)} />
+                {!wide && selected === id && panel(id)}
+              </div>
+            )
+          })}
+        </Section>
+      ))}
+
+      {adding ? (
+        <NewAccount
+          names={data.file.accounts.map((a) => a.name.toLowerCase())}
+          ids={data.file.accounts.map((a) => a.id)}
+          today={data.today}
+          onSave={(account) => write({ accounts: [...data.file.accounts, account] })}
+          onCancel={() => setAdding(false)}
+        />
+      ) : (
+        <button type="button" disabled={demo} className={quiet} onClick={() => setAdding(true)}>+ Account</button>
+      )}
       <p className="mt-6 text-xs text-zinc-500">
         Savings you tick on <a href="#/month" className="text-zinc-300 underline">This month</a> are added by themselves.
       </p>
-    </div>
+    </WithAside>
   )
 }

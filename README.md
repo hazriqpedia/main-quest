@@ -56,7 +56,12 @@ Bills marked **varies** count once you type them. Only **ticked** items count in
 
 ### Savings and goals
 
-A ticked saving is added to the account with the same name; unticking takes it back. On **Savings**, tap an account to add money, a dividend or a withdrawal. **Check balance** now and then: type what the account really shows and the app notes the difference. Gold is kept in grams.
+Accounts are grouped by what they are for: emergency, hajj, growing, retirement. Tap one to see its graph and history.
+
+- A ticked saving is added to the account with the same name; unticking takes it back.
+- **Update all balances** now and then. When a balance differs from what was expected, say whether you put the money in or the account earned it.
+- **Gold** is kept as GAP, physical and Wealth Card. Add purchases, and type the buy-back price per gram to see what it is worth.
+- The top of the page gives a score out of 100 and says whether to worry. `/savings-review` in Claude Code adds how you compare for your age, what to do for each account and a few options, using public figures. Answer its questions on screen; everything you tell it is listed under Setup.
 
 ## How money is counted
 
@@ -103,6 +108,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run demo` | Invented data in the terminal, written to `.demo/` |
 | `npm run money:draft -- YYYY-MM` | Preview the numbers |
 | `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
+| `npm run money:savings` | Work out the savings figures |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |
 | `npm run guard` | Check for personal data |
@@ -129,7 +135,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 |---|---|
 | `app/` | The screens and the local save service |
 | `core/`, `domains/money/` | Scripts and schemas |
-| `.claude/skills/` | `money-close`, `merchant-rules`, `life-events`, `design-review` |
+| `.claude/skills/` | `money-close`, `savings-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
 | `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |

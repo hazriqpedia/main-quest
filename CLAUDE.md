@@ -21,12 +21,14 @@ A private life review (money and savings now; health and career later). The user
 - **History lives in files.** Before writing any analysis, read the previous month's `reviews/` and `months/` files.
 - **Raw inputs are immutable.** Never edit anything in `data/money/raw/`.
 - **Closed months are never silently edited.** Never hand-edit `months/YYYY-MM.json`, `reviews/`, `snapshots/` or `state.json`. A correction goes through `money:close -- YYYY-MM --revise "why"`, only when the user asks.
-- **Offline.** No network calls in scripts or the dev server.
+- **Offline.** No network calls in scripts or the dev server. The one exception is Claude looking up **public** figures for a savings review: general words only, never anything about the user, and the figure goes into `domains/money/benchmarks.ts` with its source.
+- **What the user has told us** (faith, goals, answers) is in `data/about-me.json`, shown and editable in Setup. Read it before advising; never copy it into committed files.
+- **References** on how things work (`docs/reference/`) hold public information only, dated and sourced.
 - **History over overwrites.** When adding or changing data, store dated entries and the reason for a change, so the coach can learn from it (`docs/product.md`).
 - **The user's entries are theirs.** Change `setup.json`, logs, `accounts.json` or `goals.json` only when asked, and show what will change first.
 - **Privacy.** Nothing from `data/` goes into committed files, commit messages, fixtures, tests or web searches. Fixtures are invented from scratch, never copied and tweaked from real data.
 - **The guard stays on.** Git hooks block personal data in files, messages and pushes. Never use `--no-verify` or weaken `.githooks/` to get a commit through; fix the content or ask the user. Run `npm run guard` before any commit or push.
-- **Not financial or medical advice.** Be a thinking partner.
+- **Not financial or medical advice.** Be a thinking partner. Options may be named when asked, with trade-offs and sources, never as instructions to buy.
 
 ## Tone
 
@@ -41,7 +43,10 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 | `money/setup.json` | Pay history and payday, savings plan, cards, payments | Setup screen |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
 | `money/raw/belanja/YYYY-MM.csv` | Optional expense export | user |
-| `accounts.json` | Savings and investment accounts: balance checks, money added, dividends, withdrawals, each account's goal | Savings screen |
+| `accounts.json` | Savings and investment accounts with their purpose and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
+| `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
+| `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
+| `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
 | `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
@@ -68,6 +73,9 @@ The rule the user gave: left over = income − what is actually paid that month 
 - **Budget split** (`setup.budget`, default 50/30/20): reviewed as spending (needs + wants together) and savings against income. Needs and wants are not separated, because a card statement cannot be split.
 - **Still to pay** = unticked bills, card statements and savings transfers (`settled`), **including ones with no amount yet**. The screen must never say everything is paid while any of these has no amount. Unticked items stay out of the totals; `skipped` (the trash icon) does.
 - **Account balances** (`domains/money/accounts.ts`): the last checked figure plus everything after it. Monthly transfers are not copied into `accounts.json`; they are read from the ticked savings in the logs, so unticking takes them back. Gold is in grams and ringgit transfers do not add to it. A withdrawal or dividend never changes a month's Left.
+- **Put in versus earned:** a check that differs from what was expected counts as neither until the user says where it came from (`added`). Imported balances only draw history and are never asked about. A yearly rate needs 12 months of known put-in.
+- **Money health score** (`domains/money/health.ts`): the eight parts and bands of the Financial Health Network's FinHealth Score (our wording; private use), measured from records where possible and otherwise asked, plus a ninth for spread (`spread.ts`). Equal weights; no score from fewer than three parts. Claude explains it, never recalculates it.
+- **Gold** is held as GAP, physical or Wealth Card (`domains/money/gold.ts`). Value is grams times a buy-back price the user typed; nothing is looked up. Cost leaves at the average when sold. The history line of the total leaves gold out.
 - **Belanja** gives spending categories only. It is never added to money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
 
 ## Code

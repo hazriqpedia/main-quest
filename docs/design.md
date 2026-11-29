@@ -41,6 +41,12 @@ Review and Savings answer a question, so they lead with the answer.
 - A month that is not closed is labelled **preview**, and shows everything a closed one would.
 - Anything the user can fix links to where it is fixed.
 
+## Savings
+
+- Sectioned by what the money is for, with the section's share and change in its heading.
+- Words in the main column (Claude's view and the score, above the sections); totals and graphs in the side column. The column shows everything together, or the saving you picked; on a phone the picked one opens under its line.
+- **Graphs** (`LineChart`): one solid white line; a second only as a dashed grey "money you put in", named in a key. One axis from zero, three gridlines, the value read in the caption on hover or arrow keys, and the history list as the table view.
+
 ## RPG accents
 
 Only these three:

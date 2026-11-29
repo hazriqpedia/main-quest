@@ -15,7 +15,7 @@ import {
   saveSetup,
   summarise,
 } from './records.ts'
-import { readSavings, saveAccounts } from './savings.ts'
+import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -43,6 +43,7 @@ async function readBody(request: AsyncIterable<unknown>): Promise<Record<string,
  *   GET  /api/records?month=       what the screens edit
  *   GET  /api/months               which months are open or closed
  *   GET  /api/savings, PUT /api/accounts
+ *   GET  /api/about, PUT /api/about  what the user has told us
  *   PUT  /api/shops                categories the user agreed to
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *
@@ -74,6 +75,7 @@ export function localApi(): Plugin {
           if (route === 'GET /records') return send(200, readRecords(paths, month))
           if (route === 'GET /months') return send(200, monthStates(paths))
           if (route === 'GET /savings') return send(200, readSavings(paths))
+          if (route === 'GET /about') return send(200, loadAbout(paths))
 
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
           checkWrite(request.headers)
@@ -87,6 +89,10 @@ export function localApi(): Plugin {
           }
           if (route === 'PUT /shops') {
             return send(200, { version: saveShops(paths, body.value, body.version) })
+          }
+          if (route === 'PUT /about') {
+            saveAbout(paths, body.value, body.version)
+            return send(200, loadAbout(paths))
           }
           if (route === 'PUT /accounts') {
             saveAccounts(paths, body.value, body.version)

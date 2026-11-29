@@ -1,84 +1,60 @@
-/** The Savings screen: balances worked out from checks, entries and ticked transfers. */
+/** The Savings screen: the worked-out figures, Claude's view of them, and saving accounts. */
 import { existsSync } from 'node:fs'
-import { readJson, parseWith } from '../../core/files.ts'
+import { parseWith, readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { accountGoals, ledger, transfersFrom } from '../../domains/money/accounts.ts'
-import { goalProgress } from '../../domains/money/compute.ts'
-import { monthLogs } from '../../domains/money/pipeline.ts'
-import { accountsFileSchema, setupSchema, type AccountsFile } from '../../domains/money/schemas.ts'
-import type { AccountView, SavingsData } from '../shared.ts'
+import { readAbout, savings } from '../../domains/money/pipeline.ts'
+import { aboutSchema, accountsFileSchema, savingsViewSchema } from '../../domains/money/schemas.ts'
+import type { SavingsData } from '../shared.ts'
 import { invalid, save, versionOf } from './records.ts'
 
-const STALE_DAYS = 92
-
-const day = (now: Date) =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-
-const read = (paths: DataPaths): AccountsFile =>
-  existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema) : { schema_version: 1, accounts: [] }
-
 export function readSavings(paths: DataPaths, now = new Date()): SavingsData {
-  const file = read(paths)
-  const setup = parseWith(
-    setupSchema,
-    existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : { schema_version: 1, cards: [], commitments: [] },
-    'Setup',
-  )
-  const transfers = transfersFrom(monthLogs(paths), setup)
-  const today = day(now)
-  const month = today.slice(0, 7)
-  const goals = new Map(accountGoals(file.accounts, transfers, setup, month).map((g) => [g.id, goalProgress(month, g)]))
-
-  const accounts = file.accounts.map((account): AccountView => {
-    const { balance, checked, history } = ledger(account, transfers)
-    const goal = goals.get(account.id)
-    const thisYear = history.filter((m) => m.date.startsWith(today.slice(0, 4)))
-    const total = (types: string[]) => thisYear.filter((m) => types.includes(m.type)).reduce((sum, m) => sum + m.amount, 0)
-
-    return {
-      id: account.id,
-      name: account.name,
-      unit: account.unit,
-      balance,
-      checked,
-      stale: !checked || (Date.parse(today) - Date.parse(checked)) / 86_400_000 > STALE_DAYS,
-      history,
-      goal:
-        goal && account.goal
-          ? {
-              // Month goals keep grams as grams; this screen works in hundredths throughout.
-              target: Math.round(account.goal.target * 100),
-              by: account.goal.by ?? null,
-              percent: goal.percent,
-              remaining: Math.max(Math.round(account.goal.target * 100) - balance, 0),
-              per_month: goal.required_per_month === null || account.unit !== 'RM' ? null : goal.required_per_month,
-            }
-          : null,
-      year: { in: total(['in', 'transfer']), dividend: total(['dividend']), out: total(['out']) },
-    }
-  })
-
+  const { file, overview, based_on, today, health, spread, about } = savings(paths, now)
+  let view: SavingsData['view'] = null
+  let problem: string | null = null
+  try {
+    if (existsSync(paths.savingsView)) view = readJson(paths.savingsView, savingsViewSchema)
+  } catch (error) {
+    problem = (error as Error).message
+  }
   return {
-    accounts,
-    total_sen: accounts.filter((a) => a.unit === 'RM').reduce((sum, a) => sum + a.balance, 0),
+    ...overview,
+    health,
+    spread,
+    about,
+    about_version: versionOf(paths.about),
     file,
     version: versionOf(paths.accounts),
     today,
+    view,
+    view_outdated: view !== null && view.based_on !== based_on,
+    problem,
   }
 }
 
 /** New entries are stamped with the time, to order them against ticks on the same day. */
 export function saveAccounts(paths: DataPaths, value: unknown, version: unknown, now = new Date()) {
   const next = invalid(() => parseWith(accountsFileSchema, value, 'Accounts'))
-  const known = new Set(read(paths).accounts.flatMap((a) => a.entries.map((e) => `${a.id}/${e.id}`)))
+  const before = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+  const known = new Set(before.flatMap((a) => a.entries.map((e) => `${a.id}/${e.id}`)))
   const stamped = {
     ...next,
     accounts: next.accounts.map((account) => ({
       ...account,
       entries: account.entries.map((entry) =>
-        known.has(`${account.id}/${entry.id}`) ? entry : { ...entry, at: now.toISOString() },
+        known.has(`${account.id}/${entry.id}`) || entry.imported ? entry : { ...entry, at: now.toISOString() },
       ),
     })),
   }
   return save(paths, paths.accounts, stamped, version)
 }
+
+/** What the user has told us: answers, wishes, score answers. */
+export function loadAbout(paths: DataPaths) {
+  return { about: readAbout(paths), version: versionOf(paths.about) }
+}
+
+export function saveAbout(paths: DataPaths, value: unknown, version: unknown) {
+  const about = invalid(() => parseWith(aboutSchema, value, 'About me'))
+  return save(paths, paths.about, about, version)
+}
+
