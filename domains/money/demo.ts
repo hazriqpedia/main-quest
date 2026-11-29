@@ -1,12 +1,13 @@
 /** Runs the real pipeline over the invented fixtures, in a throwaway folder. */
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { writeJson } from '../../core/files.ts'
 import { dataPaths } from '../../core/paths.ts'
 import type { z } from 'zod'
 import type { narrativeSchema } from '../../core/schemas.ts'
+import { planBasis } from './plan-facts.ts'
 import { close, draft, init } from './pipeline.ts'
-import type { ClosedMonth } from './schemas.ts'
+import { readJson, writeJson } from '../../core/files.ts'
+import { setupSchema, type ClosedMonth, type PlanView } from './schemas.ts'
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'data')
 /** Fixed, so the demo gives the same result on any day. */
@@ -41,6 +42,18 @@ const NARRATIVES: Record<string, Text> = {
   },
 }
 
+/** Stands in for what Claude writes in a plan review. */
+const PLAN_VIEW: Omit<PlanView, 'based_on'> = {
+  schema_version: 1,
+  written_on: '2026-10-31',
+  summary: 'Invented example text. The plan fits the pay, but it leans on food costing less than it has.',
+  working: [{ title: 'Savings go in first', detail: 'RM 500.00 is set aside before anything everyday.' }],
+  questioning: [{ title: 'Is RM 620.00 enough for food?', detail: 'Food rose well above its usual level in October.' }],
+  tries: [{ title: 'Set a weekly food amount', gives: 'An earlier warning.', costs: 'A minute each week.' }],
+  keep_going: 'Every month saved brings the emergency fund closer.',
+  questions: ['Is the year-end trip part of this plan?'],
+}
+
 /** Closes four months and returns the last. */
 export function runDemo(target: string): ClosedMonth {
   // Never reads MAIN_QUEST_DATA: the folder removed here is only ever the demo's own.
@@ -54,5 +67,7 @@ export function runDemo(target: string): ClosedMonth {
     writeJson(paths.narrative(month), { month, based_on: fingerprint, ...text })
     return close(paths, month, { now: NOW })
   })
+  const setup = readJson(paths.setup, setupSchema)
+  writeJson(paths.planView, { ...PLAN_VIEW, based_on: planBasis(setup, '2026-10') })
   return closed.at(-1)!
 }

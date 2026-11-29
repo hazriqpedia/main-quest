@@ -10,7 +10,6 @@ import { applyProposal, ask, listConversations, readConversation, removeConversa
 import {
   RequestError,
   monthStates,
-  planOf,
   readRecords,
   saveBelanja,
   saveStatement,
@@ -150,7 +149,9 @@ export function localApi(): Plugin {
           if (route === 'PUT /setup') {
             const version = saveSetup(paths, body.value, body.version)
             // The screen asks for the plan of the month it is showing.
-            return send(200, { version, plan: month ? (readRecords(paths, month), planOf(paths, month)) : null })
+            // `readRecords` also refuses a month that is not one.
+            const seen = month ? readRecords(paths, month) : null
+            return send(200, { version, plan: seen?.plan ?? null, planView: seen?.planView ?? null })
           }
           if (route === 'PUT /shops') {
             return send(200, { version: saveShops(paths, body.value, body.version) })

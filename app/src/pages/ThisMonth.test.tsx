@@ -112,39 +112,18 @@ describe('This month: still to pay', () => {
   })
 })
 
-describe('This month: side column', () => {
-  it('counts bills, cards and savings only once ticked', async () => {
+describe('This month: a checklist', () => {
+  it('shows no balances', async () => {
     const summary = await open()
-    const figure = (label: string) => summary.getByText(label, { selector: 'dt' }).parentElement!.textContent
-    expect(figure('Saved')).toContain('RM 0.00')
-    expect(figure('Bills')).toContain('RM 0.00')
-    type('Demo card statement', '700')
-    await waitFor(() => expect(summary.getByRole('button', { name: /Demo card statement.*RM 700.00/ })).toBeTruthy(), SAVED)
-    expect(figure('Credit cards')).toContain('RM 0.00')
-
-    tick('Emergency fund transferred')
-    tick('Demo card paid')
-    await waitFor(() => expect(figure('Saved')).toContain('RM 500.00'), SAVED)
-    await waitFor(() => expect(figure('Credit cards')).toContain('RM 700.00'), SAVED)
-    expect(figure('Bills')).toContain('RM 0.00')
-    expect(summary.getByText(/after what’s still to pay/)).toBeTruthy()
-    // 500 of 4,000 is 13% against a 20% target.
-    expect(summary.getByLabelText('13%, below your 20% target').className).toContain('text-red-400')
+    expect(screen.queryByRole('region', { name: 'Spending money left' })).toBeNull()
+    expect(summary.queryByText(/In your bank|Spending money left|after what’s still to pay/)).toBeNull()
   })
-})
 
-describe('This month: spending money left', () => {
-  it('takes bills and savings off the take-home before anything is ticked', async () => {
-    await open()
-    const card = await screen.findByRole('region', { name: 'Spending money left' })
-    type('Demo card statement', '700')
-    // The statement is last month's purchases, so it does not change what is left to spend.
-    await waitFor(() => expect(card.textContent).toContain('Take-home'), SAVED)
-    const before = card.textContent
-    expect(before).toContain('All bills')
-    tick('Demo card paid')
-    await new Promise((resolve) => setTimeout(resolve, 900))
-    expect(card.textContent).toBe(before)
+  it('hints at the planned card bill without counting it', async () => {
+    const summary = await open()
+    // Streaming 35 charged to the card, plus food 620 and groceries 430 planned on it.
+    expect(screen.getByRole('textbox', { name: 'Demo card statement' }).getAttribute('placeholder')).toBe('about 1,085.00')
+    expect(summary.getByRole('button', { name: /Demo card statement.*enter amount/ })).toBeTruthy()
   })
 })
 

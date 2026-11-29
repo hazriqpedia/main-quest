@@ -3,7 +3,7 @@
 A private review of your own life (goals, career, health, money), run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** Money and savings work today; health and career come later.
 
 ```
-This month + Setup screens ─┐
+Setup + Planning + This month ┐
                             ├─► scripts: totals, trend, flags ─► Claude: analysis ─► closed month
 Belanja export (optional) ──┘                                                            │
                                                                        Review screen ◄───┘
@@ -38,8 +38,8 @@ In VS Code: open **Run and Debug** (`Cmd/Ctrl+Shift+D`), pick **Dashboard (your 
 
 1. **Make your copy private.** Create an empty private repo and run `git remote set-url origin <its address>`.
 2. **Savings** (once): add each account with what is in it today, and a goal if you have one.
-3. **Setup** (once): about you; work and pay (keep old pay changes, they become your history); what you save each month (type the account's name); your cards; then your payments. Mark the bills whose amount **varies**, and set the months for anything not paid every month.
-4. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. The summary on the right stays in view, with this month's subscriptions and what is still to pay. There is no save button.
+3. **Setup** (once): about you; work and pay (keep old pay changes, they become your history); your cards. Then **Planning**: your payments, what you save each month (type the account's name) and your everyday spending. Mark the bills whose amount **varies**, and set the months for anything not paid every month.
+4. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. It is a checklist: the side column shows only what is still to pay. There is no save button.
 5. **Any time,** in Claude Code: `/money-close YYYY-MM`. Claude writes personal advice that appears on **Review**, even for the month so far (labelled preview). After the month ends it also saves the month for good.
 
 Every month after that is steps 4 and 5. **Review** tells you how the month went. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
@@ -52,7 +52,11 @@ Every month after that is steps 4 and 5. **Review** tells you how the month went
 | Monthly savings | You saved a different amount |
 | Fixed payments due that month | You paid a different amount, or it does not apply (trash) |
 
-Bills marked **varies** count once you type them. Only **ticked** items count in the totals; the rest show under **Still to pay**, with what will be left once they are paid. Glance through the filled-in items before closing a month.
+Bills marked **varies** count once you type them. Only **ticked** items count in Review's totals; the rest show under **Still to pay**. Glance through the filled-in items before closing a month.
+
+### Planning
+
+A usual month: take-home, payments, savings and everyday spending, and what is left. Each card shows what a usual bill comes to beside what it last charged. Everyday lines are a plan only and are never counted as spent. **Check this** lists what looks off as you type; `/plan-review` in Claude Code writes Claude's view, which is meant to question the plan, not agree with it.
 
 ### Savings and goals
 
@@ -89,7 +93,7 @@ Two figures answer two questions.
 | Credit card statements | The month you pay them, even though they cover last month's spending |
 | A bill you put on a card | Not again: it arrives with that card's next statement |
 
-Bills you must go and pay (even by card) are listed under **Bills** with their own tick, and savings have a tick for the transfer. Set a budget split in Setup (50/30/20 to start) and Review compares your spending and savings against it. Things a card charges by itself, such as subscriptions and instalments, are listed under that card and tick when you tick the card. In Setup you can switch this per payment, and give each card its statement and due days.
+Bills you must go and pay (even by card) are listed under **Bills** with their own tick, and savings have a tick for the transfer. Set a budget split on Planning (50/30/20 to start) and Review compares your spending and savings against it. Things a card charges by itself, such as subscriptions and instalments, are listed under that card and tick when you tick the card. On Planning you can switch this per payment; Setup holds each card's statement and due days.
 
 A Belanja export gives what you bought and its categories.
 
@@ -129,6 +133,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run money:draft -- YYYY-MM` | Preview the numbers |
 | `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
 | `npm run money:savings` | Work out the savings figures |
+| `npm run money:plan` | Work out the facts for the plan review |
 | `npm run life:health -- "<zip or folder>"` | Take daily totals from an Apple Health export; later runs need no path |
 | `npm run life:facts` | Work out the facts for the life review |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
@@ -157,7 +162,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 |---|---|
 | `app/` | The screens and the local save service |
 | `core/`, `domains/money/` | Scripts and schemas |
-| `.claude/skills/` | `money-close`, `savings-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
+| `.claude/skills/` | `money-close`, `plan-review`, `savings-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
 | `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |

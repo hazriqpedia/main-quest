@@ -58,5 +58,10 @@
         12
       ]
     }
+  ],
+  "everyday": [
+    {"id": "food", "name": "Food", "amount_rm": 620, "category": "food", "card_id": "demo-card"},
+    {"id": "groceries", "name": "Groceries", "amount_rm": 430, "category": "groceries", "card_id": "demo-card"},
+    {"id": "petrol", "name": "Petrol", "amount_rm": 150, "category": "transport"}
   ]
 }

@@ -41,9 +41,16 @@ Review and Savings answer a question, so they lead with the answer.
 - A month that is not closed is labelled **preview**, and shows everything a closed one would.
 - Anything the user can fix links to where it is fixed.
 
+## Planning
+
+- Order: Claude's view, **Check this**, everyday spending by card then bank, savings, payments, budget split. Side: **Left in this plan**, a usual card bill, where it goes (thin grey bars), ahead.
+- Call it “Left in this plan”, never “Spending money left”. Below nothing reads “over by RM …”.
+- Claude's view opens on its summary and “Worth questioning”; the rest is folded.
+- An everyday amount is typed in place; tap its name for category and what pays it.
+
 ## Money figures
 
-- **Spending money left** is the headline on This month, Review and the Dashboard, with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
+- **Spending money left** is the headline on Review and the Dashboard (This month shows no balances), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
 - A card statement is attached under its card; one line says what the check found. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 

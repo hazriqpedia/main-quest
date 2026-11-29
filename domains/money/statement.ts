@@ -33,6 +33,10 @@ export type StatementLines = z.infer<typeof statementLinesSchema>
 const DAYS_APART = 3
 const COMMON_WORDS = new Set(['kuala', 'lumpur', 'malaysia', 'store', 'shop', 'online', 'berhad'])
 
+/** What the card was used for on a statement: purchases and fees, less refunds. Payments left out. */
+export const chargedSen = (statement: StatementLines) =>
+  Math.round(statement.lines.filter((l) => l.kind !== 'payment').reduce((total, l) => total + l.amount_rm * 100, 0))
+
 export interface Line {
   date: string
   description: string

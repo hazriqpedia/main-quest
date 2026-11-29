@@ -11,6 +11,7 @@ import { shortDate } from '../format.ts'
 
 const STARTERS = [
   'Am I ready if I got laid off?',
+  'What would you question in my plan?',
   'What should I focus on next month?',
   'How is my health going?',
   'Can I afford a trip next year?',

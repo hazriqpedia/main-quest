@@ -110,6 +110,7 @@ export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): 
     paid: counted.map((c) => ({ commitment_id: c.id, ...(entered(c) ? { amount_rm: log.amounts[c.id] } : {}) })),
     savings,
     budget: setup.budget,
+    ...(setup.everyday?.length ? { everyday: setup.everyday } : {}),
     card_statements: log.card_statements,
     owed,
     // Due, not removed, and still without an amount: counted at the usual figure when asking what is left to spend.

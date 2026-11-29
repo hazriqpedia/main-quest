@@ -98,6 +98,10 @@
 - **Spending money left is the headline** (the user's idea): take-home − bills − savings − Belanja purchases. It solves shared bills, since only the user's part is recorded. The bank view stays, second. Past closed months are not rewritten.
 - **Card statements are read by Claude, checked by a script**, not by a PDF parser: any bank's layout works, and the lines must add up to the statement's total.
 
+- **Planning tab** (the user's idea): a usual month is planned in one place; payments, savings and budget split moved there from Setup, with new everyday lines. One standing plan, not one per month.
+- **This month is a checklist** (replaces “Spending money left is the headline” there): the user found balances hard to trust mid-month. Review and the Dashboard keep them.
+- **The plan is challenged:** instant checks, a card's usual bill beside its last statement, and `/plan-review`, written to disagree when records say so. The user asked for Claude not to just follow.
+
 ## Open
 
 - **Backup and encryption of `data/`:** nothing set up on purpose yet. It is not in git; check what the folder syncs to. Health totals are now in it, so settle this soon.

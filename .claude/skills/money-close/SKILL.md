@@ -79,9 +79,10 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 Work through each of these. Keep only what is true and useful for **this** person this month.
 
 - **Lead with spending money left** (`spending_money`): take-home less bills, savings and what was bought. It reflects this month; purchases counted only up to `recorded_to`, and anything missing from Belanja makes it look better than it is. The bank figures (what is paid and owed, card statement included) are a second, separate question: will the account cover it?
-- **Statement check** (`statement_check`): what is not in Belanja (name the biggest), fees or interest, charges that look doubled or unfamiliar (ask), subscriptions whose price differs from Setup. A line paid for more than was recorded is usually other people's share: never count it against the user, and suggest keeping their money aside until the bill.
+- **Statement check** (`statement_check`): what is not in Belanja (name the biggest), fees or interest, charges that look doubled or unfamiliar (ask), subscriptions whose price differs from the payment on Planning. A line paid for more than was recorded is usually other people's share: never count it against the user, and suggest keeping their money aside until the bill.
 - **This month:** why did it end up like this? Separate the one-off from what repeats.
 - **Cards:** what the statement says about last month, and what is already on its way to the next one.
+- **The plan** (`everyday.planned_sen`, `left_in_plan_sen`; lines in `setup.everyday`): where this month went differently from what they planned. Questioning the plan itself is `/plan-review`.
 - **Commitments:** how much of take-home is spoken for; what ends soon and what to do with the freed money before it gets absorbed; subscriptions or cover that overlap.
 - **Savings and goals:** habit, targets reached (then what next?), money sitting in several places, whether a safety net exists in something reachable (retirement and term accounts are not).
 - **Ahead:** yearly bills and events in the next 12 months, and whether anything usual is missing (road tax, income tax, festive spending). Ask, do not assume.

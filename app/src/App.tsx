@@ -9,6 +9,7 @@ import { About } from './pages/About.tsx'
 import { Assist } from './pages/Assist.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
 import { Life } from './pages/Life.tsx'
+import { Planning } from './pages/Planning.tsx'
 import { Review } from './pages/Review.tsx'
 import { Savings } from './pages/Savings.tsx'
 import { Setup } from './pages/Setup.tsx'
@@ -22,11 +23,12 @@ const LIFE = [
 ] as const
 const FINANCE = [
   ['month', 'This month'],
+  ['planning', 'Planning'],
   ['review', 'Review'],
   ['savings', 'Savings'],
 ] as const
 type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'ask' | 'setup' | 'about'
-const PAGES: string[] = ['life', 'career', 'health', 'month', 'review', 'savings', 'ask', 'setup', 'about']
+const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'savings', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -36,7 +38,7 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/ (Dashboard), #/life, #/career, #/health, #/month/2026-11, #/review/2026-11, #/savings, #/ask, #/setup, #/about */
+/** #/ (Dashboard), #/life, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/savings, #/ask, #/setup, #/about */
 function readHash(): { page: Page; month: string | undefined } {
   const [page, month] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
@@ -74,7 +76,7 @@ export function App() {
   )
   const changeMonth = useCallback((next: string) => go(route.page, next), [go, route.page])
   const monthly = route.page === 'month' || route.page === 'review'
-  const finance = monthly || route.page === 'savings'
+  const finance = monthly || route.page === 'savings' || route.page === 'planning'
   const lifePage = route.page === 'life' || route.page === 'career' || route.page === 'health' ? route.page : null
   const area = finance ? 'Finance' : lifePage ? 'Life' : null
   const link = (active: boolean) => (active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-200')
@@ -138,6 +140,7 @@ export function App() {
         {route.page === 'setup' && <Setup month={THIS_MONTH} />}
         {route.page === 'about' && <About />}
         {route.page === 'savings' && <Savings />}
+        {route.page === 'planning' && <Planning month={THIS_MONTH} />}
         {lifePage && <Life key={lifePage} page={lifePage} />}
         {route.page === 'review' && <Review key={month} month={month} />}
         {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}

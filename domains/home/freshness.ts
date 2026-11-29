@@ -9,13 +9,15 @@ export interface UpkeepInput {
   health: { through: string; imported_on: string; newer: boolean } | null
   lifeReview: string | null
   savingsReview: string | null
+  /** Absent before there is anything to plan. */
+  planReview?: string | null
   /** Last month: whether it was entered and closed, and when any money review last ran. */
   money: { month: string; entered: boolean; closed: boolean; reviewed: string | null } | null
   balances: { stale: number; checked: string | null } | null
 }
 
 export interface Upkeep {
-  id: 'health_export' | 'life_review' | 'savings_review' | 'money_review' | 'balances'
+  id: 'health_export' | 'life_review' | 'plan_review' | 'savings_review' | 'money_review' | 'balances'
   title: string
   /** The date it last happened, if ever. */
   last: string | null
@@ -28,7 +30,7 @@ export interface Upkeep {
 const since = (date: string, today: string) => (Date.parse(today) - Date.parse(date)) / 86_400_000
 const old = (date: string | null, today: string) => date === null || since(date, today) >= DUE_DAYS
 
-export function upkeep({ today, health, lifeReview, savingsReview, money, balances }: UpkeepInput): Upkeep[] {
+export function upkeep({ today, health, lifeReview, savingsReview, planReview, money, balances }: UpkeepInput): Upkeep[] {
   const list: Upkeep[] = []
   if (health) {
     list.push({
@@ -46,6 +48,9 @@ export function upkeep({ today, health, lifeReview, savingsReview, money, balanc
     { id: 'life_review', title: 'Life review', last: lifeReview, due: old(lifeReview, today), how: 'Ask Claude Code for /life-review.' },
     { id: 'savings_review', title: 'Savings review', last: savingsReview, due: old(savingsReview, today), how: 'Ask Claude Code for /savings-review.' },
   )
+  if (planReview !== undefined) {
+    list.push({ id: 'plan_review', title: 'Plan review', last: planReview, due: old(planReview, today), how: 'Ask Claude Code for /plan-review.' })
+  }
   if (money) {
     list.push({
       id: 'money_review',

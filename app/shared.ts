@@ -14,11 +14,18 @@ import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.t
 import type { Plan } from '../domains/money/plan.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
-import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, GoldKind, Holds, MonthLog, PayChange, Purpose, SavingsView, Setup } from '../domains/money/schemas.ts'
+import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, Purpose, SavingsView, Setup } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
 export type Commitment = Setup['commitments'][number]
-export type { MonthLog, PayChange, Plan, Setup }
+export type { Everyday, MonthLog, PayChange, Plan, PlanView, Setup }
+
+export interface PlanViewData {
+  view: PlanView | null
+  /** The plan changed after the view was written. */
+  outdated: boolean
+  problem: string | null
+}
 
 export type { Story, Account, AccountEntry, AccountsFile, Narrative, Point, Movement, SavingsOverview, SavingsView, Purpose, GoldKind, Health, About, Holds, Spread, ScoreQuestion }
 
@@ -111,15 +118,16 @@ export interface Records {
   profileVersion: string | null
   summary: Summary | null
   problem: string | null
-  /** What Setup implies for this month. */
+  /** A usual month as planned. */
   plan: Plan | null
+  planView: PlanViewData
 }
 
 export type { Upkeep, Coming }
 
 /** The one thing each of Claude's reviews puts first. */
 export interface Said {
-  from: 'Money' | 'Savings' | 'Goals' | 'Career' | 'Health'
+  from: 'Money' | 'Plan' | 'Savings' | 'Goals' | 'Career' | 'Health'
   href: string
   title: string
   detail: string

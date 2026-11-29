@@ -1,0 +1,102 @@
+/**
+ * What an advisor needs to question the plan: the plan itself beside what really happened.
+ * Worked out once so advice never has to do its own sums. Pure. Money is integer sen.
+ */
+import { sha256 } from '../../core/files.ts'
+import { isCurrent, payFor } from './assemble.ts'
+import type { AdviceFacts } from './insights.ts'
+import { planFor, type LastStatement } from './plan.ts'
+import type { ClosedMonth, DraftMonth, Setup } from './schemas.ts'
+
+const toSen = (rm: number) => Math.round(rm * 100)
+
+/** Changes only when the plan does, so the written view can be marked as older. */
+export function planBasis(setup: Setup, month: string): string {
+  const { savings_plan, cards, commitments, everyday, budget } = setup
+  return sha256(JSON.stringify([payFor(setup.pay, month)?.net_rm ?? null, savings_plan, cards, commitments, everyday, budget]))
+}
+
+/** One card statement that was paid, as far as it is known. */
+export interface PaidStatement {
+  month: string
+  card: string
+  entered_sen: number | null
+  /** From the bank's statement, once read. */
+  charged_sen: number | null
+  due_sen: number | null
+  others_sen: number | null
+  not_recorded_sen: number | null
+  fees_sen: number | null
+}
+
+export function planFacts({ month, setup, last, worked, months, statements }: {
+  month: string
+  setup: Setup
+  last: LastStatement[]
+  worked: AdviceFacts
+  /** Months with something entered, closed or still open. */
+  months: (DraftMonth | ClosedMonth)[]
+  statements: PaidStatement[]
+}) {
+  const plan = planFor(setup, month, last)
+  const cardName = (id: string | undefined) => setup.cards.find((c) => c.id === id)?.name ?? 'bank'
+  const recent = [...months].sort((a, b) => a.month.localeCompare(b.month)).slice(-6)
+
+  const planned = new Map<string, number>()
+  for (const e of setup.everyday) planned.set(e.category, (planned.get(e.category) ?? 0) + toSen(e.amount_rm))
+  const categories = new Set([...planned.keys(), ...recent.flatMap((m) => Object.keys(m.variable_by_category_sen))])
+
+  return {
+    month,
+    based_on: planBasis(setup, month),
+    you: worked.you,
+    pay: worked.pay,
+    plan: {
+      totals: plan.totals,
+      budget_target: plan.budget,
+      budget_percent: setup.budget,
+      where_it_goes: plan.spread,
+      checks: plan.checks,
+      ahead: plan.ahead,
+      cards: setup.cards.map((card) => ({ name: card.name, ...plan.cards[card.id]! })),
+      bank: plan.bank,
+    },
+    payments: setup.commitments
+      .filter((c) => isCurrent(c, month))
+      .map((c) => ({
+        name: c.name,
+        kind: c.kind,
+        amount_sen: toSen(c.amount_rm),
+        monthly_sen: plan.commitments[c.id]!.monthly_sen,
+        varies: c.variable,
+        paid_with: cardName(c.card_id),
+        ends: c.ends ?? null,
+        months_left: plan.commitments[c.id]!.left?.months ?? null,
+      })),
+    everyday: setup.everyday.map((e) => ({ name: e.name, category: e.category, amount_sen: toSen(e.amount_rm), paid_with: cardName(e.card_id) })),
+    savings: setup.savings_plan.map((s) => ({ name: s.name, amount_sen: toSen(s.amount_rm) })),
+    /** Purchases recorded in the export, bills left out, beside what was planned. */
+    planned_against_recorded: [...categories].sort().map((category) => ({
+      category,
+      planned_sen: planned.get(category) ?? 0,
+      recorded: recent.map((m) => ({
+        month: m.month,
+        sen: m.variable_by_category_sen[category] ?? 0,
+        up_to: m.spending?.recorded_to ?? null,
+      })),
+    })),
+    months: recent.map((m) => ({
+      month: m.month,
+      preview: m.status === 'draft',
+      income_sen: m.totals.income_sen,
+      money_out_sen: m.totals.spend_sen,
+      savings_sen: m.totals.savings_sen,
+      left_in_bank_sen: m.totals.left_over_sen,
+      spending_money: m.spending ?? null,
+    })),
+    statements,
+    frees_up: worked.frees_up,
+    yearly_costs: worked.yearly_costs,
+    usual_money_out: worked.outgoings,
+  }
+}

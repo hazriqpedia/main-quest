@@ -62,7 +62,9 @@ describe('records', () => {
     const { plan } = readRecords(paths, '2026-11')
     // Rent 900 + electricity 110 + streaming 35 + road tax 240 spread over 12 months.
     const commitments_sen = 90000 + 11000 + 3500 + 2000
-    expect(plan?.totals).toEqual({ pay_sen: 400000, commitments_sen, savings_sen: 50000, left_sen: 400000 - commitments_sen - 50000 })
+    const left_sen = 400000 - commitments_sen - 50000
+    // Everyday lines: food 620, groceries 430 and petrol 150.
+    expect(plan?.totals).toEqual({ pay_sen: 400000, commitments_sen, savings_sen: 50000, left_sen, everyday_sen: 120000, balance_sen: left_sen - 120000 })
     expect(plan?.pay[0]).toMatchObject({ from: '2026-01', status: 'current', change_pct: null })
   })
 

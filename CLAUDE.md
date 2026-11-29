@@ -40,7 +40,8 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 
 | Path | What | Written by |
 |---|---|---|
-| `money/setup.json` | Pay history and payday, savings plan, cards, payments | Setup screen |
+| `money/setup.json` | Pay history and payday and cards (Setup); payments, savings plan, budget split and everyday lines (Planning) | Setup and Planning screens |
+| `money/plan.facts.json`, `money/plan.view.json` | The plan beside what happened, and what Claude thinks of the plan | script, Claude |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
 | `money/raw/belanja/YYYY-MM.csv` | Expense export; what spending money left counts | user |
 | `money/raw/statements/YYYY-MM-<card>.pdf` | Card statement as the bank sent it, by the month it is paid | This month screen |
@@ -89,6 +90,15 @@ The bank rule the user gave: left over = income − what is actually paid that m
 - **Gold** is held as GAP, physical or Wealth Card (`domains/money/gold.ts`). Value is grams times a buy-back price the user typed; nothing is looked up. Cost leaves at the average when sold. The history line of the total leaves gold out.
 - **Card statements** attached on This month (`money/raw/statements/<month paid>-<card>.pdf`) are copied into lines during `/money-close` and checked by `domains/money/statement.ts`: the lines must add up to the statement's total before anything is concluded. Never copy names, addresses or card numbers out of one.
 - **Belanja** gives spending money left and categories. It is never added to the bank's money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
+
+## Planning
+
+A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spread) − savings − everyday lines = **Left in this plan**.
+
+- **Everyday lines are a plan only.** They never enter This month, Review or spending money left; purchases come from Belanja. Closing a month keeps them in the snapshot.
+- **A card's usual bill** = its current payments + its everyday lines, shown beside what it last charged (the bank's statement once read, else what was typed). It is only a hint on This month.
+- **Instant checks** are scripts and show at most three. **Claude's view** (`/plan-review`) must test the plan against records and may disagree with the user (`.claude/skills/plan-review`).
+- **This month is a checklist:** no balances there. Review and the Dashboard keep them.
 
 ## Code
 

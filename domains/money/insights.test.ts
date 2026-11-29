@@ -110,7 +110,7 @@ describe('facts for advice', () => {
   })
 
   it('says how much room there is for everyday spending, and what was logged', () => {
-    expect(facts().everyday).toEqual({ room_each_month_sen: 222000, logged_this_month_sen: 35000 })
+    expect(facts().everyday).toEqual({ room_each_month_sen: 222000, planned_sen: 0, left_in_plan_sen: 222000, logged_this_month_sen: 35000 })
   })
 
   it('knows the best pay so far and the gap to the saving goal', () => {

@@ -8,10 +8,10 @@ import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
 import { isAuto } from '../../domains/money/assemble.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
 import { preview } from '../../domains/money/pipeline.ts'
-import { planFor } from '../../domains/money/plan.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
 import type { MonthStates, Records, Summary } from '../shared.ts'
+import { planOf, readPlanView } from './plan.ts'
 
 export class RequestError extends Error {
   status: number
@@ -74,10 +74,6 @@ export function monthStates(paths: DataPaths): MonthStates {
   return states
 }
 
-export function planOf(paths: DataPaths, month: string) {
-  return existsSync(paths.setup) ? planFor(readJson(paths.setup, setupSchema), month) : null
-}
-
 const accountNames = (paths: DataPaths) =>
   existsSync(paths.accounts)
     ? readJson(paths.accounts, accountsFileSchema).accounts.map(({ id, name, unit }) => ({ id, name, unit }))
@@ -91,7 +87,8 @@ export function readRecords(paths: DataPaths, month: string): Records {
     month,
     setup,
     accounts: accountNames(paths),
-    plan: setup && planFor(setup, month),
+    plan: setup && planOf(paths, month),
+    planView: readPlanView(paths, month),
     setupVersion: versionOf(paths.setup),
     log: read(paths.log(month), () => readJson(paths.log(month), logSchema)),
     logVersion: versionOf(paths.log(month)),

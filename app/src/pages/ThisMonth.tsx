@@ -6,12 +6,10 @@ import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
-import { SpendingCard } from '../components/SpendingCard.tsx'
 import { StatementAttach } from '../components/StatementAttach.tsx'
-import { Icon } from '../components/icons.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
-import { Card, Section, Tag, SAVED_TARGET } from '../components/ui.tsx'
+import { Card, Section, Tag } from '../components/ui.tsx'
 import { amount, field, quiet, secondary, show } from '../form.ts'
 import { daysUntil, dayLabel, formatRm, monthLabel, rm } from '../format.ts'
 import { useAutosave } from '../useAutosave.ts'
@@ -165,7 +163,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   if (!setup || setup.commitments.length === 0) {
     return (
       <Card className="mx-auto max-w-xl text-sm text-zinc-400">
-        Start in <a href="#/setup" className="text-zinc-100 underline">Setup</a>: add your pay and payments once, and every month fills itself in.
+        Add your pay and cards in <a href="#/setup" className="text-zinc-100 underline">Setup</a> and your payments in <a href="#/planning" className="text-zinc-100 underline">Planning</a>, and every month fills itself in.
       </Card>
     )
   }
@@ -265,61 +263,13 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     if (needsAmount) document.getElementById(`fill-${id}`)?.focus()
   }
-  const heading = 'text-xs uppercase tracking-wider text-zinc-500'
-
   const aside = (
     <>
-      <SpendingCard spending={s?.spending ?? null} />
-
-      <Card className="p-5">
-        <div className="flex items-baseline justify-between">
-          <span className={heading}>In your bank</span>
-          {s?.shares && <span className="text-xs tabular-nums text-zinc-500">{s.shares.left_pct}%</span>}
-        </div>
-        <div data-testid="bank-left" className="text-xl font-semibold tabular-nums">{rm(s?.left_over_sen ?? null)}</div>
-        <div className="text-xs tabular-nums text-zinc-500">of {rm(s?.income_sen ?? null)} income, after what you have ticked</div>
-        {s && s.left_after_sen !== s.left_over_sen && (
-          <div className="text-xs tabular-nums text-zinc-500">{rm(s.left_after_sen)} after what’s still to pay</div>
-        )}
-        <dl className="mt-4 space-y-2.5 border-t border-zinc-800/50 pt-4 text-sm">
-          {(
-            [
-              ['Bills', s?.bank_sen, s?.shares?.bills_pct],
-              ['Credit cards', s?.card_sen, s?.shares?.cards_pct],
-              ['Saved', s?.savings_sen, s?.shares?.saved_pct],
-            ] as const
-          ).map(([label, value, share]) => (
-            <div key={label} className="grid grid-cols-[1fr_auto_2.75rem] items-center gap-3">
-              <dt className="flex items-center gap-2 text-zinc-400">
-                <Icon name={label === 'Bills' ? 'bills' : label === 'Saved' ? 'savings' : 'cards'} />
-                {label}
-              </dt>
-              <dd className="tabular-nums text-zinc-100">{rm(value ?? null)}</dd>
-              {label === 'Saved' && s?.shares ? (
-                <dd
-                  className={`text-right text-xs font-medium tabular-nums ${SAVED_TARGET[s.shares.saved_status].colour}`}
-                  title={`${SAVED_TARGET[s.shares.saved_status].words} your ${s.shares.saved_target_pct}% target`}
-                  aria-label={`${share}%, ${SAVED_TARGET[s.shares.saved_status].words} your ${s.shares.saved_target_pct}% target`}
-                >
-                  {share}%
-                </dd>
-              ) : (
-                <dd className="text-right text-xs tabular-nums text-zinc-500">{share === undefined ? '' : `${share}%`}</dd>
-              )}
-            </div>
-          ))}
-        </dl>
-        {s && owed.length === 0 && (
-          <p className="mt-3 border-t border-zinc-800/50 pt-3 text-sm text-zinc-300">
-            <AllPaid />
-          </p>
-        )}
-        {s && (s.on_card_sen > 0 || s.cards.length < cards.length) && (
-          <p className="mt-2 text-xs text-zinc-500">
-            {s.cards.length < cards.length ? 'A card statement is not entered yet.' : 'Bills paid by card come with the next statement.'}
-          </p>
-        )}
-      </Card>
+      {s && owed.length === 0 && (
+        <Card className="p-5 text-sm text-zinc-300">
+          <AllPaid />
+        </Card>
+      )}
 
       {owed.length > 0 && (
         <Card className="border-red-400/40 p-5">
@@ -350,10 +300,6 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
 
   const bar = (
     <div className="flex items-center justify-between gap-3 text-sm">
-      <span>
-        <span className="text-xs text-zinc-500">To spend </span>
-        <span className="font-semibold tabular-nums">{rm(s?.spending?.left_sen ?? null)}</span>
-      </span>
       {owed.length > 0 && <span className="text-xs font-medium text-red-400">{owed.length} to pay</span>}
       <span className="text-xs text-zinc-500">{status || (s && owed.length === 0 ? <AllPaid /> : '')}</span>
     </div>
@@ -437,6 +383,8 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                 const auto = here.filter((c) => c.card_id === card.id && isAuto(c)).sort((a, b) => Number(b.variable) - Number(a.variable))
                 const statement = Boolean(form.statements[card.id]?.trim())
                 const dueDate = cardDueDate(card, month)
+                // A hint from Planning, never counted.
+                const estimate = records.plan?.cards[card.id]?.estimate_sen
                 const dates = [
                   card.statement_day && `statement ${dayLabel(dayIn(month, card.statement_day))}`,
                   dueDate && `due ${dayLabel(dueDate)}`,
@@ -446,7 +394,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                     <Row
                       id={`row-${card.id}`}
                       check={<Check label={`${card.name} paid`} checked={statement && form.settled.includes(card.id)} disabled={!statement} onChange={(next) => toggle('settled', card.id, next)} />}
-                      amount={<MoneyInput id={`fill-${card.id}`} fill className="w-full" label={`${card.name} statement`} placeholder="statement" value={form.statements[card.id] ?? ''} onChange={(text) => change({ statements: { ...form.statements, [card.id]: text } })} />}
+                      amount={<MoneyInput id={`fill-${card.id}`} fill className="w-full" label={`${card.name} statement`} placeholder={estimate ? `about ${formatRm(estimate / 100)}` : 'statement'} value={form.statements[card.id] ?? ''} onChange={(text) => change({ statements: { ...form.statements, [card.id]: text } })} />}
                     >
                       <span className="font-medium text-zinc-100">{card.name}</span>
                       <span className="text-xs text-zinc-500">
@@ -507,7 +455,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           </Card>
         </Section>
 
-        <Section title="Transactions" icon="transactions" aside="What spending money left counts">
+        <Section title="Transactions" icon="transactions" aside="What the review counts">
             <label
               className={`flex cursor-pointer items-center justify-center rounded-xl border border-dashed p-3 text-sm ${dragging ? 'border-zinc-400 text-zinc-200' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}
               onDragOver={(e) => { e.preventDefault(); setDragging(true) }}

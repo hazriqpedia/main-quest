@@ -170,6 +170,9 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
     spending_money: current.spending ?? null,
     everyday: {
       room_each_month_sen: plan.totals.left_sen,
+      /** Everyday spending as planned on Planning, and what that leaves. Zero and unchanged without lines. */
+      planned_sen: plan.totals.everyday_sen,
+      left_in_plan_sen: plan.totals.balance_sen,
       logged_this_month_sen: sum(Object.values(current.variable_by_category_sen)),
     },
     this_month: {

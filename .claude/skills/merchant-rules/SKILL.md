@@ -20,7 +20,7 @@ Rule format:
 
 - Matching ignores case; the longest `match` wins.
 - Keep `match` specific enough not to catch other merchants.
-- `commitment_id` is only for merchants that are a commitment already listed in Setup (an electricity bill logged in Belanja too). Those rows are left out of variable spend, so confirm each one.
+- `commitment_id` is only for merchants that are a commitment already listed on Planning (an electricity bill logged in Belanja too). Those rows are left out of variable spend, so confirm each one.
 - To keep something in "other" on purpose, add a rule with category `other`.
 
 Rules apply to drafts and future closes. Closed months do not change.

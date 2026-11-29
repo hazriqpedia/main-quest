@@ -17,7 +17,7 @@ Follow `CLAUDE.md`. Events live in `data/goals.json` under `events`. You propose
 - A past one-off event: ask whether to remove it.
 - Festivals the user tracks or asks for (such as Raya): look up the date with a web search that contains nothing personal. Give the source. If it depends on moon sighting or is not announced, set `notes` to `estimated`.
 - New events only from what the user has said. Suggest at most a few, as questions.
-- Do not add yearly payments: they come from Setup automatically.
+- Do not add yearly payments: they come from Planning automatically.
 - Never invent a cost. Keep the existing one, or leave it out and ask.
 - Do not read email or calendars for plans unless the user asks.
 

@@ -1,5 +1,5 @@
 /** The file side of the money close: read inputs, write drafts, closed months and state. */
-import { statementsOf } from './statement-file.ts'
+import { lastStatements, paidStatements, statementsOf } from './statement-file.ts'
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
@@ -16,6 +16,7 @@ import { readActivity } from '../life/activity-file.ts'
 import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
+import { planFacts } from './plan-facts.ts'
 import { planFor } from './plan.ts'
 import { assemble } from './assemble.ts'
 import { savingsOverview } from './savings.ts'
@@ -277,6 +278,37 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   })
   const result = { ...worked, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
   writeJson(paths.facts(month), result)
+  return result
+}
+
+/** The plan beside what really happened, for the plan review. */
+export function writePlanFacts(paths: DataPaths, now = new Date()) {
+  const date = today(now)
+  const month = date.slice(0, 7)
+  if (!existsSync(paths.setup)) throw new Error('Nothing set up yet. Fill in the Setup screen first.')
+  const setup = readJson(paths.setup, setupSchema)
+  const closed = closedMonths(paths)
+  const open = monthLogs(paths)
+    .map((log) => log.month)
+    .filter((m) => !closed.some((c) => c.month === m))
+    .map((m) => preview(paths, m, now))
+  const months = [...closed, ...open]
+  const worked = adviceFacts({
+    month,
+    setup,
+    profile: existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null,
+    accounts: existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [],
+    transfers: transfersFrom(monthLogs(paths), setup),
+    current: months.find((m) => m.month === month) ?? preview(paths, month, now),
+    history: closed,
+  })
+  const statements = months
+    .map((m) => m.month)
+    .sort()
+    .slice(-6)
+    .flatMap((m) => paidStatements(paths, m))
+  const result = { today: date, ...planFacts({ month, setup, last: lastStatements(paths, month), worked, months, statements }) }
+  writeJson(paths.planFacts, result)
   return result
 }
 

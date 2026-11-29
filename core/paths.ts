@@ -35,6 +35,9 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     /** Worked-out figures for the savings advice, and the advice itself. */
     savingsFacts: join(base, 'savings.facts.json'),
     savingsView: join(base, 'savings.view.json'),
+    /** The plan beside what happened, and what Claude thinks of the plan. */
+    planFacts: join(money, 'plan.facts.json'),
+    planView: join(money, 'plan.view.json'),
     profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     state: join(base, 'state.json'),

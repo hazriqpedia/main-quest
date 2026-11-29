@@ -1,0 +1,67 @@
+---
+name: plan-review
+description: Question the monthly plan on the Planning screen - what does not match real spending, what clashes with the user's goals, what to try, and what it is building toward. Use when the user asks about their plan, budget, allocation, whether the plan is realistic, or how to improve it.
+---
+
+# Plan review
+
+Follow `CLAUDE.md`. The result goes into a file the Planning screen shows at the top. The user reads it there, not in the terminal.
+
+## 1. Numbers
+
+```
+npm run money:plan
+```
+
+This writes `data/money/plan.facts.json`: the plan with its instant checks, each payment and everyday line, planned against recorded by category, recent months, card statements, what is coming up and what installments will free. Also read:
+
+- `data/about-me.json`: wishes, faith, work worries, home, travel, answers to earlier questions. **Follow it, and never ask again what is answered there.**
+- `data/money/log/*.json` notes, `data/money/statements/*.json` (card lines), and `data/money/months/*.narrative.json` or `data/reviews/` for advice already given.
+- `data/savings.facts.json` and `data/savings.view.json`: the cushion, Hajj, accounts.
+- `data/life.json`, `data/life.view.json`, `data/goals.json`: goals, what is coming, trips.
+- The previous `data/money/plan.view.json`: what was suggested, and whether it happened.
+
+## 2. Judge: do not follow
+
+The user can add up. What they cannot easily do is argue with themselves. Be the one who does, kindly.
+
+- **Test every line against what happened.** Compare planned amounts with statements (`statements.charged_sen`, `plan.cards[].last`) and `planned_against_recorded`. Say when a number is unrealistic, and by how much, using the facts' figures. A part month (`up_to`) is not a whole month: say so.
+- **Look for what is missing.** Spending that happens but has no line, yearly costs with nothing set aside, a stated wish (a trip, a home, learning) with no money going to it, tax or zakat dates.
+- **Look for double counting.** An everyday line that is really a payment already listed (utilities, subscriptions, insurance, installments), or a card statement and its purchases both planned.
+- **Challenge choices, not the person.** If a savings amount, an instalment or a split clashes with something they said they want, say so, even if they chose it. Disagree with earlier advice, yours included, when the records now say otherwise, and say why.
+- **Money about to be freed** gets a named job before it is absorbed.
+- **Be honest about thin records.** One month is not a habit. Say what would make you surer.
+- No praise without a figure. If a sentence would be true for anyone, cut it.
+- Respect their faith and wishes; give no religious rulings. No guilt, no hype. Not financial advice: options and trade-offs, never "buy".
+
+## 3. Motivate
+
+`keep_going`: two or three sentences on what this plan is building toward, tied to their own goals (Hajj, the cushion, a trip, being free of an installment) and one real sign of progress from the records. Encouragement that is earned, not cheerleading.
+
+## 4. Write
+
+`data/money/plan.view.json`:
+
+```json
+{
+  "schema_version": 1,
+  "written_on": "YYYY-MM-DD",
+  "based_on": "<based_on from the facts>",
+  "summary": "Is this plan realistic, in two sentences.",
+  "working": [{ "title": "...", "detail": "..." }],
+  "questioning": [{ "title": "...", "detail": "..." }],
+  "tries": [{ "title": "...", "gives": "...", "costs": "..." }],
+  "keep_going": "...",
+  "since_last": "What was suggested before, and whether it happened. Leave out the first time.",
+  "questions": ["..."]
+}
+```
+
+- `working` up to 2. `questioning` up to 3, most important first: title as a question or plain claim, detail with the figures. `tries` up to 3, each small enough for next month. `questions` up to 3, worded to stand alone, only ones that change your advice.
+- Plain words, speak to the user as "you". Do not repeat the instant checks already on screen (`plan.checks`) without adding why or what to do.
+- Quote only figures from the facts, statements or other records (sen shown as RM with thousands separators). Never add, subtract or estimate: add a missing number to `domains/money/plan-facts.ts` with a test.
+- Changes to the plan are suggestions; the user makes them on screen. Never edit `setup.json`.
+
+## Reply
+
+Say it is on Planning (`http://localhost:5175/#/planning`), give the one thing you would question first, and list what only the user can answer.

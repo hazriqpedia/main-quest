@@ -160,6 +160,26 @@ export const savingsViewSchema = z.strictObject({
     .default([]),
 })
 
+const planPoints = z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) }))
+
+/** What Claude thinks about the plan. Shown on Planning; it may disagree with the user. */
+export const planViewSchema = z.strictObject({
+  schema_version: version,
+  written_on: z.iso.date(),
+  /** `based_on` of the facts it was written from. */
+  based_on: z.string(),
+  summary: z.string().min(1),
+  working: planPoints.max(2).default([]),
+  questioning: planPoints.max(3).default([]),
+  /** Small changes to try, each with what it gives and what it costs. */
+  tries: z.array(z.strictObject({ title: z.string().min(1), gives: z.string().min(1), costs: z.string().min(1) })).max(3).default([]),
+  /** What the plan is building toward. */
+  keep_going: z.string().min(1).optional(),
+  /** What was suggested before, and whether it happened. */
+  since_last: z.string().min(1).optional(),
+  questions: z.array(z.string().min(1)).max(3).default([]),
+})
+
 /** What the user has told us about themselves: answers, wishes, and the score questions. */
 export const aboutSchema = z.strictObject({
   schema_version: version,
@@ -196,7 +216,17 @@ export const cardSchema = z.strictObject({
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 
-/** What rarely changes. Edited on the Setup screen. */
+/** Planned everyday spending in a usual month. A plan only: never counted as money spent. */
+export const everydaySchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1),
+  amount_rm: rm,
+  category: z.enum(CATEGORIES),
+  /** The card it is bought with. Absent means bank or cash. */
+  card_id: idSchema.optional(),
+})
+
+/** What rarely changes. Edited on the Setup and Planning screens. */
 export const setupSchema = z
   .strictObject({
     schema_version: version,
@@ -210,12 +240,17 @@ export const setupSchema = z
     cards: z.array(cardSchema),
     commitments: z.array(commitmentSchema),
     budget: budgetSchema.default(DEFAULT_BUDGET),
+    everyday: z.array(everydaySchema).default([]),
   })
   .refine((v) => unique(v.pay.map((p) => p.from)), { message: 'two pay changes start in the same month' })
   .refine((v) => unique(v.cards.map((c) => c.id)), { message: 'two cards share an id' })
   .refine((v) => unique(v.commitments.map((c) => c.id)), { message: 'two commitments share an id' })
   .refine((v) => v.commitments.every((c) => !c.card_id || v.cards.some((card) => card.id === c.card_id)), {
     message: 'a commitment uses a card that is not listed',
+  })
+  .refine((v) => unique(v.everyday.map((e) => e.id)), { message: 'two everyday lines share an id' })
+  .refine((v) => v.everyday.every((e) => !e.card_id || v.cards.some((card) => card.id === e.card_id)), {
+    message: 'an everyday line uses a card that is not listed',
   })
 
 const incomeEntry = z.strictObject({
@@ -274,6 +309,8 @@ export const snapshotSchema = z.strictObject({
   /** A pay change starts this month. */
   new_pay: z.boolean(),
   budget: budgetSchema,
+  /** What was planned for everyday spending. Absent when nothing was, and in older snapshots. */
+  everyday: z.array(everydaySchema).optional(),
   notes: z.string().optional(),
   goals: z.array(goalSchema),
   events: z.array(eventSchema),
@@ -461,6 +498,8 @@ export type Purpose = (typeof PURPOSES)[number]
 export type Holds = (typeof HOLDS)[number]
 export type About = z.infer<typeof aboutSchema>
 export type SavingsView = z.infer<typeof savingsViewSchema>
+export type Everyday = z.infer<typeof everydaySchema>
+export type PlanView = z.infer<typeof planViewSchema>
 export type GoldKind = (typeof GOLD_KINDS)[number]
 export type AccountsFile = z.infer<typeof accountsFileSchema>
 export type Commitment = z.infer<typeof commitmentSchema>

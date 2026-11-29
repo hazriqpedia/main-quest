@@ -2,10 +2,11 @@ const PAGES = [
   ['Dashboard', 'The front page: what needs you, with when it was last done, what Claude would do first, and how money, work and health stand.'],
   ['✳ Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals year by year with what happened; Career, with how long your money would last if pay stopped, a learning plan and wins; and Health, with a weight goal and weekly habits.'],
-  ['This month', 'Your pay, bills, cards and savings for one month. At the side: spending money left (take-home less bills, savings and what you bought), then what is in your bank. Tick things as you pay them; add your Belanja export and attach your card statement here.'],
+  ['This month', 'A checklist for one month: tick bills, cards and savings as you pay them until all are paid. Type what varies, add your Belanja export and attach your card statement here.'],
+  ['Planning', 'A usual month: take-home, payments, savings and everyday spending, with what is left. Instant checks and Claude’s view question the plan.'],
   ['Review', 'How the month is going: spending money left, flags, the card statement check, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
   ['Savings', 'Your savings by what they are for, with their history. Tap one for its graph. At the top: a score out of 100, how spread out you are, and Claude’s view. Record balance checks, dividends, withdrawals and gold here; ticked savings add themselves.'],
-  ['Setup', 'The person icon. About you, work and pay history, and the things you pay regularly. Fill it in once.'],
+  ['Setup', 'The person icon. About you, work and pay history, and your cards. Fill it in once.'],
 ]
 
 /** Every skill in `.claude/skills`; a test keeps this list complete. */
@@ -16,6 +17,12 @@ export const SKILLS = [
     what: 'Reviews a month of money. Reads an attached card statement and checks it against Belanja. Once the month has ended, also saves it for good.',
     makes: 'Personal advice, warnings, questions, shop categories and the statement check, on Review and the Dashboard.',
     when: 'Any time for a preview; after the month ends to close it.',
+  },
+  {
+    name: 'plan-review',
+    what: 'Questions your monthly plan: what does not match what you really spend, what clashes with your goals, and what it is building toward. Meant to disagree when your records do.',
+    makes: 'Claude’s view on Planning and the Dashboard, with things to try and questions to answer.',
+    when: 'After changing the plan, and monthly.',
   },
   {
     name: 'savings-review',
@@ -50,7 +57,7 @@ export const SKILLS = [
 ]
 
 const STEPS = [
-  ['Set up', 'Add your pay, cards and payments once.'],
+  ['Set up', 'Add your pay and cards in Setup, and plan your payments and spending on Planning.'],
   ['Pay', 'Each month, type what varies and tick what you have paid or transferred. For a shared bill, keep only your part in Belanja.'],
   ['Attach', 'Add the Belanja export, and the card statement when it arrives.'],
   ['Review', 'Run /money-close in Claude Code for advice, any time. After the month ends it also saves the month for good.'],

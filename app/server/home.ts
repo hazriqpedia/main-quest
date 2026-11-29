@@ -13,6 +13,7 @@ import { setupSchema } from '../../domains/money/schemas.ts'
 import { storyOf } from '../../domains/money/story.ts'
 import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
+import { readPlanView } from './plan.ts'
 import { readLife } from './life.ts'
 import { readSavings } from './savings.ts'
 
@@ -35,6 +36,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const savings = attempt(() => readSavings(paths, now))
   const life = attempt(() => readLife(paths, now))
   const activity = attempt(() => readActivity(paths))
+  const plan = readPlanView(paths, month)
   const months = attempt(() => loadMonths(paths))
   const thisMonth = existsSync(paths.log(month)) ? attempt(() => preview(paths, month, now)) : null
   const setup = existsSync(paths.setup) ? attempt(() => readJson(paths.setup, setupSchema)) : null
@@ -56,6 +58,8 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
     says.push({ from, href, older, ...(typeof point === 'string' ? { title: point, detail: '' } : point) })
   }
   say('Money', `#/review/${reviewed}`, narrative?.improve[0] ?? narrative?.consider[0], advice?.outdated ?? false)
+  const asked = plan.view?.questioning[0] ?? plan.view?.tries[0]
+  say('Plan', '#/planning', asked && { title: asked.title, detail: 'detail' in asked ? asked.detail : asked.gives }, plan.outdated)
   say('Savings', '#/savings', savings?.view?.points[0], savings?.view_outdated ?? false)
   say('Goals', '#/life', life?.view?.goals.points[0], life?.view_outdated ?? false)
   say('Career', '#/career', life?.view?.career.points[0], life?.view_outdated ?? false)
@@ -76,6 +80,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
       health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths) } : null,
       lifeReview: life?.view?.written_on ?? null,
       savingsReview: savings?.view?.written_on ?? null,
+      ...(setup ? { planReview: plan.view?.written_on ?? null } : {}),
       money: setup
         ? {
             month: last,
@@ -116,6 +121,6 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
           questions: life.view.questions.filter((q) => q.tab === 'overall').map((q) => q.text),
         }
       : null,
-    problems: [...new Set(problems)],
+    problems: [...new Set([...problems, ...(plan.problem ? [plan.problem] : [])])],
   }
 }
