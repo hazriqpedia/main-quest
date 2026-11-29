@@ -24,10 +24,9 @@ const LIFE = [
 const FINANCE = [
   ['month', 'This month'],
   ['planning', 'Planning'],
-  ['review', 'Review'],
   ['savings', 'Savings'],
 ] as const
-type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'ask' | 'setup' | 'about'
+type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'ask' | 'setup' | 'about'
 const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'savings', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
@@ -76,6 +75,8 @@ export function App() {
   )
   const changeMonth = useCallback((next: string) => go(route.page, next), [go, route.page])
   const monthly = route.page === 'month' || route.page === 'review'
+  // Review has no tab of its own: it is opened from This month.
+  const tab = route.page === 'review' ? 'month' : route.page
   const finance = monthly || route.page === 'savings' || route.page === 'planning'
   const lifePage = route.page === 'life' || route.page === 'career' || route.page === 'health' ? route.page : null
   const area = finance ? 'Finance' : lifePage ? 'Life' : null
@@ -118,7 +119,7 @@ export function App() {
             <div className="mx-auto flex h-11 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
               <nav aria-label={area} className="flex gap-3 whitespace-nowrap text-sm sm:gap-4">
                 {(finance ? FINANCE : LIFE).map(([id, label]) => (
-                  <a key={id} href={id === 'month' || id === 'review' ? `#/${id}/${month}` : `#/${id}`} aria-current={route.page === id ? 'page' : undefined} className={link(route.page === id)}>
+                  <a key={id} href={id === 'month' ? `#/${id}/${month}` : `#/${id}`} aria-current={route.page === id ? 'page' : tab === id ? 'true' : undefined} className={link(tab === id)}>
                     {label}
                   </a>
                 ))}

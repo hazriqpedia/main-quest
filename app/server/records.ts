@@ -6,6 +6,7 @@ import { addMonths, isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
 import { isAuto } from '../../domains/money/assemble.ts'
+import { checklistOf } from '../../domains/money/checklist.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
@@ -33,17 +34,27 @@ function checkMonth(month: string) {
 export function summarise(paths: DataPaths, month: string): { summary: Summary | null; problem: string | null } {
   if (!existsSync(paths.setup)) return { summary: null, problem: null }
   try {
-    const { totals, cards, owed, shares, commitments, spending } = preview(paths, month)
+    const record = preview(paths, month)
+    const { totals, cards, owed, shares, commitments, spending } = record
+    const setup = readJson(paths.setup, setupSchema)
+    const entry = (m: string) => (existsSync(paths.log(m)) ? readJson(paths.log(m), logSchema) : null)
+    let last = null
+    try {
+      last = entry(addMonths(month, -1))
+    } catch {
+      // A broken old entry only costs the comparison.
+    }
+    const checklist = checklistOf({ month: record, setup, log: entry(month), last })
     // What each card charges by itself this month, so the screen can show it folded away.
     const auto: Summary['auto'] = {}
-    for (const c of readJson(paths.setup, setupSchema).commitments.filter(isAuto)) {
+    for (const c of setup.commitments.filter(isAuto)) {
       const paid = commitments.find((status) => status.id === c.id)?.paid_sen
       if (paid === null || paid === undefined) continue
       const card = (auto[c.card_id!] ??= { count: 0, total_sen: 0 })
       card.count += 1
       card.total_sen += paid
     }
-    return { summary: { ...totals, spending, cards, owed, shares, auto }, problem: null }
+    return { summary: { ...totals, spending, cards, owed, shares, auto, checklist }, problem: null }
   } catch (error) {
     return { summary: null, problem: (error as Error).message }
   }

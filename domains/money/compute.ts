@@ -84,6 +84,10 @@ function commitmentStatus(month: string, snapshot: Snapshot): DraftMonth['commit
   })
 }
 
+/** The saved share against its target. Judged on the rounded figure, so the colour never disagrees with it. */
+export const savedStatus = (pct: number, target: number): 'met' | 'near' | 'far' =>
+  pct >= target ? 'met' : pct >= target - THRESHOLDS.nearTargetPoints ? 'near' : 'far'
+
 export function goalProgress(month: string, goal: Goal): DraftMonth['goals'][number] {
   const isMoney = goal.unit.toUpperCase() === 'RM'
   const convert = (value: number) => (isMoney ? toSen(value) : value)
@@ -346,8 +350,6 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   const hasIncome = income !== null && income > 0
   const { needs, wants, savings: savingsTarget } = snapshot.budget
   // Judged on the rounded figure, so the colour never disagrees with the number shown.
-  const savedStatus = (pct: number): 'met' | 'near' | 'far' =>
-    pct >= savingsTarget ? 'met' : pct >= savingsTarget - THRESHOLDS.nearTargetPoints ? 'near' : 'far'
   const shares = hasIncome
     ? {
         bills_pct: percent(bank),
@@ -355,7 +357,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
         saved_pct: percent(saved),
         left_pct: percent(leftOver!),
         saved_target_pct: savingsTarget,
-        saved_status: savedStatus(percent(saved)),
+        saved_status: savedStatus(percent(saved), savingsTarget),
       }
     : null
   const budget = hasIncome

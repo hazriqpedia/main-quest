@@ -113,6 +113,22 @@ describe('This month: still to pay', () => {
 })
 
 describe('This month: a checklist', () => {
+  const part = (name: string) => within(screen.getByRole('region', { name: 'Totals' })).getByRole('group', { name }).textContent
+
+  it('totals what comes in and goes out, ticked or not, and the saved share', async () => {
+    const summary = await open()
+    expect(part('Money in')).toContain('RM 4,000.00')
+    expect(part('Savings')).toContain('13% of money in')
+    expect(part('Savings')).toContain('target 20%')
+    expect(part('Savings')).toContain('RM 0.00 moved so far')
+
+    type('Demo card statement', '700')
+    await waitFor(() => expect(part('Credit cards')).toContain('RM 700.00'), SAVED)
+    tick('Emergency fund transferred')
+    await waitFor(() => expect(part('Savings')).not.toContain('moved so far'), SAVED)
+    expect(summary.getByRole('link', { name: /Review/ }).getAttribute('href')).toBe('#/review/2026-11')
+  })
+
   it('shows no balances', async () => {
     const summary = await open()
     expect(screen.queryByRole('region', { name: 'Spending money left' })).toBeNull()

@@ -102,6 +102,8 @@
 - **This month is a checklist** (replaces “Spending money left is the headline” there): the user found balances hard to trust mid-month. Review and the Dashboard keep them.
 - **The plan is challenged:** instant checks, a card's usual bill beside its last statement, and `/plan-review`, written to disagree when records say so. The user asked for Claude not to just follow.
 
+- **This month shows totals again, not a balance** (at the user's request): money in, money out, credit cards beside last month, bills from the bank, savings against the target. Review lost its tab and is linked there.
+
 ## Open
 
 - **Backup and encryption of `data/`:** nothing set up on purpose yet. It is not in git; check what the folder syncs to. Health totals are now in it, so settle this soon.

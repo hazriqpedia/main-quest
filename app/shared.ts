@@ -1,6 +1,7 @@
 /** What passes between the dev server and the browser. */
 import type { z } from 'zod'
 import type { goalsFileSchema, Narrative, Point, profileSchema } from '../core/schemas.ts'
+import type { Checklist } from '../domains/money/checklist.ts'
 import type { Movement } from '../domains/money/accounts.ts'
 import type { Health, ScoreQuestion } from '../domains/money/health.ts'
 import type { Spread } from '../domains/money/spread.ts'
@@ -92,6 +93,8 @@ export type Summary = ClosedMonth['totals'] & {
   shares: ClosedMonth['shares']
   /** Per card: what it charges by itself this month. */
   auto: Record<string, { count: number; total_sen: number }>
+  /** Totals for This month's side column. */
+  checklist: Checklist
 }
 
 /** Closed, or entered and still open. Months not listed have nothing yet. */

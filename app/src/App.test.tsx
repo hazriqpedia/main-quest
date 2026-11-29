@@ -49,7 +49,9 @@ describe('header', () => {
 
   it('shows the second row with the month picker inside Finance', async () => {
     await open('#/review/2026-09')
-    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Review', 'Savings'])
+    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings'])
+    // Review is opened from This month, so that tab stays lit.
+    expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('aria-current')).toBe('page')
   })

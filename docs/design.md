@@ -50,7 +50,7 @@ Review and Savings answer a question, so they lead with the answer.
 
 ## Money figures
 
-- **Spending money left** is the headline on Review and the Dashboard (This month shows no balances), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
+- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Still to pay, then money in and out, cards, savings against the target, then the Review link), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
 - A card statement is attached under its card; one line says what the check found. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 

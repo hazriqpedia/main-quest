@@ -8,6 +8,7 @@ import { AllPaid } from '../components/AllPaid.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { StatementAttach } from '../components/StatementAttach.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
+import { MonthTotals } from '../components/MonthTotals.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
 import { Card, Section, Tag } from '../components/ui.tsx'
 import { amount, field, quiet, secondary, show } from '../form.ts'
@@ -277,6 +278,12 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
             <span>Still to pay</span>
             <span className="tabular-nums">{owed.length}</span>
           </div>
+          {s && (
+            <p className="mb-2 text-xs tabular-nums text-zinc-500">
+              {rm(s.checklist.to_do.owed_sen)}
+              {s.checklist.to_do.no_amount > 0 && ` + ${s.checklist.to_do.no_amount} to enter`} · {s.checklist.to_do.done} of {s.checklist.to_do.total} done
+            </p>
+          )}
           {[...owed]
             .sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'))
             .map((o) => (
@@ -293,7 +300,15 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         </Card>
       )}
 
-      <a href={`#/review/${month}`} className="block px-1 text-xs text-zinc-500 underline hover:text-zinc-200">Open the review</a>
+      {s && <MonthTotals totals={s.checklist} />}
+
+      <a href={`#/review/${month}`} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 px-5 py-3 text-sm text-zinc-200 hover:border-zinc-600 hover:text-zinc-100">
+        <span>
+          Review
+          <span className="block text-xs text-zinc-500">How the month is going, with advice</span>
+        </span>
+        <span aria-hidden>→</span>
+      </a>
       <SaveLine status={status} />
     </>
   )
@@ -302,6 +317,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     <div className="flex items-center justify-between gap-3 text-sm">
       {owed.length > 0 && <span className="text-xs font-medium text-red-400">{owed.length} to pay</span>}
       <span className="text-xs text-zinc-500">{status || (s && owed.length === 0 ? <AllPaid /> : '')}</span>
+      <a href={`#/review/${month}`} className="ml-auto text-xs text-zinc-300 underline">Review</a>
     </div>
   )
 

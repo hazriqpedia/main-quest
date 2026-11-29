@@ -2,9 +2,9 @@ const PAGES = [
   ['Dashboard', 'The front page: what needs you, with when it was last done, what Claude would do first, and how money, work and health stand.'],
   ['✳ Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals year by year with what happened; Career, with how long your money would last if pay stopped, a learning plan and wins; and Health, with a weight goal and weekly habits.'],
-  ['This month', 'A checklist for one month: tick bills, cards and savings as you pay them until all are paid. Type what varies, add your Belanja export and attach your card statement here.'],
+  ['This month', 'A checklist for one month: tick bills, cards and savings as you pay them until all are paid. At the side: what is still to pay, money in and out, cards, savings against your target, and the Review link. Type what varies, add your Belanja export and attach your card statement here.'],
   ['Planning', 'A usual month: take-home, payments, savings and everyday spending, with what is left. Instant checks and Claude’s view question the plan.'],
-  ['Review', 'How the month is going: spending money left, flags, the card statement check, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
+  ['Review', 'Opened from This month. How the month is going: spending money left, flags, the card statement check, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
   ['Savings', 'Your savings by what they are for, with their history. Tap one for its graph. At the top: a score out of 100, how spread out you are, and Claude’s view. Record balance checks, dividends, withdrawals and gold here; ticked savings add themselves.'],
   ['Setup', 'The person icon. About you, work and pay history, and your cards. Fill it in once.'],
 ]

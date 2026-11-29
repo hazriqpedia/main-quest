@@ -98,7 +98,7 @@ A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spr
 - **Everyday lines are a plan only.** They never enter This month, Review or spending money left; purchases come from Belanja. Closing a month keeps them in the snapshot.
 - **A card's usual bill** = its current payments + its everyday lines, shown beside what it last charged (the bank's statement once read, else what was typed). It is only a hint on This month.
 - **Instant checks** are scripts and show at most three. **Claude's view** (`/plan-review`) must test the plan against records and may disagree with the user (`.claude/skills/plan-review`).
-- **This month is a checklist:** no balances there. Review and the Dashboard keep them.
+- **This month is a checklist:** totals (`domains/money/checklist.ts`, everything with an amount, ticked or not) but never a balance or “left”. Review is opened from it and has no tab. Review and the Dashboard keep the balances.
 
 ## Code
 
