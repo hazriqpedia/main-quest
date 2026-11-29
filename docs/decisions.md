@@ -22,10 +22,57 @@
 ## 2026-11-29
 
 - **Personal-data guard:** pre-commit, commit-msg and pre-push hooks (`.githooks/guard.mjs`). They check against the figures in the local data folder, so no private value is stored in the repo. `npm run guard` audits everything.
-- **Direction agreed, not built yet:** replace the Notion Life Hub with editing screens in this app, saving to files in the data folder. Screens: This month, Setup, Goals, Review. money_personal was a proof of concept to borrow from. Until then the Notion flow described elsewhere still applies.
+- **Screens replace Notion.** Entries are saved to files in the data folder through the local app. The Notion Life Hub, its starter page and `.mcp.json` are removed. Earlier notes below about Notion are history.
+- **money_personal** was a proof of concept; ideas are borrowed, code was not copied.
+- **Spending:** Belanja gives categories, card statements are kept too. With an export they are a check; without one, statement minus commitments on that card stands in. Never both added.
+- **Card of each commitment** is recorded so statements are not double counted.
+
+- **Assume the usual** (replaces ticking things off): salary, savings plan and fixed payments are counted by default; only variable bills and card statements are typed. The risk is counting something that did not happen, so the close step shows what was assumed.
+- **Utilities and zakat vary**; each bill can be switched.
+- **No save buttons.** Screens save as you type; totals update in place; at most one backup per file per ten minutes.
+- **A month's salary and savings are pinned** once anything in it is edited, so changing Setup later does not rewrite it.
+
+## 2026-11-29 (later)
+
+- **Pay history** replaces a single salary: each change has a start month; a month uses the latest change on or before it. Jobs are a history too, with highlights.
+- **Payment groups:** Bills · Loans and installments · Subscriptions and insurance. "Once a year" is gone; any payment can be due in chosen months.
+- **Owed vs paid:** a bill counts in its month whether paid or not; what is not paid yet is listed under To pay and warned about at close.
+- **Layout:** summary in a right column that stays in view (bottom bar on narrow screens); one month for the whole app, in the URL.
+- **Product brief** (`docs/product.md`) and two agents: `coach` (for the user, read-only) and `product-designer` (for development). The in-app Assist tab is planned, not built.
+
+- **This month follows the user's order:** Bills (from the bank), Credit cards, Savings, Income, Notes. Replaces "To fill in" and "Filled in for you".
+- **Card payments are settled by paying the card.** Anything linked to a card is never listed as owed on its own; only the statement is. New subscriptions default to the first card.
+- **Next month preview** in the summary column: what falls due by card and from the bank at usual amounts, occasional ones named.
+- **Personas:** `user`, `product-designer`, `ui-ux`, `product-builder`, `coach`; `/design-review` runs the three reviewers together.
+
+- **Tick to pay** (replaces the status dropdown and "Paid?" buttons): every bank payment and card statement has one checkbox, unticked until paid. It only drives "Still to pay"; totals do not depend on it. Items on a card mirror the card's tick.
+- **Delete means "not this month"**: a trash icon on hover, as in money_splitter, with one tap to put it back.
+- **The summary column shows this month's subscriptions** and insurance with a total (replaces the next-month preview).
+
+- **Cash basis** (replaces subtracting card commitments from statements): money out is bank payments plus card statements paid that month. Bills put on a card are not added again. Chosen by the user: "balance is income minus what I pay this month".
+- **Bills are never inside a card.** Anything the user must go and pay is under Bills with its own tick and a card label. Only automatic charges sit under the card, always visible.
+- **Cards have statement and due days;** the due date of a statement drives Still to pay.
+- **Belanja is categories only.**
+
+- **Budget split** brought over from money_personal (50/30/20 by default, set in Setup). Review compares spending and savings only; the user chose exactness over estimating needs versus wants.
+- **Savings need a tick** too, as a reminder to transfer; unticked ones are under Still to pay. Totals count them either way.
+- **Summary column:** Left (main), then Bills, Credit cards and Saved with their share of income; Still to pay in red. The subscriptions box is gone.
+- **Automatic card charges are folded** under each card, opening by itself if an amount is needed. The "paid early or late" list is removed: to change when something is due, edit it in Setup.
+
+- **Minimal pass:** white line icons per section, text links instead of boxed buttons, wider summary column, Income at the top of This month, Belanja under its own Transactions section, and pay and job history folded away in Setup.
+
+- **Bug fixed:** "Nothing left to pay" showed while card statements were not entered. Anything with no amount yet now counts as still to pay, and the separate "Still to enter" line is gone.
+- **Screen tests** added (jsdom and testing-library) with coverage reporting; before this the screens had none.
+
+- **Work and pay reads as lines** (current pay, current job, history folded); fields appear only for the tapped line.
+- **Months are typed** ("Sep 2026"), because Safari has no month picker.
+
+- **Two-row header** to leave room for more areas; Setup is the person icon; About page and money_splitter footer added.
+
+- **Only ticked counts** (replaces "ticks never change totals"): bills, cards and savings enter the totals once ticked, so the side column never claims a payment or saving that has not happened. "After what's still to pay" shows the remainder.
 
 ## Open
 
 - **Belanja CSV format:** assumed (`domains/money/columns.ts`) until checked against a real export.
 - **Backup and encryption of `data/`:** nothing set up yet. It is not in git, so it currently exists only on one machine. Options: encrypted backup with `age`, or `git-crypt` in a separate private repo. Settle this before health data arrives.
-- **Dashboard polish:** revisit after two or three real months.
+- **Goals screen:** next.

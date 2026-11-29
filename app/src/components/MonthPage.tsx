@@ -58,14 +58,22 @@ export function MonthPage({ month, history }: { month: MonthView; history: Month
       </div>
 
       {month.status === 'draft' && (
-        <p className="mt-4 text-sm text-zinc-400">
-          <Tag>draft</Tag> Preview only. Run <code className="text-zinc-200">/money-close {month.month}</code> in
-          Claude Code after the month ends.
-        </p>
+        <Card className="mt-4 space-y-2 text-sm text-zinc-400">
+          <p>
+            <Tag>open</Tag> From what is entered so far. Salary, savings and fixed payments are assumed unless changed on{' '}
+            <a href={`#/month/${month.month}`} className="text-zinc-200 underline">This month</a>.
+          </p>
+          {month.owed.length > 0 && (
+            <p>Not paid yet: {month.owed.map((o) => `${o.name} ${o.amount_sen === null ? '(not entered)' : rm(o.amount_sen)}`).join(', ')}.</p>
+          )}
+          <p>
+            After the month ends, run <code className="text-zinc-200">/money-close {month.month}</code> in Claude Code to analyse and close it.
+          </p>
+        </Card>
       )}
 
       {narrative && (
-        <Section title="Analysis">
+        <Section title="Analysis" icon="analysis">
           <p className="text-sm leading-relaxed text-zinc-300">{narrative.summary}</p>
           <div className="mt-4 grid gap-3 md:grid-cols-2">
             {NARRATIVE.filter(([key]) => narrative[key].length > 0).map(([key, title]) => (
@@ -81,7 +89,7 @@ export function MonthPage({ month, history }: { month: MonthView; history: Month
       )}
 
       {month.flags.length > 0 && (
-        <Section title="Flags">
+        <Section title="Flags" icon="flags">
           <ul className="space-y-2">
             {month.flags.map((flag, i) => (
               <li key={i} className="flex items-baseline gap-2 text-sm text-zinc-300">
@@ -93,8 +101,24 @@ export function MonthPage({ month, history }: { month: MonthView; history: Month
         </Section>
       )}
 
+      {month.budget && (
+        <Section title="Budget split" icon="budget" aside="Share of this month’s income">
+          <Card className="space-y-4">
+            {month.budget.map((line) => (
+              <div key={line.bucket}>
+                <Row
+                  left={line.bucket === 'savings' ? 'Savings' : 'Spending (needs and wants)'}
+                  right={`${line.actual_pct}% · ${rm(line.actual_sen)}, target ${line.target_pct}% · ${rm(line.target_sen)}`}
+                />
+                <XpBar percent={Math.min(Math.max(line.actual_pct, 0), 100)} label={`${line.bucket} share of income`} />
+              </div>
+            ))}
+          </Card>
+        </Section>
+      )}
+
       {month.goals.length > 0 && (
-        <Section title="Goals">
+        <Section title="Goals" icon="goals">
           <Card className="space-y-4">
             {month.goals.map((goal) => (
               <div key={goal.id}>
@@ -109,30 +133,41 @@ export function MonthPage({ month, history }: { month: MonthView; history: Month
         </Section>
       )}
 
-      <Section title="Spend by month" aside="Fixed and variable">
+      <Section title="Money out by month" icon="analysis" aside="From bank and cards">
         <SpendChart months={history} selected={month.month} />
       </Section>
 
       <Section
-        title="Variable spend by category"
+        icon="transactions"
+        title="Spending by category (Belanja)"
         aside={trend.months_used.length > 0 ? `White line: ${basis}` : undefined}
       >
         <CategoryBars month={month} />
       </Section>
 
-      <Section title="Category trend">
+      <Section title="Category trend" icon="transactions">
         <CategoryTable months={history} />
       </Section>
 
-      <div className="grid gap-x-6 md:grid-cols-2">
-        <Section title="Commitments" aside={`Fixed ${rm(totals.fixed_sen)}`}>
+      {month.cards.length > 0 && (
+        <Section title="Card statements" icon="cards" aside="Paid this month, for last month’s spending">
           <Card>
-            {month.commitments.map((c) => (
-              <Row key={c.id} left={c.name} right={`${c.status.replace('_', ' ')} · ${rm(c.paid_sen ?? c.expected_sen)}`} />
+            {month.cards.map((card) => (
+              <Row key={card.id} left={card.name} right={`${month.owed.some((o) => o.id === card.id) ? 'to pay · ' : ''}${rm(card.statement_sen)}`} />
             ))}
           </Card>
         </Section>
-        <Section title="Top merchants">
+      )}
+
+      <div className="grid gap-x-6 md:grid-cols-2">
+        <Section title="Payments" icon="bills" aside={totals.on_card_sen > 0 ? `${rm(totals.on_card_sen)} on next statements` : undefined}>
+          <Card>
+            {month.commitments.map((c) => (
+              <Row key={c.id} left={c.name} right={`${month.owed.some((o) => o.id === c.id) ? 'to pay' : c.status.replace('_', ' ')} · ${rm(c.paid_sen ?? c.expected_sen)}`} />
+            ))}
+          </Card>
+        </Section>
+        <Section title="Top merchants" icon="transactions">
           <Card>
             {month.top_merchants.map((m) => (
               <Row key={m.merchant} left={m.merchant} right={`${m.count}× · ${rm(m.total_sen)}`} />
@@ -142,7 +177,7 @@ export function MonthPage({ month, history }: { month: MonthView; history: Month
       </div>
 
       {month.upcoming_events.length > 0 && (
-        <Section title="Coming up" aside="Next three months">
+        <Section title="Coming up" icon="calendar" aside="Next three months">
           <Card>
             {month.upcoming_events.map((event) => (
               <Row

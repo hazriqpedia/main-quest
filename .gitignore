@@ -18,3 +18,4 @@ moneyPersonal_appData*
 *.backup.json
 life-hub*.md
 .env*
+/coverage

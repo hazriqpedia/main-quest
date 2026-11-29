@@ -1,0 +1,186 @@
+/** Everything the screens read and write. Every write is validated, versioned and backed up. */
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, join } from 'node:path'
+import { parseWith, readJson, sha256, writeJson } from '../../core/files.ts'
+import { addMonths, isMonth } from '../../core/month.ts'
+import type { DataPaths } from '../../core/paths.ts'
+import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
+import { isAuto } from '../../domains/money/assemble.ts'
+import { parseBelanja } from '../../domains/money/parse.ts'
+import { preview } from '../../domains/money/pipeline.ts'
+import { planFor } from '../../domains/money/plan.ts'
+import { logSchema, setupSchema } from '../../domains/money/schemas.ts'
+import type { MonthStates, Records, Summary } from '../shared.ts'
+
+export class RequestError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** Identifies the file as the screen last saw it, so one tab cannot overwrite another. */
+const versionOf = (path: string) => (existsSync(path) ? sha256(readFileSync(path)) : null)
+
+function checkMonth(month: string) {
+  // Also what keeps a month from being used as a path.
+  if (!isMonth(month)) throw new RequestError(400, 'Month must look like 2026-11.')
+}
+
+/** The month's totals so far. A problem is reported, not thrown: the entry is still saved. */
+export function summarise(paths: DataPaths, month: string): { summary: Summary | null; problem: string | null } {
+  if (!existsSync(paths.setup)) return { summary: null, problem: null }
+  try {
+    const { totals, cards, owed, shares, commitments } = preview(paths, month)
+    // What each card charges by itself this month, so the screen can show it folded away.
+    const auto: Summary['auto'] = {}
+    for (const c of readJson(paths.setup, setupSchema).commitments.filter(isAuto)) {
+      const paid = commitments.find((status) => status.id === c.id)?.paid_sen
+      if (paid === null || paid === undefined) continue
+      const card = (auto[c.card_id!] ??= { count: 0, total_sen: 0 })
+      card.count += 1
+      card.total_sen += paid
+    }
+    return { summary: { ...totals, cards, owed, shares, auto }, problem: null }
+  } catch (error) {
+    return { summary: null, problem: (error as Error).message }
+  }
+}
+
+/** What each variable bill was most recently, to hint at this month's figure. */
+function recentAmounts(paths: DataPaths, month: string): Record<string, number> {
+  const amounts: Record<string, number> = {}
+  for (let back = 6; back >= 1; back--) {
+    const path = paths.log(addMonths(month, -back))
+    if (!existsSync(path)) continue
+    try {
+      Object.assign(amounts, readJson(path, logSchema).amounts)
+    } catch {
+      // A broken old entry only costs a hint.
+    }
+  }
+  return amounts
+}
+
+/** Every month with something entered, and whether it is closed. */
+export function monthStates(paths: DataPaths): MonthStates {
+  const states: MonthStates = {}
+  const months = (folder: string) =>
+    existsSync(folder) ? readdirSync(folder).map((name) => name.slice(0, -5)).filter(isMonth) : []
+  for (const month of months(paths.logs)) states[month] = 'open'
+  for (const month of months(paths.months)) states[month] = 'closed'
+  return states
+}
+
+export function planOf(paths: DataPaths, month: string) {
+  return existsSync(paths.setup) ? planFor(readJson(paths.setup, setupSchema), month) : null
+}
+
+export function readRecords(paths: DataPaths, month: string): Records {
+  checkMonth(month)
+  const read = <T>(path: string, load: () => T) => (existsSync(path) ? load() : null)
+  const setup = read(paths.setup, () => readJson(paths.setup, setupSchema))
+  return {
+    month,
+    setup,
+    plan: setup && planFor(setup, month),
+    setupVersion: versionOf(paths.setup),
+    log: read(paths.log(month), () => readJson(paths.log(month), logSchema)),
+    logVersion: versionOf(paths.log(month)),
+    goals: read(paths.goals, () => readJson(paths.goals, goalsFileSchema)),
+    belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
+    closed: existsSync(paths.monthFile(month)),
+    recent: recentAmounts(paths, month),
+    profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
+    profileVersion: versionOf(paths.profile),
+    ...summarise(paths, month),
+  }
+}
+
+const BACKUP_EVERY_MS = 10 * 60 * 1000
+
+/**
+ * Keeps the previous copy of a file before the app replaces it. Screens save as you type,
+ * so one copy per ten minutes: enough to get back to how it was before this sitting.
+ */
+function backUp(paths: DataPaths, path: string, now = new Date()) {
+  if (!existsSync(path)) return
+  const prefix = `${basename(dirname(path))}-${basename(path, extname(path))}.`
+  mkdirSync(paths.history, { recursive: true })
+  const recent = readdirSync(paths.history).some(
+    (name) => name.startsWith(prefix) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
+  )
+  if (recent) return
+  const stamp = now.toISOString().replace(/[:.]/g, '-')
+  copyFileSync(path, join(paths.history, `${prefix}${stamp}${extname(path)}`))
+}
+
+function checkVersion(path: string, expected: unknown) {
+  if (versionOf(path) !== (expected ?? null)) {
+    throw new RequestError(409, 'This changed somewhere else. Reload the page before saving.')
+  }
+}
+
+function checkOpen(paths: DataPaths, month: string, correcting: boolean) {
+  if (existsSync(paths.monthFile(month)) && !correcting) {
+    throw new RequestError(409, `${month} is closed. Choose to make a correction first.`)
+  }
+}
+
+function save(paths: DataPaths, path: string, value: unknown, version: unknown) {
+  checkVersion(path, version)
+  const next = `${JSON.stringify(value, null, 2)}\n`
+  if (existsSync(path) && readFileSync(path, 'utf8') === next) return versionOf(path)
+  backUp(paths, path)
+  writeJson(path, value)
+  return versionOf(path)
+}
+
+const invalid = <T>(run: () => T): T => {
+  try {
+    return run()
+  } catch (error) {
+    throw new RequestError(400, (error as Error).message)
+  }
+}
+
+export function saveSetup(paths: DataPaths, value: unknown, version: unknown) {
+  const setup = invalid(() => parseWith(setupSchema, value, 'Setup'))
+  return save(paths, paths.setup, setup, version)
+}
+
+export function saveProfile(paths: DataPaths, value: unknown, version: unknown) {
+  const profile = invalid(() => parseWith(profileSchema, value, 'About you'))
+  return save(paths, paths.profile, profile, version)
+}
+
+export function saveLog(paths: DataPaths, month: string, value: unknown, version: unknown, correcting = false) {
+  checkMonth(month)
+  checkOpen(paths, month, correcting)
+  const log = invalid(() => parseWith(logSchema, value, 'This month'))
+  if (log.month !== month) throw new RequestError(400, 'The entry is for a different month.')
+  const outside = [log.salary?.date, ...log.income.map((entry) => entry.date)].find(
+    (date) => date !== undefined && !date.startsWith(`${month}-`),
+  )
+  if (outside) throw new RequestError(400, `Income dated ${outside} is not in ${month}.`)
+  return save(paths, paths.log(month), log, version)
+}
+
+/** Parsed before it is saved, so a wrong file or column shows up straight away. */
+export function saveBelanja(paths: DataPaths, month: string, csv: unknown, correcting = false) {
+  checkMonth(month)
+  checkOpen(paths, month, correcting)
+  if (typeof csv !== 'string' || csv.trim() === '') throw new RequestError(400, 'The file is empty.')
+  const rows = invalid(() => parseBelanja(csv))
+  const inMonth = rows.filter((row) => row.date.startsWith(`${month}-`)).length
+  if (inMonth === 0) throw new RequestError(400, `No rows in that file are dated in ${month}.`)
+
+  const path = paths.csv(month)
+  if (existsSync(path) && readFileSync(path, 'utf8') === csv) return inMonth
+  backUp(paths, path)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(`${path}.tmp`, csv)
+  renameSync(`${path}.tmp`, path)
+  return inMonth
+}

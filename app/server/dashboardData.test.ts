@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { draft } from '../../domains/money/pipeline.ts'
 import { loadMonths } from './dashboardData.ts'
 
 let root: string
@@ -20,17 +19,16 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 const summary = () => loadMonths(paths).months.map((m) => `${m.month} ${m.status}`)
 
 describe('loadMonths', () => {
-  it('prefers the closed month over its draft', () => {
+  it('shows closed months as saved', () => {
     expect(summary()).toEqual(['2026-07 closed', '2026-08 closed', '2026-09 closed', '2026-10 closed'])
   })
 
-  it('shows the draft of a month that is not closed', () => {
+  it('previews an entered month that is not closed', () => {
     rmSync(paths.monthFile('2026-10'))
-    draft(paths, '2026-10')
     expect(summary().at(-1)).toBe('2026-10 draft')
   })
 
-  it('reports a broken closed file instead of showing its draft', () => {
+  it('reports a broken closed file instead of previewing over it', () => {
     writeFileSync(paths.monthFile('2026-10'), '{')
     const result = loadMonths(paths)
     expect(result.months).toHaveLength(3)

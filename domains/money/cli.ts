@@ -17,8 +17,8 @@ function report(result: DraftMonth | ClosedMonth, file: string) {
   const { totals } = result
   console.log(`${result.status === 'draft' ? 'Draft written' : 'Month'}: ${file}
   income     ${rm(totals.income_sen)}
-  fixed      ${rm(totals.fixed_sen)}
-  variable   ${rm(totals.variable_sen)}
+  from bank  ${rm(totals.bank_sen)}
+  cards      ${rm(totals.card_sen)}
   savings    ${rm(totals.savings_sen)}
   left over  ${rm(totals.left_over_sen)}
   unmatched merchants: ${result.unmatched_merchants.length}

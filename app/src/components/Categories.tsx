@@ -33,7 +33,7 @@ export function CategoryBars({ month }: { month: MonthView }) {
           <span className="text-right tabular-nums text-zinc-300">{rm(now[name] ?? 0)}</span>
         </div>
       ))}
-      {names.length === 0 && <p className="text-sm text-zinc-500">No variable spend.</p>}
+      {names.length === 0 && <p className="text-sm text-zinc-500">No categories. Add a Belanja export to see them.</p>}
     </Card>
   )
 }
@@ -67,9 +67,9 @@ export function CategoryTable({ months }: { months: MonthView[] }) {
         <tfoot>
           {(
             [
-              ['Variable total', 'variable_sen'],
-              ['Fixed', 'fixed_sen'],
-              ['Spend', 'spend_sen'],
+              ['From bank', 'bank_sen'],
+              ['Cards', 'card_sen'],
+              ['Money out', 'spend_sen'],
               ['Income', 'income_sen'],
             ] as const
           ).map(([label, key]) => (

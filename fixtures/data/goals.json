@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "goals": [
+    {
+      "id": "emergency-fund",
+      "name": "Emergency fund",
+      "domain": "money",
+      "unit": "RM",
+      "target": 10000,
+      "current": 4000,
+      "deadline": "2027-12-31",
+      "monthly_contribution": 500
+    },
+    {
+      "id": "run-100km",
+      "name": "Run 100 km",
+      "domain": "health",
+      "unit": "km",
+      "target": 100,
+      "current": 39
+    }
+  ],
+  "events": [
+    {
+      "id": "holiday",
+      "name": "Year-end trip",
+      "date": "2026-12-20",
+      "estimated_cost_rm": 1500,
+      "saved_rm": 300
+    },
+    {
+      "id": "raya",
+      "name": "Raya",
+      "date": "2027-03-10",
+      "estimated_cost_rm": 2000
+    }
+  ]
+}

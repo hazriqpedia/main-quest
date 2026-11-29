@@ -1,85 +1,48 @@
 # main-quest: design plan
 
-One private repo that runs a monthly review across money, health, career and goals. Claude Code is the "brain"; the repo and a git-ignored `data/` folder are its memory. This doc is committed, so it contains no personal numbers.
+One private repo that runs a monthly review across money, health, career and goals. This doc is committed, so it contains no personal numbers.
 
 ## Principles
 
+- Enter things on screens, not in hand-edited files.
+- Ask only for what changes. Assume the usual and let the user correct it. Save automatically.
 - History lives in files, not in Claude's memory. Every monthly run reads last month's output.
 - Scripts do the math (offline, files only). Claude does the judgment and writes the insights.
 - Raw inputs are immutable. Closed months are never silently edited.
-- Notion is the place to edit static info. Claude reads/writes it through the Notion MCP (OAuth, no API token). Scripts never touch the network.
-- Build in order: money first, then health, then career.
+- Build in order: money first, then goals, then health, then career. Add a screen only after the last one has been used.
 
-## Repo layout
+## Screens
 
-Items marked "later" do not exist yet.
+| Screen | Use | State |
+|---|---|---|
+| This month | Variable bills, card statements, paid status, Belanja file; the rest is filled in | Built |
+| Setup | About you, work and pay history, savings plan, cards, payments | Built |
+| Review | Analysis, trends, flags | Built |
+| Goals | Goals and upcoming events | Next |
 
-```
-main-quest/
-├── CLAUDE.md                 # house rules, data paths, tone, "not financial/medical advice"
-├── .claude/skills/
-│   ├── money-close/          # Belanja CSV + Notion snapshot -> month JSON + analysis
-│   ├── merchant-rules/       # categorize new merchants, shrink "other"
-│   ├── monthly-review/       # later: runs each domain, writes one combined review
-│   ├── health-review/        # later: Oura / Apple Health exports
-│   ├── career-plan/          # later
-│   ├── goals-review/         # later
-│   └── life-events/          # keeps Events current: Raya, trips -> heads-up + sinking funds
-├── core/                     # shared: paths, month boundary, goal/event/review schemas
-├── domains/{money,health,career}/   # scripts + schemas per domain (health, career later)
-├── app/                      # local read-only dashboard
-├── assets/logo/
-├── fixtures/                 # fake data, committed
-├── docs/
-└── data/                     # NEVER committed; back it up
-    ├── money/{raw/belanja,months}/
-    ├── health/               # later
-    ├── career/               # later
-    ├── notion-snapshots/
-    ├── merchant_rules.json
-    ├── state.json
-    └── reviews/YYYY-MM.json
-```
+## Monthly flow
 
-## Monthly flow (about 15-20 min)
-
-1. Log bills and savings in Notion during the month; keep logging in Belanja.
-2. In the first days of the next month, export the Belanja CSV into `data/money/raw/belanja/YYYY-MM.csv`.
-3. In Claude Code, run the `money-close` skill. It pulls Notion data via MCP into `data/notion-snapshots/YYYY-MM.json`.
-4. Scripts parse the CSV, apply merchant rules, compute totals, compare with up to 3 earlier months.
-5. Claude writes the analysis (how am I doing, what to improve, what to watch, what's coming).
-6. Schema validation, then save `money/months/YYYY-MM.json` and the combined `reviews/YYYY-MM.json`.
-7. Claude writes the monthly review row back to Notion (with approval).
-
-## Notion "Life Hub"
-
-See `notion-life-hub.md`.
+1. Salary, savings and fixed payments are assumed from Setup.
+2. Type variable bills and card statements as they arrive; add the Belanja export if you keep one.
+3. In Claude Code run `/money-close`.
+4. Scripts compute totals and compare with up to 3 earlier months; Claude writes the analysis.
+5. The month is validated and saved once, with a copy of its inputs.
 
 ## Data files
 
-- One JSON per month, never rewritten once closed; each records source file names + checksums, `schema_version`, `generated_at`. A correction keeps the old copy and records why.
-- Contents: totals by category, fixed vs variable, top merchants, savings, commitment status, goal progress, trend vs trailing average, flags, short narrative, upcoming events. Not raw transactions.
-- `merchant_rules.json` maps merchant to category. Apple Pay transactions arrive as "other", so rules fix categories on our side.
-- `state.json` holds the month index, rolling averages, commitments and goal progress. It is rebuilt from closed months.
+- One JSON per closed month with source file names and checksums, `schema_version`, `generated_at`. A correction keeps the old copy and records why.
+- Contents: totals, fixed vs variable, categories, top merchants, card check, savings, commitment status, goal progress, trend, flags, narrative, upcoming events. Not raw transactions.
+- `snapshots/YYYY-MM.json` holds the inputs as they were at close, because Setup changes over time.
+- `state.json` is rebuilt from closed months.
 
-## Dashboard
+## Later
 
-- Local, read-only. Vite, React and plain HTML charts (`npm run dev`, port 5175).
-- The dev server reads the data folder and serves it through one GET endpoint. No symlink, no build, never deployed.
-- `?data=fixtures` mode for invented data.
-- Show: category trend, fixed vs variable, current vs trailing average, goal progress, narrative, upcoming events.
-- Look: `design.md`.
-
-## Build order
-
-1. ~~`CLAUDE.md`, `core/` schemas, money domain scripts, `money-close` skill.~~ Done.
-2. Run two or three real months.
-3. ~~Dashboard backbone.~~ Done early; refine once the schema is stable.
-4. Health domain (Apple Health + Oura exports), then career.
+- Assist tab: chat with the `coach` agent in the app (`docs/product.md`).
+- Goals screen, then health (Apple Health and Oura exports), then career.
+- Encrypted backup of `data/`, before health data arrives.
 
 ## Safeguards
 
-- `data/` in `.gitignore`, plus a pre-commit check blocking it and any CSV outside `fixtures/`. Optional: keep data outside the repo with `MAIN_QUEST_DATA`.
-- Back up `data/` separately; health data raises the bar, so consider git-crypt or age.
-- Keep write approvals on for Notion changes.
+- `data/` in `.gitignore`, and git hooks that block personal data.
+- The app is local, never built or deployed.
 - Claude is a thinking partner, not a financial advisor or doctor.

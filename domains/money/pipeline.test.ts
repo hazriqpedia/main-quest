@@ -39,22 +39,31 @@ function closeMonth(month: string) {
 
 const codes = (flags: { code: string }[]) => flags.map((f) => f.code)
 
+function editJson(path: string, change: (value: any) => void) { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const value = JSON.parse(readFileSync(path, 'utf8'))
+  change(value)
+  writeFileSync(path, JSON.stringify(value))
+}
+
 describe('draft', () => {
   it('adds up the month and reports what needs attention', () => {
     const result = draft(paths, '2026-10', NOW)
 
-    // CSV rows minus the electricity row, which is counted under commitments.
+    // Money out: rent and electricity from the bank, plus the card statement paid this month.
     expect(result.totals).toEqual({
       income_sen: 400000,
-      fixed_sen: 102000,
-      variable_sen: 88010,
-      spend_sen: 190010,
+      bank_sen: 102000,
+      card_sen: 78000,
+      on_card_sen: 0,
+      spend_sen: 180000,
       savings_sen: 50000,
-      left_over_sen: 159990,
+      left_over_sen: 170000,
+      left_after_sen: 170000,
       transaction_count: 10,
     })
+    // Categories come from the Belanja export and are not added to the money out.
     const byCategory = Object.values(result.variable_by_category_sen)
-    expect(byCategory.reduce((a, b) => a + b, 0)).toBe(result.totals.variable_sen)
+    expect(byCategory.reduce((a, b) => a + b, 0)).toBe(88010)
     expect(result.unmatched_merchants).toEqual([
       { merchant: 'Pasar Malam Stall', total_sen: 2500, count: 1 },
     ])
@@ -82,49 +91,296 @@ describe('draft', () => {
 
   it('records sources and keeps no raw transactions', () => {
     const result = draft(paths, '2026-10', NOW)
-    expect(result.sources.csv.file).toBe(join('money', 'raw', 'belanja', '2026-10.csv'))
-    expect(result.sources.csv.sha256).toMatch(/^[0-9a-f]{64}$/)
+    expect(result.sources.csv?.file).toBe(join('money', 'raw', 'belanja', '2026-10.csv'))
+    expect(result.sources.csv?.sha256).toMatch(/^[0-9a-f]{64}$/)
     expect(readFileSync(paths.draft('2026-10'), 'utf8')).not.toContain('2026-10-18')
   })
 
   it('ignores and reports rows from other months', () => {
     appendFileSync(paths.csv('2026-10'), '2026-11-01,Contoh Mart,Groceries,99.00,Card\n')
     const result = draft(paths, '2026-10', NOW)
-    expect(result.totals.variable_sen).toBe(88010)
+    expect(result.variable_by_category_sen.groceries).toBe(32530)
     expect(codes(result.flags)).toContain('rows_outside_month')
   })
 
-  it('warns when an excluded commitment is not marked paid', () => {
-    const path = paths.snapshot('2026-10')
-    const snapshot = JSON.parse(readFileSync(path, 'utf8'))
-    snapshot.log.paid = [{ commitment_id: 'rent' }]
-    writeFileSync(path, JSON.stringify(snapshot))
-    expect(codes(draft(paths, '2026-10', NOW).flags)).toContain('excluded_but_not_counted')
-  })
-
-  it('rejects a snapshot that does not match the schema', () => {
-    const path = paths.snapshot('2026-10')
-    const snapshot = JSON.parse(readFileSync(path, 'utf8'))
-    snapshot.log.income[0].amount_rm = '4000'
-    writeFileSync(path, JSON.stringify(snapshot))
+  it('rejects a log that does not match the schema', () => {
+    editJson(paths.log('2026-10'), (log) => (log.salary.net_rm = '4000'))
     expect(() => draft(paths, '2026-10', NOW)).toThrow('schema')
   })
 })
 
-describe('income', () => {
-  function setIncome(month: string, income: object[]) {
-    const path = paths.snapshot(month)
-    const snapshot = JSON.parse(readFileSync(path, 'utf8'))
-    snapshot.log.income = income
-    writeFileSync(path, JSON.stringify(snapshot))
-  }
+describe('assuming the usual', () => {
+  it('fills a month from Setup when nothing is entered', () => {
+    const result = draft(paths, '2026-11', NOW)
 
-  it('totals every dated entry and flags a change from last month', () => {
-    closeMonth('2026-09')
-    setIncome('2026-10', [
-      { date: '2026-10-25', amount_rm: 4000, note: 'salary' },
-      { date: '2026-10-02', amount_rm: 250.5 },
+    expect(result.income).toEqual([{ date: '2026-11-25', amount_sen: 400000, gross_sen: null, note: 'salary' }])
+    expect(result.savings).toEqual([{ name: 'Emergency fund', amount_sen: 50000, done: false }])
+    // Rent and streaming are fixed; electricity varies; road tax is not due.
+    expect(result.commitments.map((c) => [c.id, c.status])).toEqual([
+      ['rent', 'paid'],
+      ['electricity', 'unpaid'],
+      ['streaming', 'paid'],
+      ['road-tax', 'not_due'],
     ])
+    // Streaming goes on the card, so it is not money out until that statement is paid.
+    // Nothing is ticked yet, so no money has moved.
+    expect(result.totals).toMatchObject({ bank_sen: 0, on_card_sen: 3500, card_sen: 0, left_over_sen: 400000, left_after_sen: 260000 })
+  })
+
+  it('counts a variable bill once its amount is entered', () => {
+    editJson(paths.log('2026-10'), (log) => (log.amounts.electricity = 150.5))
+    expect(draft(paths, '2026-10', NOW).totals.bank_sen).toBe(105050)
+  })
+
+  it('counts a yearly payment in its month only', () => {
+    const roadTax = (month: string) =>
+      draft(paths, month, NOW).commitments.find((c) => c.id === 'road-tax')?.status
+    expect(roadTax('2026-12')).toBe('paid')
+    expect(roadTax('2026-11')).toBe('not_due')
+  })
+
+  it('moves payday to the end of a short month', () => {
+    editJson(paths.setup, (setup) => (setup.payday = 31))
+    expect(draft(paths, '2027-02', NOW).income[0]?.date).toBe('2027-02-28')
+  })
+
+  it('will not close a month nobody entered anything for', () => {
+    expect(() => close(paths, '2026-06', { now: NOW })).toThrow('Nothing entered')
+  })
+})
+
+describe('pay history', () => {
+  const addPay = (from: string, net_rm: number) =>
+    editJson(paths.setup, (setup) => setup.pay.push({ from, net_rm, reason: 'increment' }))
+  const salaryIn = (month: string) => draft(paths, month, NOW).income.find((e) => e.note === 'salary')?.amount_sen
+
+  it('uses the pay in force that month, not a later raise', () => {
+    addPay('2026-12', 4500)
+    expect(salaryIn('2026-11')).toBe(400000)
+    expect(salaryIn('2026-12')).toBe(450000)
+    expect(salaryIn('2027-03')).toBe(450000)
+  })
+
+  it('notes the month a new pay starts', () => {
+    addPay('2026-12', 4500)
+    expect(codes(draft(paths, '2026-12', NOW).flags)).toContain('pay_changed')
+    expect(codes(draft(paths, '2027-01', NOW).flags)).not.toContain('pay_changed')
+  })
+
+  it('has no salary before the first pay change', () => {
+    expect(salaryIn('2025-12')).toBeUndefined()
+  })
+})
+
+describe('schedules', () => {
+  it('counts a payment due in several months in each of them', () => {
+    editJson(paths.setup, (setup) => (setup.commitments.find((c: { id: string }) => c.id === 'road-tax').due_months = [1, 7]))
+    const status = (month: string) => draft(paths, month, NOW).commitments.find((c) => c.id === 'road-tax')?.status
+    expect([status('2027-01'), status('2027-02'), status('2027-07')]).toEqual(['paid', 'not_due', 'paid'])
+  })
+})
+
+describe('only what is ticked counts', () => {
+  const edit = (change: (log: any) => void) => editJson(paths.log('2026-10'), change) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const totals = () => draft(paths, '2026-10', NOW).totals
+
+  it('adds nothing for bills, cards and savings not yet done', () => {
+    edit((log) => (log.settled = []))
+    expect(totals()).toMatchObject({ bank_sen: 0, card_sen: 0, savings_sen: 0, spend_sen: 0, left_over_sen: 400000 })
+    expect(draft(paths, '2026-10', NOW).shares).toMatchObject({ bills_pct: 0, cards_pct: 0, saved_pct: 0, left_pct: 100 })
+  })
+
+  it('adds each one as it is ticked', () => {
+    edit((log) => (log.settled = ['rent']))
+    expect(totals()).toMatchObject({ bank_sen: 90000, card_sen: 0, savings_sen: 0 })
+    edit((log) => (log.settled = ['rent', 'demo-card', 'saving-emergency-fund']))
+    expect(totals()).toMatchObject({ bank_sen: 90000, card_sen: 78000, savings_sen: 50000, left_over_sen: 182000 })
+  })
+
+  it('still says what will be left once everything is paid', () => {
+    edit((log) => (log.settled = []))
+    expect(totals().left_after_sen).toBe(170000)
+  })
+
+  it('records which savings were actually made', () => {
+    edit((log) => (log.settled = []))
+    expect(draft(paths, '2026-10', NOW).savings).toEqual([{ name: 'Emergency fund', amount_sen: 50000, done: false }])
+  })
+})
+
+describe('still to pay', () => {
+  beforeEach(() => editJson(paths.log('2026-10'), (log) => (log.settled = ['rent'])))
+
+  const edit = (change: (log: any) => void) => editJson(paths.log('2026-10'), change) // eslint-disable-line @typescript-eslint/no-explicit-any
+  const setCommitment = (id: string, change: object) =>
+    editJson(paths.setup, (setup) => Object.assign(setup.commitments.find((c: { id: string }) => c.id === id), change))
+  const owed = () => draft(paths, '2026-10', NOW).owed.map((o) => o.id)
+
+  it('lists a card whose statement is not entered yet', () => {
+    edit((log) => (log.card_statements = []))
+    expect(draft(paths, '2026-10', NOW).owed).toContainEqual({ id: 'demo-card', name: 'Demo card statement', amount_sen: null, due: null })
+  })
+
+  it('lists a bill that varies before its amount is typed', () => {
+    edit((log) => (log.amounts = {}))
+    expect(draft(paths, '2026-10', NOW).owed).toContainEqual({ id: 'electricity', name: 'Electricity', amount_sen: null, due: null })
+  })
+
+  it('still lists it if ticked earlier and the amount was then cleared', () => {
+    edit((log) => {
+      log.amounts = {}
+      log.card_statements = []
+      log.settled = ['rent', 'electricity', 'demo-card']
+    })
+    expect(owed()).toEqual(['electricity', 'demo-card', 'saving-emergency-fund'])
+  })
+
+  it('has nothing to pay for a zero statement or a removed bill', () => {
+    edit((log) => {
+      log.amounts = {}
+      log.skipped = ['electricity', 'streaming']
+      log.card_statements = [{ card_id: 'demo-card', amount_rm: 0 }]
+      log.settled = ['rent', 'saving-emergency-fund']
+    })
+    expect(owed()).toEqual([])
+  })
+
+  it('is never empty for a month nothing has been done in', () => {
+    expect(draft(paths, '2026-11', NOW).owed.map((o) => o.id)).toEqual(['rent', 'electricity', 'demo-card', 'saving-emergency-fund'])
+  })
+
+  it('says which amounts are missing in the warning', () => {
+    edit((log) => (log.card_statements = []))
+    const warning = draft(paths, '2026-10', NOW).flags.find((f) => f.code === 'still_unpaid')
+    expect(warning?.message).toContain('Demo card statement (amount not entered)')
+  })
+
+  it('lists unticked bills and card statements until ticked', () => {
+    expect(owed()).toEqual(['electricity', 'demo-card', 'saving-emergency-fund'])
+    edit((log) => (log.settled = ['rent', 'electricity', 'demo-card', 'saving-emergency-fund']))
+    expect(owed()).toEqual([])
+  })
+
+  it('still lists a bill you pay by card: you have to go and pay it', () => {
+    setCommitment('electricity', { card_id: 'demo-card' })
+    expect(owed()).toContain('electricity')
+  })
+
+  it('does not list what the card charges by itself', () => {
+    edit((log) => (log.skipped = []))
+    expect(owed()).not.toContain('streaming')
+    setCommitment('streaming', { auto: false })
+    expect(owed()).toContain('streaming')
+  })
+
+  it('dates a card payment from its statement and due days', () => {
+    editJson(paths.setup, (setup) => Object.assign(setup.cards[0], { statement_day: 20, due_day: 8 }))
+    setCommitment('electricity', { due_day: 15 })
+    const result = draft(paths, '2026-10', NOW)
+    expect(result.owed.map((o) => [o.name, o.due])).toEqual([
+      ['Electricity', '2026-10-15'],
+      ['Demo card statement', '2026-11-08'],
+      ['Transfer to Emergency fund', null],
+    ])
+    expect(codes(result.flags)).toContain('still_unpaid')
+  })
+})
+
+describe('budget split', () => {
+  it('shows where income went and compares spending and savings with the split', () => {
+    const result = draft(paths, '2026-10', NOW)
+    expect(result.shares).toEqual({ bills_pct: 26, cards_pct: 20, saved_pct: 13, left_pct: 43, saved_target_pct: 20, saved_status: 'far' })
+    expect(result.budget).toEqual([
+      { bucket: 'spending', target_pct: 80, actual_pct: 45, target_sen: 320000, actual_sen: 180000 },
+      { bucket: 'savings', target_pct: 20, actual_pct: 13, target_sen: 80000, actual_sen: 50000 },
+    ])
+    expect(codes(result.flags)).toContain('savings_below_target')
+  })
+
+  it.each([
+    [900, 23, 'met'],
+    [800, 20, 'met'],
+    [760, 19, 'near'],
+    [680, 17, 'near'],
+    [640, 16, 'far'],
+    [0, 0, 'far'],
+  ])('rates saving RM%i (%i%%) against a 20%% target as %s', (amount_rm, pct, status) => {
+    editJson(paths.log('2026-10'), (log) => (log.savings = [{ name: 'Emergency fund', amount_rm, goal_id: 'emergency-fund' }]))
+    expect(draft(paths, '2026-10', NOW).shares).toMatchObject({ saved_pct: pct, saved_status: status })
+  })
+
+  it('uses the split from Setup, which must add up to 100', () => {
+    editJson(paths.setup, (setup) => (setup.budget = { needs: 40, wants: 30, savings: 30 }))
+    expect(draft(paths, '2026-10', NOW).budget?.[1]?.target_pct).toBe(30)
+    editJson(paths.setup, (setup) => (setup.budget = { needs: 90, wants: 30, savings: 20 }))
+    expect(() => draft(paths, '2026-10', NOW)).toThrow('100')
+  })
+
+  it('has no percentages without income', () => {
+    editJson(paths.log('2026-10'), (log) => (log.salary.received = false))
+    expect(draft(paths, '2026-10', NOW)).toMatchObject({ shares: null, budget: null })
+  })
+})
+
+describe('commitments', () => {
+  it('stops counting an installment after its last month', () => {
+    editJson(paths.setup, (setup) => (setup.commitments[0].ends = '2026-09'))
+    const ids = () => draft(paths, '2026-10', NOW).commitments.map((c) => c.id)
+    expect(ids()).not.toContain('rent')
+    editJson(paths.log('2026-10'), (log) => (log.amounts.rent = 900))
+    expect(ids()).toContain('rent')
+  })
+})
+
+describe('money out', () => {
+  const edit = (change: (log: any) => void) => editJson(paths.log('2026-10'), change) // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('is the bank payments plus the card statements paid this month', () => {
+    edit((log) => {
+      log.salary.net_rm = 10000
+      log.amounts = {}
+      log.skipped = ['rent', 'streaming']
+      log.savings = []
+      log.card_statements = [{ card_id: 'demo-card', amount_rm: 6000 }]
+    })
+    expect(draft(paths, '2026-10', NOW).totals.left_over_sen).toBe(400000)
+  })
+
+  it('does not subtract a bill again when it was put on the card', () => {
+    editJson(paths.setup, (setup) => (setup.commitments.find((c: { id: string }) => c.id === 'electricity').card_id = 'demo-card'))
+    const { totals } = draft(paths, '2026-10', NOW)
+    expect(totals).toMatchObject({ bank_sen: 90000, card_sen: 78000, on_card_sen: 12000, spend_sen: 168000 })
+  })
+
+  it('warns when a statement is missing', () => {
+    edit((log) => (log.card_statements = []))
+    expect(codes(draft(paths, '2026-10', NOW).flags)).toContain('statement_missing')
+  })
+
+  it('works without a Belanja export, just without categories', () => {
+    rmSync(paths.csv('2026-10'))
+    const result = draft(paths, '2026-10', NOW)
+    expect(result.totals).toMatchObject({ spend_sen: 180000, transaction_count: 0 })
+    expect(result.variable_by_category_sen).toEqual({})
+    expect(codes(result.flags)).not.toContain('no_transactions')
+  })
+
+  it('leaves months without an export out of category averages', () => {
+    closeMonth('2026-08')
+    rmSync(paths.csv('2026-09'))
+    closeMonth('2026-09')
+    const { trend } = draft(paths, '2026-10', NOW)
+    expect(trend.months_used).toEqual(['2026-08', '2026-09'])
+    expect(trend.average_by_category_sen.food).toBe(11460)
+  })
+})
+
+describe('income', () => {
+  const edit = (change: (log: any) => void) => editJson(paths.log('2026-10'), change) // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('adds other income to the salary and flags a change from last month', () => {
+    closeMonth('2026-09')
+    edit((log) => (log.income = [{ date: '2026-10-02', amount_rm: 250.5 }]))
     const result = draft(paths, '2026-10', NOW)
 
     expect(result.totals.income_sen).toBe(425050)
@@ -137,7 +393,7 @@ describe('income', () => {
   })
 
   it('keeps gross pay for the record but totals net', () => {
-    setIncome('2026-10', [{ date: '2026-10-25', amount_rm: 4000, gross_rm: 4800 }])
+    edit((log) => (log.salary.gross_rm = 4800))
     const result = draft(paths, '2026-10', NOW)
     expect(result.totals.income_sen).toBe(400000)
     expect(result.income[0]?.gross_sen).toBe(480000)
@@ -145,20 +401,20 @@ describe('income', () => {
 
   it('warns when income drops', () => {
     closeMonth('2026-09')
-    setIncome('2026-10', [{ date: '2026-10-25', amount_rm: 3000 }])
+    edit((log) => (log.salary.net_rm = 3000))
     const flag = draft(paths, '2026-10', NOW).flags.find((f) => f.code === 'income_changed')
     expect(flag?.severity).toBe('warn')
   })
 
-  it('leaves left-over unknown until income arrives', () => {
-    setIncome('2026-10', [])
+  it('leaves left-over unknown when the salary did not arrive', () => {
+    edit((log) => (log.salary.received = false))
     const result = draft(paths, '2026-10', NOW)
     expect(result.totals).toMatchObject({ income_sen: null, left_over_sen: null })
     expect(codes(result.flags)).toContain('no_income')
   })
 
   it('rejects income dated in another month', () => {
-    setIncome('2026-10', [{ date: '2026-09-25', amount_rm: 4000 }])
+    edit((log) => (log.income = [{ date: '2026-09-25', amount_rm: 4000 }]))
     expect(() => draft(paths, '2026-10', NOW)).toThrow('does not belong')
   })
 })
@@ -186,6 +442,12 @@ describe('close', () => {
     narrate('2026-10')
     appendFileSync(paths.csv('2026-10'), '2026-10-30,Contoh Mart,Groceries,10.00,Card\n')
     expect(() => close(paths, '2026-10', { now: NOW })).toThrow('different numbers')
+  })
+
+  it('freezes the inputs it closed with', () => {
+    closeMonth('2026-10')
+    editJson(paths.setup, (setup) => (setup.commitments = []))
+    expect(readFileSync(paths.snapshot('2026-10'), 'utf8')).toContain('"rent"')
   })
 
   it('writes a closed month once', () => {

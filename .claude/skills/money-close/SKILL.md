@@ -1,44 +1,40 @@
 ---
 name: money-close
-description: Close a month of money - Belanja CSV plus Notion snapshot into a validated month file with analysis. Use when the user asks to close, review or preview a month's money.
+description: Close a month of money - what was entered in the app, plus an optional Belanja export, into a validated month file with analysis. Use when the user asks to close, review or preview a month's money.
 ---
 
 # Money close
 
-Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last calendar month that has ended, and say which you picked. If that month is already closed and the Life Hub has income dated in the current month, offer a preview of the current month instead.
+Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last calendar month that has ended, and say which you picked. If that month is already closed and this month has income saved, offer a preview of this month instead.
 
-A month that has not ended can only be previewed (steps 1 to 4). Say so up front.
+A month that has not ended can only be previewed (steps 1 to 3). Say so up front.
 
 ## 1. Check inputs
 
 - Run `npm run money:init` (safe to repeat).
-- Confirm `data/money/raw/belanja/YYYY-MM.csv` exists. If not, ask the user to export it from Belanja and stop. Never create or edit this file.
+- `data/money/log/YYYY-MM.json` must exist. If not, ask the user to open **This month** (`npm run dev`) for that month and type its amounts, then stop.
+- Salary, savings and fixed payments are assumed. Before closing, tell the user what was assumed (from the draft) and ask whether anything differed. Corrections are made on This month.
+- If the draft lists anything as not paid yet (`owed`), ask whether it has since been paid; the user ticks it on This month. **Unticked items are not counted in the totals**, so settle this before closing: only close with items owed if they really were not paid.
 - If `data/money/months/YYYY-MM.json` exists the month is closed. Stop and ask whether they want a revision, and why.
+- A Belanja export is optional and only gives categories. If there is none, ask whether to add one first (This month, Belanja export).
+- Each card needs its statement amount (paid this month, for last month's spending). If one is missing, ask for it before closing.
+- Run the `life-events` skill so upcoming events are current.
+- Show the goals' current values from `data/goals.json` and ask whether they are up to date. Edit them only as the user says.
 
-## 2. Snapshot Notion
-
-- Run the `life-events` skill first, so the snapshot includes current event dates.
-- Take every Income row dated in the month. If there is none, ask whether the row is missing before going on.
-- Read the Life Hub through the Notion MCP and write `data/notion-snapshots/YYYY-MM.json` following the "Snapshot mapping" table in `docs/notion-life-hub.md`. Copy values as they are, in RM.
-- Before writing it, show the goals' current values and ask whether they are up to date.
-- If a snapshot already exists, ask before replacing it.
-- If something is missing or ambiguous in Notion, ask. Do not guess amounts.
-- If Notion is unavailable, say so and help the user fill the snapshot by hand.
-
-## 3. Draft
+## 2. Draft
 
 `npm run money:draft -- YYYY-MM`
 
-Fix schema or CSV errors at the source. A column-name error means `domains/money/columns.ts` needs updating.
+Fix problems at the source, through the app. A column-name error on a Belanja file means `domains/money/columns.ts` needs updating.
 
-## 4. Resolve flags
+## 3. Resolve flags
 
 - Unmatched merchants: use the `merchant-rules` skill, then draft again.
-- Go through every `warn` flag with the user. An unpaid commitment or incomplete export is often a logging gap worth fixing before closing.
+- Go through every `warn` flag with the user. A payment not ticked or a missing statement is often worth fixing before closing.
 
-## 5. Narrate
+## 4. Narrate
 
-Read the draft, the previous month's `reviews/` and `months/` files, and note whether last month's suggestions happened.
+Read the draft, the previous month's `reviews/` and `months/` files, and note whether last month's suggestions happened. `data/profile.json` is background only; do not copy it into the narrative.
 
 Write `data/money/months/YYYY-MM.narrative.json`:
 
@@ -56,14 +52,10 @@ Write `data/money/months/YYYY-MM.narrative.json`:
 
 Only quote numbers that appear in the draft or earlier month files (sen values shown as RM). If the trend used fewer than 3 months, say so rather than calling it a pattern. Show the user the text and take their edits.
 
-## 6. Close
+## 5. Close
 
 After the user agrees: `npm run money:close -- YYYY-MM`.
 
-If it reports different numbers, an input changed: repeat from step 3.
+If it reports different numbers, an input changed: repeat from step 2.
 
 For a revision, add `--revise "reason"` using the user's reason.
-
-## 7. Notion review row
-
-Show the row you would add to the Review log (a row in the Life Hub's Review log table; fields in `docs/notion-life-hub.md`) and write it only after a clear yes.

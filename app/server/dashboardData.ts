@@ -4,34 +4,35 @@ import { join } from 'node:path'
 import { readJson } from '../../core/files.ts'
 import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { closedMonthSchema, draftMonthSchema } from '../../domains/money/schemas.ts'
+import { preview } from '../../domains/money/pipeline.ts'
+import { closedMonthSchema } from '../../domains/money/schemas.ts'
 import type { MonthView } from '../shared.ts'
 
-export function loadMonths(paths: DataPaths): { months: MonthView[]; problems: string[] } {
-  const months = new Map<string, MonthView>()
-  const problems: string[] = []
-  const files = existsSync(paths.months) ? readdirSync(paths.months) : []
+const monthsIn = (folder: string) =>
+  existsSync(folder)
+    ? readdirSync(folder)
+        .filter((name) => name.endsWith('.json') && isMonth(name.slice(0, -5)))
+        .map((name) => name.slice(0, -5))
+    : []
 
-  // Drafts first, so a closed file for the same month replaces its draft.
-  for (const [suffix, schema] of [
-    ['.draft.json', draftMonthSchema],
-    ['.json', closedMonthSchema],
-  ] as const) {
-    for (const name of files) {
-      const month = name.slice(0, -suffix.length)
-      if (!name.endsWith(suffix) || !isMonth(month)) continue
-      try {
-        months.set(month, readJson(join(paths.months, name), schema))
-      } catch (error) {
-        problems.push((error as Error).message)
-        // A broken closed file must not be shown as if the draft were the record.
-        if (suffix === '.json') months.delete(month)
-      }
+/** Closed months as saved, and a fresh preview of any entered month that is still open. */
+export function loadMonths(paths: DataPaths): { months: MonthView[]; problems: string[] } {
+  const months: MonthView[] = []
+  const problems: string[] = []
+  const closed = new Set(monthsIn(paths.months))
+
+  for (const month of new Set([...closed, ...monthsIn(paths.logs)])) {
+    try {
+      months.push(
+        closed.has(month)
+          ? readJson(join(paths.months, `${month}.json`), closedMonthSchema)
+          : preview(paths, month),
+      )
+    } catch (error) {
+      // A broken closed file is reported, never replaced by a preview of the record.
+      problems.push((error as Error).message)
     }
   }
 
-  return {
-    months: [...months.values()].sort((a, b) => a.month.localeCompare(b.month)),
-    problems,
-  }
+  return { months: months.sort((a, b) => a.month.localeCompare(b.month)), problems }
 }

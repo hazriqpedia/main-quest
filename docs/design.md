@@ -19,6 +19,17 @@ See it: `npm run dev`, then http://localhost:5175/?data=fixtures. `docs/design-p
 
 No gradients, heavy shadows or colour accents.
 
+## Minimal first
+
+This is the product's main taste. Check every screen against it.
+
+- **Few buttons.** Prefer a checkbox, a trash icon on hover, or a plain text link ("+ Bill"). A boxed button needs a reason.
+- **Show now, fold the past.** The current value is open; history sits behind one line ("Pay history · 15").
+- **Fold what needs no action.** Things that happen by themselves are collapsed. Things the user must do are never hidden.
+- **One icon per section**, a white line icon (`components/icons.tsx`). No coloured emoji.
+- **Room to breathe.** The summary column is wide enough that nothing truncates.
+- Remove before adding: if a label, box or control can go, it goes.
+
 ## RPG accents
 
 Only these three:
@@ -29,10 +40,31 @@ Only these three:
 
 Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 21 for the wordmark) so edges stay sharp.
 
+## Editing screens
+
+- **Layout:** content on the left, a summary on the right that stays in view (`WithAside`); on narrow screens it becomes a bar along the bottom.
+- **Ask only for what changes**, in the order the user works: Bills, Credit cards, Savings, Income. Filled-in values sit where they belong, not in a separate section; long lists inside a card collapse. Lists of things you set up once read as summaries and open to edit in place.
+- **No save buttons:** the summary shows Saving, Saved, or why not. Confirm before removing something already saved.
+- **Read first, edit on tap:** things set up once (payments, pay, jobs) read as lines of text; a tap opens that one line's fields. Never show a wall of inputs.
+- **Months** are typed with `MonthInput` ("Sep 2026"). Do not use `<input type="month">`: Safari, which the user uses, shows it as a bare text box.
+- **Money:** `MoneyInput` everywhere: RM prefix, thousands separators while resting, plain digits while typing.
+- **Rows:** one grid on a screen (`Row`): tick, name, amount, delete, so everything lines up. No dropdowns in repeated rows.
+- **Tick** means paid. **Trash** is hidden until the row is hovered or focused (always shown on touch), turns red on hover, as in money_splitter.
+- **Colour** appears only here: red for delete and for "Still to pay"; the saved percentage (green at or above the target from Setup, amber within 3 points under, red below that, with the same meaning in its tooltip and label); a green ✓ and the firework when all is paid.
+- **Filled-in amounts** have no box until hovered; boxes are for what still needs typing.
+- **Header:** the top row is for areas (Finance now, more later), then the person icon (Setup) and About. A second row holds the pages of the current area and its month picker. Footer: "Made with <3 in KL by @Hazriq", as in money_splitter.
+- **Months:** one month for the whole app, chosen in the header (arrows, a year grid, `[` and `]`).
+- **Focus is always visible.** Enter moves to the next field to fill.
+- Inputs are zinc-900 with a zinc-800 border and 8px radius.
+
+## Reminders
+
+One list, "Still to pay", for everything not done: unpaid, untransferred, or amount not yet entered. No second list. When it is empty the box disappears and the summary says "✓ All paid" in one line.
+
 ## Charts
 
 Greys only, to keep the no-colour rule. Because identity cannot rest on colour, every chart needs a legend or key, a 2px gap between stacked parts, exact values on hover or beside the mark, and a table view of the same figures.
 
 ## Not doing
 
-No pixel fonts for body text or headings, no game wording ("quest log", "level up"), no sprites, sounds or animation. Labels say what things are: Goals, Savings, Coming up.
+No pixel fonts for body text or headings, no game wording ("quest log", "level up"), no sprites or sounds, and no animation except one: a text-sized, multicolour firework beside "✓ All paid" (`AllPaid`). It bursts three times in three colours, then turns white and stays; it is white and still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.

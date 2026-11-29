@@ -3,15 +3,15 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { dataPaths } from '../core/paths.ts'
-import { dashboardApi } from './server/plugin.ts'
+import { localApi } from './server/plugin.ts'
 
 const repo = join(import.meta.dirname, '..')
 
-// Dev server only. There is no build script: the dashboard is never deployed.
+// Dev server only, on localhost. There is no build script: the app is never deployed.
 export default defineConfig({
   root: import.meta.dirname,
   publicDir: join(repo, 'assets', 'logo'),
-  plugins: [react(), tailwindcss(), dashboardApi()],
+  plugins: [react(), tailwindcss(), localApi()],
   server: {
     // money_splitter uses 5173 and money_personal 5174.
     port: 5175,

@@ -17,7 +17,7 @@ export const merchantRuleSchema = z.strictObject({
   /** Case-insensitive text contained in the merchant name. */
   match: z.string().trim().min(1),
   category: z.enum(CATEGORIES),
-  /** This merchant is a fixed commitment already tracked in Notion. */
+  /** This merchant is a commitment already listed in Setup. */
   commitment_id: idSchema.optional(),
 })
 
@@ -26,45 +26,139 @@ export const merchantRulesSchema = z.strictObject({
   rules: z.array(merchantRuleSchema),
 })
 
-export const commitmentSchema = z
+const calendarMonths = z
+  .array(z.number().int().min(1).max(12))
+  .min(1)
+  .refine((months) => new Set(months).size === months.length, 'a month is listed twice')
+
+export const COMMITMENT_KINDS = ['bill', 'installment', 'subscription', 'insurance'] as const
+
+export const commitmentSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1),
+  kind: z.enum(COMMITMENT_KINDS),
+  amount_rm: rm,
+  /** Months of the year it is due. Absent means every month. */
+  due_months: calendarMonths.optional(),
+  /** Day of the month it is due, for the "to pay" list. */
+  due_day: z.number().int().min(1).max(31).optional(),
+  /** The card it is paid with. Absent means bank or cash. */
+  card_id: idSchema.optional(),
+  /** Charged to the card by itself, so there is nothing to go and pay. See `isAuto`. */
+  auto: z.boolean().optional(),
+  /** Last month an installment is paid. */
+  ends: monthSchema.optional(),
+  active: z.boolean(),
+  /** The amount changes monthly: counted only once entered. `amount_rm` is just the usual figure. */
+  variable: z.boolean().default(false),
+})
+
+/** A change in pay, effective from a month until the next change. */
+export const payChangeSchema = z.strictObject({
+  from: monthSchema,
+  /** Take-home: what reaches the bank. */
+  net_rm: rm,
+  gross_rm: rm.optional(),
+  reason: z.enum(['joined', 'increment', 'promotion', 'other']).optional(),
+  note: z.string().optional(),
+  /** Imported with a guessed month. */
+  check_month: z.boolean().optional(),
+})
+
+const dayOfMonth = z.number().int().min(1).max(31)
+/** How take-home pay is meant to be split, in percent. */
+export const budgetSchema = z
+  .strictObject({ needs: z.number().min(0).max(100), wants: z.number().min(0).max(100), savings: z.number().min(0).max(100) })
+  .refine((b) => b.needs + b.wants + b.savings === 100, { message: 'the budget split must add up to 100' })
+
+export const DEFAULT_BUDGET = { needs: 50, wants: 30, savings: 20 }
+
+export const cardSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1),
+  /** Day the statement is issued. It covers the usage of the month before. */
+  statement_day: dayOfMonth.optional(),
+  /** Day the statement must be paid. */
+  due_day: dayOfMonth.optional(),
+})
+
+const unique = (ids: string[]) => new Set(ids).size === ids.length
+
+/** What rarely changes. Edited on the Setup screen. */
+export const setupSchema = z
   .strictObject({
-    id: idSchema,
-    name: z.string().min(1),
-    kind: z.enum(['bill', 'installment', 'subscription', 'annual']),
-    amount_rm: rm,
-    /** 1-12, for annual renewals. */
-    due_month: z.number().int().min(1).max(12).optional(),
+    schema_version: version,
+    /** Pay history. The latest change on or before a month is that month's salary. */
+    pay: z.array(payChangeSchema).default([]),
+    payday: z.number().int().min(1).max(31).optional(),
+    /** What is normally put aside each month. */
+    savings_plan: z
+      .array(z.strictObject({ name: z.string().trim().min(1), amount_rm: rm, goal_id: idSchema.optional() }))
+      .default([]),
+    cards: z.array(cardSchema),
+    commitments: z.array(commitmentSchema),
+    budget: budgetSchema.default(DEFAULT_BUDGET),
   })
-  .refine((c) => c.kind !== 'annual' || c.due_month !== undefined, {
-    message: 'annual commitments need due_month',
+  .refine((v) => unique(v.pay.map((p) => p.from)), { message: 'two pay changes start in the same month' })
+  .refine((v) => unique(v.cards.map((c) => c.id)), { message: 'two cards share an id' })
+  .refine((v) => unique(v.commitments.map((c) => c.id)), { message: 'two commitments share an id' })
+  .refine((v) => v.commitments.every((c) => !c.card_id || v.cards.some((card) => card.id === c.card_id)), {
+    message: 'a commitment uses a card that is not listed',
   })
 
-/** What Claude pulls from Notion. Amounts stay in RM; scripts convert them. */
+const incomeEntry = z.strictObject({
+  date: z.iso.date(),
+  /** Net: what reached the bank. Totals use this. */
+  amount_rm: rm,
+  gross_rm: rm.optional(),
+  note: z.string().optional(),
+})
+const savingEntry = z.strictObject({ name: z.string().trim().min(1), amount_rm: rm, goal_id: idSchema.optional() })
+const cardStatement = z.strictObject({ card_id: idSchema, amount_rm: rm })
+
+/** One month on the This month screen: variable amounts and anything that differed from Setup. */
+export const logSchema = z.strictObject({
+  schema_version: version,
+  month: monthSchema,
+  /** Absent means the usual salary on payday. */
+  salary: z
+    .strictObject({
+      net_rm: rm.optional(),
+      gross_rm: rm.optional(),
+      date: z.iso.date().optional(),
+      received: z.boolean().optional(),
+    })
+    .optional(),
+  /** Money other than the salary. */
+  income: z.array(incomeEntry).default([]),
+  /** Variable bills, and fixed payments that differed. */
+  amounts: z.record(idSchema, rm).default({}),
+  /** Removed for this month: not counted. */
+  skipped: z.array(idSchema).default([]),
+  /** Ticked as paid: bank payments and card statements. Counted but not here means still owed. */
+  settled: z.array(idSchema).default([]),
+  /** Absent means the savings plan. */
+  savings: z.array(savingEntry).optional(),
+  card_statements: z.array(cardStatement).default([]),
+  notes: z.string().optional(),
+})
+
+/** Setup, log and goals joined for one month. Saved at close so the month can be explained later. */
 export const snapshotSchema = z.strictObject({
   schema_version: version,
   month: monthSchema,
-  pulled_at: z.iso.datetime({ offset: true }),
-  profile: z.strictObject({
-    commitments: z.array(commitmentSchema),
-  }),
-  log: z.strictObject({
-    /** One entry per time money arrived in the month. */
-    income: z.array(
-      z.strictObject({
-        date: z.iso.date(),
-        /** Net: what reached the bank. Totals use this. */
-        amount_rm: rm,
-        gross_rm: rm.optional(),
-        note: z.string().optional(),
-      }),
-    ),
-    /** `amount_rm` only when it differed from the usual amount. */
-    paid: z.array(z.strictObject({ commitment_id: idSchema, amount_rm: rm.optional() })),
-    savings: z.array(
-      z.strictObject({ name: z.string().min(1), amount_rm: rm, goal_id: idSchema.optional() }),
-    ),
-    notes: z.string().optional(),
-  }),
+  commitments: z.array(commitmentSchema),
+  cards: z.array(cardSchema),
+  income: z.array(incomeEntry),
+  paid: z.array(z.strictObject({ commitment_id: idSchema, amount_rm: rm.optional() })),
+  savings: z.array(savingEntry),
+  card_statements: z.array(cardStatement),
+  /** Still to pay or transfer. No amount means it has not been entered yet. */
+  owed: z.array(z.strictObject({ id: idSchema, amount_rm: rm.optional() })),
+  /** A pay change starts this month. */
+  new_pay: z.boolean(),
+  budget: budgetSchema,
+  notes: z.string().optional(),
   goals: z.array(goalSchema),
   events: z.array(eventSchema),
 })
@@ -87,14 +181,28 @@ const monthShape = {
   generated_at: z.iso.datetime(),
   /** Hash of everything below that came from inputs. Ties a narrative to its numbers. */
   fingerprint: z.string(),
-  sources: z.strictObject({ csv: source, snapshot: source, rules: source.nullable() }),
+  sources: z.strictObject({
+    setup: source,
+    log: source.nullable(),
+    goals: source.nullable(),
+    csv: source.nullable(),
+    rules: source.nullable(),
+  }),
   totals: z.strictObject({
     income_sen: sen.nullable(),
-    fixed_sen: sen,
-    variable_sen: sen,
+    /** Payments made from the bank this month. */
+    bank_sen: sen,
+    /** Card statements paid this month: last month's card usage. */
+    card_sen: sen,
+    /** Payments put on a card this month. Not in `spend_sen`: they arrive with the next statement. */
+    on_card_sen: sen,
+    /** bank_sen + card_sen. */
     spend_sen: sen,
     savings_sen: sen,
+    /** Income less what has actually been paid and transferred (ticked). */
     left_over_sen: sen.nullable(),
+    /** What will be left once everything entered is paid too. */
+    left_after_sen: sen.nullable(),
     transaction_count: z.number().int().nonnegative(),
   }),
   variable_by_category_sen: byCategory,
@@ -109,7 +217,19 @@ const monthShape = {
       note: z.string().nullable(),
     }),
   ),
-  savings: z.array(named),
+  /** `done` once ticked as transferred. */
+  savings: z.array(named.extend({ done: z.boolean() })),
+  owed: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: z.string(),
+      /** Null until the amount is entered. */
+      amount_sen: sen.nullable(),
+      /** YYYY-MM-DD, when a due day is known. */
+      due: z.string().nullable(),
+    }),
+  ),
+  cards: z.array(z.strictObject({ id: z.string(), name: z.string(), statement_sen: sen })),
   commitments: z.array(
     z.strictObject({
       id: z.string(),
@@ -120,6 +240,30 @@ const monthShape = {
       paid_sen: sen.nullable(),
     }),
   ),
+  /** Where this month's income went, in percent of income. Null without income. */
+  shares: z
+    .strictObject({
+      bills_pct: z.number().int(),
+      cards_pct: z.number().int(),
+      saved_pct: z.number().int(),
+      left_pct: z.number().int(),
+      /** The savings target, and how this month's saved share compares with it. */
+      saved_target_pct: z.number(),
+      saved_status: z.enum(['met', 'near', 'far']),
+    })
+    .nullable(),
+  /** Spending (needs and wants together) and savings against the budget split. */
+  budget: z
+    .array(
+      z.strictObject({
+        bucket: z.enum(['spending', 'savings']),
+        target_pct: z.number(),
+        actual_pct: z.number().int(),
+        target_sen: sen,
+        actual_sen: sen,
+      }),
+    )
+    .nullable(),
   goals: z.array(
     z.strictObject({
       id: z.string(),
@@ -140,7 +284,6 @@ const monthShape = {
   trend: z.strictObject({
     months_used: z.array(monthSchema),
     average_spend_sen: sen.nullable(),
-    average_variable_sen: sen.nullable(),
     average_by_category_sen: byCategory,
   }),
   upcoming_events: z.array(
@@ -181,6 +324,10 @@ export const stateSchema = z.strictObject({
 
 export type MerchantRule = z.infer<typeof merchantRuleSchema>
 export type Snapshot = z.infer<typeof snapshotSchema>
+export type Setup = z.infer<typeof setupSchema>
+export type MonthLog = z.infer<typeof logSchema>
+export type Commitment = z.infer<typeof commitmentSchema>
+export type PayChange = z.infer<typeof payChangeSchema>
 export type DraftMonth = z.infer<typeof draftMonthSchema>
 export type ClosedMonth = z.infer<typeof closedMonthSchema>
 export type Flag = z.infer<typeof flagSchema>

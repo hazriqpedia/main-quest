@@ -1,0 +1,120 @@
+/** Joins Setup with what was entered for a month. Pure. */
+import type { z } from 'zod'
+import { addMonths, lastDay } from '../../core/month.ts'
+import { SCHEMA_VERSION, type goalsFileSchema } from '../../core/schemas.ts'
+import type { Commitment, MonthLog, PayChange, Setup, Snapshot } from './schemas.ts'
+
+export type GoalsFile = z.infer<typeof goalsFileSchema>
+
+export const DEFAULT_PAYDAY = 25
+
+const calendarMonth = (month: string) => Number(month.slice(5))
+
+/** Active and not finished by this month, whether or not it falls due in it. */
+export function isCurrent(c: Commitment, month: string): boolean {
+  return c.active && !(c.ends && c.ends < month)
+}
+
+/** Expected this month: current, and for ones paid on certain months, one of them. */
+export function isDue(c: Commitment, month: string): boolean {
+  return isCurrent(c, month) && (!c.due_months || c.due_months.includes(calendarMonth(month)))
+}
+
+/** A day of the month, moved to the end of a month that is too short for it. */
+export function dayIn(month: string, day: number): string {
+  return `${month}-${String(Math.min(day, lastDay(month))).padStart(2, '0')}`
+}
+
+export function payDate(month: string, payday = DEFAULT_PAYDAY): string {
+  return dayIn(month, payday)
+}
+
+/**
+ * Whether a payment charges itself to a card. Unless said otherwise, anything on a card does,
+ * except bills: those you go and pay, even when you pay them by card.
+ */
+export function isAuto(c: Commitment): boolean {
+  return Boolean(c.card_id) && (c.auto ?? c.kind !== 'bill')
+}
+
+/** Identifies a saving in the log's ticks. */
+export function savingKey(saving: { name: string; goal_id?: string }): string {
+  const name = saving.goal_id ?? saving.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+  return `saving-${name}`
+}
+
+/** When a card's statement for `month` must be paid: the next month if the due day comes first. */
+export function cardDueDate(card: { statement_day?: number; due_day?: number }, month: string): string | null {
+  if (card.due_day === undefined) return null
+  const next = card.statement_day !== undefined && card.due_day < card.statement_day
+  return dayIn(next ? addMonths(month, 1) : month, card.due_day)
+}
+
+/** The pay in force for a month: the latest change starting on or before it. */
+export function payFor(pay: PayChange[], month: string): PayChange | undefined {
+  return pay.filter((p) => p.from <= month).sort((a, b) => b.from.localeCompare(a.from))[0]
+}
+
+/**
+ * Assume the usual: salary arrives, the savings plan happens and fixed payments are made.
+ * Variable bills count only once an amount is entered. Anything counted can still be owed.
+ */
+export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): Snapshot {
+  const { month } = log
+  const entered = (c: Commitment) => Object.hasOwn(log.amounts, c.id)
+  const commitments = setup.commitments.filter((c) => entered(c) || isCurrent(c, month))
+
+  const counted = commitments.filter(
+    (c) => !log.skipped.includes(c.id) && (entered(c) || (!c.variable && isDue(c, month))),
+  )
+  const amountOf = (c: Commitment) => log.amounts[c.id] ?? c.amount_rm
+  const savings = log.savings ?? setup.savings_plan
+  // What the user still has to go and do: pay each bill and card statement, and move savings.
+  // Something with no amount yet is still to do, so it is listed without one. A tick only counts
+  // while there is an amount behind it.
+  const todo = (id: string, amount_rm: number | undefined) => {
+    if (amount_rm === undefined) return [{ id }]
+    return amount_rm === 0 || log.settled.includes(id) ? [] : [{ id, amount_rm }]
+  }
+  const owed = [
+    ...commitments
+      .filter((c) => !isAuto(c) && !log.skipped.includes(c.id) && (entered(c) || isDue(c, month)))
+      .flatMap((c) => todo(c.id, c.variable && !entered(c) ? undefined : amountOf(c))),
+    ...setup.cards.flatMap((card) =>
+      todo(card.id, log.card_statements.find((s) => s.card_id === card.id)?.amount_rm),
+    ),
+    ...savings.flatMap((s) => todo(savingKey(s), s.amount_rm)),
+  ]
+
+  const usual = payFor(setup.pay, month)
+  const net = log.salary?.net_rm ?? usual?.net_rm
+  const gross = log.salary?.gross_rm ?? usual?.gross_rm
+  const salary =
+    log.salary?.received === false || net === undefined
+      ? []
+      : [
+          {
+            date: log.salary?.date ?? payDate(month, setup.payday),
+            amount_rm: net,
+            ...(gross === undefined ? {} : { gross_rm: gross }),
+            note: 'salary',
+          },
+        ]
+
+  return {
+    schema_version: SCHEMA_VERSION,
+    month,
+    commitments,
+    cards: setup.cards,
+    income: [...salary, ...log.income],
+    paid: counted.map((c) => ({ commitment_id: c.id, ...(entered(c) ? { amount_rm: log.amounts[c.id] } : {}) })),
+    savings,
+    budget: setup.budget,
+    card_statements: log.card_statements,
+    owed,
+    new_pay: usual?.from === month,
+    ...(log.notes ? { notes: log.notes } : {}),
+    goals: goals?.goals ?? [],
+    events: goals?.events ?? [],
+  }
+}

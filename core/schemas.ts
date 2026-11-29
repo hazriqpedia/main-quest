@@ -25,6 +25,49 @@ export const eventSchema = z.strictObject({
   date: z.iso.date(),
   estimated_cost_rm: z.number().nonnegative().optional(),
   saved_rm: z.number().nonnegative().optional(),
+  yearly: z.boolean().optional(),
+  notes: z.string().optional(),
+})
+
+export const goalsFileSchema = z.strictObject({
+  schema_version: z.literal(1),
+  goals: z.array(goalSchema),
+  events: z.array(eventSchema),
+})
+
+const looseRows = z.array(z.record(z.string(), z.unknown())).optional()
+
+/** About you. Background only: no calculation reads it. */
+export const profileSchema = z.strictObject({
+  schema_version: z.literal(SCHEMA_VERSION),
+  about: z.strictObject({
+    birthday: z.iso.date().optional(),
+    height_cm: z.number().positive().max(300).optional(),
+  }),
+  /** Jobs, any order. One without `to` is current. */
+  career: z
+    .array(
+      z.strictObject({
+        from: monthSchema,
+        to: monthSchema.optional(),
+        employer: z.string().trim().min(1),
+        role: z.string().optional(),
+        /** What was achieved or learned: material for the coach. */
+        highlights: z.array(z.string().min(1)).optional(),
+        check_month: z.boolean().optional(),
+      }),
+    )
+    .default([]),
+  /** One item per line on the Setup screen. For the coach: what to build on. */
+  skills: z.array(z.string().min(1)).default([]),
+  languages: z.array(z.string().min(1)).default([]),
+  certifications: z.array(z.string().min(1)).default([]),
+  education: z.array(z.string().min(1)).default([]),
+  /** One entry per day weighed, oldest first. */
+  weight: z.array(z.strictObject({ date: z.iso.date(), kg: z.number().positive().max(500) })),
+  salary_history: looseRows,
+  bonuses: looseRows,
+  balances: looseRows,
 })
 
 const points = z.array(z.string().min(1))

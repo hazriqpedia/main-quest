@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+/** The real Setup screen against the real save service, on a throwaway copy of invented data. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { runDemo } from '../../../domains/money/demo.ts'
+import { planOf, readRecords, saveProfile, saveSetup } from '../../server/records.ts'
+import { Setup } from './Setup.tsx'
+
+let root: string
+let paths: DataPaths
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'main-quest-setup-'))
+  runDemo(root)
+  paths = dataPaths(root)
+  const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+  setup.pay = [
+    { from: '2024-01', net_rm: 3000, check_month: true },
+    { from: '2025-01', net_rm: 3500 },
+    { from: '2026-01', net_rm: 4000, reason: 'joined' },
+  ]
+  writeFileSync(paths.setup, JSON.stringify(setup))
+  writeFileSync(
+    paths.profile,
+    JSON.stringify({
+      schema_version: 1,
+      about: {},
+      weight: [],
+      career: [
+        { from: '2022-03', to: '2025-12', employer: 'Old Example', role: 'Junior', highlights: ['Did a thing'] },
+        { from: '2026-01', employer: 'Example Co', role: 'Tester', highlights: ['Shipped it', 'Led it'] },
+      ],
+    }),
+  )
+
+  vi.stubGlobal('confirm', () => true)
+  vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    const { pathname, searchParams } = new URL(url, 'http://localhost')
+    const month = searchParams.get('month')!
+    const sent = options?.body ? JSON.parse(options.body) : undefined
+    let body: unknown
+    if (pathname === '/api/records') body = readRecords(paths, month)
+    else if (pathname === '/api/setup') body = { version: saveSetup(paths, sent.value, sent.version), plan: planOf(paths, month) }
+    else if (pathname === '/api/profile') body = { version: saveProfile(paths, sent.value, sent.version) }
+    else throw new Error(`Unexpected request ${pathname}`)
+    return { ok: true, status: 200, json: async () => body }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  rmSync(root, { recursive: true, force: true })
+})
+
+const SAVED = { timeout: 3000 }
+const setupFile = () => JSON.parse(readFileSync(paths.setup, 'utf8'))
+const career = () => JSON.parse(readFileSync(paths.profile, 'utf8')).career
+const line = (name: RegExp) => screen.getByRole('button', { name })
+const type = (label: string, value: string) => {
+  const input = screen.getByRole('textbox', { name: label })
+  fireEvent.focus(input)
+  fireEvent.change(input, { target: { value } })
+}
+
+async function open() {
+  render(<Setup month="2026-11" />)
+  await screen.findByRole('heading', { name: 'Work and pay' })
+}
+
+describe('Setup: work and pay', () => {
+  it('reads as text: no fields until a line is tapped', async () => {
+    await open()
+    expect(line(/RM 4,000\.00 take-home/)).toBeTruthy()
+    expect(line(/^Tester · Example Co/)).toBeTruthy()
+    for (const label of ['Take-home', 'Employer', 'Highlights', 'Pay from month']) {
+      expect(screen.queryByRole('textbox', { name: label })).toBeNull()
+    }
+  })
+
+  it('folds earlier pay and jobs away', async () => {
+    await open()
+    const history = screen.getByText(/Pay history · 2 · 1 to check the month/).closest('details')!
+    expect(history.open).toBe(false)
+    expect(within(history).getByText('Jan 2025')).toBeTruthy()
+    expect(screen.getByText('Earlier jobs · 1').closest('details')!.open).toBe(false)
+  })
+
+  it('edits one line at a time and saves', async () => {
+    await open()
+    fireEvent.click(line(/^Tester · Example Co/))
+    type('Role', 'Senior Tester')
+    await waitFor(() => expect(career().find((j: { employer: string }) => j.employer === 'Example Co').role).toBe('Senior Tester'), SAVED)
+
+    fireEvent.click(line(/RM 4,000\.00 take-home/))
+    expect(screen.queryByRole('textbox', { name: 'Role' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Take-home' })).toBeTruthy()
+  })
+
+  it('takes a typed month, and keeps the old one while it is incomplete', async () => {
+    await open()
+    fireEvent.click(line(/^Tester · Example Co/))
+    const started = screen.getByRole('textbox', { name: 'Started' }) as HTMLInputElement
+    expect(started.value).toBe('Jan 2026')
+
+    type('Started', 'Feb')
+    expect(screen.getByText('Like Sep 2026')).toBeTruthy()
+    fireEvent.blur(started)
+    expect(started.value).toBe('Jan 2026')
+
+    type('Started', 'Feb 2026')
+    await waitFor(() => expect(career().some((j: { from: string }) => j.from === '2026-02')).toBe(true), SAVED)
+  })
+
+  it('does not complain about a new line before anything is typed', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '+ Pay change' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Job' }))
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect(screen.queryByText(/Not saved/)).toBeNull()
+    expect(setupFile().pay).toHaveLength(3)
+    expect(career()).toHaveLength(2)
+  })
+
+  it('never deletes a saved job just because its name was cleared', async () => {
+    await open()
+    fireEvent.click(line(/^Tester · Example Co/))
+    type('Employer', '')
+    // Shown in the side column and, on a phone, the bottom bar.
+    await screen.findAllByText(/A job needs an employer name/, undefined, SAVED)
+    expect(career()).toHaveLength(2)
+  })
+
+  it('removes a line with the trash button', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Tester · Example Co' }))
+    await waitFor(() => expect(career()).toHaveLength(1), SAVED)
+  })
+})

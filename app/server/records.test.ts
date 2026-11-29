@@ -1,0 +1,139 @@
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { dataPaths, type DataPaths } from '../../core/paths.ts'
+import { runDemo } from '../../domains/money/demo.ts'
+import { RequestError, monthStates, readRecords, saveBelanja, saveLog, saveProfile, saveSetup } from './records.ts'
+import { checkWrite } from './security.ts'
+
+let root: string
+let paths: DataPaths
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'main-quest-records-'))
+  runDemo(root)
+  paths = dataPaths(root)
+  // The demo's months are all closed; reopen October so it can be edited.
+  rmSync(paths.monthFile('2026-10'))
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const status = (run: () => unknown) => {
+  try {
+    run()
+  } catch (error) {
+    return error instanceof RequestError ? error.status : 500
+  }
+  return 200
+}
+
+describe('records', () => {
+  it('saves setup and keeps the previous copy', () => {
+    const { setup, setupVersion } = readRecords(paths, '2026-10')
+    const next = saveSetup(paths, { ...setup, commitments: [] }, setupVersion)
+
+    expect(next).not.toBe(setupVersion)
+    expect(readRecords(paths, '2026-10').setup?.commitments).toEqual([])
+    const [backup] = readdirSync(paths.history)
+    expect(readFileSync(join(paths.history, backup!), 'utf8')).toContain('"rent"')
+  })
+
+  it('keeps one earlier copy per sitting, however often it saves', () => {
+    for (const amount of [1, 2, 3]) {
+      const { setup, setupVersion } = readRecords(paths, '2026-10')
+      saveSetup(paths, { ...setup, payday: amount }, setupVersion)
+    }
+    expect(readdirSync(paths.history)).toHaveLength(1)
+  })
+
+  it('gives totals for a month with nothing entered yet', () => {
+    const records = readRecords(paths, '2026-11')
+    expect(records.log).toBeNull()
+    expect(records.summary).toMatchObject({ income_sen: 400000, savings_sen: 0, left_after_sen: 260000 })
+    expect(records.recent).toEqual({ electricity: 120 })
+  })
+
+  it('lists which months are open and closed', () => {
+    expect(monthStates(paths)).toEqual({ '2026-07': 'closed', '2026-08': 'closed', '2026-09': 'closed', '2026-10': 'open' })
+  })
+
+  it('describes the month Setup implies', () => {
+    const { plan } = readRecords(paths, '2026-11')
+    // Rent 900 + electricity 110 + streaming 35 + road tax 240 spread over 12 months.
+    expect(plan?.totals).toEqual({ pay_sen: 400000, commitments_sen: 106500, savings_sen: 50000, left_sen: 243500 })
+    expect(plan?.pay[0]).toMatchObject({ from: '2026-01', status: 'current', change_pct: null })
+  })
+
+  it('totals what each card charges by itself', () => {
+    expect(readRecords(paths, '2026-11').summary?.auto).toEqual({ 'demo-card': { count: 1, total_sen: 3500 } })
+  })
+
+  it('saves the profile', () => {
+    const profile = {
+      schema_version: 1,
+      about: { height_cm: 160 },
+      career: [{ from: '2024-01', employer: 'Example Co', role: 'Tester' }],
+      weight: [{ date: '2026-10-01', kg: 60 }],
+    }
+    saveProfile(paths, profile, null)
+    expect(readRecords(paths, '2026-10').profile?.career[0]?.role).toBe('Tester')
+    expect(readRecords(paths, '2026-10').profile?.skills).toEqual([])
+    expect(status(() => saveProfile(paths, { ...profile, about: { height_cm: -1 } }, null))).toBe(400)
+  })
+
+  it('refuses to overwrite a newer version', () => {
+    const { setup } = readRecords(paths, '2026-10')
+    expect(status(() => saveSetup(paths, setup, 'stale'))).toBe(409)
+  })
+
+  it('writes nothing that fails validation', () => {
+    const before = readFileSync(paths.setup, 'utf8')
+    const { setupVersion } = readRecords(paths, '2026-10')
+    const bad = { schema_version: 1, cards: [], commitments: [{ id: 'x', name: 'X', kind: 'annual', amount_rm: 1, active: true }] }
+    expect(status(() => saveSetup(paths, bad, setupVersion))).toBe(400)
+    expect(readFileSync(paths.setup, 'utf8')).toBe(before)
+  })
+
+  it('protects a closed month unless correcting', () => {
+    const { log, logVersion } = readRecords(paths, '2026-09')
+    expect(status(() => saveLog(paths, '2026-09', log, logVersion))).toBe(409)
+    expect(status(() => saveLog(paths, '2026-09', log, logVersion, true))).toBe(200)
+  })
+
+  it('rejects income dated outside the month', () => {
+    const { log, logVersion } = readRecords(paths, '2026-10')
+    const next = { ...log!, salary: { net_rm: 1, date: '2026-09-25' } }
+    expect(status(() => saveLog(paths, '2026-10', next, logVersion))).toBe(400)
+  })
+
+  it('never lets a month become a path', () => {
+    for (const month of ['../../etc', '2026-13', '2026-10/..', '']) {
+      expect(status(() => readRecords(paths, month))).toBe(400)
+    }
+  })
+
+  it('checks a Belanja file before keeping it', () => {
+    expect(status(() => saveBelanja(paths, '2026-11', 'Wrong,Columns\n1,2\n'))).toBe(400)
+    expect(status(() => saveBelanja(paths, '2026-11', 'Date,Merchant,Amount\n2026-10-01,A,1\n'))).toBe(400)
+    expect(existsSync(paths.csv('2026-11'))).toBe(false)
+    expect(saveBelanja(paths, '2026-11', 'Date,Merchant,Amount\n2026-11-01,A,1\n')).toBe(1)
+  })
+})
+
+describe('checkWrite', () => {
+  const good = { host: 'localhost:5175', origin: 'http://localhost:5175', 'content-type': 'application/json' }
+
+  it('accepts the app itself', () => {
+    expect(status(() => checkWrite(good))).toBe(200)
+  })
+
+  it.each([
+    ['another website', { origin: 'https://evil.example' }, 403],
+    ['another local app', { origin: 'http://localhost:5173' }, 403],
+    ['no origin', { origin: undefined }, 403],
+    ['a form post', { 'content-type': 'text/plain' }, 415],
+  ])('refuses %s', (_name, change, expected) => {
+    expect(status(() => checkWrite({ ...good, ...change }))).toBe(expected)
+  })
+})

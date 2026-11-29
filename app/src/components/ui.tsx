@@ -1,10 +1,26 @@
 import type { ReactNode } from 'react'
+import { Icon, type IconName } from './icons.tsx'
 
-export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+export function Section({
+  title,
+  icon,
+  aside,
+  children,
+  first,
+}: {
+  title: string
+  icon?: IconName
+  aside?: ReactNode
+  children: ReactNode
+  first?: boolean
+}) {
   return (
-    <section className="mt-8">
+    <section className={first ? '' : 'mt-8'}>
       <div className="mb-3 flex items-end justify-between gap-4 border-b border-zinc-800/50 pb-2.5">
-        <h2 className="text-base font-medium text-zinc-300">{title}</h2>
+        <h2 className="flex items-center gap-2 text-base font-medium text-zinc-300">
+          {icon && <Icon name={icon} />}
+          {title}
+        </h2>
         {aside && <div className="text-xs text-zinc-500">{aside}</div>}
       </div>
       {children}

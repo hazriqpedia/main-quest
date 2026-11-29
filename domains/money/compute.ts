@@ -1,6 +1,7 @@
 /** Pure math: parsed inputs in, month numbers out. No file or clock access. */
 import { addMonths, lastDay, monthIndex } from '../../core/month.ts'
 import type { Goal } from '../../core/schemas.ts'
+import { cardDueDate, dayIn, savingKey } from './assemble.ts'
 import type { Categorized } from './categorize.ts'
 import type { ClosedMonth, DraftMonth, Flag, Snapshot } from './schemas.ts'
 
@@ -13,6 +14,8 @@ export const THRESHOLDS = {
   /** Last transaction this many days before month end suggests an early export. */
   exportGapDays: 5,
   trendMonths: 3,
+  /** Saving within this many points under the target counts as near it. */
+  nearTargetPoints: 3,
   topMerchants: 5,
   eventHorizonMonths: 3,
 }
@@ -46,14 +49,16 @@ function categoryTotals(transactions: Categorized[]) {
 }
 
 function commitmentStatus(month: string, snapshot: Snapshot): DraftMonth['commitments'] {
-  const { commitments } = snapshot.profile
+  const { commitments } = snapshot
   const paid = new Map<string, number | undefined>()
-  for (const entry of snapshot.log.paid) {
+  for (const entry of snapshot.paid) {
     if (!commitments.some((c) => c.id === entry.commitment_id)) {
-      throw new Error(`Notion log marks unknown commitment "${entry.commitment_id}" as paid.`)
+      throw new Error(
+        `"${entry.commitment_id}" is marked paid but is not in Setup. Open This month and save again.`,
+      )
     }
     if (paid.has(entry.commitment_id)) {
-      throw new Error(`Notion log lists commitment "${entry.commitment_id}" as paid twice.`)
+      throw new Error(`The log lists commitment "${entry.commitment_id}" as paid twice.`)
     }
     paid.set(entry.commitment_id, entry.amount_rm)
   }
@@ -61,7 +66,7 @@ function commitmentStatus(month: string, snapshot: Snapshot): DraftMonth['commit
   const calendarMonth = (monthIndex(month) % 12) + 1
   return commitments.map((c) => {
     const isPaid = paid.has(c.id)
-    const due = c.kind !== 'annual' || c.due_month === calendarMonth
+    const due = !c.due_months || c.due_months.includes(calendarMonth)
     return {
       id: c.id,
       name: c.name,
@@ -128,11 +133,11 @@ function upcomingEvents(month: string, snapshot: Snapshot): DraftMonth['upcoming
       cost: event.estimated_cost_rm === undefined ? null : toSen(event.estimated_cost_rm),
       saved: toSen(event.saved_rm ?? 0),
     }))
-  const renewals = snapshot.profile.commitments
-    .filter((c) => c.kind === 'annual')
+  const renewals = snapshot.commitments
+    .filter((c) => c.due_months && c.active)
     .flatMap((c) =>
       horizon
-        .filter((m) => (monthIndex(m) % 12) + 1 === c.due_month)
+        .filter((m) => c.due_months!.includes((monthIndex(m) % 12) + 1) && !(c.ends && c.ends < m))
         .map((m) => ({ id: c.id, name: c.name, month: m, cost: toSen(c.amount_rm), saved: 0 })),
     )
 
@@ -158,24 +163,25 @@ function trend(month: string, history: ClosedMonth[]): DraftMonth['trend'] {
   const used = history
     .filter((past) => wanted.includes(past.month))
     .sort((a, b) => a.month.localeCompare(b.month))
-  const categories = new Set(used.flatMap((past) => Object.keys(past.variable_by_category_sen)))
+  // Categories come from Belanja, so months without an export would drag the averages down.
+  const detailed = used.filter((past) => past.totals.transaction_count > 0)
+  const categories = new Set(detailed.flatMap((past) => Object.keys(past.variable_by_category_sen)))
 
   return {
     months_used: used.map((past) => past.month),
     average_spend_sen: average(used.map((past) => past.totals.spend_sen)),
-    average_variable_sen: average(used.map((past) => past.totals.variable_sen)),
     average_by_category_sen: Object.fromEntries(
       [...categories]
         .sort()
-        .map((c) => [c, average(used.map((past) => past.variable_by_category_sen[c] ?? 0))!]),
+        .map((c) => [c, average(detailed.map((past) => past.variable_by_category_sen[c] ?? 0))!]),
     ),
   }
 }
 
 export interface ComputeInput {
   month: string
-  /** Every parsed row, including any outside the month. */
-  transactions: Categorized[]
+  /** Every parsed row, including any outside the month. Null without a Belanja export. */
+  transactions: Categorized[] | null
   snapshot: Snapshot
   history: ClosedMonth[]
 }
@@ -189,25 +195,57 @@ export type MonthNumbers = Pick<
   | 'excluded_as_commitment'
   | 'income'
   | 'savings'
+  | 'owed'
+  | 'cards'
   | 'commitments'
   | 'goals'
+  | 'shares'
+  | 'budget'
   | 'trend'
   | 'upcoming_events'
   | 'flags'
 >
 
+function cardTotals(snapshot: Snapshot): DraftMonth['cards'] {
+  const seen = new Set<string>()
+  return snapshot.card_statements.map((statement) => {
+    const card = snapshot.cards.find((c) => c.id === statement.card_id)
+    if (!card) throw new Error(`The log has a statement for unknown card "${statement.card_id}".`)
+    if (seen.has(card.id)) throw new Error(`The log has two statements for card "${card.name}".`)
+    seen.add(card.id)
+    return { id: card.id, name: card.name, statement_sen: toSen(statement.amount_rm) }
+  })
+}
+
 export function computeMonth({ month, transactions, snapshot, history }: ComputeInput): MonthNumbers {
-  const inMonth = transactions.filter((t) => t.date.startsWith(`${month}-`))
+  const rows = transactions ?? []
+  const inMonth = rows.filter((t) => t.date.startsWith(`${month}-`))
   const counted = inMonth.filter((t) => !t.commitmentId)
   const excluded = inMonth.filter((t) => t.commitmentId)
 
   const commitments = commitmentStatus(month, snapshot)
-  const savings = snapshot.log.savings.map((s) => ({ name: s.name, amount_sen: toSen(s.amount_rm) }))
+  // Money counts once it has moved: anything still to pay or transfer is left out.
+  const pending = new Set(snapshot.owed.map((o) => o.id))
+  const savings = snapshot.savings.map((s) => ({
+    name: s.name,
+    amount_sen: toSen(s.amount_rm),
+    done: !pending.has(savingKey(s)),
+  }))
+  const cards = cardTotals(snapshot)
 
-  const fixed = sum(commitments.map((c) => c.paid_sen ?? 0))
-  const variable = sum(counted.map((t) => t.amountSen))
-  const saved = sum(savings.map((s) => s.amount_sen))
-  const received = snapshot.log.income
+  // Money out is what is actually paid this month: bank payments and card statements. Anything
+  // put on a card now arrives with a later statement, so it is not added again.
+  const onCard = new Set(snapshot.commitments.filter((c) => c.card_id).map((c) => c.id))
+  const paidFrom = (card: boolean, counts: (id: string) => boolean = () => true) =>
+    sum(commitments.filter((x) => onCard.has(x.id) === card && counts(x.id)).map((x) => x.paid_sen ?? 0))
+  const ticked = (id: string) => !pending.has(id)
+  const bank = paidFrom(false, ticked)
+  const statements = sum(cards.filter((x) => ticked(x.id)).map((x) => x.statement_sen))
+  const logged = sum(counted.map((t) => t.amountSen))
+  const saved = sum(savings.filter((s) => s.done).map((s) => s.amount_sen))
+  const planned =
+    paidFrom(false) + sum(cards.map((x) => x.statement_sen)) + sum(savings.map((s) => s.amount_sen))
+  const received = snapshot.income
     .map((entry) => {
       if (!entry.date.startsWith(`${month}-`)) {
         throw new Error(`Income dated ${entry.date} does not belong to ${month}.`)
@@ -221,7 +259,21 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     })
     .sort((a, b) => a.date.localeCompare(b.date))
   const income = received.length === 0 ? null : sum(received.map((entry) => entry.amount_sen))
-  const leftOver = income === null ? null : income - fixed - variable - saved
+  const leftOver = income === null ? null : income - bank - statements - saved
+  const leftAfter = income === null ? null : income - planned
+
+  const owed = snapshot.owed.map((o) => {
+    const card = snapshot.cards.find((c) => c.id === o.id)
+    const commitment = snapshot.commitments.find((c) => c.id === o.id)
+    const day = commitment?.due_day
+    const saving = snapshot.savings.find((s) => savingKey(s) === o.id)
+    return {
+      id: o.id,
+      name: card ? `${card.name} statement` : saving ? `Transfer to ${saving.name}` : (commitment?.name ?? o.id),
+      amount_sen: o.amount_rm === undefined ? null : toSen(o.amount_rm),
+      due: card ? cardDueDate(card, month) : day === undefined ? null : dayIn(month, day),
+    }
+  })
 
   const byCategory = categoryTotals(counted)
   const unmatched = groupByMerchant(counted.filter((t) => t.unmatched))
@@ -231,22 +283,27 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   const warn = (code: string, message: string) => flags.push({ code, severity: 'warn', message })
   const info = (code: string, message: string) => flags.push({ code, severity: 'info', message })
 
-  const outside = transactions.length - inMonth.length
+  const outside = rows.length - inMonth.length
   if (outside > 0) info('rows_outside_month', `${outside} CSV row(s) outside ${month} were ignored.`)
 
   const latest = inMonth.map((t) => t.date).sort().at(-1)
-  if (!latest) {
+  if (transactions && !latest) {
     warn('no_transactions', `The CSV has no transactions dated in ${month}.`)
-  } else if (lastDay(month) - Number(latest.slice(8)) >= THRESHOLDS.exportGapDays) {
+  } else if (latest && lastDay(month) - Number(latest.slice(8)) >= THRESHOLDS.exportGapDays) {
     warn('export_may_be_incomplete', `Latest transaction is ${latest}. Was the export taken early?`)
+  }
+  for (const card of snapshot.cards) {
+    if (!cards.some((c) => c.id === card.id)) {
+      warn('statement_missing', `No ${card.name} statement entered, so left over looks higher than it is.`)
+    }
   }
 
   if (unmatched.length > 0) {
     info('unmatched_merchants', `${unmatched.length} merchant(s) have no category rule.`)
   }
   const other = byCategory.other ?? 0
-  if (variable > 0 && other / variable > THRESHOLDS.otherShare) {
-    warn('other_share_high', `"other" is ${Math.round((other / variable) * 100)}% of variable spend.`)
+  if (logged > 0 && other / logged > THRESHOLDS.otherShare) {
+    warn('other_share_high', `"other" is ${Math.round((other / logged) * 100)}% of logged spending.`)
   }
 
   for (const [category, total] of Object.entries(byCategory)) {
@@ -259,26 +316,61 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   }
 
   for (const c of commitments.filter((c) => c.status === 'unpaid')) {
-    warn('commitment_unpaid', `${c.name} (${rmText(c.expected_sen)}) is not marked paid.`)
+    warn('commitment_unpaid', `${c.name} (usually ${rmText(c.expected_sen)}) is not counted: no amount entered, or removed for this month.`)
   }
 
   for (const id of new Set(excluded.map((t) => t.commitmentId!))) {
-    const commitment = commitments.find((c) => c.id === id)
+    const name = commitments.find((c) => c.id === id)?.name ?? id
     const total = rmText(sum(excluded.filter((t) => t.commitmentId === id).map((t) => t.amountSen)))
-    if (commitment?.status === 'paid') {
-      info('excluded_as_commitment', `${total} left out of variable spend: counted under ${commitment.name}.`)
-    } else {
-      warn(
-        'excluded_but_not_counted',
-        `${total} was excluded for commitment "${id}", which is not marked paid in Notion. It is missing from the totals.`,
-      )
-    }
+    info('excluded_as_commitment', `${total} left out of the categories: it is the ${name} payment.`)
   }
+
+  const percent = (part: number) => Math.round((part / income!) * 100)
+  const hasIncome = income !== null && income > 0
+  const { needs, wants, savings: savingsTarget } = snapshot.budget
+  // Judged on the rounded figure, so the colour never disagrees with the number shown.
+  const savedStatus = (pct: number): 'met' | 'near' | 'far' =>
+    pct >= savingsTarget ? 'met' : pct >= savingsTarget - THRESHOLDS.nearTargetPoints ? 'near' : 'far'
+  const shares = hasIncome
+    ? {
+        bills_pct: percent(bank),
+        cards_pct: percent(statements),
+        saved_pct: percent(saved),
+        left_pct: percent(leftOver!),
+        saved_target_pct: savingsTarget,
+        saved_status: savedStatus(percent(saved)),
+      }
+    : null
+  const budget = hasIncome
+    ? ([
+        ['spending', needs + wants, bank + statements],
+        ['savings', savingsTarget, saved],
+      ] as const).map(([bucket, target, actual]) => ({
+        bucket,
+        target_pct: target,
+        actual_pct: percent(actual),
+        target_sen: Math.round((income! * target) / 100),
+        actual_sen: actual,
+      }))
+    : null
+  if (shares && shares.saved_pct < savingsTarget) {
+    info('savings_below_target', `Saved ${shares.saved_pct}% of income; your target is ${savingsTarget}%.`)
+  }
+
+  if (owed.length > 0) {
+    warn(
+      'still_unpaid',
+      `Not paid yet: ${owed
+        .map((o) => `${o.name} ${o.amount_sen === null ? '(amount not entered)' : rmText(o.amount_sen)}`)
+        .join(', ')}.`,
+    )
+  }
+  if (snapshot.new_pay) info('pay_changed', 'A pay change starts this month.')
 
   if (income === null) {
     info('no_income', `No income dated in ${month}, so left-over is unknown.`)
   } else {
-    if (leftOver! < 0) warn('overspent', `Spending plus savings exceed income by ${rmText(-leftOver!)}.`)
+    if (leftAfter! < 0) warn('overspent', `Spending plus savings exceed income by ${rmText(-leftAfter!)}.`)
 
     const last = history.find((m) => m.month === addMonths(month, -1))
     const before = last?.totals.income_sen
@@ -292,11 +384,13 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   return {
     totals: {
       income_sen: income,
-      fixed_sen: fixed,
-      variable_sen: variable,
-      spend_sen: fixed + variable,
+      bank_sen: bank,
+      card_sen: statements,
+      on_card_sen: paidFrom(true),
+      spend_sen: bank + statements,
       savings_sen: saved,
       left_over_sen: leftOver,
+      left_after_sen: leftAfter,
       transaction_count: counted.length,
     },
     variable_by_category_sen: Object.fromEntries(
@@ -307,7 +401,11 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     excluded_as_commitment: groupByMerchant(excluded),
     income: received,
     savings,
+    owed,
+    cards,
     commitments,
+    shares,
+    budget,
     goals: snapshot.goals.map((goal) => goalProgress(month, goal)),
     trend: past,
     upcoming_events: upcomingEvents(month, snapshot),

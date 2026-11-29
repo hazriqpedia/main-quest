@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "month": "2026-10",
+  "salary": {
+    "net_rm": 4000,
+    "date": "2026-10-25"
+  },
+  "amounts": {
+    "electricity": 120
+  },
+  "skipped": [
+    "streaming"
+  ],
+  "savings": [
+    {
+      "name": "Emergency fund",
+      "amount_rm": 500,
+      "goal_id": "emergency-fund"
+    }
+  ],
+  "card_statements": [
+    {
+      "card_id": "demo-card",
+      "amount_rm": 780
+    }
+  ],
+  "settled": [
+    "rent",
+    "electricity",
+    "demo-card",
+    "saving-emergency-fund"
+  ]
+}

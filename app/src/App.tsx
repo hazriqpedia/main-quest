@@ -1,94 +1,121 @@
-import { useEffect, useState } from 'react'
-import type { DashboardData } from '../shared.ts'
-import { MonthPage } from './components/MonthPage.tsx'
-import { Card } from './components/ui.tsx'
-import { monthLabel } from './format.ts'
+import { useCallback, useEffect, useState } from 'react'
+import { addMonths, isMonth } from '../../core/month.ts'
+import type { MonthStates } from '../shared.ts'
+import { api, demo } from './api.ts'
+import { Icon } from './components/icons.tsx'
+import { MonthPicker } from './components/MonthPicker.tsx'
+import { today } from './form.ts'
+import { About } from './pages/About.tsx'
+import { Review } from './pages/Review.tsx'
+import { Setup } from './pages/Setup.tsx'
+import { MonthForm } from './pages/ThisMonth.tsx'
 
-const demo = new URLSearchParams(window.location.search).get('data') === 'fixtures'
+/** The second row: pages within Finance. Later areas get their own. */
+const FINANCE = [
+  ['month', 'This month'],
+  ['review', 'Review'],
+] as const
+type Page = (typeof FINANCE)[number][0] | 'setup' | 'about'
 
-function useDashboard() {
-  const [data, setData] = useState<DashboardData>()
-  const [error, setError] = useState<string>()
+const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
-  useEffect(() => {
-    fetch(`/api/dashboard${demo ? '?data=fixtures' : ''}`)
-      .then(async (response) => {
-        const body = await response.json()
-        if (!response.ok) throw new Error(body.error)
-        setData(body)
-      })
-      .catch((reason: Error) => setError(reason.message))
-  }, [])
-
-  return { data, error }
+/** Early in a month you are usually finishing the one before. */
+function startingMonth() {
+  if (demo) return THIS_MONTH
+  return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-function Empty() {
-  return (
-    <Card className="text-sm text-zinc-400">
-      <p className="mb-2 text-zinc-200">No months yet.</p>
-      <p>
-        Save an export to <code className="text-zinc-200">data/money/raw/belanja/YYYY-MM.csv</code>, then run{' '}
-        <code className="text-zinc-200">/money-close YYYY-MM</code> in Claude Code and reload.
-      </p>
-      <a
-        href="?data=fixtures"
-        className="mt-4 inline-block rounded-xl bg-zinc-100 px-5 py-2.5 font-medium text-zinc-900 hover:bg-white"
-      >
-        See it with invented data
-      </a>
-    </Card>
-  )
+/** #/month/2026-11, #/review/2026-11, #/setup, #/about */
+function readHash(): { page: Page; month: string | undefined } {
+  const [page, month] = window.location.hash.replace(/^#\/?/, '').split('/')
+  return {
+    page: page === 'setup' || page === 'review' || page === 'about' ? page : 'month',
+    month: month && isMonth(month) ? month : undefined,
+  }
 }
 
 export function App() {
-  const { data, error } = useDashboard()
-  const [chosen, setChosen] = useState<string>()
-  const months = data?.months ?? []
-  const found = months.findIndex((m) => m.month === chosen)
-  const index = found === -1 ? months.length - 1 : found
-  const month = months[index]
+  const [route, setRoute] = useState(readHash)
+  const [remembered, setRemembered] = useState(() => readHash().month ?? startingMonth())
+  const [states, setStates] = useState<MonthStates>({})
+  const month = route.month ?? remembered
+
+  useEffect(() => {
+    const update = () => {
+      const next = readHash()
+      setRoute(next)
+      if (next.month) setRemembered(next.month)
+    }
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
+
+  const refreshStates = useCallback(() => {
+    api<MonthStates>('months').then(setStates).catch(() => undefined)
+  }, [])
+  useEffect(refreshStates, [refreshStates, month])
+
+  const go = useCallback(
+    (page: Page, next = month) => {
+      window.location.hash = page === 'setup' || page === 'about' ? `#/${page}` : `#/${page}/${next}`
+    },
+    [month],
+  )
+  const changeMonth = useCallback((next: string) => go(route.page, next), [go, route.page])
+  const finance = route.page === 'month' || route.page === 'review'
+  const link = (active: boolean) => (active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-200')
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-zinc-800/60 bg-[#09090b]/80 px-6 backdrop-blur-md">
-        <img src="/mark.svg" width={32} height={32} alt="" />
-        <img src="/wordmark.svg" width={108} height={14} alt="main quest" />
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          {demo && (
-            <a href="/" className="text-zinc-500 hover:text-zinc-200" title="Switch to your data">
-              Invented data ×
+    // The header height, so side columns and scrolled-to rows clear it.
+    <div className="flex min-h-screen flex-col" style={{ '--header': finance ? '6.25rem' : '3.5rem' } as React.CSSProperties}>
+      <header className="sticky top-0 z-20 border-b border-zinc-800/60 bg-[#09090b]/80 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
+          <a href={`#/month/${month}`} className="flex items-center gap-3">
+            <img src="/mark.svg" width={32} height={32} alt="main quest" />
+            <img src="/wordmark.svg" width={108} height={14} alt="" className="hidden sm:block" />
+          </a>
+          <nav aria-label="Main" className="ml-auto flex items-center gap-5 text-sm">
+            <a href={`#/month/${month}`} aria-current={finance ? 'page' : undefined} className={link(finance)}>
+              Finance
             </a>
-          )}
-          {month && (
-            <select
-              aria-label="Month"
-              value={month.month}
-              onChange={(e) => setChosen(e.target.value)}
-              className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-zinc-200"
-            >
-              {[...months].reverse().map((m) => (
-                <option key={m.month} value={m.month}>
-                  {monthLabel(m.month)}
-                  {m.status === 'draft' ? ' (draft)' : ''}
-                </option>
-              ))}
-            </select>
-          )}
+            <span aria-hidden className="select-none text-zinc-700">|</span>
+            <a href="#/setup" aria-label="Setup" title="Setup" aria-current={route.page === 'setup' ? 'page' : undefined} className={link(route.page === 'setup')}>
+              <Icon name="about" size={18} className="text-current" />
+            </a>
+            <a href="#/about" aria-current={route.page === 'about' ? 'page' : undefined} className={link(route.page === 'about')}>
+              About
+            </a>
+          </nav>
         </div>
+        {finance && (
+          <div className="border-t border-zinc-800/40">
+            <div className="mx-auto flex h-11 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
+              <nav aria-label="Finance" className="flex gap-4 whitespace-nowrap text-sm">
+                {FINANCE.map(([id, label]) => (
+                  <a key={id} href={`#/${id}/${month}`} aria-current={route.page === id ? 'page' : undefined} className={link(route.page === id)}>
+                    {label}
+                  </a>
+                ))}
+              </nav>
+              <MonthPicker month={month} thisMonth={THIS_MONTH} states={states} onChange={changeMonth} />
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-8">
-        {error && <Card className="mb-4 text-sm text-zinc-300">Could not load: {error}</Card>}
-        {data?.problems.map((problem) => (
-          <Card key={problem} className="mb-4 whitespace-pre-wrap text-sm text-zinc-300">{problem}</Card>
-        ))}
-        {!data && !error && <p className="text-sm text-zinc-500">Loading…</p>}
-        {data && !month && <Empty />}
-        {month && <MonthPage month={month} history={months.slice(Math.max(index - 5, 0), index + 1)} />}
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+        {demo && (
+          <p className="mb-4 text-center text-sm text-zinc-500">
+            Invented data. Nothing can be saved. <a href="/" className="text-zinc-300 underline">Use yours</a>
+          </p>
+        )}
+        {route.page === 'setup' && <Setup month={THIS_MONTH} />}
+        {route.page === 'about' && <About />}
+        {route.page === 'review' && <Review key={month} month={month} />}
+        {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}
       </main>
 
-      <footer className="py-6 text-center text-xs text-zinc-600">Read-only. Not financial or medical advice.</footer>
+      <footer className="shrink-0 py-6 text-center text-xs font-medium text-zinc-600">Made with &lt;3 in KL by @Hazriq</footer>
     </div>
   )
 }

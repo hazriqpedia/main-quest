@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "pay": [
+    {
+      "from": "2026-01",
+      "net_rm": 4000,
+      "reason": "joined"
+    }
+  ],
+  "payday": 25,
+  "savings_plan": [
+    {
+      "name": "Emergency fund",
+      "amount_rm": 500,
+      "goal_id": "emergency-fund"
+    }
+  ],
+  "cards": [
+    {
+      "id": "demo-card",
+      "name": "Demo card"
+    }
+  ],
+  "commitments": [
+    {
+      "id": "rent",
+      "name": "Rent",
+      "amount_rm": 900,
+      "active": true,
+      "variable": false,
+      "kind": "bill"
+    },
+    {
+      "id": "electricity",
+      "name": "Electricity",
+      "amount_rm": 110,
+      "active": true,
+      "variable": true,
+      "kind": "bill"
+    },
+    {
+      "id": "streaming",
+      "name": "Streaming",
+      "amount_rm": 35,
+      "card_id": "demo-card",
+      "active": true,
+      "variable": false,
+      "kind": "subscription"
+    },
+    {
+      "id": "road-tax",
+      "name": "Road tax",
+      "amount_rm": 240,
+      "active": true,
+      "variable": false,
+      "kind": "bill",
+      "due_months": [
+        12
+      ]
+    }
+  ]
+}

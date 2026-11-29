@@ -1,15 +1,28 @@
 # main-quest: Claude context
 
-A private monthly life review (money now; health and career later). Claude Code is the brain; files are the memory. Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
+A private life review (money now; goals next; health and career later). The user enters things on screens, scripts do the math, Claude does the judgment, files are the memory. What it is for and where it is going: `docs/product.md` (read it before designing screens or data). Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
+
+## Personas (`.claude/agents/`)
+
+| Agent | Hat | Use it to |
+|---|---|---|
+| `user` | The person using the app | Walk through a task and hear what it is like |
+| `product-designer` | What to build and why | Decide scope, flows and data for a feature |
+| `ui-ux` | How a screen looks and behaves | Review layout, wording, states, accessibility |
+| `product-builder` | How it is built | Implement an agreed change by these rules |
+| `coach` | The user's coach | Answer questions from the user's own history |
+
+`/design-review` runs `user`, `product-designer` and `ui-ux` together and merges their findings.
 
 ## House rules
 
 - **Scripts do the math, Claude does the judgment.** Never add, average or estimate figures yourself. Quote numbers from the draft or month file. If a number you need is missing, add it to the script (with a test).
 - **History lives in files.** Before writing any analysis, read the previous month's `reviews/` and `months/` files.
 - **Raw inputs are immutable.** Never edit anything in `data/money/raw/`.
-- **Closed months are never silently edited.** Never hand-edit `months/YYYY-MM.json`, `reviews/` or `state.json`. A correction goes through `money:close -- YYYY-MM --revise "why"`, only when the user asks.
-- **Scripts are offline.** No network calls in code. Notion is reached only through the Notion MCP, by Claude.
-- **Ask before every Notion write.**
+- **Closed months are never silently edited.** Never hand-edit `months/YYYY-MM.json`, `reviews/`, `snapshots/` or `state.json`. A correction goes through `money:close -- YYYY-MM --revise "why"`, only when the user asks.
+- **Offline.** No network calls in scripts or the dev server.
+- **History over overwrites.** When adding or changing data, store dated entries and the reason for a change, so the coach can learn from it (`docs/product.md`).
+- **The user's entries are theirs.** Change `setup.json`, logs or `goals.json` only when asked, and show what will change first.
 - **Privacy.** Nothing from `data/` goes into committed files, commit messages, fixtures, tests or web searches. Fixtures are invented from scratch, never copied and tweaked from real data.
 - **The guard stays on.** Git hooks block personal data in files, messages and pushes. Never use `--no-verify` or weaken `.githooks/` to get a commit through; fix the content or ask the user. Run `npm run guard` before any commit or push.
 - **Not financial or medical advice.** Be a thinking partner.
@@ -20,26 +33,46 @@ Plain, direct, kind. Lead with what matters. Name what went well before what to 
 
 ## Data
 
-Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in `core/paths.ts`.
+Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in `core/paths.ts`; schemas in `core/schemas.ts` and `domains/money/schemas.ts`.
 
 | Path | What | Written by |
 |---|---|---|
-| `money/raw/belanja/YYYY-MM.csv` | Belanja export | user |
-| `notion-snapshots/YYYY-MM.json` | Frozen copy of Notion | Claude (`docs/notion-life-hub.md`) |
+| `money/setup.json` | Pay history and payday, savings plan, cards, payments | Setup screen |
+| `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
+| `money/raw/belanja/YYYY-MM.csv` | Optional expense export | user |
+| `goals.json` | Goals and events | Claude, as asked (screen later) |
+| `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
 | `money/months/YYYY-MM.draft.json` | Preview numbers | script |
 | `money/months/YYYY-MM.narrative.json` | Analysis text | Claude |
 | `money/months/YYYY-MM.json` | Closed month, written once | script |
+| `snapshots/YYYY-MM.json` | Inputs as they were at close | script |
 | `reviews/YYYY-MM.json` | Combined review | script |
 | `state.json` | Month index and latest figures, derived | script |
+| `history/` | Earlier copies of files the app replaced | app |
 
-Money is stored as integer sen (`*_sen`). Snapshot input is in RM (`*_rm`). A month is a calendar month.
+Money is stored as integer sen (`*_sen`) in results and as RM (`*_rm`) in inputs. A month is a calendar month.
+
+## How money is counted
+
+The rule the user gave: left over = income − what is actually paid that month − savings. "If I earn 10,000 and my card statement is 6,000, my balance is 4,000", even though that statement is for last month.
+
+- **Only what is ticked counts.** Bills, card statements and savings enter the totals once ticked (`settled`); `left_after_sen` is what will remain once the rest is paid too. Salary is counted without a tick.
+- **Money out** = payments from the bank + card statements ticked this month. A statement is for the **previous** month's usage.
+- **Anything with a `card_id` is not added again** in the month it is charged: it arrives with a later statement (`on_card_sen`).
+- **Assume the usual** (`domains/money/assemble.ts`): the pay in force that month, the savings plan, and fixed payments due that month are counted unless the log says otherwise. Bills with `variable: true` count once an amount is entered.
+- **Bills versus automatic charges** (`isAuto`): a bill is something the user must go and pay, even by card, and must stay visible with its own tick. Only payments a card charges by itself (subscriptions, installments and insurance on a card, unless `auto: false`) sit under the card and follow its tick.
+- **Budget split** (`setup.budget`, default 50/30/20): reviewed as spending (needs + wants together) and savings against income. Needs and wants are not separated, because a card statement cannot be split.
+- **Still to pay** = unticked bills, card statements and savings transfers (`settled`), **including ones with no amount yet**. The screen must never say everything is paid while any of these has no amount. Unticked items stay out of the totals; `skipped` (the trash icon) does.
+- **Belanja** gives spending categories only. It is never added to money out.
 
 ## Code
 
-TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain, `app/` is the dashboard (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure.
+TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain, `app/` is the screens (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
 
-The dashboard is read-only and local: no write endpoints, no build or deploy, no financial math in `app/` (only scaling for charts). Do not name a folder `data/` anywhere in the code; the pre-commit hook blocks it.
+The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
+
+**Tests live in the repo.** A bug gets a failing test before the fix. Rules are tested in `domains/`, the save service in `app/server/`, and what the screen shows in `app/src/pages/*.test.tsx` (real screen, real save service, throwaway data). A throwaway browser script is fine for looking at layout, but is not a test. `npm run test:coverage` shows what is not covered.
 
 After any code change, all three must pass:
 

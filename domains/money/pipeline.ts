@@ -4,26 +4,33 @@ import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
 import { isMonth, monthEnded } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { SCHEMA_VERSION, narrativeSchema, reviewSchema } from '../../core/schemas.ts'
+import { SCHEMA_VERSION, goalsFileSchema, narrativeSchema, reviewSchema } from '../../core/schemas.ts'
+import { assemble } from './assemble.ts'
 import { categorize } from './categorize.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
 import {
   closedMonthSchema,
   draftMonthSchema,
+  logSchema,
   merchantRulesSchema,
+  setupSchema,
   snapshotSchema,
   stateSchema,
   type ClosedMonth,
   type DraftMonth,
+  type Snapshot,
 } from './schemas.ts'
 
 export function init(paths: DataPaths): void {
-  for (const dir of [paths.rawBelanja, paths.months, paths.snapshots, paths.reviews]) {
+  for (const dir of [paths.rawBelanja, paths.logs, paths.months, paths.snapshots, paths.reviews]) {
     mkdirSync(dir, { recursive: true })
   }
   if (!existsSync(paths.merchantRules)) {
     writeJsonOnce(paths.merchantRules, { schema_version: SCHEMA_VERSION, rules: [] })
+  }
+  if (!existsSync(paths.setup)) {
+    writeJsonOnce(paths.setup, { schema_version: SCHEMA_VERSION, cards: [], commitments: [] })
   }
 }
 
@@ -35,16 +42,22 @@ export function closedMonths(paths: DataPaths): ClosedMonth[] {
     .map((name) => readJson(join(paths.months, name), closedMonthSchema))
 }
 
-function build(paths: DataPaths, month: string, now: Date): DraftMonth {
-  const csvPath = paths.csv(month)
-  if (!existsSync(csvPath)) throw new Error(`Missing Belanja export: ${csvPath}`)
-  const csv = readFileSync(csvPath)
-  const snapshot = readJson(paths.snapshot(month), snapshotSchema)
-  if (snapshot.month !== month) {
-    throw new Error(`Snapshot ${paths.snapshot(month)} says it is for ${snapshot.month}.`)
-  }
-  const hasRules = existsSync(paths.merchantRules)
-  const rules = hasRules ? readJson(paths.merchantRules, merchantRulesSchema).rules : []
+function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth; inputs: Snapshot } {
+  if (!existsSync(paths.setup)) throw new Error('Nothing set up yet. Fill in the Setup screen first.')
+  const setup = readJson(paths.setup, setupSchema)
+  const logPath = existsSync(paths.log(month)) ? paths.log(month) : null
+  const log = logPath
+    ? readJson(logPath, logSchema)
+    : parseWith(logSchema, { schema_version: SCHEMA_VERSION, month }, 'Empty month')
+  if (log.month !== month) throw new Error(`${paths.log(month)} says it is for ${log.month}.`)
+
+  const optional = (path: string) => (existsSync(path) ? path : null)
+  const goalsPath = optional(paths.goals)
+  const csvPath = optional(paths.csv(month))
+  const rulesPath = optional(paths.merchantRules)
+  const goals = goalsPath ? readJson(goalsPath, goalsFileSchema) : null
+  const rules = rulesPath ? readJson(rulesPath, merchantRulesSchema).rules : []
+  const inputs = parseWith(snapshotSchema, assemble(setup, log, goals), `Inputs for ${month}`)
 
   const source = (path: string) => ({
     file: relative(paths.base, path),
@@ -53,19 +66,23 @@ function build(paths: DataPaths, month: string, now: Date): DraftMonth {
   const content = {
     month,
     sources: {
-      csv: source(csvPath),
-      snapshot: source(paths.snapshot(month)),
-      rules: hasRules ? source(paths.merchantRules) : null,
+      setup: source(paths.setup),
+      log: logPath ? source(logPath) : null,
+      goals: goalsPath ? source(goalsPath) : null,
+      csv: csvPath ? source(csvPath) : null,
+      rules: rulesPath ? source(rulesPath) : null,
     },
     ...computeMonth({
       month,
-      transactions: parseBelanja(csv.toString('utf8')).map((t) => categorize(t, rules)),
-      snapshot,
+      transactions: csvPath
+        ? parseBelanja(readFileSync(csvPath, 'utf8')).map((t) => categorize(t, rules))
+        : null,
+      snapshot: inputs,
       history: closedMonths(paths),
     }),
   }
 
-  return parseWith(
+  const record = parseWith(
     draftMonthSchema,
     {
       schema_version: SCHEMA_VERSION,
@@ -77,11 +94,17 @@ function build(paths: DataPaths, month: string, now: Date): DraftMonth {
     },
     'Draft month',
   )
+  return { record, inputs }
+}
+
+/** The same numbers as a draft, without writing anything. */
+export function preview(paths: DataPaths, month: string, now = new Date()): DraftMonth {
+  return build(paths, month, now).record
 }
 
 /** A preview. Safe to run any time, including mid-month. */
 export function draft(paths: DataPaths, month: string, now = new Date()): DraftMonth {
-  const result = build(paths, month, now)
+  const { record: result } = build(paths, month, now)
   writeJson(paths.draft(month), result)
   return result
 }
@@ -113,8 +136,11 @@ export function close(
     throw new Error(`${month} is not closed yet, so there is nothing to revise.`)
   }
 
+  if (!existsSync(paths.log(month))) {
+    throw new Error(`Nothing entered for ${month}. Open This month for it and add your amounts first.`)
+  }
   // Recomputed from the raw inputs; the draft file on disk is never trusted.
-  const numbers = build(paths, month, now)
+  const { record: numbers, inputs } = build(paths, month, now)
   const narrative = readJson(paths.narrative(month), narrativeSchema)
   if (narrative.month !== month || narrative.based_on !== numbers.fingerprint) {
     throw new Error(
@@ -150,8 +176,10 @@ export function close(
   if (previous) {
     archive(paths, target, `${month}.r${previous.revision}.json`)
     archive(paths, paths.review(month), `${month}.review.r${previous.revision}.json`)
+    archive(paths, paths.snapshot(month), `${month}.inputs.r${previous.revision}.json`)
   }
   // The month file is written last: if anything fails before it, close can simply be rerun.
+  writeJson(paths.snapshot(month), inputs)
   writeJson(paths.review(month), review)
   if (previous) writeJson(target, record)
   else writeJsonOnce(target, record)

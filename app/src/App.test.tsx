@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+beforeEach(() => {
+  // Only the header is under test; pages stay in their loading state.
+  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({}) }))
+  vi.resetModules()
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+async function open(hash: string) {
+  window.location.hash = hash
+  const { App } = await import('./App.tsx')
+  render(<App />)
+}
+const names = (element: HTMLElement) => within(element).getAllByRole('link').map((a) => a.getAttribute('aria-label') ?? a.textContent)
+
+describe('header', () => {
+  it('has areas on the first row and the Finance pages on the second', async () => {
+    await open('#/about')
+    expect(names(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Finance', 'Setup', 'About'])
+    expect(screen.queryByRole('navigation', { name: 'Finance' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
+    expect(screen.getByText('Made with <3 in KL by @Hazriq')).toBeTruthy()
+  })
+
+  it('shows the second row with the month picker inside Finance', async () => {
+    await open('#/review/2026-09')
+    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Review'])
+    expect(screen.getByRole('button', { name: 'Previous month' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('aria-current')).toBe('page')
+  })
+})

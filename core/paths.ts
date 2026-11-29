@@ -5,19 +5,28 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
   const base = resolve(root || join(import.meta.dirname, '..', 'data'))
   const money = join(base, 'money')
   const months = join(money, 'months')
-  const snapshots = join(base, 'notion-snapshots')
+  const logs = join(money, 'log')
+  const snapshots = join(base, 'snapshots')
   const reviews = join(base, 'reviews')
 
   return {
     base,
     rawBelanja: join(money, 'raw', 'belanja'),
+    logs,
     months,
     superseded: join(months, '_superseded'),
     snapshots,
     reviews,
+    /** Earlier copies of files the app overwrites. */
+    history: join(base, 'history'),
+    setup: join(money, 'setup.json'),
+    goals: join(base, 'goals.json'),
+    profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     state: join(base, 'state.json'),
+    log: (month: string) => join(logs, `${month}.json`),
     csv: (month: string) => join(money, 'raw', 'belanja', `${month}.csv`),
+    /** The inputs as they were when the month was closed. */
     snapshot: (month: string) => join(snapshots, `${month}.json`),
     monthFile: (month: string) => join(months, `${month}.json`),
     draft: (month: string) => join(months, `${month}.draft.json`),

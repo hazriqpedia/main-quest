@@ -23,3 +23,64 @@ body {
   background: #27272a;
   border-radius: 4px;
 }
+
+/* Dark native controls, and no number spinners. */
+input,
+select,
+textarea {
+  color-scheme: dark;
+}
+
+/* Keyboard focus is always visible. */
+:focus-visible {
+  outline: 2px solid #a1a1aa;
+  outline-offset: 2px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 0;
+}
+
+/* Bursts three times when everything is paid, then rests. */
+@keyframes burst {
+  0% {
+    transform: scale(0.15) rotate(-20deg);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  75% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.firework {
+  animation: burst 0.9s ease-out 3 both;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* Sparks are coloured while bursting (3 x 0.9s), then turn white and stay. */
+.spark {
+  stroke: #f4f4f5;
+  animation: spark 2.7s linear both;
+}
+@keyframes spark {
+  0%,
+  85% {
+    stroke: var(--spark);
+  }
+  100% {
+    stroke: #f4f4f5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .firework,
+  .spark {
+    animation: none;
+  }
+}

@@ -7,7 +7,7 @@ const OFFLINE = 'Scripts are offline: they read and write files only.'
 const networkModules = ['http', 'https', 'http2', 'net', 'tls', 'dgram', 'dns']
 
 export default tseslint.config(
-  { ignores: ['node_modules', 'data', '.demo'] },
+  { ignores: ['node_modules', 'data', '.demo', 'coverage'] },
   {
     files: ['**/*.{js,mjs,ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
