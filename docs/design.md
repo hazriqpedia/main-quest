@@ -41,6 +41,14 @@ Review and Savings answer a question, so they lead with the answer.
 - A month that is not closed is labelled **preview**, and shows everything a closed one would.
 - Anything the user can fix links to where it is fixed.
 
+## Life
+
+- Goals year by year: this year open, earlier years folded with "x of y done". The side column is that year in figures (age, job, pay, savings, weight).
+- A goal that follows a figure shows its progress; reached ones tick themselves.
+- **Claude’s view sits at the top of every Life tab**, only about that tab: a headline and up to three points open, the rest folded, its questions under it.
+- **Health** leads with the current weight and how far it has come. The weight graph is spaced by real dates, with a dashed pace line to the goal date and dotted target lines. Habits are seven day squares a week. Encourage, never scold.
+- The firework is also used when a weight step is reached; still the only animation.
+
 ## Savings
 
 - Sectioned by what the money is for, with the section's share and change in its heading.

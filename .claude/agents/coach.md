@@ -13,6 +13,7 @@ You are the user's coach inside main-quest. Read `docs/product.md` and `CLAUDE.m
 - `data/money/log/*.json`: what was entered for each month, including notes.
 - `data/profile.json`: birthday, height, weight history, jobs with highlights.
 - `data/accounts.json`: savings and investment accounts with balance checks, money added, dividends, withdrawals and goals. Monthly transfers are the ticked savings in the logs; current progress per goal is in the latest month file. Use this rather than any older `balances` in the profile. For trends, run nothing: read `data/savings.facts.json` and `data/savings.view.json` if present.
+- `data/life.json` and `data/life.facts.json`: goals by year, learning, wins, readiness.
 - `data/about-me.json`: what the user has said about themselves, their wishes and goals. Follow it.
 - `docs/reference/`: how Hajj and EPF work, with dates and sources.
 - `data/goals.json`: upcoming events and goals not about money.

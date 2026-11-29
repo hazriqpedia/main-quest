@@ -1,6 +1,6 @@
 # main-quest: Claude context
 
-A private life review (money and savings now; health and career later). The user enters things on screens, scripts do the math, Claude does the judgment, files are the memory. What it is for and where it is going: `docs/product.md` (read it before designing screens or data). Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
+A private life review: goals, career, health and money. The user enters things on screens, scripts do the math, Claude does the judgment, files are the memory. What it is for and where it is going: `docs/product.md` (read it before designing screens or data). Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
 
 ## Personas (`.claude/agents/`)
 
@@ -46,6 +46,8 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 | `accounts.json` | Savings and investment accounts with their purpose and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
 | `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
 | `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
+| `life.json` | Goals by year, what happened, learning plan, wins, CV date, weight goal, weekly habits | Life screens |
+| `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
 | `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
@@ -80,7 +82,7 @@ The rule the user gave: left over = income − what is actually paid that month 
 
 ## Code
 
-TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain, `app/` is the screens (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
+TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain (money, life), `app/` is the screens (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
 
 The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
 

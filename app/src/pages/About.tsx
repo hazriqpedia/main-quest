@@ -1,4 +1,5 @@
 const PAGES = [
+  ['Life', 'Goals year by year with what happened; Career, with how long your money would last if pay stopped, a learning plan and wins; and Health, with a weight goal and weekly habits.'],
   ['This month', 'Your pay, bills, cards and savings for one month. Tick things as you pay them; it saves as you type.'],
   ['Review', 'How the month is going: what is left, flags, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
   ['Savings', 'Your savings by what they are for, with their history. Tap one for its graph. At the top: a score out of 100, how spread out you are, and Claude’s view. Record balance checks, dividends, withdrawals and gold here; ticked savings add themselves.'],

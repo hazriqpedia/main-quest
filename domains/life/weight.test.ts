@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import { habitWeek, weightPlan } from './weight.ts'
+
+// All invented.
+const weigh = (date: string, kg: number) => ({ date, kg })
+const goal = { target_kg: 80, by: '2027-03-01', start_kg: 100, start_date: '2026-10-01' }
+const plan = (weighIns: { date: string; kg: number }[], extra: object = {}) =>
+  weightPlan({ weighIns, goal, height_cm: 170, screening_bmi: 32, today: '2026-11-15', ...extra })!
+
+describe('weight plan', () => {
+  const history = [weigh('2026-10-01', 100), weigh('2026-10-20', 98), weigh('2026-11-12', 94)]
+
+  it('says how far you have come and how far is left', () => {
+    expect(plan(history)).toMatchObject({ latest_kg: 94, lost_kg: 6, to_go_kg: 14, percent: 30 })
+  })
+
+  it('compares the pace needed with the recent pace', () => {
+    // 14 kg over 106 days; 6 kg in the last 42 days.
+    expect(plan(history)).toMatchObject({ needed_per_week_kg: 0.92, recent_per_week_kg: 1, status: 'on_track', too_fast: true })
+    expect(plan([weigh('2026-10-01', 100), weigh('2026-11-12', 99)]).status).toBe('behind')
+    expect(plan([weigh('2026-10-01', 100)])).toMatchObject({ recent_per_week_kg: null, status: 'unknown', projected_date: null })
+  })
+
+  it('projects when the goal is reached at the recent pace', () => {
+    expect(plan(history).projected_date).toBe('2027-02-21')
+  })
+
+  it('marks steps on the way, and the one just passed', () => {
+    const result = plan(history)
+    expect(result.milestones.map((m) => [m.id, m.kg, m.reached])).toEqual([
+      ['five', 95, true],
+      ['screening', 92.5, false],
+      ['ten', 90, false],
+      ['goal', 80, false],
+    ])
+    expect(result.just_reached).toBe('five')
+    expect(result.next?.id).toBe('screening')
+  })
+
+  it('knows when the goal is reached', () => {
+    expect(plan([weigh('2026-10-01', 100), weigh('2026-11-14', 79.5)])).toMatchObject({ status: 'reached', percent: 100, to_go_kg: 0 })
+  })
+
+  it('works without a goal, suggesting a first step', () => {
+    expect(plan(history, { goal: undefined })).toMatchObject({ status: 'none', percent: null, suggested_first_kg: 89.3, screening_kg: 92.5, healthy_floor_kg: 53.5 })
+    expect(weightPlan({ weighIns: [], goal: undefined, height_cm: 170, screening_bmi: 32, today: '2026-11-15' })).toBeNull()
+  })
+
+  it('warns about a target that is too low', () => {
+    expect(plan(history, { goal: { ...goal, target_kg: 50 } }).too_low).toBe(true)
+  })
+
+  it('counts the weeks weighed in a row', () => {
+    expect(plan([weigh('2026-10-28', 96), weigh('2026-11-04', 95), weigh('2026-11-11', 94)]).weeks_in_a_row).toBe(3)
+    expect(plan([weigh('2026-10-01', 100)])).toMatchObject({ weeks_in_a_row: 0, days_since: 45 })
+  })
+})
+
+describe('habits', () => {
+  // 2026-11-15 is a Sunday; that week started on the 9th.
+  const habit = { id: 'h', title: 'Walk', per_week: 2, done: ['2026-10-27', '2026-10-29', '2026-11-03', '2026-11-05', '2026-11-10'] }
+
+  it('shows this week from Monday, and the weeks met in a row', () => {
+    const week = habitWeek(habit, '2026-11-15')
+    expect(week.days.map((d) => d.date)).toEqual(['2026-11-09', '2026-11-10', '2026-11-11', '2026-11-12', '2026-11-13', '2026-11-14', '2026-11-15'])
+    expect(week).toMatchObject({ count: 1, met: false, streak: 2 })
+  })
+
+  it('counts this week once it is met', () => {
+    expect(habitWeek({ ...habit, done: [...habit.done, '2026-11-12'] }, '2026-11-15')).toMatchObject({ count: 2, met: true, streak: 3 })
+  })
+})

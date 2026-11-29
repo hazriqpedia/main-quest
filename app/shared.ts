@@ -4,6 +4,10 @@ import type { goalsFileSchema, Narrative, Point, profileSchema } from '../core/s
 import type { Movement } from '../domains/money/accounts.ts'
 import type { Health, ScoreQuestion } from '../domains/money/health.ts'
 import type { Spread } from '../domains/money/spread.ts'
+import type { Area, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
+import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
+import type { Readiness } from '../domains/life/readiness.ts'
+import type { lifeOverview } from '../domains/life/pipeline.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Plan } from '../domains/money/plan.ts'
 import type { Story } from '../domains/money/story.ts'
@@ -16,6 +20,16 @@ export type { MonthLog, PayChange, Plan, Setup }
 export type { Story, Account, AccountEntry, AccountsFile, Narrative, Point, Movement, SavingsOverview, SavingsView, Purpose, GoldKind, Health, About, Holds, Spread, ScoreQuestion }
 
 export type AccountView = SavingsAccount
+
+export type { Life, LifeGoal, LifeView, Area, YearGoals, GoalView, Snapshot, Readiness }
+
+export type LifeData = ReturnType<typeof lifeOverview> & {
+  version: string | null
+  profile_version: string | null
+  view: LifeView | null
+  view_outdated: boolean
+  problem: string | null
+}
 
 export interface AboutData {
   about: About

@@ -35,6 +35,10 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 6. **Calm, plain, kind.** No guilt, no hype, no game wording beyond the visual accents.
 7. **Minimal.** Few buttons, history folded away, one clear thing per screen. When in doubt, leave it out.
 
+## Life
+
+Money is one part. Goals are kept by year with what happened, next to that year's age, job, pay, savings and weight. Savings are the safety net, so Career shows how long money lasts if pay stops and whether the CV, wins and learning are current. A Dashboard and a Claude chat come next.
+
 ## Seeing it
 
 The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings groups the accounts by what they are for, shows their history back to 2019, and helps decide whether to keep going, add more, hold or look again; ticking a saving updates it without any extra step.

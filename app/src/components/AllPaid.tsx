@@ -2,7 +2,7 @@
 const COLOURS = ['#fbbf24', '#f472b6', '#38bdf8']
 const SPARKS = [0, 1, 2, 3, 4, 5]
 
-function Firework() {
+export function Firework() {
   return (
     <svg data-testid="firework" width="16" height="16" viewBox="-12 -12 24 24" aria-hidden className="shrink-0 overflow-visible">
       <g className="firework">

@@ -1,0 +1,151 @@
+/** Goals with a tick. A goal that follows a figure shows how far it is. */
+import { useId, useState } from 'react'
+import { AREAS } from '../../../../domains/life/schemas.ts'
+import type { Area, GoalView, LifeData, LifeGoal } from '../../../shared.ts'
+import { demo } from '../../api.ts'
+import { amount, field, quiet, required, today } from '../../form.ts'
+import { Check, TrashButton } from '../rows.tsx'
+import { Choices, Form } from '../savings/forms.tsx'
+import { held } from '../savings/words.ts'
+import { Tag, XpBar } from '../ui.tsx'
+import type { Write } from './useLife.ts'
+import { AREA } from './words.ts'
+
+export function GoalList({ goals, write, carryTo }: {
+  goals: GoalView[]
+  write: Write
+  /** Offered on unfinished goals of a year gone by. */
+  carryTo?: number
+}) {
+  const change = (id: string, next: (goal: LifeGoal) => LifeGoal) =>
+    void write((life) => ({ ...life, goals: life.goals.map((g) => (g.id === id ? next(g) : g)) })).catch(() => undefined)
+
+  if (!goals.length) return <p className="py-1 text-sm text-zinc-500">No goals yet.</p>
+  return (
+    <ul className="divide-y divide-zinc-800/40">
+      {goals.map((goal) => (
+        <li key={goal.id} className="group flex items-start gap-3 py-2">
+          <span className="mt-0.5">
+            <Check
+              label={`${goal.title} done`}
+              checked={goal.done}
+              // Reached by the figures: nothing to untick.
+              onChange={demo || goal.progress?.percent === 100 ? undefined : (done) =>
+                change(goal.id, (g) => {
+                  const rest = { ...g }
+                  delete rest.done_on
+                  return { ...rest, done, ...(done ? { done_on: today() } : {}) }
+                })
+              }
+            />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2 text-sm">
+              <span className={goal.done ? 'text-zinc-500' : 'text-zinc-200'}>{goal.title}</span>
+              <Tag>{AREA[goal.area]}</Tag>
+              {goal.carried_from && <span className="text-xs text-zinc-600">since {goal.carried_from}</span>}
+            </span>
+            {goal.progress && (
+              <span className="mt-1 block max-w-sm">
+                <XpBar percent={goal.progress.percent} label={`${goal.title} progress`} />
+                <span className="mt-1 block text-xs tabular-nums text-zinc-500">
+                  {held(goal.progress.held, goal.progress.unit)} of {held(goal.progress.target, goal.progress.unit)}
+                </span>
+              </span>
+            )}
+            {carryTo && !goal.done && !demo && (
+              <button
+                type="button"
+                className={`${quiet} underline underline-offset-4`}
+                onClick={() =>
+                  void write((life) => {
+                    const source = life.goals.find((g) => g.id === goal.id)!
+                    return { ...life, goals: [...life.goals, { ...source, id: crypto.randomUUID(), year: carryTo, done: false, carried_from: source.carried_from ?? source.year }] }
+                  }).catch(() => undefined)
+                }
+              >
+                Carry to {carryTo}
+              </button>
+            )}
+          </span>
+          {!demo && (
+            <TrashButton
+              label={`Remove ${goal.title}`}
+              onClick={() => {
+                if (window.confirm(`Remove “${goal.title}”?`)) void write((life) => ({ ...life, goals: life.goals.filter((g) => g.id !== goal.id) })).catch(() => undefined)
+              }}
+            />
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+type Follow = 'none' | 'account' | 'hajj'
+
+export function NewGoal({ year, accounts, write, area: fixed }: {
+  year: number
+  accounts: LifeData['accounts']
+  write: Write
+  /** Set on the Health page, where the area is already chosen. */
+  area?: Area
+}) {
+  const [open, setOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [area, setArea] = useState<Area>(fixed ?? 'career')
+  const [follow, setFollow] = useState<Follow>('none')
+  const [name, setName] = useState('')
+  const [target, setTarget] = useState('')
+  const list = useId()
+  if (!open) return <button type="button" disabled={demo} className={quiet} onClick={() => setOpen(true)}>+ Goal</button>
+
+  const reset = () => {
+    setOpen(false)
+    setTitle('')
+    setName('')
+    setTarget('')
+    setFollow('none')
+  }
+  return (
+    <Form
+      onCancel={reset}
+      onSave={async () => {
+        if (!title.trim()) throw new Error('Say what the goal is: enter an amount of words, at least one.')
+        let link: LifeGoal['link']
+        if (follow === 'hajj') link = { kind: 'hajj' }
+        if (follow === 'account') {
+          const account = accounts.find((a) => a.name.toLowerCase() === name.trim().toLowerCase())
+          if (!account) throw new Error('Pick one of your savings by name.')
+          amount(target, 'Target')
+          link = { kind: 'account', account: account.id, target: required(target, 'Target') }
+        }
+        await write((life) => ({ ...life, goals: [...life.goals, { id: crypto.randomUUID(), year, title: title.trim(), area, done: false, ...(link ? { link } : {}) }] }))
+      }}
+    >
+      <input autoFocus aria-label="Goal" placeholder="What do you want to do?" className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      {!fixed && <Choices label="Area" options={AREAS.map((a) => [a, AREA[a]] as const)} value={area} onChange={setArea} />}
+      {!fixed && (
+        <Choices
+          label="Follow a figure"
+          options={[['none', 'No, I tick it'], ['account', 'One of my savings'], ['hajj', 'Hajj cost']] as const}
+          value={follow}
+          onChange={setFollow}
+        />
+      )}
+      {follow === 'account' && (
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block text-xs text-zinc-500">
+            Which saving
+            <input aria-label="Which saving" list={list} autoComplete="off" className={`${field} mt-1 w-full`} value={name} onChange={(e) => setName(e.target.value)} />
+            <datalist id={list}>{accounts.map((a) => <option key={a.id} value={a.name} />)}</datalist>
+          </label>
+          <label className="block text-xs text-zinc-500">
+            Target
+            <input aria-label="Target" inputMode="decimal" className={`${field} mt-1 w-full text-right`} value={target} onChange={(e) => setTarget(e.target.value)} />
+          </label>
+        </div>
+      )}
+    </Form>
+  )
+}

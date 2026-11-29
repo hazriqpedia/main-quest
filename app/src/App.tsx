@@ -6,18 +6,25 @@ import { Icon } from './components/icons.tsx'
 import { MonthPicker } from './components/MonthPicker.tsx'
 import { today } from './form.ts'
 import { About } from './pages/About.tsx'
+import { Life } from './pages/Life.tsx'
 import { Review } from './pages/Review.tsx'
 import { Savings } from './pages/Savings.tsx'
 import { Setup } from './pages/Setup.tsx'
 import { MonthForm } from './pages/ThisMonth.tsx'
 
-/** The second row: pages within Finance. Later areas get their own. */
+/** The second row: the pages within each area. */
+const LIFE = [
+  ['life', 'Goals'],
+  ['career', 'Career'],
+  ['health', 'Health'],
+] as const
 const FINANCE = [
   ['month', 'This month'],
   ['review', 'Review'],
   ['savings', 'Savings'],
 ] as const
-type Page = (typeof FINANCE)[number][0] | 'setup' | 'about'
+type Page = (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'setup' | 'about'
+const PAGES: string[] = ['life', 'career', 'health', 'review', 'savings', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -27,11 +34,11 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/month/2026-11, #/review/2026-11, #/savings, #/setup, #/about */
+/** #/life, #/career, #/health, #/month/2026-11, #/review/2026-11, #/savings, #/setup, #/about */
 function readHash(): { page: Page; month: string | undefined } {
   const [page, month] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
-    page: page === 'setup' || page === 'review' || page === 'savings' || page === 'about' ? page : 'month',
+    page: page && PAGES.includes(page) ? (page as Page) : 'month',
     month: month && isMonth(month) ? month : undefined,
   }
 }
@@ -66,18 +73,23 @@ export function App() {
   const changeMonth = useCallback((next: string) => go(route.page, next), [go, route.page])
   const monthly = route.page === 'month' || route.page === 'review'
   const finance = monthly || route.page === 'savings'
+  const lifePage = route.page === 'life' || route.page === 'career' || route.page === 'health' ? route.page : null
+  const area = finance ? 'Finance' : lifePage ? 'Life' : null
   const link = (active: boolean) => (active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-200')
 
   return (
     // The header height, so side columns and scrolled-to rows clear it.
-    <div className="flex min-h-screen flex-col" style={{ '--header': finance ? '6.25rem' : '3.5rem' } as React.CSSProperties}>
+    <div className="flex min-h-screen flex-col" style={{ '--header': area ? '6.25rem' : '3.5rem' } as React.CSSProperties}>
       <header className="sticky top-0 z-20 border-b border-zinc-800/60 bg-[#09090b]/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <a href={`#/month/${month}`} className="flex items-center gap-3">
             <img src="/mark.svg" width={32} height={32} alt="main quest" />
             <img src="/wordmark.svg" width={108} height={14} alt="" className="hidden sm:block" />
           </a>
-          <nav aria-label="Main" className="ml-auto flex items-center gap-5 text-sm">
+          <nav aria-label="Main" className="ml-auto flex items-center gap-4 text-sm sm:gap-5">
+            <a href="#/life" aria-current={lifePage ? 'page' : undefined} className={link(Boolean(lifePage))}>
+              Life
+            </a>
             <a href={`#/month/${month}`} aria-current={finance ? 'page' : undefined} className={link(finance)}>
               Finance
             </a>
@@ -90,12 +102,12 @@ export function App() {
             </a>
           </nav>
         </div>
-        {finance && (
+        {area && (
           <div className="border-t border-zinc-800/40">
             <div className="mx-auto flex h-11 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-              <nav aria-label="Finance" className="flex gap-3 whitespace-nowrap text-sm sm:gap-4">
-                {FINANCE.map(([id, label]) => (
-                  <a key={id} href={id === 'savings' ? '#/savings' : `#/${id}/${month}`} aria-current={route.page === id ? 'page' : undefined} className={link(route.page === id)}>
+              <nav aria-label={area} className="flex gap-3 whitespace-nowrap text-sm sm:gap-4">
+                {(finance ? FINANCE : LIFE).map(([id, label]) => (
+                  <a key={id} href={id === 'month' || id === 'review' ? `#/${id}/${month}` : `#/${id}`} aria-current={route.page === id ? 'page' : undefined} className={link(route.page === id)}>
                     {label}
                   </a>
                 ))}
@@ -115,6 +127,7 @@ export function App() {
         {route.page === 'setup' && <Setup month={THIS_MONTH} />}
         {route.page === 'about' && <About />}
         {route.page === 'savings' && <Savings />}
+        {lifePage && <Life key={lifePage} page={lifePage} />}
         {route.page === 'review' && <Review key={month} month={month} />}
         {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}
       </main>

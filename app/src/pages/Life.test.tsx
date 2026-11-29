@@ -1,0 +1,249 @@
+// @vitest-environment jsdom
+/** The real Life screens against the real save service, on a throwaway copy of invented data. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { readLife, saveLife } from '../../server/life.ts'
+import { saveProfile } from '../../server/records.ts'
+import { loadAbout, saveAbout } from '../../server/savings.ts'
+import { Life, type LifePage } from './Life.tsx'
+
+let root: string
+let paths: DataPaths
+const year = new Date().getFullYear()
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'main-quest-life-'))
+  cpSync(join(import.meta.dirname, '..', '..', '..', 'fixtures', 'data'), root, { recursive: true })
+  paths = dataPaths(root)
+  writeFileSync(paths.life, JSON.stringify({
+    schema_version: 1,
+    goals: [
+      { id: 'a', year, title: 'Fill the fund', area: 'money', done: false, link: { kind: 'account', account: 'emergency-fund', target: 8000 } },
+      { id: 'b', year: year - 1, title: 'See the sea', area: 'travel', done: false },
+    ],
+    happened: [{ id: 'h', year, text: 'Invented thing' }],
+  }))
+  vi.stubGlobal('confirm', () => true)
+  vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    const { pathname } = new URL(url, 'http://localhost')
+    const sent = options?.body ? JSON.parse(options.body) : undefined
+    let body: unknown
+    if (pathname === '/api/life') {
+      if (options?.method === 'PUT') saveLife(paths, sent.value, sent.version)
+      body = readLife(paths)
+    } else if (pathname === '/api/profile') body = { version: saveProfile(paths, sent.value, sent.version) }
+    else if (pathname === '/api/about') {
+      if (options?.method === 'PUT') saveAbout(paths, sent.value, sent.version)
+      body = loadAbout(paths)
+    } else throw new Error(`Unexpected request ${pathname}`)
+    return { ok: true, status: 200, json: async () => body }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  rmSync(root, { recursive: true, force: true })
+})
+
+const stored = () => JSON.parse(readFileSync(paths.life, 'utf8'))
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+async function open(page: LifePage = 'life') {
+  render(<Life page={page} />)
+  await screen.findByRole('region', page === 'health' ? { name: 'x' } : { name: 'Claude’s view' }).catch(() => undefined)
+}
+const thisYear = () => screen.getByRole('region', { name: String(year) })
+
+describe('Life: goals', () => {
+  it('shows this year with progress from savings, and past years folded', async () => {
+    await open()
+    expect(thisYear().textContent).toContain('Fill the fund')
+    expect(thisYear().textContent).toContain('RM 4,000.00 of RM 8,000.00')
+    expect(screen.getByText(`${year - 1} · 0 of 1 done`).closest('details')!.open).toBe(false)
+  })
+
+  it('adds a goal, ticks it and removes it', async () => {
+    await open()
+    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Goal' }))
+    type('Goal', 'Run five kilometres')
+    fireEvent.click(screen.getByRole('button', { name: 'Health' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Run five kilometres', area: 'health', year }))
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Run five kilometres done' }))
+    await waitFor(() => expect(stored().goals.at(-1).done).toBe(true))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Run five kilometres' }))
+    await waitFor(() => expect(stored().goals).toHaveLength(2))
+  })
+
+  it('carries an unfinished goal into this year', async () => {
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}`, hidden: true }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, carried_from: year - 1, done: false }))
+  })
+
+  it('keeps what happened', async () => {
+    await open()
+    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Add' }))
+    type(`What happened in ${year}`, 'Another invented thing')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(stored().happened).toHaveLength(2))
+  })
+})
+
+describe('Life: career', () => {
+  it('shows how long the money lasts and ticks what is done', async () => {
+    await open('career')
+    expect(await screen.findByText('Ready if your pay stopped')).toBeTruthy()
+    expect(screen.getByText('CV up to date').parentElement!.textContent).toContain('to do')
+
+    fireEvent.click(screen.getByRole('button', { name: 'I updated it today' }))
+    await waitFor(() => expect(stored().cv_updated).toBeDefined())
+    await waitFor(() => expect(screen.getByText('CV up to date').parentElement!.textContent).toContain('done'))
+  })
+
+  it('adds a learning step, finishes it, and writes down a win', async () => {
+    await open('career')
+    fireEvent.click(await screen.findByRole('button', { name: '+ Learning step' }))
+    type('Learning step', 'Invented course')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Invented course done' }))
+    await waitFor(() => expect(stored().learning[0]).toMatchObject({ done: true }))
+    expect(stored().learning[0].done_on).toBeDefined()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Win' }))
+    type('Win', 'Shipped an invented feature')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add' }).at(-1)!)
+    await waitFor(() => expect(stored().wins[0].text).toBe('Shipped an invented feature'))
+  })
+
+  it('adds a suggested step only when asked', async () => {
+    writeView()
+    await open('career')
+    expect(stored().learning).toBeUndefined()
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add to my plan: Suggested step', hidden: true }))
+    await waitFor(() => expect(stored().learning[0].title).toBe('Suggested step'))
+  })
+})
+
+const writeView = () =>
+  writeFileSync(paths.lifeView, JSON.stringify({
+    schema_version: 1,
+    written_on: '2026-11-01',
+    based_on: 'x',
+    goals: { summary: 'Invented goals view.', points: [{ title: 'Goals point', detail: 'Detail.' }], suggested: [{ title: 'Suggested goal', area: 'travel', year, why: 'Because.' }] },
+    career: { summary: 'Invented career view.', points: [], doing_well: [], learning: [{ title: 'Suggested step', why: 'Because.' }] },
+    health: { summary: 'Invented health view.', points: [], habits: [{ title: 'Suggested habit', per_week: 2, why: 'Because.' }] },
+    questions: [{ tab: 'goals', text: 'Goals question?' }, { tab: 'career', text: 'Career question?' }, { tab: 'health', text: 'Health question?' }],
+  }))
+
+describe('Life: Claude’s view on each tab', () => {
+  it.each([
+    ['life', 'Invented goals view.', 'Goals question?'],
+    ['career', 'Invented career view.', 'Career question?'],
+    ['health', 'Invented health view.', 'Health question?'],
+  ] as const)('shows what belongs to %s, and only that', async (page, summary, question) => {
+    writeView()
+    render(<Life page={page} />)
+    const view = within(await screen.findByRole('region', { name: 'Claude’s view' }))
+
+    expect(view.getByText(summary)).toBeTruthy()
+    expect(view.getByText(question)).toBeTruthy()
+    for (const other of ['Goals question?', 'Career question?', 'Health question?'].filter((q) => q !== question)) {
+      expect(view.queryByText(other)).toBeNull()
+    }
+  })
+
+  it('adds a suggested goal to its year, and a suggested habit', async () => {
+    writeView()
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: `+ Add to ${year}: Suggested goal`, hidden: true }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Suggested goal', area: 'travel', year, done: false }))
+    cleanup()
+
+    render(<Life page="health" />)
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add habit: Suggested habit', hidden: true }))
+    await waitFor(() => expect(stored().health.habits[0]).toMatchObject({ title: 'Suggested habit', per_week: 2 }))
+  })
+})
+
+describe('Life: health', () => {
+  it('records a weigh-in', async () => {
+    render(<Life page="health" />)
+    type((await screen.findByLabelText('Weight (kg)')).getAttribute('aria-label')!, '82.5')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(JSON.parse(readFileSync(paths.profile, 'utf8')).weight.at(-1).kg).toBe(82.5))
+    expect(await screen.findAllByText('82.5 kg')).toBeTruthy()
+  })
+})
+
+describe('Life: weight goal and habits', () => {
+  const day = (ago: number) => {
+    const date = new Date(Date.now() - ago * 86_400_000)
+    return date.toISOString().slice(0, 10)
+  }
+  const future = day(-150)
+  const profile = (weight: [number, number][]) =>
+    writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: weight.map(([ago, kg]) => ({ date: day(ago), kg })) }))
+
+  it('sets a goal, draws the path to it and lists the steps', async () => {
+    profile([[30, 100], [1, 99]])
+    render(<Life page="health" />)
+    const aside = within(await screen.findByRole('complementary'))
+
+    fireEvent.click(aside.getByRole('button', { name: 'Set a goal' }))
+    type('Goal weight (kg)', '80')
+    fireEvent.change(aside.getByLabelText('Goal date'), { target: { value: future } })
+    fireEvent.click(aside.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(stored().health.weight_goal).toMatchObject({ target_kg: 80, by: future, start_kg: 99 }))
+    expect(await screen.findByTestId('goal-path')).toBeTruthy()
+    expect(screen.getByRole('img', { name: /goal 80 kg by/ })).toBeTruthy()
+    expect(screen.getByText('5% lighter')).toBeTruthy()
+    expect(screen.getByText('0% of the way', { exact: false })).toBeTruthy()
+  })
+
+  it('will not take a goal that would be underweight', async () => {
+    profile([[1, 99]])
+    render(<Life page="health" />)
+    const aside = within(await screen.findByRole('complementary'))
+
+    fireEvent.click(aside.getByRole('button', { name: 'Set a goal' }))
+    type('Goal weight (kg)', '45')
+    fireEvent.click(aside.getByRole('button', { name: 'Save' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain('underweight')
+  })
+
+  it('celebrates a step just reached', async () => {
+    profile([[8, 100], [1, 94]])
+    const life = JSON.parse(readFileSync(paths.life, 'utf8'))
+    writeFileSync(paths.life, JSON.stringify({ ...life, health: { weight_goal: { target_kg: 80, start_kg: 100, start_date: day(10) }, habits: [] } }))
+    render(<Life page="health" />)
+
+    expect(await screen.findByText(/Step reached: 5% lighter/)).toBeTruthy()
+    expect(screen.getByTestId('firework')).toBeTruthy()
+    expect(screen.getByText(/6 kg lighter/)).toBeTruthy()
+  })
+
+  it('adds a suggested habit and ticks today', async () => {
+    profile([[1, 99]])
+    render(<Life page="health" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '+ Walk 30 minutes' }))
+    await waitFor(() => expect(stored().health.habits[0]).toMatchObject({ title: 'Walk 30 minutes', per_week: 3 }))
+
+    const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date().getDay()]
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^Walk 30 minutes, ${weekday}`) }))
+    await waitFor(() => expect(stored().health.habits[0].done).toHaveLength(1))
+    expect(await screen.findByText(/1 of 3 this week/)).toBeTruthy()
+  })
+})
+

@@ -1,6 +1,6 @@
 <img src="assets/logo/banner.svg" alt="main-quest" width="344">
 
-A private review of your own life, run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** Money and savings work today; health and career come later.
+A private review of your own life (goals, career, health, money), run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** Money and savings work today; health and career come later.
 
 ```
 This month + Setup screens ─┐
@@ -63,6 +63,10 @@ Accounts are grouped by what they are for: emergency, hajj, growing, retirement.
 - **Gold** is kept as GAP, physical and Wealth Card. Add purchases, and type the buy-back price per gram to see what it is worth.
 - The top of the page gives a score out of 100 and says whether to worry. `/savings-review` in Claude Code adds how you compare for your age, what to do for each account and a few options, using public figures. Answer its questions on screen; everything you tell it is listed under Setup.
 
+### Life
+
+**Life** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.
+
 ## How money is counted
 
 **Left = income − what you actually paid this month − savings.**
@@ -109,6 +113,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run money:draft -- YYYY-MM` | Preview the numbers |
 | `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
 | `npm run money:savings` | Work out the savings figures |
+| `npm run life:facts` | Work out the facts for the life review |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |
 | `npm run guard` | Check for personal data |
@@ -135,7 +140,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 |---|---|
 | `app/` | The screens and the local save service |
 | `core/`, `domains/money/` | Scripts and schemas |
-| `.claude/skills/` | `money-close`, `savings-review`, `merchant-rules`, `life-events`, `design-review` |
+| `.claude/skills/` | `money-close`, `savings-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
 | `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |

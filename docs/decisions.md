@@ -86,6 +86,10 @@
 - **Score borrowed** from the Financial Health Network's FinHealth Score (all rights reserved: private use, own wording, credited on screen; ask them before ever publishing it). It replaces our own mix. Spread added as a ninth part at the user's request.
 - **Answers are kept** in `data/about-me.json`, answered where asked and listed in Setup.
 - **Hajj and EPF references** in `docs/reference/`, public facts only.
+- **Life** added beside Finance, tied together by the year (idea from money_personal). The user's old timeline was imported.
+- **Order:** Life, then Dashboard, then a Claude chat that suggests changes the user approves.
+- **Health motivates:** weight goal with pace, steps (5%, 10%, Hajj screening, goal), weekly habits. Refuses underweight targets and flags a pace faster than about 1 kg a week.
+- **Claude's view per Life tab**, written by one `/life-review` that reads goal patterns, money, savings, dates and earlier advice. Suggested goals, steps and habits are added only on a tap.
 
 ## Open
 

@@ -1,0 +1,91 @@
+/** Goals year by year, what happened, learning and wins. */
+import { z } from 'zod'
+import { idSchema } from '../../core/schemas.ts'
+
+export const AREAS = ['career', 'money', 'health', 'travel', 'home', 'faith', 'other'] as const
+
+const year = z.number().int().min(1950).max(2100)
+const text = z.string().trim().min(1)
+const id = z.string().min(1)
+
+/** A goal that follows a figure the app already knows. */
+const linkSchema = z.discriminatedUnion('kind', [
+  /** An account reaching an amount, in ringgit or grams. */
+  z.strictObject({ kind: z.literal('account'), account: idSchema, target: z.number().positive() }),
+  z.strictObject({ kind: z.literal('hajj') }),
+])
+
+export const lifeGoalSchema = z.strictObject({
+  id,
+  year,
+  title: text,
+  area: z.enum(AREAS),
+  done: z.boolean(),
+  done_on: z.iso.date().optional(),
+  link: linkSchema.optional(),
+  carried_from: year.optional(),
+})
+
+const kilograms = z.number().min(30).max(300)
+
+export const healthSchema = z.strictObject({
+  /** Where the weight is headed, and where it started when the goal was set. */
+  weight_goal: z
+    .strictObject({ target_kg: kilograms, by: z.iso.date().optional(), start_kg: kilograms, start_date: z.iso.date() })
+    .optional(),
+  /** Things done a few times a week, ticked day by day. */
+  habits: z
+    .array(z.strictObject({ id, title: text, per_week: z.number().int().min(1).max(7), done: z.array(z.iso.date()) }))
+    .default([]),
+})
+
+export const lifeSchema = z.strictObject({
+  schema_version: z.literal(1),
+  goals: z.array(lifeGoalSchema),
+  happened: z.array(z.strictObject({ id, year, text })),
+  /** Steps towards the next role or skill. */
+  learning: z.array(z.strictObject({ id, title: text, done: z.boolean(), done_on: z.iso.date().optional() })).default([]),
+  /** What was shipped or achieved, for reviews and the CV. */
+  wins: z.array(z.strictObject({ id, date: z.iso.date(), text })).default([]),
+  cv_updated: z.iso.date().optional(),
+  health: healthSchema.default({ habits: [] }),
+})
+
+const point = z.strictObject({ title: text, detail: text })
+
+const headline = text
+const points = z.array(point).max(3).default([])
+
+/**
+ * What Claude thinks, tab by tab, shown at the top of each Life tab. Suggestions are added to
+ * the user's records only when they tap them.
+ */
+export const lifeViewSchema = z.strictObject({
+  schema_version: z.literal(1),
+  written_on: z.iso.date(),
+  based_on: z.string(),
+  goals: z.strictObject({
+    summary: headline,
+    points,
+    suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text })).max(4).default([]),
+  }),
+  career: z.strictObject({
+    summary: headline,
+    points,
+    doing_well: points,
+    /** Learning steps, in order. */
+    learning: z.array(z.strictObject({ title: text, why: text })).max(5).default([]),
+  }),
+  health: z.strictObject({
+    summary: headline,
+    points,
+    habits: z.array(z.strictObject({ title: text, per_week: z.number().int().min(1).max(7), why: text })).max(3).default([]),
+  }),
+  /** Each is asked on the tab it belongs to. */
+  questions: z.array(z.strictObject({ tab: z.enum(['goals', 'career', 'health']), text })).max(5).default([]),
+})
+
+export type Life = z.infer<typeof lifeSchema>
+export type LifeGoal = z.infer<typeof lifeGoalSchema>
+export type LifeView = z.infer<typeof lifeViewSchema>
+export type Area = (typeof AREAS)[number]

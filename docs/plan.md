@@ -19,6 +19,9 @@ One private repo that runs a monthly review across money, health, career and goa
 | Setup | About you, work and pay history, savings plan, cards, payments | Built |
 | Review | Analysis, trends, flags | Built |
 | Savings and goals | Accounts, balances, money goals | Built |
+| Life: Goals, Career, Health | Goals by year, readiness for a layoff, weight | Built |
+| Dashboard | Everything on one page | Next |
+| Claude chat | Ask with all the context; suggests, you approve | After |
 
 ## Monthly flow
 

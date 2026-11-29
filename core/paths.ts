@@ -22,6 +22,10 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     setup: join(money, 'setup.json'),
     goals: join(base, 'goals.json'),
     accounts: join(base, 'accounts.json'),
+    /** Goals by year, what happened, learning and wins; Claude's view of them and its facts. */
+    life: join(base, 'life.json'),
+    lifeView: join(base, 'life.view.json'),
+    lifeFacts: join(base, 'life.facts.json'),
     /** What the user has told us about themselves. */
     about: join(base, 'about-me.json'),
     /** Worked-out figures for the savings advice, and the advice itself. */

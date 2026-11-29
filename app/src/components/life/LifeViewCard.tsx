@@ -1,0 +1,143 @@
+/**
+ * What Claude thinks about the tab you are on: a headline and up to three points in view, the
+ * rest folded. Suggestions are added to your records only when you tap them.
+ */
+import type { ReactNode } from 'react'
+import type { Life, LifeData } from '../../../shared.ts'
+import { demo } from '../../api.ts'
+import { quiet } from '../../form.ts'
+import { shortDate } from '../../format.ts'
+import { Questions } from '../about/Questions.tsx'
+import { Card, Tag } from '../ui.tsx'
+import type { Write } from './useLife.ts'
+import { AREA } from './words.ts'
+
+export type LifeTab = 'goals' | 'career' | 'health'
+
+const command = <code className="text-zinc-300">/life-review</code>
+const NOT_ADVICE = {
+  goals: 'A second opinion from your own records.',
+  career: 'A second opinion, not professional career advice.',
+  health: 'Not medical advice. A doctor can set targets that suit you.',
+}
+
+function Fold({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+  if (!count) return null
+  return (
+    <details className="border-t border-zinc-800/50 pt-3">
+      <summary className="cursor-pointer text-sm text-zinc-300 hover:text-zinc-100">{title} · {count}</summary>
+      <ul className="mt-3 space-y-3">{children}</ul>
+    </details>
+  )
+}
+
+function Suggestion({ title, why, action, onAdd }: { title: ReactNode; why: string; action: string; onAdd: () => void }) {
+  return (
+    <li className="text-sm leading-relaxed">
+      <span className="text-zinc-200">{title}</span>{' '}
+      <button type="button" aria-label={action} disabled={demo} className={`${quiet} underline underline-offset-4`} onClick={onAdd}>
+        {action.split(':')[0]}
+      </button>
+      <span className="block text-zinc-500">{why}</span>
+    </li>
+  )
+}
+
+export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data: LifeData; write: Write; onSaved: () => void }) {
+  const { view, life } = data
+  const part = view?.[tab]
+  const questions = view?.questions.filter((q) => q.tab === tab).map((q) => q.text) ?? []
+  const add = (change: (before: Life) => Life) => void write(change).catch(() => undefined)
+  const has = (list: { title: string }[], title: string) => list.some((x) => x.title.toLowerCase() === title.toLowerCase())
+
+  const goals = view?.goals.suggested.filter((s) => !has(life.goals.filter((g) => g.year === s.year), s.title)) ?? []
+  const steps = view?.career.learning.filter((s) => !has(life.learning, s.title)) ?? []
+  const habits = view?.health.habits.filter((s) => !has(life.health.habits, s.title)) ?? []
+
+  return (
+    <section aria-label="Claude’s view" className="mb-6">
+      <Card className="space-y-4 p-5">
+        <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
+          Claude’s view {view && data.view_outdated && <Tag>older</Tag>}
+        </p>
+        {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
+        {!part ? (
+          <p className="text-sm text-zinc-500">Nothing written yet. Run {command} in Claude Code.</p>
+        ) : (
+          <>
+            {data.view_outdated && <p className="text-xs text-zinc-500">Things have changed since {shortDate(view!.written_on)}. Run {command} again.</p>}
+            <p className="text-sm leading-relaxed text-zinc-200">{part.summary}</p>
+            {part.points.length > 0 && (
+              <ul className="space-y-3 border-l border-zinc-800 pl-4">
+                {part.points.map((p) => (
+                  <li key={p.title} className="text-sm leading-relaxed">
+                    <span className="block font-medium text-zinc-100">{p.title}</span>
+                    <span className="text-zinc-400">{p.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {tab === 'goals' && (
+              <Fold title="Goals you could add" count={goals.length}>
+                {goals.map((s) => (
+                  <Suggestion
+                    key={`${s.year}-${s.title}`}
+                    title={<>{s.title} <Tag>{AREA[s.area]}</Tag></>}
+                    why={s.why}
+                    action={`+ Add to ${s.year}: ${s.title}`}
+                    onAdd={() => add((l) => ({ ...l, goals: [...l.goals, { id: crypto.randomUUID(), year: s.year, title: s.title, area: s.area, done: false }] }))}
+                  />
+                ))}
+              </Fold>
+            )}
+            {tab === 'career' && (
+              <>
+                <Fold title="Learning steps you could take" count={steps.length}>
+                  {steps.map((s) => (
+                    <Suggestion
+                      key={s.title}
+                      title={s.title}
+                      why={s.why}
+                      action={`+ Add to my plan: ${s.title}`}
+                      onAdd={() => add((l) => ({ ...l, learning: [...l.learning, { id: crypto.randomUUID(), title: s.title, done: false }] }))}
+                    />
+                  ))}
+                </Fold>
+                <Fold title="Doing well" count={view!.career.doing_well.length}>
+                  {view!.career.doing_well.map((p) => (
+                    <li key={p.title} className="text-sm leading-relaxed">
+                      <span className="block text-zinc-200">{p.title}</span>
+                      <span className="text-zinc-500">{p.detail}</span>
+                    </li>
+                  ))}
+                </Fold>
+              </>
+            )}
+            {tab === 'health' && (
+              <Fold title="Habits you could try" count={habits.length}>
+                {habits.map((s) => (
+                  <Suggestion
+                    key={s.title}
+                    title={<>{s.title} <span className="text-xs text-zinc-500">{s.per_week}× a week</span></>}
+                    why={s.why}
+                    action={`+ Add habit: ${s.title}`}
+                    onAdd={() => add((l) => ({ ...l, health: { ...l.health, habits: [...l.health.habits, { id: crypto.randomUUID(), title: s.title, per_week: s.per_week, done: [] }] } }))}
+                  />
+                ))}
+              </Fold>
+            )}
+
+            {questions.length > 0 && (
+              <div className="border-t border-zinc-800/50 pt-4">
+                <h3 className="mb-2 text-sm font-medium text-zinc-100">Claude is asking</h3>
+                <Questions questions={questions} onSaved={onSaved} />
+              </div>
+            )}
+          </>
+        )}
+        <p className="text-[10px] text-zinc-600">{NOT_ADVICE[tab]}</p>
+      </Card>
+    </section>
+  )
+}

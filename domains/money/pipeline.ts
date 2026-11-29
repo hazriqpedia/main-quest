@@ -204,6 +204,9 @@ export function savings(paths: DataPaths, now = new Date()) {
     health,
     spread,
     about,
+    /** Ringgit outside retirement, and usual money out in a month. */
+    reachable_sen: reachable,
+    usual_sen: usual,
     age: age(born, month),
     /** The user's place in the Hajj queue, in Western years, and health figures that matter to it. */
     hajj_turn: turn

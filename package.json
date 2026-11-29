@@ -14,6 +14,7 @@
     "money:draft": "node --disable-warning=ExperimentalWarning domains/money/cli.ts draft",
     "money:facts": "node --disable-warning=ExperimentalWarning domains/money/cli.ts facts",
     "money:savings": "node --disable-warning=ExperimentalWarning domains/money/cli.ts savings",
+    "life:facts": "node --disable-warning=ExperimentalWarning domains/life/cli.ts",
     "money:close": "node --disable-warning=ExperimentalWarning domains/money/cli.ts close",
     "test": "vitest",
     "test:run": "vitest run",
