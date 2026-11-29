@@ -40,7 +40,9 @@ export function summarise(paths: DataPaths, month: string): { summary: Summary |
     const entry = (m: string) => (existsSync(paths.log(m)) ? readJson(paths.log(m), logSchema) : null)
     let last = null
     try {
-      last = entry(addMonths(month, -1))
+      const before = addMonths(month, -1)
+      const log = entry(before)
+      if (log) last = { month: preview(paths, before), log }
     } catch {
       // A broken old entry only costs the comparison.
     }

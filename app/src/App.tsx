@@ -143,7 +143,14 @@ export function App() {
         {route.page === 'savings' && <Savings />}
         {route.page === 'planning' && <Planning month={THIS_MONTH} />}
         {lifePage && <Life key={lifePage} page={lifePage} />}
-        {route.page === 'review' && <Review key={month} month={month} />}
+        {route.page === 'review' && (
+          <>
+            <a href={`#/month/${month}`} className="mb-4 inline-block text-sm text-zinc-400 hover:text-zinc-100">
+              ← This month
+            </a>
+            <Review key={month} month={month} />
+          </>
+        )}
         {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}
       </main>
 

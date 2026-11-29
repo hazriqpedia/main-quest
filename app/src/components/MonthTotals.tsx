@@ -1,8 +1,19 @@
-/** This month's money in and out, and savings against the target. Totals only, never a balance. */
+/** This month's money in and out, bills and savings. Totals only, never a balance. */
 import type { ReactNode } from 'react'
 import type { Summary } from '../../shared.ts'
 import { rm } from '../format.ts'
 import { Card, SAVED_TARGET } from './ui.tsx'
+
+/** Higher or lower than last month. Said with an arrow and a word, without colour. */
+function Change({ sen }: { sen: number | null }) {
+  if (sen === null) return null
+  if (sen === 0) return <p>Same as last month</p>
+  return (
+    <p>
+      <span aria-hidden>{sen > 0 ? '▲' : '▼'}</span> {rm(Math.abs(sen))} {sen > 0 ? 'more' : 'less'} than last month
+    </p>
+  )
+}
 
 function Line({ label, value, sub, children }: { label: string; value: number | null; sub?: boolean; children?: ReactNode }) {
   return (
@@ -17,7 +28,7 @@ function Line({ label, value, sub, children }: { label: string; value: number | 
 }
 
 export function MonthTotals({ totals }: { totals: Summary['checklist'] }) {
-  const { out, cards, savings } = totals
+  const { out, cards, savings, change, all_bills: bills } = totals
   return (
     <section aria-label="Totals">
       <Card className="space-y-3 p-5">
@@ -25,14 +36,24 @@ export function MonthTotals({ totals }: { totals: Summary['checklist'] }) {
 
         <div className="space-y-2 border-t border-zinc-800/50 pt-3">
           <Line label="Money out" value={out.total_sen}>
+            <Change sen={change.out_sen} />
             {out.paid_sen < out.total_sen && <p>{rm(out.paid_sen)} paid so far</p>}
           </Line>
           <Line label="Credit cards" value={cards.total_sen} sub>
-            {cards.last_month_sen !== null && <p>Last month {rm(cards.last_month_sen)}</p>}
+            <Change sen={change.cards_sen} />
             {cards.waiting > 0 && <p>{cards.waiting} card{cards.waiting === 1 ? '' : 's'} not entered yet</p>}
           </Line>
           <Line label="Bills from bank" value={totals.bank_bills.total_sen} sub>
-            {totals.on_card_sen > 0 && <p>{rm(totals.on_card_sen)} more is on cards, for next month</p>}
+            <Change sen={change.bank_bills_sen} />
+          </Line>
+        </div>
+
+        <div className="border-t border-zinc-800/50 pt-3">
+          <Line label="All bills" value={bills.total_sen}>
+            <p>{rm(bills.bank_sen)} from bank · {rm(bills.card_sen)} on cards</p>
+            <Change sen={change.all_bills_sen} />
+            {bills.waiting > 0 && <p>{bills.waiting} bill{bills.waiting === 1 ? '' : 's'} not entered yet</p>}
+            {bills.card_sen > 0 && <p>Card ones are paid with next month’s statement.</p>}
           </Line>
         </div>
 

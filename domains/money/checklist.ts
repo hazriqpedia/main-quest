@@ -22,36 +22,76 @@ export interface Checklist {
   cards: Part & {
     /** Cards with no statement amount yet. */
     waiting: number
-    /** All statements typed last month. Null if none were. */
-    last_month_sen: number | null
   }
-  /** Charged to cards this month: it arrives with the next statement. */
-  on_card_sen: number
+  /** Every bill of the month, however it is paid. Card ones are also inside a later statement. */
+  all_bills: { total_sen: number; bank_sen: number; card_sen: number; waiting: number }
+  /**
+   * This month less last month. Null when there is no entry for last month, or either month still
+   * waits for an amount, since a missing figure would look like a saving.
+   */
+  change: { out_sen: number | null; cards_sen: number | null; bank_bills_sen: number | null; all_bills_sen: number | null }
   savings: Part & { pct: number | null; target_pct: number; status: 'met' | 'near' | 'far' | null }
   /** Things to tick: how many are done, and what the rest comes to. */
   to_do: { done: number; total: number; owed_sen: number; no_amount: number }
 }
 
-export function checklistOf({ month, setup, log, last }: {
-  month: DraftMonth
-  setup: Setup
-  log: MonthLog | null
-  /** Last month's entry, for comparing the cards. */
-  last: MonthLog | null
-}): Checklist {
+/** What a month comes to, and whether each figure is still missing an amount. */
+function billsAndCards(month: DraftMonth, setup: Setup, log: MonthLog | null) {
   const owed = new Set(month.owed.map((o) => o.id))
   const part = (items: { id: string; sen: number }[]): Part => ({
     total_sen: sum(items.map((i) => i.sen)),
     paid_sen: sum(items.filter((i) => !owed.has(i.id)).map((i) => i.sen)),
   })
   const known = new Map(setup.commitments.map((c) => [c.id, c]))
+  const onCard = (id: string) => Boolean(known.get(id)?.card_id)
   const counted = month.commitments.flatMap((c) => (c.paid_sen === null ? [] : [{ id: c.id, sen: c.paid_sen }]))
-
-  const bankBills = part(counted.filter((c) => !known.get(c.id)?.card_id))
+  // Due, not removed, and still without an amount.
+  const waiting = month.commitments.filter((c) => c.status === 'unpaid' && !log?.skipped.includes(c.id))
   const statements = month.cards
     .filter((card) => log?.card_statements.some((s) => s.card_id === card.id))
     .map((card) => ({ id: card.id, sen: card.statement_sen }))
+
+  const bankBills = part(counted.filter((c) => !onCard(c.id)))
+  const cardBills = sum(counted.filter((c) => onCard(c.id)).map((c) => c.sen))
   const cards = part(statements)
+  return {
+    counted,
+    statements,
+    bankBills,
+    cards,
+    cardsWaiting: setup.cards.length - statements.length,
+    bankWaiting: waiting.filter((c) => !onCard(c.id)).length,
+    allBills: { total_sen: bankBills.total_sen + cardBills, bank_sen: bankBills.total_sen, card_sen: cardBills, waiting: waiting.length },
+  }
+}
+
+type Totals = ReturnType<typeof billsAndCards>
+
+function changeFrom(now: Totals, before: Totals | null): Checklist['change'] {
+  const less = (complete: (t: Totals) => boolean, of: (t: Totals) => number) =>
+    before && complete(now) && complete(before) ? of(now) - of(before) : null
+  const bank = (t: Totals) => t.bankWaiting === 0
+  const cards = (t: Totals) => t.cardsWaiting === 0
+  return {
+    out_sen: less((t) => bank(t) && cards(t), (t) => t.bankBills.total_sen + t.cards.total_sen),
+    cards_sen: less(cards, (t) => t.cards.total_sen),
+    bank_bills_sen: less(bank, (t) => t.bankBills.total_sen),
+    all_bills_sen: less((t) => t.allBills.waiting === 0, (t) => t.allBills.total_sen),
+  }
+}
+
+export function checklistOf({ month, setup, log, last }: {
+  month: DraftMonth
+  setup: Setup
+  log: MonthLog | null
+  /** Last month as entered, for comparing. Null if nothing was. */
+  last: { month: DraftMonth; log: MonthLog } | null
+}): Checklist {
+  const now = billsAndCards(month, setup, log)
+  const before = last && billsAndCards(last.month, setup, last.log)
+  const { counted, statements, bankBills, cards } = now
+  const owed = new Set(month.owed.map((o) => o.id))
+  const known = new Map(setup.commitments.map((c) => [c.id, c]))
 
   // What was saved this month, matched to its tick by the same key the screen uses.
   const entries = log?.savings ?? setup.savings_plan
@@ -73,12 +113,9 @@ export function checklistOf({ month, setup, log, last }: {
     income_sen: income,
     out: { total_sen: bankBills.total_sen + cards.total_sen, paid_sen: bankBills.paid_sen + cards.paid_sen },
     bank_bills: bankBills,
-    cards: {
-      ...cards,
-      waiting: setup.cards.length - statements.length,
-      last_month_sen: last?.card_statements.length ? sum(last.card_statements.map((s) => Math.round(s.amount_rm * 100))) : null,
-    },
-    on_card_sen: month.totals.on_card_sen,
+    cards: { ...cards, waiting: now.cardsWaiting },
+    all_bills: now.allBills,
+    change: changeFrom(now, before),
     savings: { ...savings, pct, target_pct: target, status: pct === null ? null : savedStatus(pct, target) },
     to_do: {
       done,

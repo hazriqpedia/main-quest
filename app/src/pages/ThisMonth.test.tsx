@@ -115,6 +115,15 @@ describe('This month: still to pay', () => {
 describe('This month: a checklist', () => {
   const part = (name: string) => within(screen.getByRole('region', { name: 'Totals' })).getByRole('group', { name }).textContent
 
+  it('totals every bill however it is paid', async () => {
+    await open()
+    // Rent 900 from the bank and streaming 35 on the card; electricity is not entered.
+    expect(part('All bills')).toContain('RM 935.00')
+    expect(part('All bills')).toContain('RM 900.00 from bank · RM 35.00 on cards')
+    expect(part('All bills')).toContain('1 bill not entered yet')
+    expect(part('All bills')).not.toContain('last month')
+  })
+
   it('totals what comes in and goes out, ticked or not, and the saved share', async () => {
     const summary = await open()
     expect(part('Money in')).toContain('RM 4,000.00')
