@@ -39,12 +39,13 @@ function view(goal: LifeGoal, { today, held, hajj }: GoalFacts): GoalView {
   if (goal.link?.kind === 'account') {
     // A past goal is judged by how that year ended, not by today.
     const month = goal.year < now ? `${goal.year}-12` : today.slice(0, 7)
-    const at = goal.year > now ? null : held(goal.link.account, month)
+    const at = held(goal.link.account, month)
     if (at) found = progress(at.value, Math.round(goal.link.target * 100), at.unit)
   } else if (goal.link?.kind === 'hajj' && hajj && goal.year >= now) {
     found = progress(hajj.held_sen, hajj.cost_sen, 'RM')
   }
-  return { ...goal, progress: found, done: goal.done || found?.percent === 100 }
+  // A goal for a later year shows how far it is, but is not ticked before its year.
+  return { ...goal, progress: found, done: goal.done || (goal.year <= now && found?.percent === 100) }
 }
 
 export function goalYears(life: Life, facts: GoalFacts): YearGoals[] {

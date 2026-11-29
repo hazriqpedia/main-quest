@@ -3,6 +3,9 @@ import type { Plugin } from 'vite'
 import { dataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { loadMonths } from './dashboardData.ts'
+import { importHealth } from '../../domains/life/health-import.ts'
+import { readHome } from './home.ts'
+import { applyProposal, ask, listConversations, readConversation, removeConversation } from './assist.ts'
 import {
   RequestError,
   monthStates,
@@ -21,6 +24,9 @@ import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
 const MAX_BODY = 2 * 1024 * 1024
+let importing = false
+/** One answer at a time: each one uses your Claude plan. */
+let answering = false
 
 async function readBody(request: AsyncIterable<unknown>): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
@@ -40,6 +46,11 @@ async function readBody(request: AsyncIterable<unknown>): Promise<Record<string,
 /**
  * The local API. `?data=fixtures` serves invented data and refuses every write.
  *
+ *   GET  /api/home                 the Dashboard
+ *   POST /api/health-import        read the newest export from the folder used last time
+ *   GET  /api/assist, GET /api/assist/<id>   conversations
+ *   POST /api/assist               a message; answers with one event per line
+ *   POST /api/assist-proposal | assist-delete
  *   GET  /api/dashboard            closed months and drafts
  *   GET  /api/records?month=       what the screens edit
  *   GET  /api/months               which months are open or closed
@@ -74,6 +85,11 @@ export function localApi(): Plugin {
           if (route === 'GET /dashboard') {
             return send(200, { source: demo ? 'fixtures' : 'data', ...loadMonths(paths) })
           }
+          if (route === 'GET /home') return send(200, readHome(paths))
+          if (route === 'GET /assist') return send(200, { conversations: demo ? [] : listConversations(paths) })
+          if (request.method === 'GET' && url.pathname.startsWith('/assist/')) {
+            return send(200, readConversation(paths, url.pathname.slice('/assist/'.length)))
+          }
           if (route === 'GET /records') return send(200, readRecords(paths, month))
           if (route === 'GET /months') return send(200, monthStates(paths))
           if (route === 'GET /savings') return send(200, readSavings(paths))
@@ -85,6 +101,46 @@ export function localApi(): Plugin {
           if (demo) return send(403, { error: 'Invented data cannot be changed.' })
           const body = await readBody(request)
 
+          if (route === 'POST /health-import') {
+            // Takes no path from the browser: only the folder already used.
+            if (importing) return send(409, { error: 'Already reading the export.' })
+            importing = true
+            try {
+              await importHealth(paths)
+            } finally {
+              importing = false
+            }
+            return send(200, readHome(paths))
+          }
+          if (route === 'POST /assist') {
+            if (answering) return send(409, { error: 'Claude is still answering another message.' })
+            answering = true
+            // Closing the page or pressing Stop ends Claude too.
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            try {
+              await ask(
+                paths,
+                body,
+                (event) => {
+                  if (response.destroyed) return
+                  if (!response.headersSent) {
+                    response.writeHead(200, { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' })
+                  }
+                  response.write(`${JSON.stringify(event)}\n`)
+                },
+                stop.signal,
+              )
+            } finally {
+              answering = false
+            }
+            return void response.end()
+          }
+          if (route === 'POST /assist-proposal') return send(200, applyProposal(paths, body))
+          if (route === 'POST /assist-delete') {
+            removeConversation(paths, String(body.id))
+            return send(200, { conversations: listConversations(paths) })
+          }
           if (route === 'PUT /setup') {
             const version = saveSetup(paths, body.value, body.version)
             // The screen asks for the plan of the month it is showing.
@@ -119,6 +175,7 @@ export function localApi(): Plugin {
           return send(404, { error: 'No such address.' })
         } catch (error) {
           const status = error instanceof RequestError ? error.status : 500
+          if (response.headersSent) return void response.end()
           send(status, { error: (error as Error).message })
         }
       })

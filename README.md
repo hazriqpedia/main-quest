@@ -63,6 +63,12 @@ Accounts are grouped by what they are for: emergency, hajj, growing, retirement.
 - **Gold** is kept as GAP, physical and Wealth Card. Add purchases, and type the buy-back price per gram to see what it is worth.
 - The top of the page gives a score out of 100 and says whether to worry. `/savings-review` in Claude Code adds how you compare for your age, what to do for each account and a few options, using public figures. Answer its questions on screen; everything you tell it is listed under Setup.
 
+### Dashboard and Ask Claude
+
+The app opens on the **Dashboard**: what needs you (a new Apple Health export once a month, reviews not run lately, old balances), each with when it was last done; what Claude would do first; and how money, work and health stand.
+
+**✳ Ask Claude** answers questions about your records. It uses the Claude Code installed on your computer, locked to reading your data folder: it cannot write, run anything or use the internet. What it suggests becomes a card you can Save. It needs Claude Code signed in, counts against your plan, and what it reads is processed by Anthropic. Conversations are kept in `data/assist/`.
+
 ### Life
 
 **Life** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.

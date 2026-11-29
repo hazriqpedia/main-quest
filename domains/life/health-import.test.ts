@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
-import { importHealth } from './health-import.ts'
+import { importHealth, newerExport } from './health-import.ts'
 
 let root: string
 let paths: DataPaths
@@ -44,6 +44,15 @@ describe('importing an export', () => {
     await expect(importHealth(paths, join(folder, 'old.zip'))).rejects.toThrow('older')
     await expect(importHealth(paths, join(folder, 'empty.zip'))).rejects.toThrow('nothing was changed')
     expect(JSON.parse(readFileSync(paths.activity, 'utf8')).through).toBe('2031-03-03')
+  })
+
+  it('notices a newer export in the folder', async () => {
+    exportZip('first.zip', '2031-03-03', walk)
+    await importHealth(paths, folder)
+    expect(newerExport(paths)).toBe(false)
+    exportZip('second.zip', '2031-04-03', walk)
+    utimesSync(join(folder, 'second.zip'), new Date(), new Date(Date.now() + 60_000))
+    expect(newerExport(paths)).toBe(true)
   })
 
   it('says what to do when there is no export', async () => {

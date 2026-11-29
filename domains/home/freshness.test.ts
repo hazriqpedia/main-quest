@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest'
+import { upkeep, type UpkeepInput } from './freshness.ts'
+
+const input: UpkeepInput = {
+  today: '2031-04-10',
+  health: { through: '2031-03-01', imported_on: '2031-03-01', newer: false },
+  lifeReview: '2031-04-01',
+  savingsReview: null,
+  money: { month: '2031-03', entered: true, closed: false, reviewed: '2031-03-15' },
+  balances: { stale: 2, checked: '2031-02-01' },
+}
+const by = (changes: Partial<UpkeepInput> = {}) => Object.fromEntries(upkeep({ ...input, ...changes }).map((u) => [u.id, u]))
+
+describe('what is due for an update', () => {
+  it('asks for a new health export after a month, and says when the last one was', () => {
+    expect(by().health_export).toMatchObject({ due: true, last: '2031-03-01' })
+    expect(by({ health: { through: '2031-04-01', imported_on: '2031-04-01', newer: false } }).health_export).toMatchObject({ due: false })
+  })
+
+  it('does not nag about Apple Health if it was never used', () => {
+    expect(by({ health: null }).health_export).toBeUndefined()
+  })
+
+  it('offers a newer export that is already in the folder', () => {
+    const waiting = by({ health: { through: '2031-04-01', imported_on: '2031-04-01', newer: true } }).health_export!
+    expect(waiting).toMatchObject({ due: true, ready: true })
+  })
+
+  it('marks reviews not run, or run over a month ago', () => {
+    expect(by().life_review).toMatchObject({ due: false, last: '2031-04-01' })
+    expect(by().savings_review).toMatchObject({ due: true, last: null })
+    expect(by({ lifeReview: '2031-03-01' }).life_review!.due).toBe(true)
+  })
+
+  it('asks to close last month only when it was entered and is still open', () => {
+    expect(by().money_review).toMatchObject({ due: true, last: '2031-03-15' })
+    expect(by({ money: { ...input.money!, closed: true } }).money_review!.due).toBe(false)
+    expect(by({ money: { ...input.money!, entered: false } }).money_review!.due).toBe(false)
+  })
+
+  it('asks for balances when some are old', () => {
+    expect(by().balances).toMatchObject({ due: true, last: '2031-02-01' })
+    expect(by({ balances: { stale: 0, checked: '2031-04-01' } }).balances!.due).toBe(false)
+  })
+})

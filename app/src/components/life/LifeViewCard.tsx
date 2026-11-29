@@ -1,6 +1,6 @@
 /**
- * What Claude thinks about the tab you are on: a headline and up to three points in view, the
- * rest folded. Suggestions are added to your records only when you tap them.
+ * What Claude thinks about the tab you are on: the headline, what has moved, each goal judged,
+ * and what to do next. Extras are folded. Suggestions are added only when you tap them.
  */
 import type { ReactNode } from 'react'
 import type { Life, LifeData } from '../../../shared.ts'
@@ -9,6 +9,8 @@ import { quiet } from '../../form.ts'
 import { shortDate } from '../../format.ts'
 import { Questions } from '../about/Questions.tsx'
 import { Card, Tag } from '../ui.tsx'
+import { Checks, known } from './Checks.tsx'
+import { Cheer, Next, Part, Points, hasNext } from './ViewParts.tsx'
 import type { Write } from './useLife.ts'
 import { AREA } from './words.ts'
 
@@ -19,6 +21,14 @@ const NOT_ADVICE = {
   goals: 'A second opinion from your own records.',
   career: 'A second opinion, not professional career advice.',
   health: 'Not medical advice. A doctor can set targets that suit you.',
+}
+
+const SKIP = { goals: 'your goals', career: 'your plan', health: 'your tracking' }
+
+/** The view can be long; this goes to what you came to tick. Not a link: the address holds the page. */
+function skipPast(section: Element) {
+  const header = parseFloat(getComputedStyle(document.documentElement).fontSize) * 7
+  window.scrollTo({ top: section.getBoundingClientRect().bottom + window.scrollY - header, behavior: 'smooth' })
 }
 
 function Fold({ title, count, children }: { title: string; count: number; children: ReactNode }) {
@@ -46,6 +56,7 @@ function Suggestion({ title, why, action, onAdd }: { title: ReactNode; why: stri
 export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data: LifeData; write: Write; onSaved: () => void }) {
   const { view, life } = data
   const part = view?.[tab]
+  const checks = part ? known(part.checks, life) : []
   const questions = view?.questions.filter((q) => q.tab === tab).map((q) => q.text) ?? []
   const add = (change: (before: Life) => Life) => void write(change).catch(() => undefined)
   const has = (list: { title: string }[], title: string) => list.some((x) => x.title.toLowerCase() === title.toLowerCase())
@@ -57,26 +68,55 @@ export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data
   return (
     <section aria-label="Claude’s view" className="mb-6">
       <Card className="space-y-4 p-5">
-        <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
-          Claude’s view {view && data.view_outdated && <Tag>older</Tag>}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
+            Claude’s view {view && data.view_outdated && <Tag>older</Tag>}
+          </p>
+          {part && (
+            <button type="button" className={quiet} onClick={(e) => skipPast(e.currentTarget.closest('section')!)}>
+              Skip to {SKIP[tab]} ↓
+            </button>
+          )}
+        </div>
         {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
         {!part ? (
           <p className="text-sm text-zinc-500">Nothing written yet. Run {command} in Claude Code.</p>
         ) : (
           <>
             {data.view_outdated && <p className="text-xs text-zinc-500">Things have changed since {shortDate(view!.written_on)}. Run {command} again.</p>}
-            <p className="text-sm leading-relaxed text-zinc-200">{part.summary}</p>
-            {part.points.length > 0 && (
-              <ul className="space-y-3 border-l border-zinc-800 pl-4">
-                {part.points.map((p) => (
-                  <li key={p.title} className="text-sm leading-relaxed">
-                    <span className="block font-medium text-zinc-100">{p.title}</span>
-                    <span className="text-zinc-400">{p.detail}</span>
-                  </li>
-                ))}
-              </ul>
+            <p className="text-base leading-relaxed text-zinc-100">{part.summary}</p>
+            {part.cheer && <Cheer>{part.cheer}</Cheer>}
+            {part.moved.length > 0 && (
+              <Part title="What has moved">
+                <Points points={part.moved} />
+              </Part>
             )}
+            {checks.length > 0 && (
+              <Part title={tab === 'health' ? 'Your goals and habits, checked' : 'Your goals, checked'}>
+                <Checks checks={checks} life={life} />
+              </Part>
+            )}
+            {hasNext(part.next) && (
+              <Part title="What to do next">
+                <Next next={part.next} />
+              </Part>
+            )}
+            <Fold title="Worth knowing" count={part.points.length}>
+              {part.points.map((p) => (
+                <li key={p.title} className="text-sm leading-relaxed">
+                  <span className="block text-zinc-200">{p.title}</span>
+                  <span className="text-zinc-500">{p.detail}</span>
+                </li>
+              ))}
+            </Fold>
+            <Fold title="Watch out for" count={part.watch.length}>
+              {part.watch.map((p) => (
+                <li key={p.title} className="text-sm leading-relaxed">
+                  <span className="block text-zinc-200">{p.title}</span>
+                  <span className="text-zinc-500">{p.detail}</span>
+                </li>
+              ))}
+            </Fold>
 
             {tab === 'goals' && (
               <Fold title="Goals you could add" count={goals.length}>

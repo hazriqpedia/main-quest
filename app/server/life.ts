@@ -3,6 +3,9 @@ import { existsSync } from 'node:fs'
 import { parseWith, readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { lifeOverview } from '../../domains/life/pipeline.ts'
+import { upkeep } from '../../domains/home/freshness.ts'
+import { readActivity } from '../../domains/life/activity-file.ts'
+import { newerExport } from '../../domains/life/health-import.ts'
 import { lifeSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
 import type { LifeData } from '../shared.ts'
 import { invalid, save, versionOf } from './records.ts'
@@ -16,8 +19,20 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
   } catch (error) {
     problem = (error as Error).message
   }
+  const activity = readActivity(paths)
+  const exportUpkeep = activity
+    ? upkeep({
+        today: overview.today,
+        health: { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths) },
+        lifeReview: null,
+        savingsReview: null,
+        money: null,
+        balances: null,
+      }).find((u) => u.id === 'health_export')
+    : undefined
   return {
     ...overview,
+    export_upkeep: exportUpkeep,
     version: versionOf(paths.life),
     profile_version: versionOf(paths.profile),
     view,

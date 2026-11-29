@@ -13,6 +13,7 @@ const life = lifeSchema.parse({
     goal('now-linked', 2026, { link: { kind: 'account', account: 'fund', target: 4000 } }),
     goal('pilgrimage', 2026, { link: { kind: 'hajj' } }),
     goal('later', 2027),
+    goal('later-saving', 2027, { link: { kind: 'account', account: 'fund', target: 2000 } }),
   ],
   happened: [{ id: 'h', year: 2025, text: 'Something happened' }],
 })
@@ -39,6 +40,11 @@ describe('goals by year', () => {
     expect(account!.progress).toEqual({ percent: 75, held: 300000, target: 400000, unit: 'RM' })
     expect(hajj!.progress).toEqual({ percent: 90, held: 900000, target: 1000000, unit: 'RM' })
     expect(account!.done).toBe(false)
+  })
+
+  it('shows how far next year’s goals already are, without ticking them early', () => {
+    const [, saving] = find(2027).goals
+    expect(saving).toMatchObject({ progress: { percent: 100 }, done: false })
   })
 
   it('keeps what happened with its year', () => {

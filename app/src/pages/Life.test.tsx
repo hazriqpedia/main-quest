@@ -273,3 +273,34 @@ describe('Life: Apple Health', () => {
     expect(stored().health.habits[0].done).toEqual([])
   })
 })
+
+describe('Life: goals judged', () => {
+  it('shows each judgement under the goal’s own name, and leaves out ones it cannot place', async () => {
+    const check = (ref: string, verdict: string, judgement: string) => ({ ref, verdict, now: `Now ${ref}.`, judgement, next: `Next ${ref}.` })
+    writeFileSync(paths.lifeView, JSON.stringify({
+      schema_version: 1,
+      written_on: `${year}-01-02`,
+      based_on: 'x',
+      goals: {
+        summary: 'Invented summary.',
+        cheer: 'Invented cheer.',
+        moved: [{ title: 'Invented movement', detail: 'More.' }],
+        checks: [check('a', 'stretch', 'Invented judgement.'), check('gone', 'done', 'About nothing.')],
+        next: { week: ['Invented step this week'], month: [], later: [] },
+      },
+      career: { summary: 'c' },
+      health: { summary: 'h' },
+    }))
+    await open()
+    const view = await screen.findByRole('region', { name: 'Claude’s view' })
+    await waitFor(() => expect(view.textContent).toContain('Invented judgement.'))
+    expect(view.textContent).toContain('Fill the fund')
+    expect(view.textContent).toContain('A stretch')
+    expect(view.textContent).toContain('Invented cheer.')
+    expect(view.textContent).toContain('Invented step this week')
+    expect(view.textContent).not.toContain('About nothing.')
+
+    fireEvent.click(within(view).getByRole('link', { name: 'Ask about Fill the fund' }))
+    expect(sessionStorage.getItem('main-quest-ask')).toContain('Fill the fund')
+  })
+})

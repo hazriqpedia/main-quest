@@ -41,11 +41,19 @@ Review and Savings answer a question, so they lead with the answer.
 - A month that is not closed is labelled **preview**, and shows everything a closed one would.
 - Anything the user can fix links to where it is fixed.
 
+## Dashboard and Ask Claude
+
+- The front page is read-only, nothing to type. Main column: what needs the user (with when it was last done; the full list folded), Claude's top point from each review, open goals, what is coming. Side column: if pay stopped, savings, this month, health. Each part opens its page.
+- Reminders show only when due. The one button is "Import it", when a newer health export is already waiting.
+- Ask Claude: starter questions when empty; the user's words in a zinc-800 bubble, Claude's as plain text; suggestions as cards with Save and Not now; past conversations at the side, trash on hover. Always say what is sent to Anthropic.
+
 ## Life
 
 - Goals year by year: this year open, earlier years folded with "x of y done". The side column is that year in figures (age, job, pay, savings, weight).
 - A goal that follows a figure shows its progress; reached ones tick themselves.
-- **Claude’s view sits at the top of every Life tab**, only about that tab: a headline and up to three points open, the rest folded, its questions under it.
+- **Claude’s view sits at the top of every Life tab**, only about that tab. Open: the headline, encouragement, what has moved, each goal judged (verdict, where it stands, whether it makes sense, next step, a link to ask about it), what to do this week, month and after, and its questions. Folded: worth knowing, watch out, suggestions. A “Skip to your goals” link goes past it.
+- Verdicts are words; the ones wanting a look have a brighter outline. Goal names come from the records, never from what Claude wrote.
+- On the Dashboard, **Claude’s view** of everything together sits at the foot of the main column: the picture, one focus, where each part stands, whether it all fits, how parts connect, next steps and questions.
 - **Health** leads with the current weight and how far it has come. The weight graph is spaced by real dates, with a dashed pace line to the goal date and dotted target lines. Habits are seven day squares a week. Encourage, never scold.
 - The firework is also used when a weight step is reached; still the only animation.
 

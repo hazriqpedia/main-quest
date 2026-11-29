@@ -21,7 +21,7 @@ A private life review: goals, career, health and money. The user enters things o
 - **History lives in files.** Before writing any analysis, read the previous month's `reviews/` and `months/` files.
 - **Raw inputs are immutable.** Never edit anything in `data/money/raw/`.
 - **Closed months are never silently edited.** Never hand-edit `months/YYYY-MM.json`, `reviews/`, `snapshots/` or `state.json`. A correction goes through `money:close -- YYYY-MM --revise "why"`, only when the user asks.
-- **Offline.** No network calls in scripts or the dev server. The one exception is Claude looking up **public** figures for a savings review: general words only, never anything about the user, and the figure goes into `domains/money/benchmarks.ts` with its source.
+- **Offline.** No network calls in scripts or the dev server. Two exceptions: Ask Claude (below), only when the user sends a message; and Claude looking up **public** figures for a savings review: general words only, never anything about the user, and the figure goes into `domains/money/benchmarks.ts` with its source.
 - **What the user has told us** (faith, goals, answers) is in `data/about-me.json`, shown and editable in Setup. Read it before advising; never copy it into committed files.
 - **References** on how things work (`docs/reference/`) hold public information only, dated and sourced.
 - **History over overwrites.** When adding or changing data, store dated entries and the reason for a change, so the coach can learn from it (`docs/product.md`).
@@ -50,6 +50,7 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 | `health.json` | Daily walking, strength, sleep and weigh-ins taken from an Apple Health export; the export itself is never copied in | `npm run life:health` |
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
+| `assist/*.json` | Conversations from Ask Claude, with what became of each suggestion | app |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
 | `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
@@ -83,7 +84,7 @@ The rule the user gave: left over = income − what is actually paid that month 
 
 ## Code
 
-TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain (money, life), `app/` is the screens (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
+TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain (money, life, home: what is due and coming up), `app/` is the screens (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
 
 The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
 
@@ -96,6 +97,16 @@ npm run test:run
 npm run lint
 npm run typecheck
 ```
+
+## Ask Claude (`app/server/assist.ts`)
+
+The chat runs the installed Claude Code. These are safety rules; keep every one, with its test:
+
+- Started with `--restricted --safe-mode --strict-mcp-config --tools Read,Grep,Glob --permission-prompts none --no-session-persistence --disable-slash-commands`, inside the data folder, plus `docs/reference/`. If it starts with any other tool or a connected server, it is stopped.
+- It never writes. Suggestions are ` ```save ` blocks, validated, shown as cards, and written only on Save through the checked saves. The browser sends only which card, never its content.
+- Answers are drawn as plain text, lists and bold: **no links or images**, so nothing in an answer can send anything out.
+- Only the app itself can send (`checkWrite`); one answer at a time; Stop or leaving the page ends the process.
+- After changing the flags or upgrading Claude Code, ask it (on invented data) to write a file, run a command and read outside its folder, and check all three fail.
 
 ## Design
 

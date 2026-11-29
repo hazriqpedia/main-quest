@@ -13,6 +13,7 @@ import { activitySummary, follows, healthTicks, weighInsOf } from './activity.ts
 import { readActivity } from './activity-file.ts'
 import { goalYears, yearSnapshot } from './goals.ts'
 import { goalPatterns } from './patterns.ts'
+import { goalNumbers, habitRecord, recently, timeAhead } from './progress.ts'
 import { readiness } from './readiness.ts'
 import { habitWeek, weightPlan } from './weight.ts'
 import { lifeSchema, type Life } from './schemas.ts'
@@ -126,8 +127,41 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
   const saved = quietly(() => savingsFacts(paths, now))
   const flags = quietly(() => preview(paths, month, now).flags.map((f) => f.message))
 
+  // What the review judges goals from. Worked out here so Claude never has to.
+  const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : null
+  const days = readActivity(paths)?.days ?? []
+  const year = Number(today.slice(0, 4))
+  const current = overview.years.filter((y) => y.year === year || y.year === year + 1).flatMap((y) => y.goals)
+
   const result = {
     ...overview,
+    goals_to_check: current.map((goal) => ({
+      id: goal.id,
+      year: goal.year,
+      title: goal.title,
+      area: goal.area,
+      done: goal.done,
+      /** What it follows, if anything; the title may say something else. */
+      follows: goal.link ?? null,
+      progress: goal.progress,
+      numbers: goalNumbers(goal, { today, plan: setup?.savings_plan ?? [], hajj: saved?.hajj ?? null }),
+    })),
+    habit_record: life.health.habits.map((h) => ({
+      id: h.id,
+      title: h.title,
+      per_week: h.per_week,
+      follows: follows(h.title)?.kind ?? null,
+      ...habitRecord({ per_week: h.per_week, done: [...h.done, ...healthTicks(h.title, days)] }, today),
+    })),
+    time_ahead: [timeAhead(year, today), timeAhead(year + 1, today)],
+    recently: recently({
+      today,
+      saved: saved ? savings(paths, now).overview.history : [],
+      weigh_ins,
+      goals: life.goals,
+      learning: life.learning,
+      wins: life.wins,
+    }),
     goal_patterns: goalPatterns(overview.years, Number(today.slice(0, 4))),
     learning: life.learning,
     wins: life.wins,

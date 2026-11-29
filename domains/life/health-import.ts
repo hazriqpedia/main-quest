@@ -28,6 +28,20 @@ export function findExport(paths: DataPaths, from?: string): string {
   return zips[0]!
 }
 
+/** Whether the folder used last time holds an export that has not been read. Only lists the folder. */
+export function newerExport(paths: DataPaths): boolean {
+  const before = readActivity(paths)
+  if (!before) return false
+  try {
+    const modified = statSync(findExport(paths)).mtimeMs
+    return before.source_modified === undefined
+      ? new Date(modified).toLocaleDateString('en-CA') > before.imported_on
+      : modified > before.source_modified
+  } catch {
+    return false
+  }
+}
+
 export async function importHealth(paths: DataPaths, from?: string, now = new Date()): Promise<Activity> {
   const zip = findExport(paths, from)
   const reader = healthReader()
@@ -46,6 +60,7 @@ export async function importHealth(paths: DataPaths, from?: string, now = new Da
   const activity = activitySchema.parse({
     schema_version: 1,
     source_folder: dirname(zip),
+    source_modified: statSync(zip).mtimeMs,
     imported_on: now.toLocaleDateString('en-CA'),
     through: exported_on,
     days,

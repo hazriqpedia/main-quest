@@ -91,6 +91,10 @@
 - **Health motivates:** weight goal with pace, steps (5%, 10%, Hajj screening, goal), weekly habits. Refuses underweight targets and flags a pace faster than about 1 kg a week.
 - **Claude's view per Life tab**, written by one `/life-review` that reads goal patterns, money, savings, dates and earlier advice. Suggested goals, steps and habits are added only on a tap.
 - **Apple Health by export, not a connection:** the zip is streamed and only daily totals of walking, strength, sleep and weight are kept in `data/health.json`. Habit ticks are worked out from it when shown and never written into `life.json`; a day's walks are added up. Heart traces, clinical records and routes are not opened.
+- **Dashboard** is the front page. A monthly reminder (30 days) for the Apple Health export and the reviews, each with its last date, shown in the app; no notifications.
+- **Ask Claude** runs the installed Claude Code locked to reading (`--restricted`, read tools only, checked at start), on the smaller Sonnet model to be quick and light on the plan. Suggestions are cards saved on tap. Conversations are not kept by Claude Code itself, only in `data/assist/`.
+- **Claude’s view judges, not just advises** (at the user's request): each goal gets a verdict on whether it makes sense, can be done and is healthy, from figures the scripts work out (`domains/life/progress.ts`). Long is fine when it earns it. A big picture across everything sits on the Dashboard.
+- **Next year's money goals show progress now**, but do not tick themselves before their year.
 
 ## Open
 

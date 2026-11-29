@@ -6,6 +6,8 @@ import { Icon } from './components/icons.tsx'
 import { MonthPicker } from './components/MonthPicker.tsx'
 import { today } from './form.ts'
 import { About } from './pages/About.tsx'
+import { Assist } from './pages/Assist.tsx'
+import { Dashboard } from './pages/Dashboard.tsx'
 import { Life } from './pages/Life.tsx'
 import { Review } from './pages/Review.tsx'
 import { Savings } from './pages/Savings.tsx'
@@ -23,8 +25,8 @@ const FINANCE = [
   ['review', 'Review'],
   ['savings', 'Savings'],
 ] as const
-type Page = (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'setup' | 'about'
-const PAGES: string[] = ['life', 'career', 'health', 'review', 'savings', 'setup', 'about']
+type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'ask' | 'setup' | 'about'
+const PAGES: string[] = ['life', 'career', 'health', 'month', 'review', 'savings', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -34,11 +36,11 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/life, #/career, #/health, #/month/2026-11, #/review/2026-11, #/savings, #/setup, #/about */
+/** #/ (Dashboard), #/life, #/career, #/health, #/month/2026-11, #/review/2026-11, #/savings, #/ask, #/setup, #/about */
 function readHash(): { page: Page; month: string | undefined } {
   const [page, month] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
-    page: page && PAGES.includes(page) ? (page as Page) : 'month',
+    page: page && PAGES.includes(page) ? (page as Page) : 'home',
     month: month && isMonth(month) ? month : undefined,
   }
 }
@@ -82,18 +84,25 @@ export function App() {
     <div className="flex min-h-screen flex-col" style={{ '--header': area ? '6.25rem' : '3.5rem' } as React.CSSProperties}>
       <header className="sticky top-0 z-20 border-b border-zinc-800/60 bg-[#09090b]/80 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
-          <a href={`#/month/${month}`} className="flex items-center gap-3">
+          <a href="#/" className="flex items-center gap-3">
             <img src="/mark.svg" width={32} height={32} alt="main quest" />
             <img src="/wordmark.svg" width={108} height={14} alt="" className="hidden sm:block" />
           </a>
-          <nav aria-label="Main" className="ml-auto flex items-center gap-4 text-sm sm:gap-5">
+          <nav aria-label="Main" className="ml-auto flex items-center gap-3 text-sm sm:gap-5">
+            <a href="#/" aria-label="Dashboard" aria-current={route.page === 'home' ? 'page' : undefined} className={link(route.page === 'home')}>
+              <span className="sm:hidden">Home</span>
+              <span className="hidden sm:inline">Dashboard</span>
+            </a>
             <a href="#/life" aria-current={lifePage ? 'page' : undefined} className={link(Boolean(lifePage))}>
               Life
             </a>
             <a href={`#/month/${month}`} aria-current={finance ? 'page' : undefined} className={link(finance)}>
               Finance
             </a>
-            <span aria-hidden className="select-none text-zinc-700">|</span>
+            <a href="#/ask" aria-label="Ask Claude" title="Ask Claude" aria-current={route.page === 'ask' ? 'page' : undefined} className={link(route.page === 'ask')}>
+              <span aria-hidden className="text-base leading-none">✳</span>
+            </a>
+            <span aria-hidden className="hidden select-none text-zinc-700 sm:inline">|</span>
             <a href="#/setup" aria-label="Setup" title="Setup" aria-current={route.page === 'setup' ? 'page' : undefined} className={link(route.page === 'setup')}>
               <Icon name="about" size={18} className="text-current" />
             </a>
@@ -124,6 +133,8 @@ export function App() {
             Invented data. Nothing can be saved. <a href="/" className="text-zinc-300 underline">Use yours</a>
           </p>
         )}
+        {route.page === 'home' && <Dashboard />}
+        {route.page === 'ask' && <Assist />}
         {route.page === 'setup' && <Setup month={THIS_MONTH} />}
         {route.page === 'about' && <About />}
         {route.page === 'savings' && <Savings />}

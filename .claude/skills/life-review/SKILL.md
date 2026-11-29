@@ -1,11 +1,13 @@
 ---
 name: life-review
-description: Look across goals, work, learning, readiness for a layoff, health and money, and say what to do next on each Life tab. Use when the user asks about their goals, career, upskilling, layoffs, health, travel or how their year is going.
+description: Look across goals, work, learning, readiness for a layoff, health and money; judge each goal, show what has moved and say what to do next, on each Life tab and on the Dashboard. Use when the user asks about their goals, progress, career, upskilling, layoffs, health, travel or how their year is going.
 ---
 
 # Life review
 
-Follow `CLAUDE.md`. The result goes into a file the Life screens show: one part at the top of each tab (Goals, Career, Health). The user reads it there.
+Follow `CLAUDE.md`. The result goes into one file. The user reads it on screen: a part at the top of each Life tab (Goals, Career, Health), and the whole picture under **Claude's view** on the Dashboard.
+
+What the user asked for: judge each goal (does it make sense, can it be done, is it healthy), show how it is going, say what to do next, motivate, use everything known about them. Balanced, and long where it earns its length.
 
 ## 1. Read, all of it
 
@@ -20,76 +22,101 @@ The first picks up a newer Apple Health export from the folder used last time. I
 
 | Part | What it tells you |
 |---|---|
-| `years`, `snapshots` | Every goal and what happened, with age, job, pay, savings and weight of that year |
-| `goal_patterns` | What gets finished by area, what is open now, what slipped |
+| `goals_to_check` | This year's and next year's goals: what each follows, how far, what is left, the planned and needed monthly amount, months at plan, months left |
+| `habit_record` | Each habit over the last 8 finished weeks |
+| `time_ahead` | Weeks, months and study hours left in this year and next |
+| `recently` | What changed lately: weight, finished goals, steps and wins. The savings change is in **recorded** balances: it includes balances being brought up to date, so never call it money saved or earned |
+| `years`, `snapshots`, `goal_patterns` | Everything set and done in past years, and what gets finished or slips |
 | `readiness`, `learning`, `wins`, `cv_updated` | Where they stand if pay stopped |
-| `weight`, `weight_goal`, `habits`, `weigh_ins`, `weight_by_year`, `body` | Health |
-| `health_activity` | From Apple Health: walking, strength, sleep and bedtime over the last 4 weeks, the 4 before, a year ago, and by week and month |
+| `weight`, `weight_goal`, `weigh_ins`, `weight_by_year`, `body`, `health_activity` | Health: weight now and over the years; walking, strength, sleep and bedtime |
 | `you` | Age, work history, skills, certificates, education, bonuses |
-| `money.this_month` | Pay, regular payments, room for everyday spending, what instalments free and when, flags |
-| `money.savings`, `money_health` | Savings by purpose, cushion, Hajj, spread, score |
+| `money.this_month`, `money.savings`, `money_health` | Pay, room, what instalments free and when; savings, cushion, Hajj, spread, score |
 | `events`, `hajj_turn` | Dates ahead |
 | `about` | Their wishes, faith, worries and answers |
 | `said_before` | What the money and savings reviews told them: agree with it, or say why not |
 
-Also read `data/about-me.json` (**follow it; never ask again what is answered there**), the previous `data/life.view.json` (what you suggested and whether they added or did it) and `docs/reference/`.
+Also read `data/about-me.json` (**follow it; never ask again what is answered there**), the previous `data/life.view.json`, and `docs/reference/`.
 
 For the job market, training or travel you may search the web **in general words only**, never with the user's employer, age, pay or name. Put anything durable into `docs/reference/` with its source.
 
-## 2. Think
+## 2. Judge each goal
 
-### Goals are the strongest signal
+Check every goal in `goals_to_check`, the weight goal (`weight_goal`) and every habit; learning steps once there are any. Done goals of the running year may be left out unless there is something worth saying.
 
-They show what this person wants, and what actually happens.
+For each, answer four things:
 
-- **What they finish and what slips** (`goal_patterns`): name it kindly, then say why it might be (no figure to follow, no date, no money set aside, too big) and fix that cause.
-- **Every answer and wish should be a goal or a step somewhere.** If they said they want something (a trip, a home, a skill, Hajj) and no goal holds it, suggest one.
-- **Link goals to money:** what it needs, where it would come from, which instalment ending frees it. Prefer goals that follow a figure.
-- **Clean up:** goals that slipped twice are worth renaming, shrinking or dropping. Say so.
-- **Balance:** a year of only money goals is worth pointing out.
+1. **Where it stands** (`now`): figures, and since when.
+2. **Does it make sense?** Does it serve something they said they want (`about`)? Does the title match what it follows (a title saying one amount while it follows another is worth catching)? Is it already met, or too small or vague to mean anything?
+3. **Can it be done?** Money: `numbers` (monthly plan against what is needed and months left; what instalments free). Time: `time_ahead` against their hours and the course lengths in `docs/reference/learning.md`. Health: `weight.needed_per_week_kg` against `docs/reference/weight.md`, and what they managed before (`weight_by_year`). Habits: `habit_record` (few `weeks_recorded` means too early to say).
+4. **Is it healthy?** For the body (pace, safe floor, a doctor first where needed), for money (not at the cost of the cushion or a locked-away sum they may need), and for their life (rest, work-life balance, not too many things at once).
 
-### Then each area
+Verdicts: `done`, `on_track` (moving fast enough), `doable` (not moving yet, fits), `stretch` (possible with change), `at_risk` (falling behind), `rethink` (change the goal itself), `unclear` (say what is missing). Be honest: praise a goal only for what is true, and say plainly when one is not realistic, with a better version.
 
-- **Goals tab:** this year, next year, what to carry or drop.
-- **Career tab:** where they want to go (`about`) against what they have; the gap in concrete skills; readiness and what a layoff would mean (EIS within 60 days, capped); past work worth writing down.
-- **Health tab:** what moved, the weight plan and habits; one small step. Use `health_activity`: say what improved first (with the figure it improved from), then the one gap that matters most against `docs/reference/activity.md` (walking minutes, strength days, sleep). Connect them to their goals: weight, Hajj health, energy for the learning hours (a late `usual_bed` with study planned at night is worth saying). Read `weight_by_year` for what happened before: a loss that came back is useful to know, said without blame. Zeros in older months often mean nothing was connected yet, and a month with few `nights` is weak: do not draw a trend from them. Habits marked `follows` tick themselves, so never ask them to tick one. Do not infer illness, stress or anything else from the records. No diet plans, calorie targets, medicines or judgement. With a high body-mass index or a condition, suggest a doctor. Never faster than `docs/reference/weight.md`.
-- **All tabs:** sleep and movement also bear on goals and study time; mention it on Goals or Career only when it changes the advice.
-- **Across areas:** time is limited (their answer says how much). Do not ask for more than they have; rest and travel are goals too.
+## 3. Then the picture
 
-## 3. Write `data/life.view.json`
+**Each tab** (goals, career, health):
+
+The Goals tab is where all goals are seen together, so judge every one there, briefly; Career and Health go deeper on their own.
+
+
+- `summary`: how this area stands, in two or three sentences.
+- `cheer`: real encouragement from their own record (something they did before, a streak, a hard thing finished). No empty praise.
+- `moved`: what changed lately, with figures; include what slipped, without blame.
+- `checks`: Goals tab takes every goal and the weight goal; Career takes career goals and learning steps; Health takes health goals, the weight goal and habits.
+- `next`: `week` (small, concrete, can start now), `month`, `later`. At most three each; fewer is fine.
+- `points`: what else is worth knowing. `watch`: what could get in the way, and what to do if it does.
+
+Per tab: **Goals** also notices what they want but have no goal for, balance across areas, and goals that slipped twice. **Career** compares where they want to go (`about`) with what they have, the gap in concrete skills, readiness and what a layoff would mean (EIS within 60 days, capped). **Health** says what improved first, then the gap that matters against `docs/reference/activity.md`, and what it means for their weight goal, Hajj health and energy. Zeros in older months often mean nothing was connected, and a month with few `nights` is weak. Habits marked `follows` tick themselves. No diet plans, calorie targets, medicines or judgement; with a high body-mass index or a condition, suggest a doctor.
+
+**`overall`** (the Dashboard):
+
+- `summary` and `story`: where they are in life now and where this is heading, in a short paragraph each. Warm, specific, honest.
+- `areas`: Money, Career, Health, Goals (and Faith where it applies): `strong`, `steady` or `needs_care`, one line each. `strong` only where the figures say so.
+- `together`: can everything they want fit the money and time they have? Say what competes with what.
+- `connections`: how one part bears on another (sleep and study, savings and a layoff, weight and Hajj).
+- `focus`: the one thing, and why it unlocks others.
+- `next` and `cheer`.
+
+**Follow through:** compare with the previous view. Where they did something you suggested, say so. Where something was suggested twice and not done, make it smaller or drop it, and say which.
+
+## 4. Write `data/life.view.json`
 
 ```json
 {
   "schema_version": 1,
   "written_on": "YYYY-MM-DD",
   "based_on": "<based_on from the facts>",
+  "overall": {
+    "summary": "...", "story": "...",
+    "areas": [{ "name": "Money", "status": "strong", "line": "..." }],
+    "together": "...",
+    "connections": [{ "title": "...", "detail": "..." }],
+    "focus": { "title": "...", "detail": "..." },
+    "next": { "week": [], "month": [], "later": [] },
+    "cheer": "..."
+  },
   "goals": {
-    "summary": "One or two sentences.",
-    "points": [{ "title": "...", "detail": "..." }],
+    "summary": "...", "cheer": "...",
+    "moved": [{ "title": "...", "detail": "..." }],
+    "checks": [{ "ref": "<goal id>", "verdict": "doable", "now": "...", "judgement": "...", "next": "..." }],
+    "next": { "week": [], "month": [], "later": [] },
+    "points": [], "watch": [],
     "suggested": [{ "title": "...", "area": "travel", "year": 2027, "why": "..." }]
   },
-  "career": {
-    "summary": "...",
-    "points": [],
-    "doing_well": [],
-    "learning": [{ "title": "A step that can be ticked", "why": "..." }]
-  },
-  "health": {
-    "summary": "...",
-    "points": [],
-    "habits": [{ "title": "...", "per_week": 3, "why": "..." }]
-  },
-  "questions": [{ "tab": "goals", "text": "..." }]
+  "career": { "summary": "...", "checks": [], "doing_well": [], "learning": [{ "title": "A step that can be ticked", "why": "..." }] },
+  "health": { "summary": "...", "checks": [{ "ref": "weight_goal", "verdict": "stretch", "now": "...", "judgement": "..." }], "habits": [{ "title": "...", "per_week": 3, "why": "..." }] },
+  "questions": [{ "tab": "overall", "text": "..." }]
 }
 ```
 
-- `points` up to 3 per tab, most useful first. `suggested` goals up to 4; `learning` up to 5, each finishable in weeks, in order; `habits` up to 3. Do not suggest what they already have.
-- `questions`: up to 5 in all, only ones that change your advice, each worded to stand alone, on the tab it belongs to.
-- Specific to this person: if it would be true for anyone, cut it. Everyday words, "you", warm and plain, no guilt.
-- Quote only figures from the facts or references (sen shown as RM); never add or estimate your own.
+- Limits: `moved` and `connections` 4; `points`, `watch` and each `next` list 3; `checks` 12; `suggested` 4; `learning` 5 (each finishable in weeks, in order); `habits` 3. Do not suggest what they already have.
+- `ref` is an id from `goals_to_check`, `habit_record` or `learning`, or `weight_goal`. The app shows the real name, so do not repeat it at the start of a sentence.
+- `questions`: up to 8 in all, only ones whose answer changes your advice, each worded to stand alone, on the tab it belongs to (`overall` for the Dashboard).
+- Specific to this person: if it would be true for anyone, cut it. Everyday words, "you", warm and plain, no guilt. Respect their faith without preaching; no religious rulings.
+- Quote only figures from the facts or references (sen shown as RM); never add, subtract or estimate your own. If you need a figure, add it to `domains/life/progress.ts` with a test.
 - Suggestions are added only when they tap them; never edit `life.json` unless asked.
 - Not professional career, medical or financial advice.
 
 ## Reply
 
-Say it is on Life (`http://localhost:5175/#/life`), the one thing that matters, what only they can answer, and link any public sources you relied on.
+Say it is on Life (`http://localhost:5175/#/life`) and the Dashboard, the verdicts that matter, what only they can answer, and link any public sources you relied on.

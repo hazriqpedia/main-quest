@@ -1,6 +1,7 @@
 /** Walking, strength and sleep from Apple Health: four weeks against earlier ones, and eight weekly bars. */
 import { useState } from 'react'
 import type { ActivityPeriod, ActivitySummary } from '../../../../domains/life/activity.ts'
+import type { Upkeep } from '../../../shared.ts'
 import { shortDate } from '../../format.ts'
 import { Card } from '../ui.tsx'
 
@@ -53,7 +54,7 @@ function Bars({ title, weeks, value, say }: {
   )
 }
 
-export function Activity({ activity }: { activity: ActivitySummary }) {
+export function Activity({ activity, imported }: { activity: ActivitySummary; imported: Upkeep | undefined }) {
   const columns = [
     { name: 'Last 4 weeks', period: activity.last },
     { name: '4 before', period: activity.before },
@@ -84,8 +85,13 @@ export function Activity({ activity }: { activity: ActivitySummary }) {
         )}
         <Bars title="Walking" weeks={activity.weeks} value={(w) => w.walk_min} say={(n) => `${n} min`} />
         <Bars title="Sleep" weeks={activity.weeks} value={(w) => w.sleep_hours} say={sleep} />
+        {imported?.due && (
+          <p className="border-t border-zinc-800/50 pt-3 text-xs text-zinc-200">
+            Time for a new export. {imported.how} {imported.ready && <a href="#/" className="underline underline-offset-4">Import it from the Dashboard</a>}
+          </p>
+        )}
         <p className="text-[10px] text-zinc-600">
-          Records up to {shortDate(activity.through)}. For newer ones, export again to the same folder and run /life-review. A ring or watch estimates; it is not a medical reading.
+          Records up to {shortDate(activity.through)}{imported?.last && `, imported ${shortDate(imported.last)}`}. A ring or watch estimates; it is not a medical reading.
         </p>
       </Card>
     </section>

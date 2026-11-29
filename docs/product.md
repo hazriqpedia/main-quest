@@ -37,15 +37,15 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 
 ## Life
 
-Money is one part. Goals are kept by year with what happened, next to that year's age, job, pay, savings and weight. Savings are the safety net, so Career shows how long money lasts if pay stops and whether the CV, wins and learning are current. A Dashboard and a Claude chat come next.
+Money is one part. Goals are kept by year with what happened, next to that year's age, job, pay, savings and weight. Savings are the safety net, so Career shows how long money lasts if pay stops and whether the CV, wins and learning are current. The Dashboard puts it on one page.
 
 ## Seeing it
 
 The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings groups the accounts by what they are for, shows their history back to 2019, and helps decide whether to keep going, add more, hold or look again; ticking a saving updates it without any extra step.
 
-## The coach (planned)
+## Ask Claude
 
-An **Assist** tab where the user chats with Claude. It will run the `coach` agent (`.claude/agents/coach.md`) through the user's installed Claude Code, read-only, with these sources:
+The ✳ page is a chat about the user's own records, through their installed Claude Code, read-only. It may suggest a goal, habit, learning step, win, event or a note about them; each is saved only when they tap Save. Rules: `CLAUDE.md`. The `coach` agent does the same job in Claude Code. It reads:
 
 | Source | Gives the coach |
 |---|---|
@@ -56,9 +56,7 @@ An **Assist** tab where the user chats with Claude. It will run the `coach` agen
 | Goals and events | What the user is aiming for and what is coming |
 | Weight and later health exports | Health trends |
 | Monthly notes | Context that numbers miss |
-| Past Assist conversations (planned, `data/assist/`) | What was suggested before, and whether it happened |
-
-Not built yet. The agent can already be used in Claude Code with `claude --agent coach`.
+| Past conversations (`data/assist/`) | What was suggested before, and whether it was saved |
 
 ## Data the coach will need
 

@@ -1,4 +1,6 @@
 const PAGES = [
+  ['Dashboard', 'The front page: what needs you, with when it was last done, what Claude would do first, and how money, work and health stand.'],
+  ['✳ Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals year by year with what happened; Career, with how long your money would last if pay stopped, a learning plan and wins; and Health, with a weight goal and weekly habits.'],
   ['This month', 'Your pay, bills, cards and savings for one month. Tick things as you pay them; it saves as you type.'],
   ['Review', 'How the month is going: what is left, flags, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
@@ -55,7 +57,7 @@ export function About() {
       </div>
 
       <p className="text-xs leading-relaxed text-zinc-600">
-        Anything Claude reads is processed by Anthropic. Not financial or medical advice. Made by{' '}
+        Anything Claude reads, in a review or in Ask Claude, is processed by Anthropic. Not financial or medical advice. Made by{' '}
         <a href="https://hazriqpedia.github.io" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-zinc-400">
           Hazriq
         </a>

@@ -46,6 +46,8 @@ export const activitySchema = z.strictObject({
   schema_version: z.literal(1),
   /** The folder the export came from, so the next one can be found. */
   source_folder: z.string(),
+  /** When the imported zip was last changed, to notice a newer one. */
+  source_modified: z.number().optional(),
   imported_on: z.iso.date(),
   through: z.iso.date(),
   days: z.array(
@@ -78,6 +80,51 @@ const point = z.strictObject({ title: text, detail: text })
 const headline = text
 const points = z.array(point).max(3).default([])
 
+export const VERDICTS = ['done', 'on_track', 'doable', 'stretch', 'at_risk', 'rethink', 'unclear'] as const
+
+/** Claude's judgement of one goal, habit or learning step. */
+const check = z.strictObject({
+  /** The id of a goal, habit or learning step, or "weight_goal". The app shows its real name. */
+  ref: text,
+  verdict: z.enum(VERDICTS),
+  /** Where it stands. */
+  now: text,
+  /** Whether it makes sense, can be done and is healthy. */
+  judgement: text,
+  next: text.optional(),
+})
+
+const steps = z.array(text).max(3).default([])
+/** What to do, by how soon. */
+const horizons = z.strictObject({ week: steps, month: steps, later: steps }).default({ week: [], month: [], later: [] })
+
+/** What every tab's view can say beyond the headline. */
+const depth = {
+  cheer: text.optional(),
+  /** What has changed lately. */
+  moved: z.array(point).max(4).default([]),
+  checks: z.array(check).max(12).default([]),
+  next: horizons,
+  watch: points,
+}
+
+/** Everything taken together, shown on the Dashboard. */
+const overall = z.strictObject({
+  summary: text,
+  story: text.optional(),
+  areas: z
+    .array(z.strictObject({ name: z.enum(['Money', 'Career', 'Health', 'Goals', 'Faith']), status: z.enum(['strong', 'steady', 'needs_care']), line: text }))
+    .max(5)
+    .default([]),
+  /** Whether all the goals fit the time and money there is. */
+  together: text.optional(),
+  /** How one part of life bears on another. */
+  connections: z.array(point).max(4).default([]),
+  focus: point.optional(),
+  next: horizons,
+  cheer: text.optional(),
+})
+
 /**
  * What Claude thinks, tab by tab, shown at the top of each Life tab. Suggestions are added to
  * the user's records only when they tap them.
@@ -86,13 +133,16 @@ export const lifeViewSchema = z.strictObject({
   schema_version: z.literal(1),
   written_on: z.iso.date(),
   based_on: z.string(),
+  overall: overall.optional(),
   goals: z.strictObject({
     summary: headline,
+    ...depth,
     points,
     suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text })).max(4).default([]),
   }),
   career: z.strictObject({
     summary: headline,
+    ...depth,
     points,
     doing_well: points,
     /** Learning steps, in order. */
@@ -100,11 +150,12 @@ export const lifeViewSchema = z.strictObject({
   }),
   health: z.strictObject({
     summary: headline,
+    ...depth,
     points,
     habits: z.array(z.strictObject({ title: text, per_week: z.number().int().min(1).max(7), why: text })).max(3).default([]),
   }),
   /** Each is asked on the tab it belongs to. */
-  questions: z.array(z.strictObject({ tab: z.enum(['goals', 'career', 'health']), text })).max(5).default([]),
+  questions: z.array(z.strictObject({ tab: z.enum(['overall', 'goals', 'career', 'health']), text })).max(8).default([]),
 })
 
 export type Life = z.infer<typeof lifeSchema>

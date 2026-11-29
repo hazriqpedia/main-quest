@@ -20,8 +20,8 @@ One private repo that runs a monthly review across money, health, career and goa
 | Review | Analysis, trends, flags | Built |
 | Savings and goals | Accounts, balances, money goals | Built |
 | Life: Goals, Career, Health | Goals by year, readiness for a layoff, weight | Built |
-| Dashboard | Everything on one page | Next |
-| Claude chat | Ask with all the context; suggests, you approve | After |
+| Dashboard | What needs you, what to do next, how things stand | Built |
+| Ask Claude | Ask with all the context; suggests, you approve | Built |
 
 ## Monthly flow
 
@@ -40,9 +40,8 @@ One private repo that runs a monthly review across money, health, career and goa
 
 ## Later
 
-- Assist tab: chat with the `coach` agent in the app (`docs/product.md`).
-- Health (Apple Health and Oura exports), then career.
-- Encrypted backup of `data/`, before health data arrives.
+- Encrypted backup of `data/`.
+- Resting heart rate, if it proves useful.
 
 ## Safeguards
 

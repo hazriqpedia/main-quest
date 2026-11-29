@@ -8,6 +8,8 @@ import type { Area, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
 import type { lifeOverview } from '../domains/life/pipeline.ts'
+import type { Upkeep } from '../domains/home/freshness.ts'
+import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Plan } from '../domains/money/plan.ts'
 import type { Story } from '../domains/money/story.ts'
@@ -24,6 +26,8 @@ export type AccountView = SavingsAccount
 export type { Life, LifeGoal, LifeView, Area, YearGoals, GoalView, Snapshot, Readiness }
 
 export type LifeData = ReturnType<typeof lifeOverview> & {
+  /** Whether a new Apple Health export is due. Absent when it was never imported. */
+  export_upkeep: Upkeep | undefined
   version: string | null
   profile_version: string | null
   view: LifeView | null
@@ -103,4 +107,38 @@ export interface Records {
   problem: string | null
   /** What Setup implies for this month. */
   plan: Plan | null
+}
+
+export type { Upkeep, Coming }
+
+/** The one thing each of Claude's reviews puts first. */
+export interface Said {
+  from: 'Money' | 'Savings' | 'Goals' | 'Career' | 'Health'
+  href: string
+  title: string
+  detail: string
+  older: boolean
+}
+
+export interface HomeData {
+  today: string
+  upkeep: Upkeep[]
+  month: { month: string; story: Story; owed: number } | null
+  savings:
+    | (Pick<SavingsOverview, 'total_sen' | 'change_year_sen' | 'change_from' | 'history' | 'hajj'> & { score: number | null; label: string })
+    | null
+  readiness: Readiness | null
+  hajj_turn: LifeData['hajj_turn']
+  goals: { year: number; done: number; total: number; open: Pick<LifeGoal, 'id' | 'title' | 'area'>[] }[]
+  health: {
+    weight_kg: number | null
+    goal_kg: number | null
+    activity: NonNullable<LifeData['activity']>['last']
+    habits: { id: string; title: string; count: number; per_week: number }[]
+  } | null
+  coming_up: Coming[]
+  says: Said[]
+  /** The big picture from the life review. */
+  view: { overall: NonNullable<LifeView['overall']>; written_on: string; older: boolean; questions: string[] } | null
+  problems: string[]
 }

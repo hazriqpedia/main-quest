@@ -217,7 +217,7 @@ export function Health() {
               Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.
             </p>
           </Card>
-          {data.activity && <Activity activity={data.activity} />}
+          {data.activity && <Activity activity={data.activity} imported={data.export_upkeep} />}
         </>
       }
       bar={
@@ -232,7 +232,7 @@ export function Health() {
       <LifeViewCard tab="health" data={data} write={write} onSaved={load} />
       {/* On a phone the side column is hidden, so the goal sits here. */}
       <Card className="mb-4 lg:hidden"><Goal data={data} write={write} /></Card>
-      {data.activity && <div className="mb-4 lg:hidden"><Activity activity={data.activity} /></div>}
+      {data.activity && <div className="mb-4 lg:hidden"><Activity activity={data.activity} imported={data.export_upkeep} /></div>}
 
       <Section title="Your line" icon="analysis" first>
         <Card className="space-y-4">
