@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { addMonths } from '../../../core/month.ts'
 import { cardDueDate, dayIn, isAuto, isCurrent, isDue, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
 import type { Commitment, MonthLog, Records, Summary } from '../../shared.ts'
+import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { Icon } from '../components/icons.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
-import { Card, Section, Tag } from '../components/ui.tsx'
+import { Card, Section, Tag, SAVED_TARGET } from '../components/ui.tsx'
 import { amount, field, quiet, secondary, show } from '../form.ts'
 import { daysUntil, dayLabel, formatRm, monthLabel, rm } from '../format.ts'
 import { useAutosave } from '../useAutosave.ts'
@@ -28,7 +29,7 @@ interface Form {
 }
 
 /** Setup supplies everything this month has not overridden. */
-function toForm({ month, log, setup }: Records): Form {
+function toForm({ month, log, setup, accounts }: Records): Form {
   const usual = setup ? payFor(setup.pay, month) : undefined
   return {
     salary: {
@@ -41,19 +42,31 @@ function toForm({ month, log, setup }: Records): Form {
     amounts: Object.fromEntries(Object.entries(log?.amounts ?? {}).map(([id, value]) => [id, show(value)])),
     skipped: log?.skipped ?? [],
     settled: log?.settled ?? [],
-    savings: (log?.savings ?? setup?.savings_plan ?? []).map((s, i) => ({ key: `s${i}`, name: s.name, amount: show(s.amount_rm), goal: s.goal_id ?? '' })),
+    savings: (log?.savings ?? setup?.savings_plan ?? []).map((s, i) => ({ key: `s${i}`, name: s.name, amount: show(s.amount_rm), goal: linkFor(s.name, s.account_id, accounts) })),
     statements: Object.fromEntries((log?.card_statements ?? []).map((s) => [s.card_id, show(s.amount_rm)])),
     notes: log?.notes ?? '',
+  }
+}
+
+/** Two lines for one place would share a tick, so only one is allowed. */
+function onePerAccount(rows: Form['savings']) {
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (!row.name.trim() || !row.amount.trim()) continue
+    const id = savingKey({ name: row.name.trim(), account_id: row.goal || undefined })
+    if (seen.has(id)) throw new Error(`${row.name.trim()} is listed twice. Change the amount on one line instead.`)
+    seen.add(id)
   }
 }
 
 /** Rows that are only half filled in stay on screen and are saved once complete. */
 function toLog(month: string, form: Form, records: Records): MonthLog {
   const names = new Map(records.setup?.commitments.map((c) => [c.id, c.name]))
+  onePerAccount(form.savings)
   const known = new Set([
     ...names.keys(),
     ...(records.setup?.cards ?? []).map((c) => c.id),
-    ...form.savings.map((s) => savingKey({ name: s.name.trim(), goal_id: s.goal || undefined })),
+    ...form.savings.map((s) => savingKey({ name: s.name.trim(), account_id: s.goal || undefined })),
   ])
   const net = amount(form.salary.net, 'Salary')
   const gross = amount(form.salary.gross, 'Gross salary')
@@ -61,6 +74,7 @@ function toLog(month: string, form: Form, records: Records): MonthLog {
   return {
     schema_version: 1,
     month,
+    ticked_at: {}, // the server records these
     ...(net === undefined
       ? {}
       : {
@@ -85,7 +99,7 @@ function toLog(month: string, form: Form, records: Records): MonthLog {
     settled: form.settled.filter((id) => known.has(id)),
     savings: form.savings.flatMap((s) => {
       const value = amount(s.amount, s.name || 'Savings')
-      return s.name.trim() && value !== undefined ? [{ name: s.name.trim(), amount_rm: value, ...(s.goal ? { goal_id: s.goal } : {}) }] : []
+      return s.name.trim() && value !== undefined ? [{ name: s.name.trim(), amount_rm: value, ...(s.goal ? { account_id: s.goal } : {}) }] : []
     }),
     card_statements: (records.setup?.cards ?? []).flatMap((card) => {
       const value = amount(form.statements[card.id] ?? '', `${card.name} statement`)
@@ -101,13 +115,6 @@ const BANK_GROUPS: [Commitment['kind'][], string][] = [
   [['installment'], 'Loans and installments'],
   [['insurance', 'subscription'], 'Insurance and subscriptions'],
 ]
-
-/** Colour for the saved share only. The words carry the same meaning without it. */
-const TARGET = {
-  met: { colour: 'text-green-400', words: 'meets' },
-  near: { colour: 'text-amber-400', words: 'close to' },
-  far: { colour: 'text-red-400', words: 'below' },
-}
 
 function dueText(due: string | null, today: string) {
   if (!due) return ''
@@ -286,9 +293,9 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               <dd className="tabular-nums text-zinc-100">{rm(value ?? null)}</dd>
               {label === 'Saved' && s?.shares ? (
                 <dd
-                  className={`text-right text-xs font-medium tabular-nums ${TARGET[s.shares.saved_status].colour}`}
-                  title={`${TARGET[s.shares.saved_status].words} your ${s.shares.saved_target_pct}% target`}
-                  aria-label={`${share}%, ${TARGET[s.shares.saved_status].words} your ${s.shares.saved_target_pct}% target`}
+                  className={`text-right text-xs font-medium tabular-nums ${SAVED_TARGET[s.shares.saved_status].colour}`}
+                  title={`${SAVED_TARGET[s.shares.saved_status].words} your ${s.shares.saved_target_pct}% target`}
+                  aria-label={`${share}%, ${SAVED_TARGET[s.shares.saved_status].words} your ${s.shares.saved_target_pct}% target`}
                 >
                   {share}%
                 </dd>
@@ -460,11 +467,11 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           </Section>
         )}
 
-        <Section title="Savings" icon="savings" aside="Tick when you have transferred it">
+        <Section title="Savings" icon="savings" aside="Tick once transferred; it adds to the account">
           <Card className="py-2">
             {form.savings.map((row) => {
               const edit = (next: Partial<typeof row>) => change({ savings: form.savings.map((x) => (x.key === row.key ? { ...x, ...next } : x)) })
-              const id = savingKey({ name: row.name.trim(), goal_id: row.goal || undefined })
+              const id = savingKey({ name: row.name.trim(), account_id: row.goal || undefined })
               const complete = Boolean(row.name.trim() && row.amount.trim())
               return (
                 <Row
@@ -474,14 +481,18 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                   amount={<MoneyInput plain className="w-full" label={`${row.name || 'Saving'} amount`} value={row.amount} onChange={(text) => edit({ amount: text })} />}
                   trash={<TrashButton label={`Remove ${row.name || 'saving'} for this month`} onClick={() => change({ savings: form.savings.filter((x) => x.key !== row.key) })} />}
                 >
-                  {row.goal ? row.name : <input aria-label="Saved to" placeholder="Saved to" className="w-full rounded-md border border-transparent bg-transparent text-sm text-zinc-300 placeholder:text-zinc-600 hover:border-zinc-800 focus:border-zinc-500" value={row.name} onChange={(e) => edit({ name: e.target.value })} />}
+                  {row.key.startsWith('s') && (setup.savings_plan ?? []).some((p) => p.name === row.name) ? (
+                    row.name
+                  ) : (
+                    <AccountInput className="w-full rounded-md border border-transparent bg-transparent text-sm text-zinc-300 placeholder:text-zinc-600 hover:border-zinc-800 focus:border-zinc-500" value={row.name} accounts={records.accounts} onChange={(name, goal) => edit({ name, goal })} />
+                  )}
                 </Row>
               )
             })}
             <div className="flex flex-wrap items-center gap-x-4 pl-8 pt-1">
               <button type="button" className={quiet} onClick={() => change({ savings: [...form.savings, { key: crypto.randomUUID(), name: '', amount: '', goal: '' }] })}>+ Other saving</button>
               {removedSaving.map((p) => (
-                <button key={p.name} type="button" className={quiet} title="Put it back" onClick={() => change({ savings: [...form.savings, { key: crypto.randomUUID(), name: p.name, amount: show(p.amount_rm), goal: p.goal_id ?? '' }] })}>
+                <button key={p.name} type="button" className={quiet} title="Put it back" onClick={() => change({ savings: [...form.savings, { key: `s-back-${crypto.randomUUID()}`, name: p.name, amount: show(p.amount_rm), goal: linkFor(p.name, p.account_id, records.accounts) }] })}>
                   {p.name} ↺
                 </button>
               ))}
@@ -496,7 +507,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => { e.preventDefault(); setDragging(false); if (!locked) void addExport(e.dataTransfer.files[0]) }}
             >
-              {records.belanjaRows === null ? 'Drop your Belanja CSV here, or click to choose' : `Belanja: ${records.belanjaRows} rows added. Drop a new file to replace.`}
+              {records.belanjaRows === null ? 'Drop your Belanja CSV here, or click to choose' : `Belanja: ${records.belanjaRows} purchases added. Drop a new file to replace.`}
               <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { void addExport(e.target.files?.[0]); e.target.value = '' }} />
             </label>
             {error && <p className="mt-2 text-sm text-zinc-300">{error}</p>}

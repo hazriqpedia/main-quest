@@ -12,7 +12,7 @@
     {
       "name": "Emergency fund",
       "amount_rm": 500,
-      "goal_id": "emergency-fund"
+      "account_id": "emergency-fund"
     }
   ],
   "cards": [

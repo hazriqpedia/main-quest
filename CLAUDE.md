@@ -1,6 +1,6 @@
 # main-quest: Claude context
 
-A private life review (money now; goals next; health and career later). The user enters things on screens, scripts do the math, Claude does the judgment, files are the memory. What it is for and where it is going: `docs/product.md` (read it before designing screens or data). Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
+A private life review (money and savings now; health and career later). The user enters things on screens, scripts do the math, Claude does the judgment, files are the memory. What it is for and where it is going: `docs/product.md` (read it before designing screens or data). Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
 
 ## Personas (`.claude/agents/`)
 
@@ -17,19 +17,20 @@ A private life review (money now; goals next; health and career later). The user
 ## House rules
 
 - **Scripts do the math, Claude does the judgment.** Never add, average or estimate figures yourself. Quote numbers from the draft or month file. If a number you need is missing, add it to the script (with a test).
+- **What Claude produces shows in the app.** Advice, questions and suggestions go into the narrative file, which Review displays for previews too; never only in the chat. Changes to the user's data are suggestions the user saves on screen.
 - **History lives in files.** Before writing any analysis, read the previous month's `reviews/` and `months/` files.
 - **Raw inputs are immutable.** Never edit anything in `data/money/raw/`.
 - **Closed months are never silently edited.** Never hand-edit `months/YYYY-MM.json`, `reviews/`, `snapshots/` or `state.json`. A correction goes through `money:close -- YYYY-MM --revise "why"`, only when the user asks.
 - **Offline.** No network calls in scripts or the dev server.
 - **History over overwrites.** When adding or changing data, store dated entries and the reason for a change, so the coach can learn from it (`docs/product.md`).
-- **The user's entries are theirs.** Change `setup.json`, logs or `goals.json` only when asked, and show what will change first.
+- **The user's entries are theirs.** Change `setup.json`, logs, `accounts.json` or `goals.json` only when asked, and show what will change first.
 - **Privacy.** Nothing from `data/` goes into committed files, commit messages, fixtures, tests or web searches. Fixtures are invented from scratch, never copied and tweaked from real data.
 - **The guard stays on.** Git hooks block personal data in files, messages and pushes. Never use `--no-verify` or weaken `.githooks/` to get a commit through; fix the content or ask the user. Run `npm run guard` before any commit or push.
 - **Not financial or medical advice.** Be a thinking partner.
 
 ## Tone
 
-Plain, direct, kind. Lead with what matters. Name what went well before what to improve. No guilt, no hype. Suggest at most three changes, each small enough to try next month.
+Plain, direct, kind. Lead with what matters. Name what went well before what to improve. No guilt, no hype. Suggest at most three changes, each small enough to try next month. Advice is personal: if it would be true for anyone, it is not worth saying (`.claude/skills/money-close`).
 
 ## Data
 
@@ -40,11 +41,13 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 | `money/setup.json` | Pay history and payday, savings plan, cards, payments | Setup screen |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
 | `money/raw/belanja/YYYY-MM.csv` | Optional expense export | user |
-| `goals.json` | Goals and events | Claude, as asked (screen later) |
+| `accounts.json` | Savings and investment accounts: balance checks, money added, dividends, withdrawals, each account's goal | Savings screen |
+| `goals.json` | Events, and goals that are not about money | Claude, as asked |
 | `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
 | `money/months/YYYY-MM.draft.json` | Preview numbers | script |
-| `money/months/YYYY-MM.narrative.json` | Analysis text | Claude |
+| `money/months/YYYY-MM.narrative.json` | Advice, questions and shop suggestions, for a preview or a close | Claude |
+| `money/months/YYYY-MM.facts.json` | Worked-out facts the advice is written from | script |
 | `money/months/YYYY-MM.json` | Closed month, written once | script |
 | `snapshots/YYYY-MM.json` | Inputs as they were at close | script |
 | `reviews/YYYY-MM.json` | Combined review | script |
@@ -64,7 +67,8 @@ The rule the user gave: left over = income − what is actually paid that month 
 - **Bills versus automatic charges** (`isAuto`): a bill is something the user must go and pay, even by card, and must stay visible with its own tick. Only payments a card charges by itself (subscriptions, installments and insurance on a card, unless `auto: false`) sit under the card and follow its tick.
 - **Budget split** (`setup.budget`, default 50/30/20): reviewed as spending (needs + wants together) and savings against income. Needs and wants are not separated, because a card statement cannot be split.
 - **Still to pay** = unticked bills, card statements and savings transfers (`settled`), **including ones with no amount yet**. The screen must never say everything is paid while any of these has no amount. Unticked items stay out of the totals; `skipped` (the trash icon) does.
-- **Belanja** gives spending categories only. It is never added to money out.
+- **Account balances** (`domains/money/accounts.ts`): the last checked figure plus everything after it. Monthly transfers are not copied into `accounts.json`; they are read from the ticked savings in the logs, so unticking takes them back. Gold is in grams and ringgit transfers do not add to it. A withdrawal or dividend never changes a month's Left.
+- **Belanja** gives spending categories only. It is never added to money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
 
 ## Code
 
@@ -86,6 +90,4 @@ npm run typecheck
 
 Minimal, dark, modern, with light RPG accents. Follow `docs/design.md`.
 
-## Not verified yet
-
-`domains/money/columns.ts` assumes the Belanja CSV headers. Check them against the first real export, then remove this note.
+The user is not technical: **answer first, plain words, details folded**. Sentences on Review come from `domains/money/story.ts`, not from the screen.

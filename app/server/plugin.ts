@@ -9,11 +9,13 @@ import {
   planOf,
   readRecords,
   saveBelanja,
+  saveShops,
   saveLog,
   saveProfile,
   saveSetup,
   summarise,
 } from './records.ts'
+import { readSavings, saveAccounts } from './savings.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -40,6 +42,8 @@ async function readBody(request: AsyncIterable<unknown>): Promise<Record<string,
  *   GET  /api/dashboard            closed months and drafts
  *   GET  /api/records?month=       what the screens edit
  *   GET  /api/months               which months are open or closed
+ *   GET  /api/savings, PUT /api/accounts
+ *   PUT  /api/shops                categories the user agreed to
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *
  * Registered inside configureServer, so it sits behind Vite's host check.
@@ -69,6 +73,7 @@ export function localApi(): Plugin {
           }
           if (route === 'GET /records') return send(200, readRecords(paths, month))
           if (route === 'GET /months') return send(200, monthStates(paths))
+          if (route === 'GET /savings') return send(200, readSavings(paths))
 
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
           checkWrite(request.headers)
@@ -79,6 +84,13 @@ export function localApi(): Plugin {
             const version = saveSetup(paths, body.value, body.version)
             // The screen asks for the plan of the month it is showing.
             return send(200, { version, plan: month ? (readRecords(paths, month), planOf(paths, month)) : null })
+          }
+          if (route === 'PUT /shops') {
+            return send(200, { version: saveShops(paths, body.value, body.version) })
+          }
+          if (route === 'PUT /accounts') {
+            saveAccounts(paths, body.value, body.version)
+            return send(200, readSavings(paths))
           }
           if (route === 'PUT /profile') {
             return send(200, { version: saveProfile(paths, body.value, body.version) })

@@ -1,13 +1,14 @@
 const PAGES = [
   ['This month', 'Your pay, bills, cards and savings for one month. Tick things as you pay them; it saves as you type.'],
-  ['Review', 'Where the money went, how it compares with earlier months, and the analysis once Claude closes the month.'],
+  ['Review', 'How the month is going: what is left, flags, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
+  ['Savings', 'What is in each account and how far each goal is. Ticked savings add themselves; record dividends, withdrawals and balance checks here.'],
   ['Setup', 'The person icon. About you, work and pay history, and the things you pay regularly. Fill it in once.'],
 ]
 
 const STEPS = [
   ['Set up', 'Add your pay, cards and payments once.'],
   ['Pay', 'Each month, type what varies and tick what you have paid or transferred.'],
-  ['Close', 'After the month ends, run /money-close in Claude Code for the analysis.'],
+  ['Review', 'Run /money-close in Claude Code for advice, any time. After the month ends it also saves the month for good.'],
 ]
 
 const label = 'text-xs font-medium uppercase tracking-wider text-zinc-500'

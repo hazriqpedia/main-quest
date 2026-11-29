@@ -38,8 +38,8 @@ export function isAuto(c: Commitment): boolean {
 }
 
 /** Identifies a saving in the log's ticks. */
-export function savingKey(saving: { name: string; goal_id?: string }): string {
-  const name = saving.goal_id ?? saving.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+export function savingKey(saving: { name: string; account_id?: string }): string {
+  const name = saving.account_id ?? saving.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   return `saving-${name}`
 }
 

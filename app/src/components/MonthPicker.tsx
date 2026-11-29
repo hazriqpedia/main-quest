@@ -52,24 +52,25 @@ export function MonthPicker({
   const label = stateLabel(month, states, thisMonth)
 
   return (
-    <div ref={box} className="relative flex items-center gap-1.5">
-      <button type="button" className={`${quiet} px-2 py-1 text-base`} aria-label="Previous month" title="Previous month ( [ )" onClick={() => onChange(addMonths(month, -1))}>
+    <div ref={box} className="relative flex items-center sm:gap-1.5">
+      <button type="button" className={`${quiet} px-1.5 py-1 text-base sm:px-2`} aria-label="Previous month" title="Previous month ( [ )" onClick={() => onChange(addMonths(month, -1))}>
         ‹
       </button>
       <button
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="flex cursor-pointer whitespace-nowrap sm:min-w-36 items-center justify-center gap-2 rounded-lg px-2 py-1 text-sm font-medium hover:bg-zinc-900"
+        className="flex cursor-pointer whitespace-nowrap sm:min-w-36 items-center justify-center gap-2 rounded-lg px-1 py-1 sm:px-2 text-sm font-medium hover:bg-zinc-900"
         onClick={() => {
           setYear(Number(month.slice(0, 4)))
           setOpen(!open)
         }}
       >
-        {monthLabel(month)}
+        <span className="sm:hidden">{monthLabel(month, 'short')}</span>
+        <span className="hidden sm:inline">{monthLabel(month)}</span>
         {label && <span className="hidden text-[10px] font-normal uppercase tracking-wider text-zinc-500 sm:inline">{label}</span>}
       </button>
-      <button type="button" className={`${quiet} px-2 py-1 text-base`} aria-label="Next month" title="Next month ( ] )" onClick={() => onChange(addMonths(month, 1))}>
+      <button type="button" className={`${quiet} px-1.5 py-1 text-base sm:px-2`} aria-label="Next month" title="Next month ( ] )" onClick={() => onChange(addMonths(month, 1))}>
         ›
       </button>
 

@@ -2,11 +2,15 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson } from '../../core/files.ts'
+import { narrativeSchema } from '../../core/schemas.ts'
 import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { closedMonthSchema } from '../../domains/money/schemas.ts'
-import type { MonthView } from '../shared.ts'
+import { storyOf } from '../../domains/money/story.ts'
+import type { Story } from '../../domains/money/story.ts'
+import type { Advice, MonthView } from '../shared.ts'
+import { versionOf } from './records.ts'
 
 const monthsIn = (folder: string) =>
   existsSync(folder)
@@ -16,7 +20,14 @@ const monthsIn = (folder: string) =>
     : []
 
 /** Closed months as saved, and a fresh preview of any entered month that is still open. */
-export function loadMonths(paths: DataPaths): { months: MonthView[]; problems: string[] } {
+export function loadMonths(paths: DataPaths): {
+  months: MonthView[]
+  stories: Record<string, Story>
+  advice: Record<string, Advice>
+  /** Of the shop rules file, to save categories against. */
+  rules_version: string | null
+  problems: string[]
+} {
   const months: MonthView[] = []
   const problems: string[] = []
   const closed = new Set(monthsIn(paths.months))
@@ -34,5 +45,25 @@ export function loadMonths(paths: DataPaths): { months: MonthView[]; problems: s
     }
   }
 
-  return { months: months.sort((a, b) => a.month.localeCompare(b.month)), problems }
+  months.sort((a, b) => a.month.localeCompare(b.month))
+  const advice: Record<string, Advice> = {}
+  for (const view of months) {
+    try {
+      if (view.status === 'closed') advice[view.month] = { narrative: view.narrative, outdated: false }
+      else if (existsSync(paths.narrative(view.month))) {
+        const narrative = readJson(paths.narrative(view.month), narrativeSchema)
+        advice[view.month] = { narrative, outdated: narrative.based_on !== view.fingerprint }
+      }
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+  }
+
+  return {
+    months,
+    stories: Object.fromEntries(months.map((m) => [m.month, storyOf(m)])),
+    advice,
+    rules_version: versionOf(paths.merchantRules),
+    problems,
+  }
 }

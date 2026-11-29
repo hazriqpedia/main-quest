@@ -1,61 +1,109 @@
 ---
 name: money-close
-description: Close a month of money - what was entered in the app, plus an optional Belanja export, into a validated month file with analysis. Use when the user asks to close, review or preview a month's money.
+description: Review a month of money and give personal advice - a preview while the month is running, a validated month file once it has ended. Use when the user asks to close, review or preview a month, or what they should improve.
 ---
 
 # Money close
 
 Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last calendar month that has ended, and say which you picked. If that month is already closed and this month has income saved, offer a preview of this month instead.
 
-A month that has not ended can only be previewed (steps 1 to 3). Say so up front.
+**A month that has not ended is a preview:** do steps 1 to 4, skip 5. Advice is written for previews too.
+
+**Everything you produce goes into files the app shows.** The user reads it on **Review**, not in the terminal. Never leave advice, questions or category suggestions only in the chat.
 
 ## 1. Check inputs
 
 - Run `npm run money:init` (safe to repeat).
 - `data/money/log/YYYY-MM.json` must exist. If not, ask the user to open **This month** (`npm run dev`) for that month and type its amounts, then stop.
-- Salary, savings and fixed payments are assumed. Before closing, tell the user what was assumed (from the draft) and ask whether anything differed. Corrections are made on This month.
-- If the draft lists anything as not paid yet (`owed`), ask whether it has since been paid; the user ticks it on This month. **Unticked items are not counted in the totals**, so settle this before closing: only close with items owed if they really were not paid.
 - If `data/money/months/YYYY-MM.json` exists the month is closed. Stop and ask whether they want a revision, and why.
-- A Belanja export is optional and only gives categories. If there is none, ask whether to add one first (This month, Belanja export).
-- Each card needs its statement amount (paid this month, for last month's spending). If one is missing, ask for it before closing.
 - Run the `life-events` skill so upcoming events are current.
-- Show the goals' current values from `data/goals.json` and ask whether they are up to date. Edit them only as the user says.
 
-## 2. Draft
+## 2. Numbers
 
-`npm run money:draft -- YYYY-MM`
+```
+npm run money:draft -- YYYY-MM
+npm run money:facts -- YYYY-MM
+```
 
-Fix problems at the source, through the app. A column-name error on a Belanja file means `domains/money/columns.ts` needs updating.
+Fix problems at the source, through the app. A missing-column or unknown-type error on a Belanja file means `domains/money/columns.ts` needs updating.
 
-## 3. Resolve flags
+## 3. Shops without a category
 
-- Unmatched merchants: use the `merchant-rules` skill, then draft again.
-- Go through every `warn` flag with the user. A payment not ticked or a missing statement is often worth fixing before closing.
+For each name in the draft's `unmatched_merchants`, decide a category from `docs/categories.md`, or `null` when you cannot tell. Put them in the narrative's `shops` list (step 4). The user checks and saves them on Review; do not edit `merchant_rules.json` yourself unless asked. Do not search the web for shop names without permission.
 
-## 4. Narrate
+## 4. Advise
 
-Read the draft, the previous month's `reviews/` and `months/` files, and note whether last month's suggestions happened. `data/profile.json` is background only; do not copy it into the narrative.
+### Read everything first
 
-Write `data/money/months/YYYY-MM.narrative.json`:
+| Read | For |
+|---|---|
+| `months/YYYY-MM.facts.json` | Pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
+| `months/YYYY-MM.draft.json` | This month: where the money went, flags, shops |
+| `money/log/*.json` | The user's notes and answers to earlier questions |
+| `money/setup.json` | Every regular payment: look for overlaps and things worth questioning |
+| `profile.json` | Age, jobs and highlights, skills, certifications, education, weight |
+| `accounts.json`, `goals.json` | Targets, what has been taken out, events ahead |
+| Earlier `months/*.narrative.json` and `reviews/` | What was suggested before, and whether it happened |
+
+### Think before writing
+
+Work through each of these. Keep only what is true and useful for **this** person this month.
+
+- **This month:** why did it end up like this? Separate the one-off from what repeats.
+- **Cards:** what the statement says about last month, and what is already on its way to the next one.
+- **Commitments:** how much of take-home is spoken for; what ends soon and what to do with the freed money before it gets absorbed; subscriptions or cover that overlap.
+- **Savings and goals:** habit, targets reached (then what next?), money sitting in several places, whether a safety net exists in something reachable (retirement and term accounts are not).
+- **Ahead:** yearly bills and events in the next 12 months, and whether anything usual is missing (road tax, income tax, festive spending). Ask, do not assume.
+- **Work and income:** time since the last pay change, past increases and their reasons, achievements to bring to a review, a skill or certificate worth adding.
+- **Life:** age and stage (protection, retirement contributions, big plans). Mention health only gently and only where money touches it.
+
+### Write
+
+`data/money/months/YYYY-MM.narrative.json`:
 
 ```json
 {
   "month": "YYYY-MM",
   "based_on": "<fingerprint from the draft>",
-  "summary": "How am I doing, in two or three sentences.",
-  "going_well": ["..."],
-  "improve": ["At most three."],
-  "watch": ["..."],
-  "coming_up": ["..."]
+  "summary": "Two or three sentences: how you are doing and the one thing that matters most.",
+  "going_well": [{ "title": "...", "detail": "..." }],
+  "improve": [{ "title": "...", "detail": "..." }],
+  "consider": [{ "title": "...", "detail": "..." }],
+  "watch": [{ "title": "...", "detail": "..." }],
+  "coming_up": ["..."],
+  "questions": ["..."],
+  "shops": [{ "merchant": "exact name from the draft", "category": "food" }]
 }
 ```
 
-Only quote numbers that appear in the draft or earlier month files (sen values shown as RM). If the trend used fewer than 3 months, say so rather than calling it a pattern. Show the user the text and take their edits.
+| Part | What belongs | How many |
+|---|---|---|
+| `going_well` | Specific habits and progress worth keeping, with the figure that shows it | up to 3 |
+| `improve` | Things to change, biggest effect first, each with a step small enough for next month | up to 3 |
+| `consider` | Decisions and opportunities, with the trade-off, so the user can choose | up to 3 |
+| `watch` | Risks that are not a problem yet | up to 2 |
+| `coming_up` | Dated costs and events | up to 3 |
+| `questions` | What you need to know to advise better | up to 3 |
 
-## 5. Close
+Rules for every point:
 
-After the user agrees: `npm run money:close -- YYYY-MM`.
+- `title` says what to do or what is true, in under ten words. `detail` is one to three sentences: why it matters to **you**, with your figure, and what to do.
+- **The test:** if the sentence would be true for anyone, cut it or make it specific. "Track your spending" is worthless; "your card statement took 80% of this month's pay" is not.
+- Connect things: an installment ending and a goal; a pay history and a review date; two accounts doing the same job.
+- Be honest and kind. Say plainly when something is a problem. No guilt, no hype.
+- Everyday words, no finance or app terms. Speak to the user as "you".
+- Quote only figures from the facts, the draft or earlier month files (sen shown as RM, with thousands separators). Never add, subtract or estimate; if you need a number, add it to `domains/money/insights.ts` with a test.
+- Say how much you know: with no closed month, nothing is a pattern yet. A card statement is last month's spending, so it will not match this month's Belanja.
+- Not financial advice: do not recommend specific products or investments.
 
-If it reports different numbers, an input changed: repeat from step 2.
+## 5. Close (only after the month has ended)
 
-For a revision, add `--revise "reason"` using the user's reason.
+Go through every `warn` flag with the user first. Unticked items are not counted, so only close with items owed if they really were not paid. If an account has not been checked for over three months, suggest **Check balance** on Savings.
+
+Rewrite the narrative against a fresh draft, tell the user it is on Review, and take their edits. After they agree: `npm run money:close -- YYYY-MM`.
+
+If it reports different numbers, an input changed: repeat from step 2. For a revision, add `--revise "reason"` using the user's reason.
+
+## Reply
+
+Keep the chat short: say the advice is on Review (`http://localhost:5175/#/review/YYYY-MM`), name the one thing that matters most, and list anything only the user can answer.

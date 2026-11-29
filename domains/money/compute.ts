@@ -24,7 +24,12 @@ export const toSen = (rm: number) => Math.round(rm * 100)
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 const average = (values: number[]) =>
   values.length === 0 ? null : Math.round(sum(values) / values.length)
-const rmText = (sen: number) => `RM ${(sen / 100).toFixed(2)}`
+const amountText = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const rmText = (sen: number) => `RM ${amountText.format(sen / 100)}`
+const monthName = (month: string) =>
+  new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+const capital = (text: string) => `${text[0]!.toUpperCase()}${text.slice(1)}`
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 function groupByMerchant(transactions: Categorized[]) {
   const groups = new Map<string, { merchant: string; total_sen: number; count: number }>()
@@ -78,7 +83,7 @@ function commitmentStatus(month: string, snapshot: Snapshot): DraftMonth['commit
   })
 }
 
-function goalProgress(month: string, goal: Goal): DraftMonth['goals'][number] {
+export function goalProgress(month: string, goal: Goal): DraftMonth['goals'][number] {
   const isMoney = goal.unit.toUpperCase() === 'RM'
   const convert = (value: number) => (isMoney ? toSen(value) : value)
   const target = convert(goal.target)
@@ -284,26 +289,28 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   const info = (code: string, message: string) => flags.push({ code, severity: 'info', message })
 
   const outside = rows.length - inMonth.length
-  if (outside > 0) info('rows_outside_month', `${outside} CSV row(s) outside ${month} were ignored.`)
+  if (outside > 0) {
+    info('rows_outside_month', `${count(outside, 'line', 'lines')} in the Belanja file from another month ${outside === 1 ? 'was' : 'were'} ignored.`)
+  }
 
   const latest = inMonth.map((t) => t.date).sort().at(-1)
   if (transactions && !latest) {
-    warn('no_transactions', `The CSV has no transactions dated in ${month}.`)
+    warn('no_transactions', `The Belanja file has no purchases from ${monthName(month)}.`)
   } else if (latest && lastDay(month) - Number(latest.slice(8)) >= THRESHOLDS.exportGapDays) {
-    warn('export_may_be_incomplete', `Latest transaction is ${latest}. Was the export taken early?`)
+    warn('export_may_be_incomplete', `The last purchase in the Belanja file is dated ${latest}. Export it again to include later days.`)
   }
   for (const card of snapshot.cards) {
     if (!cards.some((c) => c.id === card.id)) {
-      warn('statement_missing', `No ${card.name} statement entered, so left over looks higher than it is.`)
+      warn('statement_missing', `No ${card.name} statement entered yet, so what is left looks higher than it is.`)
     }
   }
 
   if (unmatched.length > 0) {
-    info('unmatched_merchants', `${unmatched.length} merchant(s) have no category rule.`)
+    info('unmatched_merchants', `${count(unmatched.length, 'shop has', 'shops have')} no category yet.`)
   }
   const other = byCategory.other ?? 0
   if (logged > 0 && other / logged > THRESHOLDS.otherShare) {
-    warn('other_share_high', `"other" is ${Math.round((other / logged) * 100)}% of logged spending.`)
+    warn('other_share_high', `${Math.round((other / logged) * 100)}% of your purchases are filed under “other”, so it is hard to see where they went.`)
   }
 
   for (const [category, total] of Object.entries(byCategory)) {
@@ -311,7 +318,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     if (usual === undefined) continue
     const rise = total - usual
     if (rise > THRESHOLDS.categoryRiseSen && rise > usual * THRESHOLDS.categoryRise) {
-      warn('category_up', `${category} is ${rmText(rise)} above its recent average of ${rmText(usual)}.`)
+      warn('category_up', `${capital(category)} cost ${rmText(rise)} more than usual (usually ${rmText(usual)}).`)
     }
   }
 
@@ -322,7 +329,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   for (const id of new Set(excluded.map((t) => t.commitmentId!))) {
     const name = commitments.find((c) => c.id === id)?.name ?? id
     const total = rmText(sum(excluded.filter((t) => t.commitmentId === id).map((t) => t.amountSen)))
-    info('excluded_as_commitment', `${total} left out of the categories: it is the ${name} payment.`)
+    info('excluded_as_commitment', `${total} is left out of the categories: it is your ${name} payment.`)
   }
 
   const percent = (part: number) => Math.round((part / income!) * 100)
@@ -354,7 +361,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
       }))
     : null
   if (shares && shares.saved_pct < savingsTarget) {
-    info('savings_below_target', `Saved ${shares.saved_pct}% of income; your target is ${savingsTarget}%.`)
+    info('savings_below_target', `You saved ${shares.saved_pct}% of your income. Your goal is ${savingsTarget}%.`)
   }
 
   if (owed.length > 0) {
@@ -365,17 +372,17 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
         .join(', ')}.`,
     )
   }
-  if (snapshot.new_pay) info('pay_changed', 'A pay change starts this month.')
+  if (snapshot.new_pay) info('pay_changed', 'Your pay changes this month.')
 
   if (income === null) {
-    info('no_income', `No income dated in ${month}, so left-over is unknown.`)
+    info('no_income', 'No income entered, so we cannot tell what is left.')
   } else {
-    if (leftAfter! < 0) warn('overspent', `Spending plus savings exceed income by ${rmText(-leftAfter!)}.`)
+    if (leftAfter! < 0) warn('overspent', `Bills, cards and savings come to ${rmText(-leftAfter!)} more than you earned.`)
 
     const last = history.find((m) => m.month === addMonths(month, -1))
     const before = last?.totals.income_sen
     if (last && before != null && before !== income) {
-      const message = `Income is ${rmText(Math.abs(income - before))} ${income > before ? 'higher' : 'lower'} than in ${last.month} (${rmText(before)}).`
+      const message = `Your income is ${rmText(Math.abs(income - before))} ${income > before ? 'higher' : 'lower'} than in ${monthName(last.month)} (${rmText(before)}).`
       if (income > before) info('income_changed', message)
       else warn('income_changed', message)
     }

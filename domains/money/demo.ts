@@ -3,7 +3,8 @@ import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeJson } from '../../core/files.ts'
 import { dataPaths } from '../../core/paths.ts'
-import type { Narrative } from '../../core/schemas.ts'
+import type { z } from 'zod'
+import type { narrativeSchema } from '../../core/schemas.ts'
 import { close, draft, init } from './pipeline.ts'
 import type { ClosedMonth } from './schemas.ts'
 
@@ -11,7 +12,7 @@ const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'data')
 /** Fixed, so the demo gives the same result on any day. */
 const NOW = new Date(2026, 10, 1)
 
-type Text = Omit<Narrative, 'month' | 'based_on'>
+type Text = Omit<z.input<typeof narrativeSchema>, 'month' | 'based_on'>
 
 const quiet: Text = {
   summary: 'Invented example text. A steady month: commitments paid and savings made.',
@@ -28,10 +29,15 @@ const NARRATIVES: Record<string, Text> = {
   '2026-09': quiet,
   '2026-10': {
     summary: 'Invented example text. Savings held up, but food rose well above its recent average.',
-    going_well: ['Savings went in as planned.', 'Money was left over after spending and saving.'],
-    improve: ['Set a weekly limit for eating out.'],
+    going_well: [
+      { title: 'Savings went in as planned', detail: 'The emergency fund got its monthly amount.' },
+      'Money was left over after spending and saving.',
+    ],
+    improve: [{ title: 'Set a weekly limit for eating out', detail: 'Food is where this month differed most.' }],
+    consider: [{ title: 'Put something aside for December', detail: 'Road tax and the year-end trip fall in the same month.' }],
     watch: ['Streaming is not marked paid. Check whether it was missed or just not logged.'],
     coming_up: ['Road tax and the year-end trip both fall in December.'],
+    questions: ['Is the year-end trip booked yet, and what is still to pay for it?'],
   },
 }
 

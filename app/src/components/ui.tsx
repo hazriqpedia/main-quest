@@ -40,6 +40,13 @@ export function Tag({ children }: { children: ReactNode }) {
   )
 }
 
+/** Colour for the saved share only. The words carry the same meaning without it. */
+export const SAVED_TARGET = {
+  met: { colour: 'text-green-400', words: 'meets' },
+  near: { colour: 'text-amber-400', words: 'close to' },
+  far: { colour: 'text-red-400', words: 'below' },
+}
+
 /** Ten square segments, rounded down so progress is never overstated. */
 export function XpBar({ percent, label }: { percent: number; label: string }) {
   return (

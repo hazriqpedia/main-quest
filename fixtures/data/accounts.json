@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "accounts": [
+    {
+      "id": "emergency-fund",
+      "name": "Emergency fund",
+      "unit": "RM",
+      "goal": {
+        "target": 10000,
+        "by": "2027-12"
+      },
+      "entries": [
+        {
+          "id": "demo-start",
+          "date": "2026-06-30",
+          "type": "check",
+          "amount": 2000
+        }
+      ]
+    }
+  ]
+}

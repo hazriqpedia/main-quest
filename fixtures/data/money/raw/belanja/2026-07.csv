@@ -1,11 +1,11 @@
-Date,Merchant,Category,Amount,Payment Method
-2026-07-01,Contoh Mart,Groceries,180.00,Card
-2026-07-03,Kedai Kopi Contoh,Food,18.50,Cash
-2026-07-05,FUEL STATION DEMO,Transport,90.00,Card
-2026-07-08,Sample Burger,Others,32.90,Apple Pay
-2026-07-10,Contoh Mart,Groceries,142.30,Card
-2026-07-12,Demo Electric Co,Bills,120.00,Online
-2026-07-15,Pasar Malam Stall,Others,25.00,Apple Pay
-2026-07-18,Sample Burger,Others,41.20,Apple Pay
-2026-07-22,Pretend Pharmacy,Health,56.40,Card
-2026-07-30,Kedai Kopi Contoh,Food,22.00,Cash
+Date,Time,Amount,Type,Category,Subcategory,Payment Method,Account,Platform,Notes,Campaign,Post links,Non-cash,To account
+2026-07-01,12:00,180.00,expense,groceries,,card,Demo Bank,,Contoh Mart,,,,
+2026-07-03,12:00,18.50,expense,food,,cash,Demo Bank,,Kedai Kopi Contoh,,,,
+2026-07-05,12:00,90.00,expense,transport,,card,Demo Bank,,FUEL STATION DEMO,,,,
+2026-07-08,12:00,32.90,expense,others,,card,Demo Bank,,Apple Pay - Sample Burger,,,,
+2026-07-10,12:00,142.30,expense,groceries,,card,Demo Bank,,Contoh Mart,,,,
+2026-07-12,12:00,120.00,expense,bills,,card,Demo Bank,,Demo Electric Co,,,,
+2026-07-15,12:00,25.00,expense,others,,card,Demo Bank,,Apple Pay - Pasar Malam Stall,,,,
+2026-07-18,12:00,41.20,expense,others,,card,Demo Bank,,Apple Pay - Sample Burger,,,,
+2026-07-22,12:00,56.40,expense,health,,card,Demo Bank,,Pretend Pharmacy,,,,
+2026-07-30,12:00,22.00,expense,food,,cash,Demo Bank,,Kedai Kopi Contoh,,,,

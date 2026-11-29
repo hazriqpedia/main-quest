@@ -30,13 +30,24 @@ This is the product's main taste. Check every screen against it.
 - **Room to breathe.** The summary column is wide enough that nothing truncates.
 - Remove before adding: if a label, box or control can go, it goes.
 
+## Reading screens
+
+Review and Savings answer a question, so they lead with the answer.
+
+- **Answer first:** one large sentence or total at the top, then what to do, then the figures behind a "See the details" line.
+- **Plain words.** No finance or app terms ("draft", "flag", "budget split", "variable", "merchant"). Say "so far", "needs your attention", "saving goal", "shops".
+- **Few things at once:** at most three of each kind of advice and three things coming up.
+- **Flags** are the scripts' warnings in plain sentences: filled flag for something to look at, outline for good to know, with a link where it can be fixed.
+- A month that is not closed is labelled **preview**, and shows everything a closed one would.
+- Anything the user can fix links to where it is fixed.
+
 ## RPG accents
 
 Only these three:
 
 1. **Mark** (`assets/logo/mark.svg`): an 8-bit sword on a 16×16 grid. Also the favicon.
 2. **Wordmark** (`assets/logo/wordmark.svg`): "MAIN QUEST" in pixel blocks. In the header and README only. `banner.svg` is the version with its own background.
-3. **XP bar** for goal progress: 10 square segments, 3px gaps, zinc-100 filled, zinc-800 empty. Fill `floor(percent / 10)` segments, so it never overstates, and always show the real numbers beside it.
+3. **XP bar** for goal progress (on Savings): 10 square segments, 3px gaps, zinc-100 filled, zinc-800 empty. Fill `floor(percent / 10)` segments, so it never overstates, and always show the real numbers beside it.
 
 Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 21 for the wordmark) so edges stay sharp.
 

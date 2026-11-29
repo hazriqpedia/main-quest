@@ -1,6 +1,6 @@
 <img src="assets/logo/banner.svg" alt="main-quest" width="344">
 
-A private review of your own life, run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** Money works today; goals screens, health and career come later.
+A private review of your own life, run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** Money and savings work today; health and career come later.
 
 ```
 This month + Setup screens ─┐
@@ -37,11 +37,12 @@ In VS Code: open **Run and Debug** (`Cmd/Ctrl+Shift+D`), pick **Dashboard (your 
 ## Your first month
 
 1. **Make your copy private.** Create an empty private repo and run `git remote set-url origin <its address>`.
-2. **Setup** (once): about you; work and pay (keep old pay changes, they become your history); what you save each month; your cards; then your payments. Mark the bills whose amount **varies**, and set the months for anything not paid every month.
-3. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. The summary on the right stays in view, with this month's subscriptions and what is still to pay. There is no save button.
-4. **After the month ends,** in Claude Code: `/money-close YYYY-MM`. Claude writes the analysis, you edit it, and the month is saved for good.
+2. **Savings** (once): add each account with what is in it today, and a goal if you have one.
+3. **Setup** (once): about you; work and pay (keep old pay changes, they become your history); what you save each month (type the account's name); your cards; then your payments. Mark the bills whose amount **varies**, and set the months for anything not paid every month.
+4. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. The summary on the right stays in view, with this month's subscriptions and what is still to pay. There is no save button.
+5. **Any time,** in Claude Code: `/money-close YYYY-MM`. Claude writes personal advice that appears on **Review**, even for the month so far (labelled preview). After the month ends it also saves the month for good.
 
-Every month after that is steps 3 and 4. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
+Every month after that is steps 4 and 5. **Review** tells you how the month went. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
 
 ### What is filled in for you
 
@@ -52,6 +53,10 @@ Every month after that is steps 3 and 4. Move between months with the arrows at 
 | Fixed payments due that month | You paid a different amount, or it does not apply (trash) |
 
 Bills marked **varies** count once you type them. Only **ticked** items count in the totals; the rest show under **Still to pay**, with what will be left once they are paid. Glance through the filled-in items before closing a month.
+
+### Savings and goals
+
+A ticked saving is added to the account with the same name; unticking takes it back. On **Savings**, tap an account to add money, a dividend or a withdrawal. **Check balance** now and then: type what the account really shows and the app notes the difference. Gold is kept in grams.
 
 ## How money is counted
 
@@ -69,11 +74,10 @@ A Belanja export is optional and gives spending **categories** only.
 
 ### Belanja or another expense app
 
-The expected CSV headers are `Date,Merchant,Category,Amount,Payment Method`.
+The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `Type`, `Category` and `Notes` (the shop).
 
-> These are assumed and not yet checked against a real Belanja export.
-
-- Change names in [domains/money/columns.ts](domains/money/columns.ts). `Date`, `Merchant` and `Amount` are required.
+- Only `expense` rows count. `income` and `transfer` rows are left out, and so is the `savings` category, which you record on This month.
+- Using another app? Change the names in [domains/money/columns.ts](domains/money/columns.ts).
 - Dates: `YYYY-MM-DD` or `DD/MM/YYYY`. Spending is positive, refunds negative.
 - Categories: [domains/money/categories.ts](domains/money/categories.ts) and [docs/categories.md](docs/categories.md).
 - Currency is Ringgit (`RM`).
@@ -98,6 +102,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run dev` | The app, on port 5175 |
 | `npm run demo` | Invented data in the terminal, written to `.demo/` |
 | `npm run money:draft -- YYYY-MM` | Preview the numbers |
+| `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |
 | `npm run guard` | Check for personal data |
@@ -110,7 +115,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 |---|---|
 | `Nothing entered for YYYY-MM` | Open This month for that month and type its amounts |
 | `This changed somewhere else` | Reload the page |
-| `CSV is missing column(s)` | Edit `domains/money/columns.ts` |
+| `does not look like a Belanja export` | Check the file; if Belanja renamed a column, edit `domains/money/columns.ts` |
 | `has not ended yet` | Preview until the month is over |
 | `already closed` | On This month choose Make a correction, then `--revise "why"` |
 | `different numbers` | Something changed after the analysis: run `/money-close` again |

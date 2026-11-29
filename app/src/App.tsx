@@ -7,6 +7,7 @@ import { MonthPicker } from './components/MonthPicker.tsx'
 import { today } from './form.ts'
 import { About } from './pages/About.tsx'
 import { Review } from './pages/Review.tsx'
+import { Savings } from './pages/Savings.tsx'
 import { Setup } from './pages/Setup.tsx'
 import { MonthForm } from './pages/ThisMonth.tsx'
 
@@ -14,6 +15,7 @@ import { MonthForm } from './pages/ThisMonth.tsx'
 const FINANCE = [
   ['month', 'This month'],
   ['review', 'Review'],
+  ['savings', 'Savings'],
 ] as const
 type Page = (typeof FINANCE)[number][0] | 'setup' | 'about'
 
@@ -25,11 +27,11 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/month/2026-11, #/review/2026-11, #/setup, #/about */
+/** #/month/2026-11, #/review/2026-11, #/savings, #/setup, #/about */
 function readHash(): { page: Page; month: string | undefined } {
   const [page, month] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
-    page: page === 'setup' || page === 'review' || page === 'about' ? page : 'month',
+    page: page === 'setup' || page === 'review' || page === 'savings' || page === 'about' ? page : 'month',
     month: month && isMonth(month) ? month : undefined,
   }
 }
@@ -57,12 +59,13 @@ export function App() {
 
   const go = useCallback(
     (page: Page, next = month) => {
-      window.location.hash = page === 'setup' || page === 'about' ? `#/${page}` : `#/${page}/${next}`
+      window.location.hash = page === 'month' || page === 'review' ? `#/${page}/${next}` : `#/${page}`
     },
     [month],
   )
   const changeMonth = useCallback((next: string) => go(route.page, next), [go, route.page])
-  const finance = route.page === 'month' || route.page === 'review'
+  const monthly = route.page === 'month' || route.page === 'review'
+  const finance = monthly || route.page === 'savings'
   const link = (active: boolean) => (active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-200')
 
   return (
@@ -90,14 +93,14 @@ export function App() {
         {finance && (
           <div className="border-t border-zinc-800/40">
             <div className="mx-auto flex h-11 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
-              <nav aria-label="Finance" className="flex gap-4 whitespace-nowrap text-sm">
+              <nav aria-label="Finance" className="flex gap-3 whitespace-nowrap text-sm sm:gap-4">
                 {FINANCE.map(([id, label]) => (
-                  <a key={id} href={`#/${id}/${month}`} aria-current={route.page === id ? 'page' : undefined} className={link(route.page === id)}>
+                  <a key={id} href={id === 'savings' ? '#/savings' : `#/${id}/${month}`} aria-current={route.page === id ? 'page' : undefined} className={link(route.page === id)}>
                     {label}
                   </a>
                 ))}
               </nav>
-              <MonthPicker month={month} thisMonth={THIS_MONTH} states={states} onChange={changeMonth} />
+              {monthly && <MonthPicker month={month} thisMonth={THIS_MONTH} states={states} onChange={changeMonth} />}
             </div>
           </div>
         )}
@@ -111,6 +114,7 @@ export function App() {
         )}
         {route.page === 'setup' && <Setup month={THIS_MONTH} />}
         {route.page === 'about' && <About />}
+        {route.page === 'savings' && <Savings />}
         {route.page === 'review' && <Review key={month} month={month} />}
         {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}
       </main>

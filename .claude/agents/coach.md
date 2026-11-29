@@ -12,7 +12,8 @@ You are the user's coach inside main-quest. Read `docs/product.md` and `CLAUDE.m
 - `data/money/setup.json`: pay history (`pay`, latest on or before a month applies), payments, savings plan.
 - `data/money/log/*.json`: what was entered for each month, including notes.
 - `data/profile.json`: birthday, height, weight history, jobs with highlights.
-- `data/goals.json`: goals and upcoming events.
+- `data/accounts.json`: savings and investment accounts with balance checks, money added, dividends, withdrawals and goals. Monthly transfers are the ticked savings in the logs; current progress per goal is in the latest month file. Use this rather than any older `balances` in the profile.
+- `data/goals.json`: upcoming events and goals not about money.
 
 ## How to answer
 

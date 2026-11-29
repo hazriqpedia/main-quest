@@ -29,21 +29,45 @@ describe('parseDate', () => {
   })
 })
 
+// The headers Belanja exports. Rows are invented.
+const HEADER = 'Date,Time,Amount,Type,Category,Subcategory,Payment Method,Account,Platform,Notes,Campaign,Post links,Non-cash,To account'
+const line = (date: string, amount: string, category: string, notes: string, type = 'expense') =>
+  `${date},12:00,${amount},${type},${category},,card,Demo Bank,,${notes},,,,`
+const belanja = (...lines: string[]) => [HEADER, ...lines].join('\n') + '\n'
+
 describe('parseBelanja', () => {
-  it('handles a BOM, quoted commas and a blank merchant', () => {
-    const csv = '﻿Date,Merchant,Category,Amount\n2026-10-01,"Kedai, Contoh",Food,"1,000.00"\n2026-10-02,,Food,5\n'
+  it('reads the shop from Notes, without the Apple Pay prefix', () => {
+    const csv = '\uFEFF' + belanja(line('2026-10-01', '12.5', 'food', 'Apple Pay - Kedai Contoh'), line('2026-10-02', '5', 'groceries', '"Mart, Contoh"'))
     expect(parseBelanja(csv)).toEqual([
-      { date: '2026-10-01', merchant: 'Kedai, Contoh', rawCategory: 'Food', amountSen: 100000 },
-      { date: '2026-10-02', merchant: '(no merchant)', rawCategory: 'Food', amountSen: 500 },
+      { date: '2026-10-01', merchant: 'Kedai Contoh', rawCategory: 'food', amountSen: 1250 },
+      { date: '2026-10-02', merchant: 'Mart, Contoh', rawCategory: 'groceries', amountSen: 500 },
     ])
   })
 
+  it('names a purchase with no note', () => {
+    expect(parseBelanja(belanja(line('2026-10-01', '5', 'food', '')))[0]!.merchant).toBe('(no note)')
+  })
+
+  it('leaves out savings, income and transfers, which are not spending', () => {
+    const csv = belanja(
+      line('2026-10-01', '500', 'savings', 'Demo fund'),
+      line('2026-10-01', '4000', 'salary', '', 'income'),
+      line('2026-10-02', '100', '', '', 'transfer'),
+      line('2026-10-03', '9', 'food', 'Kedai Contoh'),
+    )
+    expect(parseBelanja(csv).map((row) => row.amountSen)).toEqual([900])
+  })
+
+  it('stops on a type it does not know rather than guessing', () => {
+    expect(() => parseBelanja(belanja(line('2026-10-01', '5', 'food', 'A', 'mystery')))).toThrow('row 1: unknown type "mystery"')
+  })
+
   it('names missing columns', () => {
-    expect(() => parseBelanja('Date,Shop,Amount\n')).toThrow('Merchant')
+    expect(() => parseBelanja('Date,Merchant,Amount\n')).toThrow('Type, Category, Notes')
   })
 
   it('stops on a bad row instead of skipping it', () => {
-    expect(() => parseBelanja('Date,Merchant,Amount\n2026-10-01,A,oops\n')).toThrow('row 1')
+    expect(() => parseBelanja(belanja(line('2026-10-01', 'oops', 'food', 'A')))).toThrow('row 1')
   })
 })
 

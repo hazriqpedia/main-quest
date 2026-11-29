@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { readRecords, saveLog, summarise } from '../../server/records.ts'
+import { readSavings } from '../../server/savings.ts'
 import { MonthForm } from './ThisMonth.tsx'
 
 let root: string
@@ -139,5 +140,43 @@ describe('This month: layout', () => {
   it('writes nothing just by opening a month', async () => {
     await open()
     expect(() => log()).toThrow()
+  })
+})
+
+describe('This month: savings and accounts', () => {
+  const balance = () => readSavings(paths).accounts.find((a) => a.id === 'emergency-fund')!.balance
+
+  it('adds a ticked saving to its account, and takes it back when unticked', async () => {
+    await open()
+    const before = balance()
+
+    tick('Emergency fund transferred')
+    await waitFor(() => expect(balance()).toBe(before + 50000), SAVED)
+
+    tick('Emergency fund transferred')
+    await waitFor(() => expect(balance()).toBe(before), SAVED)
+  })
+
+  it('links a saving typed by name to the account with that name', async () => {
+    await open()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Emergency fund for this month' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ Other saving' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Saved to' }), { target: { value: 'emergency fund' } })
+    type('emergency fund amount', '75')
+
+    await waitFor(() => expect(log().savings).toEqual([{ name: 'emergency fund', amount_rm: 75, account_id: 'emergency-fund' }]), SAVED)
+  })
+
+  it('will not list the same place twice', async () => {
+    await open()
+
+    fireEvent.click(screen.getByRole('button', { name: '+ Other saving' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Saved to' }), { target: { value: 'Emergency fund' } })
+    const amounts = screen.getAllByRole('textbox', { name: 'Emergency fund amount' })
+    fireEvent.focus(amounts[1]!)
+    fireEvent.change(amounts[1]!, { target: { value: '10' } })
+
+    expect((await screen.findAllByText(/is listed twice/, {}, SAVED)).length).toBeGreaterThan(0)
   })
 })

@@ -4,12 +4,15 @@ import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
 import { isMonth, monthEnded } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { SCHEMA_VERSION, goalsFileSchema, narrativeSchema, reviewSchema } from '../../core/schemas.ts'
+import { SCHEMA_VERSION, goalsFileSchema, narrativeSchema, profileSchema, reviewSchema } from '../../core/schemas.ts'
 import { assemble } from './assemble.ts'
+import { accountGoals, transfersFrom } from './accounts.ts'
 import { categorize } from './categorize.ts'
+import { adviceFacts } from './insights.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
 import {
+  accountsFileSchema,
   closedMonthSchema,
   draftMonthSchema,
   logSchema,
@@ -19,6 +22,7 @@ import {
   stateSchema,
   type ClosedMonth,
   type DraftMonth,
+  type MonthLog,
   type Snapshot,
 } from './schemas.ts'
 
@@ -42,6 +46,15 @@ export function closedMonths(paths: DataPaths): ClosedMonth[] {
     .map((name) => readJson(join(paths.months, name), closedMonthSchema))
 }
 
+/** Every month with something entered, oldest first. */
+export function monthLogs(paths: DataPaths): MonthLog[] {
+  if (!existsSync(paths.logs)) return []
+  return readdirSync(paths.logs)
+    .filter((name) => name.endsWith('.json') && isMonth(basename(name, '.json')))
+    .sort()
+    .map((name) => readJson(join(paths.logs, name), logSchema))
+}
+
 function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth; inputs: Snapshot } {
   if (!existsSync(paths.setup)) throw new Error('Nothing set up yet. Fill in the Setup screen first.')
   const setup = readJson(paths.setup, setupSchema)
@@ -55,7 +68,12 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
   const goalsPath = optional(paths.goals)
   const csvPath = optional(paths.csv(month))
   const rulesPath = optional(paths.merchantRules)
-  const goals = goalsPath ? readJson(goalsPath, goalsFileSchema) : null
+  const accountsPath = optional(paths.accounts)
+  const other = goalsPath ? readJson(goalsPath, goalsFileSchema) : null
+  const accounts = accountsPath ? readJson(accountsPath, accountsFileSchema).accounts : []
+  // Money goals live on their accounts; the goals file keeps the rest, and events.
+  const fromAccounts = accountGoals(accounts, transfersFrom(monthLogs(paths), setup), setup, month)
+  const goals = { schema_version: 1 as const, goals: [...fromAccounts, ...(other?.goals ?? [])], events: other?.events ?? [] }
   const rules = rulesPath ? readJson(rulesPath, merchantRulesSchema).rules : []
   const inputs = parseWith(snapshotSchema, assemble(setup, log, goals), `Inputs for ${month}`)
 
@@ -69,6 +87,7 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
       setup: source(paths.setup),
       log: logPath ? source(logPath) : null,
       goals: goalsPath ? source(goalsPath) : null,
+      accounts: accountsPath ? source(accountsPath) : null,
       csv: csvPath ? source(csvPath) : null,
       rules: rulesPath ? source(rulesPath) : null,
     },
@@ -106,6 +125,23 @@ export function preview(paths: DataPaths, month: string, now = new Date()): Draf
 export function draft(paths: DataPaths, month: string, now = new Date()): DraftMonth {
   const { record: result } = build(paths, month, now)
   writeJson(paths.draft(month), result)
+  return result
+}
+
+/** What an advisor needs to know beyond this month's totals. Written beside the draft. */
+export function facts(paths: DataPaths, month: string, now = new Date()) {
+  const current = existsSync(paths.monthFile(month)) ? readJson(paths.monthFile(month), closedMonthSchema) : preview(paths, month, now)
+  const setup = readJson(paths.setup, setupSchema)
+  const result = adviceFacts({
+    month,
+    setup,
+    profile: existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null,
+    accounts: existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [],
+    transfers: transfersFrom(monthLogs(paths), setup),
+    current,
+    history: closedMonths(paths),
+  })
+  writeJson(paths.facts(month), result)
   return result
 }
 

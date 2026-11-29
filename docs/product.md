@@ -35,6 +35,10 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 6. **Calm, plain, kind.** No guilt, no hype, no game wording beyond the visual accents.
 7. **Minimal.** Few buttons, history folded away, one clear thing per screen. When in doubt, leave it out.
 
+## Seeing it
+
+The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings shows what is in each account and how far each goal is; ticking a saving updates it without any extra step.
+
 ## The coach (planned)
 
 An **Assist** tab where the user chats with Claude. It will run the `coach` agent (`.claude/agents/coach.md`) through the user's installed Claude Code, read-only, with these sources:
@@ -44,6 +48,7 @@ An **Assist** tab where the user chats with Claude. It will run the `coach` agen
 | Closed months and reviews | Spending, saving, trends, flags, past advice |
 | Pay history and reasons | Earning trajectory, how raises happened |
 | Jobs with highlights | Skills and achievements to build on |
+| Accounts: balances, dividends, withdrawals, goals | Whether money is growing, and what gets taken out |
 | Goals and events | What the user is aiming for and what is coming |
 | Weight and later health exports | Health trends |
 | Monthly notes | Context that numbers miss |
@@ -55,9 +60,8 @@ Not built yet. The agent can already be used in Claude Code with `claude --agent
 
 When adding or changing data, prefer fields that help these questions. Useful next:
 
-- **Goals with a why and a deadline**, and progress over time (a Goals screen).
+- **Why behind a goal,** and goals that are not about money.
 - **Skills and learning:** skills, certifications and education are recorded; still wanted are dates and what is being learned now.
-- **Balances over time** for savings and investment accounts, entered occasionally.
 - **Health:** sleep, activity, resting heart rate from exports, summarised per month like money.
 - **Life events** with what they cost in the end, not only the estimate.
 

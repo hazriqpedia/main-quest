@@ -114,10 +114,11 @@ describe('records', () => {
   })
 
   it('checks a Belanja file before keeping it', () => {
+    const csv = (date: string) => `Date,Amount,Type,Category,Notes\n${date},1,expense,food,A\n`
     expect(status(() => saveBelanja(paths, '2026-11', 'Wrong,Columns\n1,2\n'))).toBe(400)
-    expect(status(() => saveBelanja(paths, '2026-11', 'Date,Merchant,Amount\n2026-10-01,A,1\n'))).toBe(400)
+    expect(status(() => saveBelanja(paths, '2026-11', csv('2026-10-01')))).toBe(400)
     expect(existsSync(paths.csv('2026-11'))).toBe(false)
-    expect(saveBelanja(paths, '2026-11', 'Date,Merchant,Amount\n2026-11-01,A,1\n')).toBe(1)
+    expect(saveBelanja(paths, '2026-11', csv('2026-11-01'))).toBe(1)
   })
 })
 

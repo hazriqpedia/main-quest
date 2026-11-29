@@ -30,3 +30,6 @@ export function monthLabel(month: string, style: 'long' | 'short' = 'long') {
     year: style === 'long' ? 'numeric' : '2-digit',
   })
 }
+
+/** "2026-06-30" -> "30 Jun 2026" */
+export const shortDate = (date: string) => `${dayLabel(date)} ${date.slice(0, 4)}`

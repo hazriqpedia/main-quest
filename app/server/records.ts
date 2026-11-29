@@ -9,7 +9,7 @@ import { isAuto } from '../../domains/money/assemble.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { planFor } from '../../domains/money/plan.ts'
-import { logSchema, setupSchema } from '../../domains/money/schemas.ts'
+import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
 import type { MonthStates, Records, Summary } from '../shared.ts'
 
 export class RequestError extends Error {
@@ -21,7 +21,7 @@ export class RequestError extends Error {
 }
 
 /** Identifies the file as the screen last saw it, so one tab cannot overwrite another. */
-const versionOf = (path: string) => (existsSync(path) ? sha256(readFileSync(path)) : null)
+export const versionOf = (path: string) => (existsSync(path) ? sha256(readFileSync(path)) : null)
 
 function checkMonth(month: string) {
   // Also what keeps a month from being used as a path.
@@ -77,6 +77,11 @@ export function planOf(paths: DataPaths, month: string) {
   return existsSync(paths.setup) ? planFor(readJson(paths.setup, setupSchema), month) : null
 }
 
+const accountNames = (paths: DataPaths) =>
+  existsSync(paths.accounts)
+    ? readJson(paths.accounts, accountsFileSchema).accounts.map(({ id, name, unit }) => ({ id, name, unit }))
+    : []
+
 export function readRecords(paths: DataPaths, month: string): Records {
   checkMonth(month)
   const read = <T>(path: string, load: () => T) => (existsSync(path) ? load() : null)
@@ -84,6 +89,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
   return {
     month,
     setup,
+    accounts: accountNames(paths),
     plan: setup && planFor(setup, month),
     setupVersion: versionOf(paths.setup),
     log: read(paths.log(month), () => readJson(paths.log(month), logSchema)),
@@ -128,7 +134,7 @@ function checkOpen(paths: DataPaths, month: string, correcting: boolean) {
   }
 }
 
-function save(paths: DataPaths, path: string, value: unknown, version: unknown) {
+export function save(paths: DataPaths, path: string, value: unknown, version: unknown) {
   checkVersion(path, version)
   const next = `${JSON.stringify(value, null, 2)}\n`
   if (existsSync(path) && readFileSync(path, 'utf8') === next) return versionOf(path)
@@ -137,7 +143,7 @@ function save(paths: DataPaths, path: string, value: unknown, version: unknown) 
   return versionOf(path)
 }
 
-const invalid = <T>(run: () => T): T => {
+export const invalid = <T>(run: () => T): T => {
   try {
     return run()
   } catch (error) {
@@ -155,6 +161,15 @@ export function saveProfile(paths: DataPaths, value: unknown, version: unknown) 
   return save(paths, paths.profile, profile, version)
 }
 
+/** Keeps when each saving was first ticked; the browser cannot set it. */
+function stampTicks(paths: DataPaths, month: string, log: MonthLog, now: Date): MonthLog {
+  const before = existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema).ticked_at : {}
+  const ticked_at = Object.fromEntries(
+    log.settled.filter((id) => id.startsWith('saving-')).map((id) => [id, before[id] ?? now.toISOString()]),
+  )
+  return { ...log, ticked_at }
+}
+
 export function saveLog(paths: DataPaths, month: string, value: unknown, version: unknown, correcting = false) {
   checkMonth(month)
   checkOpen(paths, month, correcting)
@@ -164,7 +179,18 @@ export function saveLog(paths: DataPaths, month: string, value: unknown, version
     (date) => date !== undefined && !date.startsWith(`${month}-`),
   )
   if (outside) throw new RequestError(400, `Income dated ${outside} is not in ${month}.`)
-  return save(paths, paths.log(month), log, version)
+  return save(paths, paths.log(month), stampTicks(paths, month, log, new Date()), version)
+}
+
+/** Categories the user agreed to. Each is remembered and replaces any rule for the same text. */
+export function saveShops(paths: DataPaths, value: unknown, version: unknown) {
+  const added = invalid(() => parseWith(merchantRulesSchema.shape.rules, value, 'Shops'))
+  const before = existsSync(paths.merchantRules)
+    ? readJson(paths.merchantRules, merchantRulesSchema).rules
+    : []
+  const replaced = new Set(added.map((rule) => rule.match.toLowerCase()))
+  const rules = [...before.filter((rule) => !replaced.has(rule.match.toLowerCase())), ...added]
+  return save(paths, paths.merchantRules, { schema_version: 1, rules }, version)
 }
 
 /** Parsed before it is saved, so a wrong file or column shows up straight away. */

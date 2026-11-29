@@ -71,8 +71,14 @@
 
 - **Only ticked counts** (replaces "ticks never change totals"): bills, cards and savings enter the totals once ticked, so the side column never claims a payment or saving that has not happened. "After what's still to pay" shows the remainder.
 
+- **Savings tab** holds accounts and money goals. A balance is the last check plus what came after; transfers are read from ticked savings, not copied. Everything is recorded: checks, money added, dividends, withdrawals.
+- **Review answers first** in plain words, with charts and tables folded under "See the details". Sentences come from `domains/money/story.ts`.
+- **Belanja format** checked against a real export: shop in `Notes`, only `expense` rows, `savings` left out.
+- **Preview shows everything** (advice, questions, shop suggestions), labelled as a preview; flags are back on Review in plain words, replacing the three-item "needs your attention" list.
+- **Advice is written from worked-out facts** (`domains/money/insights.ts`) covering pay, commitments, installments ending, accounts and yearly costs, so it can be personal without Claude doing sums.
+- **Shop categories** are suggested by Claude and saved by the user on Review.
+
 ## Open
 
-- **Belanja CSV format:** assumed (`domains/money/columns.ts`) until checked against a real export.
 - **Backup and encryption of `data/`:** nothing set up yet. It is not in git, so it currently exists only on one machine. Options: encrypted backup with `age`, or `git-crypt` in a separate private repo. Settle this before health data arrives.
-- **Goals screen:** next.
+- **Goals not about money:** no screen yet.

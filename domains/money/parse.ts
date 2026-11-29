@@ -1,5 +1,5 @@
 import { parse } from 'csv-parse/sync'
-import { BELANJA_COLUMNS, REQUIRED_COLUMNS } from './columns.ts'
+import { BELANJA_COLUMNS, NOTE_PREFIX, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE } from './columns.ts'
 
 export interface Transaction {
   /** YYYY-MM-DD */
@@ -39,7 +39,10 @@ export function parseDate(raw: string): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
-/** A bad row stops the run: silently skipping it would understate the month. */
+/**
+ * The purchases in an export. Savings, income and transfers are left out on purpose; a row
+ * that cannot be read stops the run, because skipping it would understate the month.
+ */
 export function parseBelanja(csv: string): Transaction[] {
   const rows: string[][] = parse(csv, { bom: true, skip_empty_lines: true, trim: true })
   const header = rows[0]?.map((name) => name.toLowerCase())
@@ -48,20 +51,24 @@ export function parseBelanja(csv: string): Transaction[] {
   const position = (key: keyof typeof BELANJA_COLUMNS) =>
     header.indexOf(BELANJA_COLUMNS[key].toLowerCase())
 
-  const missing = REQUIRED_COLUMNS.filter((key) => position(key) === -1)
+  const missing = Object.values(BELANJA_COLUMNS).filter((name) => !header.includes(name.toLowerCase()))
   if (missing.length > 0) {
     throw new Error(
-      `CSV is missing column(s) ${missing.map((key) => BELANJA_COLUMNS[key]).join(', ')}. ` +
-        `Found: ${rows[0]?.join(', ')}. Fix the names in domains/money/columns.ts.`,
+      `This does not look like a Belanja export: it has no ${missing.join(', ')} column. ` +
+        `Found: ${rows[0]?.join(', ')}.`,
     )
   }
 
-  return rows.slice(1).map((row, i) => {
+  return rows.slice(1).flatMap((row, i) => {
     const cell = (key: keyof typeof BELANJA_COLUMNS) => row[position(key)] ?? ''
     try {
+      const type = cell('type').toLowerCase()
+      if (OTHER_TYPES.includes(type)) return []
+      if (type !== SPENDING_TYPE) throw new Error(`unknown type "${cell('type')}"`)
+      if (cell('category').toLowerCase() === SAVINGS_CATEGORY) return []
       return {
         date: parseDate(cell('date')),
-        merchant: cell('merchant') || '(no merchant)',
+        merchant: cell('merchant').replace(NOTE_PREFIX, '') || '(no note)',
         rawCategory: cell('category'),
         amountSen: parseAmount(cell('amount')),
       }

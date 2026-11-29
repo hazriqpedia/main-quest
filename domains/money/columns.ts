@@ -1,14 +1,22 @@
 /**
- * UNVERIFIED: assumed Belanja export headers, not yet checked against a real export.
- * If the real file differs, this is the only place to change the names.
+ * Headers of a Belanja export, which also has Time, Subcategory, Payment Method, Account and
+ * others that are not used. If Belanja renames a column, this is the only place to change it.
  */
 export const BELANJA_COLUMNS = {
   date: 'Date',
-  merchant: 'Merchant',
-  category: 'Category',
   amount: 'Amount',
-  paymentMethod: 'Payment Method',
+  type: 'Type',
+  category: 'Category',
+  /** Where the shop's name is. */
+  merchant: 'Notes',
 } as const
 
-/** Without these the file cannot be processed. The others may be absent. */
-export const REQUIRED_COLUMNS = ['date', 'merchant', 'amount'] as const
+/** Row types. Only expenses are spending; money coming in or moving between accounts is not. */
+export const SPENDING_TYPE = 'expense'
+export const OTHER_TYPES = ['income', 'transfer']
+
+/** Recorded in Belanja as an expense, but entered as savings on This month. */
+export const SAVINGS_CATEGORY = 'savings'
+
+/** Put in front of the shop name by the iPhone shortcut that records card taps. */
+export const NOTE_PREFIX = /^apple pay\s*-\s*/i

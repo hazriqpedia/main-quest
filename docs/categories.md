@@ -15,6 +15,6 @@ Shared by Belanja and merchant rules. To change the list, edit this file and `do
 | travel | Flights, hotels, trip spend |
 | other | Anything else. Keep it under 15% of variable spend |
 
-Savings are not a spending category; they are entered on This month.
+Savings are not a spending category; they are entered on This month, and `savings` rows in a Belanja export are left out.
 
 Different names in the Belanja export (for example "Food & Drink") are mapped in `CATEGORY_ALIASES` in the same file.

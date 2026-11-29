@@ -18,7 +18,7 @@ One private repo that runs a monthly review across money, health, career and goa
 | This month | Variable bills, card statements, paid status, Belanja file; the rest is filled in | Built |
 | Setup | About you, work and pay history, savings plan, cards, payments | Built |
 | Review | Analysis, trends, flags | Built |
-| Goals | Goals and upcoming events | Next |
+| Savings and goals | Accounts, balances, money goals | Built |
 
 ## Monthly flow
 
@@ -38,7 +38,7 @@ One private repo that runs a monthly review across money, health, career and goa
 ## Later
 
 - Assist tab: chat with the `coach` agent in the app (`docs/product.md`).
-- Goals screen, then health (Apple Health and Oura exports), then career.
+- Health (Apple Health and Oura exports), then career.
 - Encrypted backup of `data/`, before health data arrives.
 
 ## Safeguards

@@ -70,7 +70,9 @@ export const profileSchema = z.strictObject({
   balances: looseRows,
 })
 
-const points = z.array(z.string().min(1))
+/** A point of advice: a line of text, or a headline with why it matters. */
+const point = z.union([z.string().min(1), z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })])
+const points = z.array(point)
 
 /** The only part of a month that Claude writes. Everything else comes from scripts. */
 export const narrativeSchema = z.strictObject({
@@ -80,8 +82,14 @@ export const narrativeSchema = z.strictObject({
   summary: z.string().min(1),
   going_well: points,
   improve: points,
+  /** Decisions and opportunities worth thinking about. */
+  consider: points.default([]),
   watch: points,
   coming_up: points,
+  /** What Claude needs to know to advise better. */
+  questions: z.array(z.string().min(1)).default([]),
+  /** Suggested categories for shops that have none; saved only when the user agrees. */
+  shops: z.array(z.strictObject({ merchant: z.string().min(1), category: z.string().min(1).nullable() })).default([]),
 })
 
 export const reviewSchema = z.strictObject({
@@ -101,4 +109,5 @@ export const reviewSchema = z.strictObject({
 export type Goal = z.infer<typeof goalSchema>
 export type PlannedEvent = z.infer<typeof eventSchema>
 export type Narrative = z.infer<typeof narrativeSchema>
+export type Point = Narrative['improve'][number]
 export type Review = z.infer<typeof reviewSchema>

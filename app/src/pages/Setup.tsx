@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DEFAULT_BUDGET } from '../../../domains/money/schemas.ts'
 import type { Commitment, Plan, Profile, Records, Setup as SetupData } from '../../shared.ts'
+import { AccountInput, linkFor } from '../components/AccountInput.tsx'
+import { savingKey } from '../../../domains/money/assemble.ts'
 import { api, demo } from '../api.ts'
 import { Figure, SaveLine, WithAside } from '../components/Layout.tsx'
 import type { IconName } from '../components/icons.tsx'
@@ -62,7 +64,7 @@ const GROUPS: { title: string; icon: IconName; kinds: Kind[]; hint?: string }[] 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
 const key = () => crypto.randomUUID()
 
-const toMoney = (setup: SetupData | null): MoneyForm => ({
+const toMoney = (setup: SetupData | null, accounts: Records['accounts']): MoneyForm => ({
   payday: show(setup?.payday),
   budget: {
     needs: show(setup?.budget.needs ?? DEFAULT_BUDGET.needs),
@@ -72,7 +74,7 @@ const toMoney = (setup: SetupData | null): MoneyForm => ({
   pay: [...(setup?.pay ?? [])]
     .sort((a, b) => b.from.localeCompare(a.from))
     .map((p) => ({ key: p.from, from: p.from, net: show(p.net_rm), gross: show(p.gross_rm), reason: p.reason ?? '', check: p.check_month ?? false })),
-  savings: (setup?.savings_plan ?? []).map((s, i) => ({ key: `s${i}`, name: s.name, amount: show(s.amount_rm), goal: s.goal_id ?? '' })),
+  savings: (setup?.savings_plan ?? []).map((s, i) => ({ key: `s${i}`, name: s.name, amount: show(s.amount_rm), goal: linkFor(s.name, s.account_id, accounts) })),
   cards: (setup?.cards ?? []).map((c) => ({ key: c.id, id: c.id, name: c.name, statementDay: show(c.statement_day), dueDay: show(c.due_day) })),
   rows: (setup?.commitments ?? []).map((c) => ({
     key: c.id,
@@ -94,6 +96,18 @@ function dayOfMonth(text: string, what: string): number | undefined {
   const day = amount(text, what)
   if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${what}: a day from 1 to 31.`)
   return day
+}
+
+/** Two lines for one place would share a tick, so only one is allowed. */
+function onePerAccount(rows: MoneyForm['savings']) {
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (!row.name.trim() || !row.amount.trim()) continue
+    const id = savingKey({ name: row.name.trim(), account_id: row.goal || undefined })
+    if (seen.has(id)) throw new Error(`${row.name.trim()} is listed twice. Keep one line for it.`)
+    seen.add(id)
+  }
+  return rows
 }
 
 /** Blank rows are ignored. A new row keeps the id it gets here, even if renamed later. */
@@ -149,9 +163,9 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
         }
       }),
     ...(payday === undefined ? {} : { payday }),
-    savings_plan: form.savings.flatMap((s) => {
+    savings_plan: onePerAccount(form.savings).flatMap((s) => {
       const value = amount(s.amount, s.name || 'Savings')
-      return s.name.trim() && value !== undefined ? [{ name: s.name.trim(), amount_rm: value, ...(s.goal ? { goal_id: s.goal } : {}) }] : []
+      return s.name.trim() && value !== undefined ? [{ name: s.name.trim(), amount_rm: value, ...(s.goal ? { account_id: s.goal } : {}) }] : []
     }),
     cards: cards.map((c) => ({ id: c.id, name: c.name, statement_day: c.statement_day, due_day: c.due_day })),
     commitments: form.rows
@@ -272,6 +286,7 @@ export function Setup({ month }: { month: string }) {
   const [about, setAbout] = useState<AboutForm>()
   const [profile, setProfile] = useState<Profile | null>(null)
   const [plan, setPlan] = useState<Plan | null>(null)
+  const [accounts, setAccounts] = useState<Records['accounts']>([])
   const [openRow, setOpenRow] = useState<string>()
   const [monthsFor, setMonthsFor] = useState<string>()
   const [error, setError] = useState<string>()
@@ -286,7 +301,8 @@ export function Setup({ month }: { month: string }) {
         profileVersion.current = records.profileVersion
         setProfile(records.profile)
         setPlan(records.plan)
-        setMoney(toMoney(records.setup))
+        setAccounts(records.accounts)
+        setMoney(toMoney(records.setup, records.accounts))
         setAbout(toAbout(records.profile))
       })
       .catch((reason: Error) => setError(reason.message))
@@ -453,15 +469,22 @@ export function Setup({ month }: { month: string }) {
             </Card>
           </Section>
 
-          <Section title="Savings each month" icon="savings" aside="Counted unless you change the month">
+          <Section title="Savings each month" icon="savings" aside="Pick an account; ticked months add to it">
             <Card className="space-y-2">
               {money.savings.map((row) => {
                 const edit = (next: Partial<typeof row>) => change({ savings: money.savings.map((s) => (s.key === row.key ? { ...s, ...next } : s)) })
                 return (
-                  <div key={row.key} className="group flex items-center gap-2">
-                    <input aria-label="Saved to" placeholder="Saved to" className={`${field} flex-1`} value={row.name} onChange={(e) => edit({ name: e.target.value })} />
-                    <MoneyInput label={`${row.name} monthly saving`} value={row.amount} onChange={(text) => edit({ amount: text })} />
-                    <TrashButton label={`Remove ${row.name || 'saving'}`} onClick={() => change({ savings: money.savings.filter((s) => s.key !== row.key) })} />
+                  <div key={row.key}>
+                    <div className="group flex items-center gap-2">
+                      <AccountInput className={`${field} flex-1`} value={row.name} accounts={accounts} onChange={(name, goal) => edit({ name, goal })} />
+                      <MoneyInput label={`${row.name} monthly saving`} value={row.amount} onChange={(text) => edit({ amount: text })} />
+                      <TrashButton label={`Remove ${row.name || 'saving'}`} onClick={() => change({ savings: money.savings.filter((s) => s.key !== row.key) })} />
+                    </div>
+                    {row.name.trim() && !accounts.some((a) => a.id === row.goal) && (
+                      <p className="mt-1 text-xs text-zinc-500">
+                        Not one of your accounts, so no balance changes. <a href="#/savings" className="text-zinc-300 underline">Add it on Savings</a>
+                      </p>
+                    )}
                   </div>
                 )
               })}

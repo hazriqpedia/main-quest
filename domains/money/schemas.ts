@@ -66,6 +66,30 @@ export const payChangeSchema = z.strictObject({
 })
 
 const dayOfMonth = z.number().int().min(1).max(31)
+export const accountEntrySchema = z.strictObject({
+  id: z.string().min(1),
+  date: z.iso.date(),
+  /** check: what the account showed. The rest move money: added, paid out by the provider, taken out. */
+  type: z.enum(['check', 'in', 'dividend', 'out']),
+  /** In the account's unit: RM or grams. */
+  amount: z.number().nonnegative(),
+  note: z.string().optional(),
+  /** When it was recorded, set by the server. Orders it against ticks on the same day. */
+  at: z.iso.datetime().optional(),
+})
+
+export const accountSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1),
+  unit: z.enum(['RM', 'g']),
+  goal: z.strictObject({ target: z.number().positive(), by: monthSchema.optional() }).optional(),
+  entries: z.array(accountEntrySchema),
+})
+
+export const accountsFileSchema = z
+  .strictObject({ schema_version: version, accounts: z.array(accountSchema) })
+  .refine((v) => new Set(v.accounts.map((a) => a.id)).size === v.accounts.length, { message: 'two accounts share an id' })
+
 /** How take-home pay is meant to be split, in percent. */
 export const budgetSchema = z
   .strictObject({ needs: z.number().min(0).max(100), wants: z.number().min(0).max(100), savings: z.number().min(0).max(100) })
@@ -93,7 +117,7 @@ export const setupSchema = z
     payday: z.number().int().min(1).max(31).optional(),
     /** What is normally put aside each month. */
     savings_plan: z
-      .array(z.strictObject({ name: z.string().trim().min(1), amount_rm: rm, goal_id: idSchema.optional() }))
+      .array(z.strictObject({ name: z.string().trim().min(1), amount_rm: rm, account_id: idSchema.optional() }))
       .default([]),
     cards: z.array(cardSchema),
     commitments: z.array(commitmentSchema),
@@ -113,7 +137,7 @@ const incomeEntry = z.strictObject({
   gross_rm: rm.optional(),
   note: z.string().optional(),
 })
-const savingEntry = z.strictObject({ name: z.string().trim().min(1), amount_rm: rm, goal_id: idSchema.optional() })
+const savingEntry = z.strictObject({ name: z.string().trim().min(1), amount_rm: rm, account_id: idSchema.optional() })
 const cardStatement = z.strictObject({ card_id: idSchema, amount_rm: rm })
 
 /** One month on the This month screen: variable amounts and anything that differed from Setup. */
@@ -140,6 +164,8 @@ export const logSchema = z.strictObject({
   /** Absent means the savings plan. */
   savings: z.array(savingEntry).optional(),
   card_statements: z.array(cardStatement).default([]),
+  /** When each saving was ticked, set by the server: decides whether a balance check already included it. */
+  ticked_at: z.record(idSchema, z.iso.datetime()).default({}),
   notes: z.string().optional(),
 })
 
@@ -184,6 +210,7 @@ const monthShape = {
   sources: z.strictObject({
     setup: source,
     log: source.nullable(),
+    accounts: source.nullable(),
     goals: source.nullable(),
     csv: source.nullable(),
     rules: source.nullable(),
@@ -326,6 +353,9 @@ export type MerchantRule = z.infer<typeof merchantRuleSchema>
 export type Snapshot = z.infer<typeof snapshotSchema>
 export type Setup = z.infer<typeof setupSchema>
 export type MonthLog = z.infer<typeof logSchema>
+export type Account = z.infer<typeof accountSchema>
+export type AccountEntry = z.infer<typeof accountEntrySchema>
+export type AccountsFile = z.infer<typeof accountsFileSchema>
 export type Commitment = z.infer<typeof commitmentSchema>
 export type PayChange = z.infer<typeof payChangeSchema>
 export type DraftMonth = z.infer<typeof draftMonthSchema>

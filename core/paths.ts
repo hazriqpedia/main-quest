@@ -21,6 +21,7 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     history: join(base, 'history'),
     setup: join(money, 'setup.json'),
     goals: join(base, 'goals.json'),
+    accounts: join(base, 'accounts.json'),
     profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     state: join(base, 'state.json'),
@@ -31,6 +32,8 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     monthFile: (month: string) => join(months, `${month}.json`),
     draft: (month: string) => join(months, `${month}.draft.json`),
     narrative: (month: string) => join(months, `${month}.narrative.json`),
+    /** Worked-out facts for the advice, rebuilt each time. */
+    facts: (month: string) => join(months, `${month}.facts.json`),
     review: (month: string) => join(reviews, `${month}.json`),
   }
 }

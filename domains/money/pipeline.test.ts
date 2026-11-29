@@ -97,7 +97,7 @@ describe('draft', () => {
   })
 
   it('ignores and reports rows from other months', () => {
-    appendFileSync(paths.csv('2026-10'), '2026-11-01,Contoh Mart,Groceries,99.00,Card\n')
+    appendFileSync(paths.csv('2026-10'), '2026-11-01,12:00,99.00,expense,groceries,,card,Demo Bank,,Contoh Mart,,,,\n')
     const result = draft(paths, '2026-10', NOW)
     expect(result.variable_by_category_sen.groceries).toBe(32530)
     expect(codes(result.flags)).toContain('rows_outside_month')
@@ -305,7 +305,7 @@ describe('budget split', () => {
     [640, 16, 'far'],
     [0, 0, 'far'],
   ])('rates saving RM%i (%i%%) against a 20%% target as %s', (amount_rm, pct, status) => {
-    editJson(paths.log('2026-10'), (log) => (log.savings = [{ name: 'Emergency fund', amount_rm, goal_id: 'emergency-fund' }]))
+    editJson(paths.log('2026-10'), (log) => (log.savings = [{ name: 'Emergency fund', amount_rm, account_id: 'emergency-fund' }]))
     expect(draft(paths, '2026-10', NOW).shares).toMatchObject({ saved_pct: pct, saved_status: status })
   })
 
@@ -388,7 +388,7 @@ describe('income', () => {
     expect(result.flags).toContainEqual({
       code: 'income_changed',
       severity: 'info',
-      message: 'Income is RM 250.50 higher than in 2026-09 (RM 4000.00).',
+      message: 'Your income is RM 250.50 higher than in September 2026 (RM 4,000.00).',
     })
   })
 
@@ -440,7 +440,7 @@ describe('close', () => {
 
   it('refuses a narrative written for other numbers', () => {
     narrate('2026-10')
-    appendFileSync(paths.csv('2026-10'), '2026-10-30,Contoh Mart,Groceries,10.00,Card\n')
+    appendFileSync(paths.csv('2026-10'), '2026-10-30,12:00,10.00,expense,groceries,,card,Demo Bank,,Contoh Mart,,,,\n')
     expect(() => close(paths, '2026-10', { now: NOW })).toThrow('different numbers')
   })
 
@@ -488,5 +488,14 @@ describe('demo', () => {
     const target = join(root, 'demo')
     runDemo(target)
     expect(runDemo(target).trend.months_used).toEqual(MONTHS.slice(0, 3))
+  })
+})
+
+describe('flags are in plain words', () => {
+  it('says what is wrong without app terms', () => {
+    const { flags } = draft(paths, '2026-10', NOW)
+    expect(flags.length).toBeGreaterThan(0)
+    expect(flags.map((f) => f.message).join(' ')).not.toMatch(/commitment|merchant|variable|CSV|category rule|target/i)
+    expect(flags.find((f) => f.code === 'unmatched_merchants')?.message).toMatch(/^1 shop has no category yet\.$/)
   })
 })

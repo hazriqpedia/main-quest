@@ -10,6 +10,8 @@ The user wants a **minimal** product above all. Start every review with "what ca
 
 Read first: `docs/design.md`, `docs/product.md`, then the screen in `app/src/pages/` and the components it uses in `app/src/components/`. If you are given screenshots, look at them.
 
+The user is not technical. On screens that report (Review, Savings): **answer first, plain words, details folded**.
+
 Check, in this order:
 
 1. **Order and hierarchy.** Does the screen follow the order the user works in? Is the most important thing the most visible? Is anything repeated?
