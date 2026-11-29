@@ -67,6 +67,8 @@ Accounts are grouped by what they are for: emergency, hajj, growing, retirement.
 
 **Life** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.
 
+**Apple Health:** on the iPhone, Health > your picture > Export All Health Data, and save the zip to one folder. Import it once with `npm run life:health -- "<that folder>"`; after that, save newer exports there and run `/life-review`. Only workouts, sleep and weight are read, as daily totals. Walk and strength habits then tick themselves.
+
 ## How money is counted
 
 **Left = income − what you actually paid this month − savings.**
@@ -113,6 +115,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run money:draft -- YYYY-MM` | Preview the numbers |
 | `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
 | `npm run money:savings` | Work out the savings figures |
+| `npm run life:health -- "<zip or folder>"` | Take daily totals from an Apple Health export; later runs need no path |
 | `npm run life:facts` | Work out the facts for the life review |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |

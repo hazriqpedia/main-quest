@@ -9,6 +9,8 @@ import { age } from '../money/insights.ts'
 import { facts as moneyFacts, preview, savings, savingsFacts } from '../money/pipeline.ts'
 import { planFor } from '../money/plan.ts'
 import { savingsViewSchema, setupSchema } from '../money/schemas.ts'
+import { activitySummary, follows, healthTicks, weighInsOf } from './activity.ts'
+import { readActivity } from './activity-file.ts'
 import { goalYears, yearSnapshot } from './goals.ts'
 import { goalPatterns } from './patterns.ts'
 import { readiness } from './readiness.ts'
@@ -26,6 +28,8 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
   const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
   const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
   const month = today.slice(0, 7)
+  const activity = readActivity(paths)
+  const weighIns = weighInsOf(profile?.weight ?? [], activity?.weigh_ins ?? [])
   const accounts = new Map(money.overview.accounts.map((a) => [a.id, a]))
 
   const years = goalYears(life, {
@@ -48,7 +52,7 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
         career: profile?.career ?? [],
         pay: setup.pay,
         saved: money.overview.history,
-        weight: profile?.weight ?? [],
+        weight: weighIns,
         today,
       }),
     ),
@@ -61,22 +65,34 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
       today,
     }),
     profile,
-    weigh_ins: [...(profile?.weight ?? [])].sort((a, b) => a.date.localeCompare(b.date)),
+    weigh_ins: weighIns,
     weight: weightPlan({
-      weighIns: profile?.weight ?? [],
+      weighIns,
       goal: life.health.weight_goal,
       height_cm: profile?.about.height_cm,
       screening_bmi: PUBLIC.hajj.health_assessment_above_bmi,
       today,
     }),
-    habits: life.health.habits.map(({ id, title, per_week, done }) => ({ id, title, per_week, week: habitWeek({ per_week, done }, today) })),
+    habits: life.health.habits.map(({ id, title, per_week, done }) => {
+      // Days Apple Health shows count too. They are worked out here, never written into the habit.
+      const recorded = new Set(healthTicks(title, activity?.days ?? []))
+      const week = habitWeek({ per_week, done: [...done, ...recorded] }, today)
+      return {
+        id,
+        title,
+        per_week,
+        follows: activity ? (follows(title)?.kind ?? null) : null,
+        week: { ...week, days: week.days.map((d) => ({ ...d, recorded: recorded.has(d.date) })) },
+      }
+    }),
+    activity: activity && activitySummary(activity.days, activity.through),
     body: money.body,
     bmi_limit: PUBLIC.hajj.health_assessment_above_bmi,
     accounts: money.overview.accounts.map(({ id, name, unit }) => ({ id, name, unit })),
     about: money.about,
     money_health: money.health,
     hajj_turn: money.hajj_turn,
-    based_on: sha256(JSON.stringify([life, profile, money.about])),
+    based_on: sha256(JSON.stringify([life, profile, money.about, ...(activity ? [activity.days, activity.weigh_ins] : [])])),
   }
 }
 
@@ -103,7 +119,7 @@ function said(paths: DataPaths, month: string) {
  * what the money side has found. Written to a file for Claude to read.
  */
 export function lifeFacts(paths: DataPaths, now = new Date()) {
-  const { life, profile, weigh_ins, ...overview } = lifeOverview(paths, now)
+  const { life, profile, weigh_ins, activity, ...overview } = lifeOverview(paths, now)
   const { today } = overview
   const month = today.slice(0, 7)
   const money = quietly(() => moneyFacts(paths, month, now))
@@ -117,7 +133,13 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
     wins: life.wins,
     cv_updated: life.cv_updated ?? null,
     weight_goal: life.health.weight_goal ?? null,
-    weigh_ins,
+    // Years of weigh-ins in short: the first and last of each year, and the latest few.
+    weight_by_year: [...new Set(weigh_ins.map((w) => w.date.slice(0, 4)))].map((year) => {
+      const held = weigh_ins.filter((w) => w.date.startsWith(year))
+      return { year: Number(year), first: held[0]!, last: held.at(-1)!, weigh_ins: held.length }
+    }),
+    weigh_ins: weigh_ins.slice(-12),
+    health_activity: activity,
     you: {
       age: age(profile?.about.birthday, month),
       height_cm: profile?.about.height_cm ?? null,

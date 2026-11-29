@@ -10,8 +10,11 @@ Follow `CLAUDE.md`. The result goes into a file the Life screens show: one part 
 ## 1. Read, all of it
 
 ```
+npm run life:health
 npm run life:facts
 ```
+
+The first picks up a newer Apple Health export from the folder used last time. If it says there is none, or the export is not newer, carry on.
 
 `data/life.facts.json` gathers the context:
 
@@ -20,7 +23,8 @@ npm run life:facts
 | `years`, `snapshots` | Every goal and what happened, with age, job, pay, savings and weight of that year |
 | `goal_patterns` | What gets finished by area, what is open now, what slipped |
 | `readiness`, `learning`, `wins`, `cv_updated` | Where they stand if pay stopped |
-| `weight`, `weight_goal`, `habits`, `weigh_ins`, `body` | Health |
+| `weight`, `weight_goal`, `habits`, `weigh_ins`, `weight_by_year`, `body` | Health |
+| `health_activity` | From Apple Health: walking, strength, sleep and bedtime over the last 4 weeks, the 4 before, a year ago, and by week and month |
 | `you` | Age, work history, skills, certificates, education, bonuses |
 | `money.this_month` | Pay, regular payments, room for everyday spending, what instalments free and when, flags |
 | `money.savings`, `money_health` | Savings by purpose, cushion, Hajj, spread, score |
@@ -48,7 +52,8 @@ They show what this person wants, and what actually happens.
 
 - **Goals tab:** this year, next year, what to carry or drop.
 - **Career tab:** where they want to go (`about`) against what they have; the gap in concrete skills; readiness and what a layoff would mean (EIS within 60 days, capped); past work worth writing down.
-- **Health tab:** what moved, the weight plan and habits; one small step. No diet plans, calorie targets, medicines or judgement. With a high body-mass index or a condition, suggest a doctor. Never faster than `docs/reference/weight.md`.
+- **Health tab:** what moved, the weight plan and habits; one small step. Use `health_activity`: say what improved first (with the figure it improved from), then the one gap that matters most against `docs/reference/activity.md` (walking minutes, strength days, sleep). Connect them to their goals: weight, Hajj health, energy for the learning hours (a late `usual_bed` with study planned at night is worth saying). Read `weight_by_year` for what happened before: a loss that came back is useful to know, said without blame. Zeros in older months often mean nothing was connected yet, and a month with few `nights` is weak: do not draw a trend from them. Habits marked `follows` tick themselves, so never ask them to tick one. Do not infer illness, stress or anything else from the records. No diet plans, calorie targets, medicines or judgement. With a high body-mass index or a condition, suggest a doctor. Never faster than `docs/reference/weight.md`.
+- **All tabs:** sleep and movement also bear on goals and study time; mention it on Goals or Career only when it changes the advice.
 - **Across areas:** time is limited (their answer says how much). Do not ask for more than they have; rest and travel are goals too.
 
 ## 3. Write `data/life.view.json`

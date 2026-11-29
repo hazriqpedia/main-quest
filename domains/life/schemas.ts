@@ -39,6 +39,28 @@ export const healthSchema = z.strictObject({
     .default([]),
 })
 
+const minutes = z.number().int().min(1).max(1440).optional()
+
+/** `data/health.json`: daily totals from an Apple Health export. The export itself is not kept. */
+export const activitySchema = z.strictObject({
+  schema_version: z.literal(1),
+  /** The folder the export came from, so the next one can be found. */
+  source_folder: z.string(),
+  imported_on: z.iso.date(),
+  through: z.iso.date(),
+  days: z.array(
+    z.strictObject({
+      date: z.iso.date(),
+      walk_min: minutes,
+      strength_min: minutes,
+      other_min: minutes,
+      sleep_min: minutes,
+      bed: z.string().regex(/^\d\d:\d\d$/).optional(),
+    }),
+  ),
+  weigh_ins: z.array(z.strictObject({ date: z.iso.date(), kg: kilograms })),
+})
+
 export const lifeSchema = z.strictObject({
   schema_version: z.literal(1),
   goals: z.array(lifeGoalSchema),
@@ -86,6 +108,7 @@ export const lifeViewSchema = z.strictObject({
 })
 
 export type Life = z.infer<typeof lifeSchema>
+export type Activity = z.infer<typeof activitySchema>
 export type LifeGoal = z.infer<typeof lifeGoalSchema>
 export type LifeView = z.infer<typeof lifeViewSchema>
 export type Area = (typeof AREAS)[number]

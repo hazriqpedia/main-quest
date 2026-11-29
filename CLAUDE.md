@@ -47,6 +47,7 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 | `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
 | `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
 | `life.json` | Goals by year, what happened, learning plan, wins, CV date, weight goal, weekly habits | Life screens |
+| `health.json` | Daily walking, strength, sleep and weigh-ins taken from an Apple Health export; the export itself is never copied in | `npm run life:health` |
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |

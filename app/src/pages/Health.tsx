@@ -4,6 +4,7 @@ import type { LifeData } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { Firework } from '../components/AllPaid.tsx'
 import { Figure, WithAside } from '../components/Layout.tsx'
+import { Activity } from '../components/life/Activity.tsx'
 import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
 import { Habits } from '../components/life/Habits.tsx'
 import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
@@ -200,21 +201,24 @@ export function Health() {
   return (
     <WithAside
       aside={
-        <Card className="space-y-4 p-5">
-          <Goal data={data} write={write} />
-          {data.body.bmi !== null && (
-            <div className="border-t border-zinc-800/50 pt-3">
-              <Figure label="Body-mass index" value={String(data.body.bmi)} />
-              <p className="mt-1 text-xs text-zinc-500">
-                The Hajj health check looks more closely above {data.bmi_limit}
-                {plan?.screening_kg != null && `, which is ${kg(plan.screening_kg)} for your height`}. It is not a refusal.
-              </p>
-            </div>
-          )}
-          <p className="border-t border-zinc-800/50 pt-3 text-xs text-zinc-600">
-            Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.
-          </p>
-        </Card>
+        <>
+          <Card className="space-y-4 p-5">
+            <Goal data={data} write={write} />
+            {data.body.bmi !== null && (
+              <div className="border-t border-zinc-800/50 pt-3">
+                <Figure label="Body-mass index" value={String(data.body.bmi)} />
+                <p className="mt-1 text-xs text-zinc-500">
+                  The Hajj health check looks more closely above {data.bmi_limit}
+                  {plan?.screening_kg != null && `, which is ${kg(plan.screening_kg)} for your height`}. It is not a refusal.
+                </p>
+              </div>
+            )}
+            <p className="border-t border-zinc-800/50 pt-3 text-xs text-zinc-600">
+              Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.
+            </p>
+          </Card>
+          {data.activity && <Activity activity={data.activity} />}
+        </>
       }
       bar={
         <div className="flex justify-between text-sm">
@@ -228,6 +232,7 @@ export function Health() {
       <LifeViewCard tab="health" data={data} write={write} onSaved={load} />
       {/* On a phone the side column is hidden, so the goal sits here. */}
       <Card className="mb-4 lg:hidden"><Goal data={data} write={write} /></Card>
+      {data.activity && <div className="mb-4 lg:hidden"><Activity activity={data.activity} /></div>}
 
       <Section title="Your line" icon="analysis" first>
         <Card className="space-y-4">

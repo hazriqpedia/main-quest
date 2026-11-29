@@ -26,6 +26,8 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     life: join(base, 'life.json'),
     lifeView: join(base, 'life.view.json'),
     lifeFacts: join(base, 'life.facts.json'),
+    /** Daily totals taken from an Apple Health export. */
+    activity: join(base, 'health.json'),
     /** What the user has told us about themselves. */
     about: join(base, 'about-me.json'),
     /** Worked-out figures for the savings advice, and the advice itself. */

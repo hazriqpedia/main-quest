@@ -247,3 +247,29 @@ describe('Life: weight goal and habits', () => {
   })
 })
 
+
+describe('Life: Apple Health', () => {
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('en-CA')
+
+  it('ticks a walk habit from the records without writing into it', async () => {
+    const life = stored()
+    writeFileSync(paths.life, JSON.stringify({ ...life, health: { habits: [{ id: 'w', title: 'Walk 30 minutes', per_week: 3, done: [] }] } }))
+    writeFileSync(paths.activity, JSON.stringify({
+      schema_version: 1,
+      source_folder: '/invented',
+      imported_on: day(0),
+      through: day(0),
+      days: [{ date: day(0), walk_min: 41 }],
+      weigh_ins: [{ date: day(3), kg: 88.4 }],
+    }))
+    await open('health')
+
+    const today = (await screen.findAllByRole('button', { name: /^Walk 30 minutes, / })).find((b) => b.getAttribute('title') === 'From Apple Health')!
+    expect(today.getAttribute('aria-pressed')).toBe('true')
+    expect((today as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('1 of 3 this week')).toBeTruthy()
+    expect(screen.getAllByRole('region', { name: 'From Apple Health' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByText('88.4').length).toBeGreaterThan(0)
+    expect(stored().health.habits[0].done).toEqual([])
+  })
+})

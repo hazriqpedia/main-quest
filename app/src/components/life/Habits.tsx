@@ -41,6 +41,11 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
                 {habit.week.count} of {habit.per_week} this week{habit.week.met && ' ✓'}
                 {habit.week.streak > 1 && ` · ${habit.week.streak} weeks in a row`}
               </span>
+              {habit.follows && (
+                <span className="block text-[10px] text-zinc-600">
+                  {habit.follows === 'walk' ? 'Ticks itself from your walks, added up for the day' : 'Ticks itself from your strength workouts'}
+                </span>
+              )}
             </span>
             <span className="flex gap-1">
               {habit.week.days.map((day, i) => (
@@ -49,8 +54,9 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
                   type="button"
                   aria-label={`${habit.title}, ${NAMES[i]} ${dayLabel(day.date)}`}
                   aria-pressed={day.done}
-                  disabled={demo || day.date > data.today}
-                  className={`size-8 cursor-pointer rounded-md border text-xs disabled:cursor-default disabled:opacity-30 ${day.done ? 'border-zinc-100 bg-zinc-100 text-zinc-900' : 'border-zinc-700 text-zinc-500 hover:border-zinc-500'}`}
+                  title={day.recorded ? 'From Apple Health' : undefined}
+                  disabled={demo || day.recorded || day.date > data.today}
+                  className={`size-8 cursor-pointer rounded-md border text-xs disabled:cursor-default ${day.recorded ? '' : 'disabled:opacity-30'} ${day.done ? 'border-zinc-100 bg-zinc-100 text-zinc-900' : 'border-zinc-700 text-zinc-500 hover:border-zinc-500'}`}
                   onClick={() => toggle(habit.id, day.date, !day.done)}
                 >
                   {WEEKDAYS[i]}

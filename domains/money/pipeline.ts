@@ -10,6 +10,8 @@ import { categorize } from './categorize.ts'
 import { PUBLIC, SOURCES } from './benchmarks.ts'
 import { healthScore } from './health.ts'
 import { bmiOf, hajjYear } from './hajj.ts'
+import { weighInsOf } from '../life/activity.ts'
+import { readActivity } from '../life/activity-file.ts'
 import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
@@ -194,7 +196,7 @@ export function savings(paths: DataPaths, now = new Date()) {
 
   const turn = about.hajj?.turn_hijri
   const born = profile?.about.birthday
-  const weight = profile?.weight.at(-1)
+  const weight = weighInsOf(profile?.weight ?? [], readActivity(paths)?.weigh_ins ?? []).at(-1)
 
   return {
     file,

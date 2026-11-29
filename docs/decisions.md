@@ -90,8 +90,9 @@
 - **Order:** Life, then Dashboard, then a Claude chat that suggests changes the user approves.
 - **Health motivates:** weight goal with pace, steps (5%, 10%, Hajj screening, goal), weekly habits. Refuses underweight targets and flags a pace faster than about 1 kg a week.
 - **Claude's view per Life tab**, written by one `/life-review` that reads goal patterns, money, savings, dates and earlier advice. Suggested goals, steps and habits are added only on a tap.
+- **Apple Health by export, not a connection:** the zip is streamed and only daily totals of walking, strength, sleep and weight are kept in `data/health.json`. Habit ticks are worked out from it when shown and never written into `life.json`; a day's walks are added up. Heart traces, clinical records and routes are not opened.
 
 ## Open
 
-- **Backup and encryption of `data/`:** nothing set up yet. It is not in git, so it currently exists only on one machine. Options: encrypted backup with `age`, or `git-crypt` in a separate private repo. Settle this before health data arrives.
+- **Backup and encryption of `data/`:** nothing set up on purpose yet. It is not in git; check what the folder syncs to. Health totals are now in it, so settle this soon.
 - **Goals not about money:** no screen yet.

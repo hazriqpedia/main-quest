@@ -4,18 +4,24 @@
  * is by real dates. Greys only, named in the key.
  */
 import { useState } from 'react'
+import { toggleOff, toggleOn } from '../../form.ts'
 import { shortDate } from '../../format.ts'
 
 const HEIGHT = 180
 const day = (date: string) => Date.parse(date) / 86_400_000
 
-export function WeightChart({ weighIns, goal, screening, today }: {
+export function WeightChart({ weighIns: every, goal, screening, today }: {
   weighIns: { date: string; kg: number }[]
   goal: { target_kg: number; by?: string; start_kg: number; start_date: string } | undefined
   screening: number | null
   today: string
 }) {
   const [at, setAt] = useState<number>()
+  const [all, setAll] = useState(false)
+  // Years of weigh-ins would squash the goal into a corner, so one year shows unless asked.
+  const recent = every.filter((w) => day(today) - day(w.date) <= 366)
+  const older = recent.length > 0 && recent.length < every.length
+  const weighIns = older && !all ? recent : every
   if (!weighIns.length) return <p className="text-xs text-zinc-500">Add a weigh-in to start the line.</p>
 
   const first = day(weighIns[0]!.date)
@@ -29,7 +35,7 @@ export function WeightChart({ weighIns, goal, screening, today }: {
   const x = (days: number) => ((days - first) / (last - first)) * 100
   const y = (kg: number) => HEIGHT - ((kg - base) / (top - base)) * HEIGHT
 
-  const shown = at === undefined ? weighIns.length - 1 : at
+  const shown = at === undefined ? weighIns.length - 1 : Math.min(at, weighIns.length - 1)
   const point = weighIns[shown]!
   const nearest = (clientX: number, box: DOMRect) => {
     const days = first + ((clientX - box.left) / box.width) * (last - first)
@@ -42,6 +48,16 @@ export function WeightChart({ weighIns, goal, screening, today }: {
   ]
 
   return (
+    <>
+      {older && (
+        <div className="mb-2 flex justify-end gap-1.5">
+          {([['1 year', false], ['All', true]] as const).map(([text, value]) => (
+            <button key={text} type="button" aria-pressed={all === value} className={all === value ? toggleOn : toggleOff} onClick={() => { setAll(value); setAt(undefined) }}>
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
     <figure className="m-0">
       <figcaption className="mb-2 flex justify-between text-xs">
         <span className="tabular-nums text-zinc-200">{point.kg} kg</span>
@@ -98,5 +114,6 @@ export function WeightChart({ weighIns, goal, screening, today }: {
         {guides.length > 0 && <span className="flex items-center gap-1.5"><i className="w-4 border-t-2 border-dotted border-zinc-500" />Targets</span>}
       </div>
     </figure>
+    </>
   )
 }
