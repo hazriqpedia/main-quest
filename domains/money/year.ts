@@ -7,8 +7,8 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const pct = (part: number, whole: number) => Math.round((part / whole) * 100)
 const tenth = (now: number, before: number) => Math.round(((now - before) / before) * 1000) / 10
 
-/** Fewer closed months than this is not a year to look back on. */
-export const MIN_MONTHS = 3
+/** No closed month, no year to look back on. A part of a year is fine, and is marked `partial`. */
+export const MIN_MONTHS = 1
 
 export function yearFacts(year: number, closed: ClosedMonth[]) {
   const inYear = (y: number) => closed.filter((m) => m.month.startsWith(`${y}-`)).sort((a, b) => a.month.localeCompare(b.month))
@@ -47,6 +47,8 @@ export function yearFacts(year: number, closed: ClosedMonth[]) {
     year,
     months_closed: months.length,
     enough: months.length >= MIN_MONTHS,
+    /** Fewer than twelve closed months, so the sums cover only part of the year. */
+    partial: months.length < 12,
     months: months.map((m) => ({
       month: m.month,
       income_sen: m.totals.income_sen,

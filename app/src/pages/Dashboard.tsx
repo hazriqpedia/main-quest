@@ -7,6 +7,7 @@ import { shortRm, changed } from '../components/savings/words.ts'
 import { BigPicture } from '../components/home/BigPicture.tsx'
 import { UpdateAll } from '../components/home/UpdateAll.tsx'
 import type { HomeData, Upkeep } from '../../shared.ts'
+import { lookBackYear, startYear } from '../../../core/month.ts'
 import { api, demo } from '../api.ts'
 import { LineChart } from '../components/LineChart.tsx'
 import { FunLineCard } from '../components/FunFact.tsx'
@@ -199,6 +200,16 @@ export function Dashboard() {
       </div>
 
       <aside className="mt-8 space-y-4 lg:mt-0">
+        {lookBackYear(data.today) !== null && (
+          <Panel title={`Your ${lookBackYear(data.today)}`} href={`#/year/${lookBackYear(data.today)}`} open="Look back →">
+            <p className="text-sm text-zinc-300">A look at how the year went: money, goals and what you did.</p>
+          </Panel>
+        )}
+        {startYear(data.today) !== null && (
+          <Panel title={`Start ${startYear(data.today)}`} href="#/rollover" open="Set up →">
+            <p className="text-sm text-zinc-300">Carry over goals, savings targets and yearly dates, and see what changes.</p>
+          </Panel>
+        )}
         {data.fun && <FunLineCard fact={data.fun} />}
         {readiness && (
           <Panel title="If pay stopped" href="#/career" open="Career →">

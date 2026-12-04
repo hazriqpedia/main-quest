@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Said } from '../../shared.ts'
 import { CloseMonth } from './CloseMonth.tsx'
-import { YearReview } from './YearReview.tsx'
+import { YearLink, YearReview } from './YearReview.tsx'
 import type { YearCard } from '../../shared.ts'
 import { olderJobs, UpdateAll } from './home/UpdateAll.tsx'
 
@@ -104,20 +104,31 @@ describe('Close a month', () => {
 })
 
 describe('Your year', () => {
-  const card: YearCard = { year: 2026, months_closed: 4, income_sen: 1_200_000, saved_sen: 240_000, saved_pct: 20, view: null, outdated: false }
+  const card: YearCard = { year: 2026, months_closed: 4, partial: true, income_sen: 1_200_000, saved_sen: 240_000, saved_pct: 20, view: null, outdated: false }
   const view = { schema_version: 1 as const, written_on: '2026-12-01', based_on: 'x', year: 2026, summary: 'A steady year.', went_well: [{ title: 'Kept saving', detail: 'Most months.' }], to_change: [], for_january: ['Move saving to payday.'], tax: [{ title: 'Check PRS', detail: 'Up to RM3,000.' }], questions: [] }
 
-  it('shows the sums and a button to write the review, near the end of the year', async () => {
-    render(<YearReview card={card} month="2026-12" onRefreshed={() => undefined} />)
-    expect(screen.getByText(/4 months closed/).textContent).toContain('about 20%')
+  it('has a button to write Claude’s view of the year', async () => {
+    render(<YearReview card={card} onRefreshed={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Write the review of 2026/ }))
     await waitFor(() => expect(calls[0]).toEqual({ path: 'refresh', body: { kind: 'year', month: '2026-12' } }))
   })
 
-  it('stays out of the way earlier in the year, until a review exists', () => {
-    const { container, rerender } = render(<YearReview card={card} month="2026-07" onRefreshed={() => undefined} />)
-    expect(container.textContent).toBe('')
-    rerender(<YearReview card={{ ...card, view }} month="2026-07" onRefreshed={() => undefined} />)
+  it('shows what Claude wrote, any time of the year', () => {
+    const { container } = render(<YearReview card={{ ...card, view }} onRefreshed={() => undefined} />)
     for (const text of ['A steady year.', 'Kept saving', 'Move saving to payday.', 'Check PRS']) expect(container.textContent).toContain(text)
+  })
+
+  it('is a link from Review to the page, near the end of the year', () => {
+    render(<YearLink card={card} month="2026-12" />)
+    const link = screen.getByRole('link', { name: /Your 2026/ })
+    expect(link.getAttribute('href')).toBe('#/year/2026')
+    expect(link.textContent).toContain('4 months')
+  })
+
+  it('stays out of the way earlier in the year, until a review exists', () => {
+    const { container, rerender } = render(<YearLink card={card} month="2026-07" />)
+    expect(container.textContent).toBe('')
+    rerender(<YearLink card={{ ...card, view }} month="2026-07" />)
+    expect(container.textContent).toContain('Your 2026')
   })
 })

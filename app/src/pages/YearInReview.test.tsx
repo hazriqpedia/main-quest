@@ -1,0 +1,76 @@
+// @vitest-environment jsdom
+/** The Your year page against the real data service, on a throwaway copy of invented data. */
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { runDemo } from '../../../domains/money/demo.ts'
+import { readYear } from '../../server/yearData.ts'
+import { YearInReview } from './YearInReview.tsx'
+
+let root: string
+let paths: DataPaths
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'main-quest-yearpage-'))
+  runDemo(root)
+  paths = dataPaths(root)
+  writeFileSync(
+    paths.life,
+    JSON.stringify({
+      schema_version: 1,
+      goals: [
+        { id: 'a', year: 2026, title: 'Invented reached goal', area: 'travel', done: true },
+        { id: 'b', year: 2026, title: 'Invented open goal', area: 'other', done: false },
+      ],
+      happened: [{ id: 'h', year: 2026, text: 'Invented happening' }],
+      wins: [{ id: 'w', date: '2026-05-05', text: 'Invented win' }],
+    }),
+  )
+  vi.stubGlobal('fetch', async (url: string) => {
+    const year = Number(new URL(url, 'http://x').searchParams.get('year'))
+    return { ok: true, status: 200, json: async () => readYear(paths, year, new Date('2026-12-05T10:00:00')) }
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  rmSync(root, { recursive: true, force: true })
+  window.location.hash = ''
+})
+
+describe('Your year', () => {
+  it('says it is only part of the year, with how many months it covers', async () => {
+    render(<YearInReview year={2026} />)
+    expect(await screen.findByRole('heading', { name: 'Your 2026' })).toBeTruthy()
+    expect(screen.getByText('Based on 4 of 12 months')).toBeTruthy()
+  })
+
+  it('shows the money, the goals reached, and the wins', async () => {
+    render(<YearInReview year={2026} />)
+    await screen.findByRole('heading', { name: 'Your 2026' })
+    const text = document.body.textContent!
+    for (const part of ['Money', 'Invented reached goal', 'Invented happening', 'Invented win', '1 of 2 goals done']) expect(text).toContain(part)
+    expect(text).not.toContain('Invented open goal')
+  })
+
+  it('has a way to write Claude’s view', async () => {
+    render(<YearInReview year={2026} />)
+    expect(await screen.findByRole('button', { name: /Write the review of 2026/ })).toBeTruthy()
+  })
+
+  it('says there is no money yet for a year with no closed month, and still shows the rest', async () => {
+    render(<YearInReview year={2025} />)
+    await waitFor(() => expect(screen.getByText(/No month of 2025 is closed yet/)).toBeTruthy())
+    expect(screen.queryByText(/Based on/)).toBeNull()
+  })
+
+  it('links to the year before, and not to a year that has not started', async () => {
+    render(<YearInReview year={2026} />)
+    await screen.findByRole('heading', { name: 'Your 2026' })
+    expect(screen.getByRole('link', { name: /2025/ }).getAttribute('href')).toBe('#/year/2025')
+    expect(screen.queryByRole('link', { name: /2027/ })).toBeNull()
+  })
+})

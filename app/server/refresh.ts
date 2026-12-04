@@ -131,7 +131,7 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
     if (kind === 'year') {
       const year = Number(month.slice(0, 4))
       const worked = writeYearFacts(paths, year)
-      if (!worked.enough) throw new RequestError(400, `Fewer than three months of ${year} are closed, so there is not a year to look back on yet.`)
+      if (!worked.enough) throw new RequestError(400, `No month of ${year} is closed, so there is not a year to look back on yet.`)
       return { file: paths.yearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: yearViewSchema, input: `Write the review of ${year}. Start with money/year-${year}.facts.json.` }
     }
     const worked = lifeFacts(paths, now)

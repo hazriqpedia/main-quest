@@ -8,6 +8,9 @@ import type { Spread } from '../domains/money/spread.ts'
 import type { Area, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
+import type { RolloverPlan } from '../domains/home/rollover.ts'
+import type { YearRecap } from '../domains/life/yearRecap.ts'
+import type { YearFacts } from '../domains/money/year.ts'
 import type { lifeOverview } from '../domains/life/pipeline.ts'
 import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
@@ -88,6 +91,8 @@ export interface FunLine {
 export interface YearCard {
   year: number
   months_closed: number
+  /** Fewer than twelve months are closed, so the sums are part of a year. */
+  partial: boolean
   income_sen: number
   saved_sen: number
   saved_pct: number | null
@@ -95,6 +100,22 @@ export interface YearCard {
   view: YearView | null
   /** The closed months changed after it was written. */
   outdated: boolean
+}
+
+/** What starting the next year would change, and what is still to be checked by hand. */
+export type RolloverData = RolloverPlan & { today: string }
+
+/** Everything the "Your year" page shows for one year. */
+export interface YearData {
+  year: number
+  today: string
+  /** Absent when no month of the year is closed. */
+  card: YearCard | null
+  money: Pick<YearFacts, 'totals' | 'months' | 'most_left' | 'least_left' | 'top_places'> | null
+  recap: YearRecap
+  snapshot: Snapshot
+  /** Files that could not be read, so one bad file does not blank the page. */
+  problems: string[]
 }
 
 export interface DashboardData {

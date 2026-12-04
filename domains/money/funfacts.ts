@@ -13,7 +13,7 @@ export interface FunFact {
 }
 
 const money = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const rm = (sen: number) => `RM ${money.format(Math.abs(sen) / 100)}`
+export const rm = (sen: number) => `RM ${money.format(Math.abs(sen) / 100)}`
 const day = (date: string) => new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
 

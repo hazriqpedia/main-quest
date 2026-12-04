@@ -23,6 +23,26 @@ const monthsIn = (folder: string) =>
         .map((name) => name.slice(0, -5))
     : []
 
+/** One year's sums with Claude's view of it, if one was written. A view that cannot be read is reported, not fatal. */
+export function yearCard(paths: DataPaths, facts: ReturnType<typeof yearForReview>, problems: string[]): YearCard {
+  let view: YearCard['view'] = null
+  try {
+    if (existsSync(paths.yearView(facts.year))) view = readJson(paths.yearView(facts.year), yearViewSchema)
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
+  return {
+    year: facts.year,
+    months_closed: facts.months_closed,
+    partial: facts.partial,
+    income_sen: facts.totals.income_sen,
+    saved_sen: facts.totals.saved_sen,
+    saved_pct: facts.totals.saved_pct,
+    view,
+    outdated: view !== null && view.based_on !== facts.based_on,
+  }
+}
+
 /** Closed months as saved, and a fresh preview of any entered month that is still open. */
 export function loadMonths(paths: DataPaths, now = new Date()): {
   fun: Record<string, FunLine[]>
@@ -103,21 +123,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   for (const year of new Set(closedOnly.map((m) => Number(m.month.slice(0, 4))))) {
     const facts = yearForReview(year, closedOnly)
     if (!facts.enough) continue
-    let view: YearCard['view'] = null
-    try {
-      if (existsSync(paths.yearView(year))) view = readJson(paths.yearView(year), yearViewSchema)
-    } catch (error) {
-      problems.push((error as Error).message)
-    }
-    years[year] = {
-      year,
-      months_closed: facts.months_closed,
-      income_sen: facts.totals.income_sen,
-      saved_sen: facts.totals.saved_sen,
-      saved_pct: facts.totals.saved_pct,
-      view,
-      outdated: view !== null && view.based_on !== facts.based_on,
-    }
+    years[year] = yearCard(paths, facts, problems)
   }
 
   return {

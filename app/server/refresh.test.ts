@@ -164,9 +164,9 @@ describe('the review of a year', () => {
     expect(existsSync(paths.yearFacts(2026))).toBe(true)
   })
 
-  it('is not written for a year with fewer than three closed months, and Claude is not asked', async () => {
+  it('is not written for a year with no closed month, and Claude is not asked', async () => {
     runDemo(root)
-    await expect(go({ kind: 'year', month: '2025-12' }, saying(year))).rejects.toThrow(/Fewer than three/)
+    await expect(go({ kind: 'year', month: '2025-12' }, saying(year))).rejects.toThrow(/No month of 2025/)
     expect(existsSync(paths.yearView(2025))).toBe(false)
   })
 

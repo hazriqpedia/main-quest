@@ -1,0 +1,136 @@
+/**
+ * Your year: one year looked back on in one place. Money, goals, learning and wins, a few light
+ * facts, and Claude's view. Answer first; the figures are worked out by the data service.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import type { YearData } from '../../shared.ts'
+import { api } from '../api.ts'
+import { FunFacts } from '../components/FunFact.tsx'
+import { Figure } from '../components/Layout.tsx'
+import { Card, Section, Tag, XpBar } from '../components/ui.tsx'
+import { YearReview } from '../components/YearReview.tsx'
+import { quiet } from '../form.ts'
+import { monthLabel, rm } from '../format.ts'
+
+const months = (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`
+
+function List({ items }: { items: string[] }) {
+  return (
+    <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-300">
+      {items.map((item) => <li key={item}>{item}</li>)}
+    </ul>
+  )
+}
+
+function Money({ data }: { data: YearData }) {
+  const { money, card } = data
+  if (!money || !card) {
+    return <p className="text-sm text-zinc-500">No month of {data.year} is closed yet, so there is no money to look back on.</p>
+  }
+  return (
+    <Card className="space-y-4 p-5">
+      <p className="text-sm leading-relaxed text-zinc-200">
+        {months(card.months_closed)} closed: {rm(money.totals.income_sen)} came in and {rm(money.totals.saved_sen)} was kept
+        {money.totals.saved_pct !== null && `, about ${money.totals.saved_pct}% of it`}.
+      </p>
+      <div className="grid grid-cols-2 gap-4 border-t border-zinc-800/50 pt-3">
+        <Figure label="Spent" value={rm(money.totals.money_out_sen)} />
+        {money.most_left && <Figure label="Most left over" value={rm(money.most_left.left_sen)} note={monthLabel(money.most_left.month)} />}
+        {money.least_left && money.least_left.month !== money.most_left?.month && <Figure label="Least left over" value={rm(money.least_left.left_sen)} note={monthLabel(money.least_left.month)} />}
+      </div>
+      {money.top_places.length > 0 && (
+        <div className="border-t border-zinc-800/50 pt-3">
+          <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Places you went most</p>
+          <ul className="space-y-1 text-sm">
+            {money.top_places.slice(0, 3).map((place) => (
+              <li key={place.merchant} className="flex justify-between gap-3">
+                <span className="text-zinc-300">{place.merchant}</span>
+                <span className="tabular-nums text-zinc-400">{rm(place.total_sen)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+export function YearInReview({ year }: { year: number }) {
+  const [data, setData] = useState<YearData>()
+  const [error, setError] = useState<string>()
+  const load = useCallback(() => {
+    api<YearData>('year', { year })
+      .then(setData)
+      .catch((reason: Error) => setError(reason.message))
+  }, [year])
+  useEffect(load, [load])
+
+  if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
+  if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
+
+  const { recap, snapshot, card } = data
+  const thisYear = Number(data.today.slice(0, 4))
+  const goals = recap.goals
+  const nothingElse = goals.total === 0 && recap.wins.length === 0 && recap.learning_done.length === 0 && goals.happened.length === 0 && !recap.weight
+
+  return (
+    <div className="max-w-3xl">
+      <a href="#/" className={quiet}>← Dashboard</a>
+      <header className="mt-4 flex items-baseline justify-between gap-4">
+        <div className="flex items-baseline gap-3">
+          <h1 className="text-2xl font-semibold tabular-nums">Your {year}</h1>
+          {recap.partial && recap.months_closed > 0 && <Tag>Based on {recap.months_closed} of 12 months</Tag>}
+        </div>
+        <nav aria-label="Other years" className="flex gap-4 text-sm">
+          <a href={`#/year/${year - 1}`} className={quiet}>‹ {year - 1}</a>
+          {year < thisYear && <a href={`#/year/${year + 1}`} className={quiet}>{year + 1} ›</a>}
+        </nav>
+      </header>
+      {snapshot.age !== null && <p className="mt-1 text-sm text-zinc-500">The year you were {snapshot.age}.</p>}
+
+      <Section title="Money" icon="income">
+        <Money data={data} />
+      </Section>
+
+      {goals.total > 0 && (
+        <Section title="Goals" icon="goals" aside={`${goals.done} of ${goals.total} done`}>
+          <Card className="space-y-3 p-5">
+            <div>
+              <p className="text-sm text-zinc-300">{goals.done} of {goals.total} goals done</p>
+              <XpBar percent={Math.floor((goals.done / goals.total) * 100)} label="Goals done" />
+            </div>
+            {goals.reached.length > 0 && (
+              <div className="border-t border-zinc-800/50 pt-3">
+                <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Reached</p>
+                <List items={goals.reached} />
+              </div>
+            )}
+          </Card>
+        </Section>
+      )}
+
+      {(goals.happened.length > 0 || recap.wins.length > 0 || recap.learning_done.length > 0 || recap.weight) && (
+        <Section title="Along the way" icon="work">
+          <Card className="space-y-4 p-5">
+            {goals.happened.length > 0 && <div><p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">What happened</p><List items={goals.happened} /></div>}
+            {recap.wins.length > 0 && <div><p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Wins</p><List items={recap.wins.map((w) => w.text)} /></div>}
+            {recap.learning_done.length > 0 && <div><p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Learned</p><List items={recap.learning_done} /></div>}
+            {recap.weight && (
+              <Figure
+                label="Weight"
+                value={`${recap.weight.start_kg} → ${recap.weight.end_kg} kg`}
+                note={recap.weight.change_kg === 0 ? 'No change' : `${recap.weight.change_kg > 0 ? '+' : '−'}${Math.abs(recap.weight.change_kg)} kg over the year`}
+              />
+            )}
+          </Card>
+        </Section>
+      )}
+      {nothingElse && !card && <p className="mt-6 text-sm text-zinc-500">Nothing is recorded for {year} yet.</p>}
+
+      <FunFacts facts={recap.fun} />
+
+      {card && <YearReview card={card} onRefreshed={load} />}
+      {data.problems.length > 0 && <p className="mt-6 text-xs text-zinc-500">{data.problems.join(' ')}</p>}
+    </div>
+  )
+}

@@ -27,3 +27,19 @@ export function lastDay(month: string): number {
 export function monthEnded(month: string, now: Date): boolean {
   return now.getFullYear() * 12 + now.getMonth() > monthIndex(month)
 }
+
+/** The year worth looking back on from a date (`YYYY-MM-DD`): this one in November and December, last year's in January. Otherwise none. */
+export function lookBackYear(today: string): number | null {
+  const year = Number(today.slice(0, 4))
+  const month = Number(today.slice(5, 7))
+  if (month >= 11) return year
+  return month === 1 ? year - 1 : null
+}
+
+/** The year to set up from a date (`YYYY-MM-DD`): the coming one in December, the current one in January. Otherwise none. */
+export function startYear(today: string): number | null {
+  const year = Number(today.slice(0, 4))
+  const month = Number(today.slice(5, 7))
+  if (month === 12) return year + 1
+  return month === 1 ? year : null
+}

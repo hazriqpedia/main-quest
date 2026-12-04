@@ -1,11 +1,10 @@
 /**
- * "Your year": the sums for a year of closed months, and what Claude makes of them. Shown on Review
- * near the end of the year, or at any time once it has been written.
+ * "Your year": what Claude makes of a year of closed months. The sums and the rest of the year are on
+ * the Your year page; Review links to it near the end of the year, or at any time once it is written.
  */
 import type { YearCard } from '../../shared.ts'
-import { rm } from '../format.ts'
 import { RefreshLine } from './RefreshLine.tsx'
-import { Card } from './ui.tsx'
+import { Card, Section } from './ui.tsx'
 
 function Points({ title, points }: { title: string; points: { title: string; detail: string }[] }) {
   if (points.length === 0) return null
@@ -27,20 +26,28 @@ function Points({ title, points }: { title: string; points: { title: string; det
 /** Late in the year, or once a review exists. Earlier in the year it would only be in the way. */
 const timely = (month: string) => Number(month.slice(5, 7)) >= 11 || Number(month.slice(5, 7)) <= 1
 
-export function YearReview({ card, month, onRefreshed }: { card: YearCard; month: string; onRefreshed: () => void }) {
+/** On Review: a line to the Your year page. */
+export function YearLink({ card, month }: { card: YearCard; month: string }) {
   if (!card.view && !timely(month)) return null
+  return (
+    <section className="mt-8" aria-label="Your year">
+      <a href={`#/year/${card.year}`} className="flex items-baseline justify-between gap-3 rounded-xl border border-zinc-800/50 bg-zinc-900/50 px-5 py-3 text-sm hover:border-zinc-700">
+        <span className="text-zinc-100">Your {card.year}</span>
+        <span className="text-zinc-500">{card.months_closed} {card.months_closed === 1 ? 'month' : 'months'} closed →</span>
+      </a>
+    </section>
+  )
+}
+
+/** On the Your year page: what Claude makes of the year, and the button to write it. */
+export function YearReview({ card, onRefreshed }: { card: YearCard; onRefreshed: () => void }) {
   const { view } = card
   return (
-    <section className="mt-8" aria-labelledby="year">
-      <h2 id="year" className="mb-2 text-xs uppercase tracking-wider text-zinc-500">Your {card.year}</h2>
+    <Section title="Claude’s view" icon="analysis">
       <Card className="p-5">
-        <p className="text-sm leading-relaxed text-zinc-200">
-          {card.months_closed} months closed: {rm(card.income_sen)} came in and {rm(card.saved_sen)} was kept
-          {card.saved_pct !== null && `, about ${card.saved_pct}% of it`}.
-        </p>
         {view && (
           <>
-            <p className="mt-3 text-sm leading-relaxed text-zinc-300">{view.summary}</p>
+            <p className="text-sm leading-relaxed text-zinc-300">{view.summary}</p>
             <Points title="Went well" points={view.went_well} />
             <Points title="Worth changing" points={view.to_change} />
             {view.for_january.length > 0 && (
@@ -62,10 +69,10 @@ export function YearReview({ card, month, onRefreshed }: { card: YearCard; month
             )}
           </>
         )}
-        <div className="mt-5 border-t border-zinc-800/50 pt-3">
+        <div className={view ? 'mt-5 border-t border-zinc-800/50 pt-3' : ''}>
           <RefreshLine kind="year" month={`${card.year}-12`} exists={Boolean(view)} written={view?.written_on} changed={card.outdated} subject={`the review of ${card.year}`} onDone={onRefreshed} />
         </div>
       </Card>
-    </section>
+    </Section>
   )
 }

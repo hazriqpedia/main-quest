@@ -27,9 +27,11 @@ describe('a year of closed months', () => {
     expect(year.months.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10'])
   })
 
-  it('is not a year to look back on with fewer than three closed months', () => {
-    expect(MIN_MONTHS).toBe(3)
-    expect(yearFacts(2026, closed.slice(0, 2)).enough).toBe(false)
+  it('is a year to look back on from one closed month, and says when it is only part of a year', () => {
+    expect(MIN_MONTHS).toBe(1)
+    expect(yearFacts(2026, closed.slice(0, 1)).enough).toBe(true)
+    expect(yearFacts(2026, closed).partial).toBe(true)
+    expect(yearFacts(2025, closed).enough).toBe(false)
     expect(yearFacts(2025, closed).months_closed).toBe(0)
   })
 

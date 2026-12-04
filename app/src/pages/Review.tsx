@@ -5,7 +5,7 @@ import { api } from '../api.ts'
 import { Advice } from '../components/Advice.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
 import { FunFacts } from '../components/FunFact.tsx'
-import { YearReview } from '../components/YearReview.tsx'
+import { YearLink } from '../components/YearReview.tsx'
 import { Flags } from '../components/Flags.tsx'
 import { MonthDetails } from '../components/MonthDetails.tsx'
 import { ShopSorter } from '../components/ShopSorter.tsx'
@@ -132,7 +132,7 @@ function Answer({ view, story, history, advice, version, reload, statements, fun
       )}
 
       <FunFacts facts={fun} />
-      {year && <YearReview card={year} month={view.month} onRefreshed={() => void reload()} />}
+      {year && <YearLink card={year} month={view.month} />}
 
       <details className="mt-8 border-t border-zinc-800/50 pt-4">
         <summary className="cursor-pointer text-sm text-zinc-300 hover:text-zinc-100">See the details</summary>

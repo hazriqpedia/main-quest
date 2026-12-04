@@ -5,9 +5,9 @@ description: Look back on a whole year of money - what went well, what to change
 
 # Year review
 
-Follow `CLAUDE.md`. The result goes into a file the Review screen shows in the last months of the year. The user reads it there, not in the terminal.
+Follow `CLAUDE.md`. The result goes into a file the Your year page shows (it is also a card on Review near the year end). The user reads it there, not in the terminal.
 
-Argument: a year as `YYYY`. With none, use this year if it is November or later, otherwise last year, and say which you picked. A year with fewer than three closed months is not a year to look back on: say so and stop.
+Argument: a year as `YYYY`. With none, use this year if it is November or later, otherwise last year, and say which you picked. A year with no closed month is not a year to look back on: say so and stop. When `partial` is true the figures cover only `months_closed` months: say so in the summary and never talk about the whole year.
 
 ## 1. Numbers
 
@@ -59,4 +59,4 @@ Be the advisor who meets them once a year. Look for what is true of **this** yea
 
 ## Reply
 
-Say it is on Review for any month of that year (`http://localhost:5175/#/review/YYYY-12`), name the one thing that matters most, and list anything only the user can answer.
+Say it is on the Your year page (`http://localhost:5175/#/year/YYYY`), name the one thing that matters most, and list anything only the user can answer.

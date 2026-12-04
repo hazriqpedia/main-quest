@@ -3,6 +3,8 @@ import type { Plugin } from 'vite'
 import { dataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { loadMonths } from './dashboardData.ts'
+import { applyRolloverFiles, readRollover } from './rollover.ts'
+import { readYear } from './yearData.ts'
 import { importHealth } from '../../domains/life/health-import.ts'
 import { readHome } from './home.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
@@ -57,6 +59,9 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   POST /api/assist               a message; answers with one event per line
  *   POST /api/assist-proposal | assist-delete
  *   GET  /api/dashboard            closed months and drafts
+ *   GET  /api/year?year=           one year looked back on: money, goals, learning, wins, weight
+ *   GET  /api/rollover?year=       what starting the next year would carry over; writes nothing
+ *   POST /api/rollover             apply the chosen items: {year, ids}
  *   GET  /api/records?month=       what the screens edit
  *   GET  /api/months               which months are open or closed
  *   GET  /api/savings, PUT /api/accounts
@@ -93,6 +98,16 @@ export function localApi(): Plugin {
 
           if (route === 'GET /dashboard') {
             return send(200, { source: demo ? 'fixtures' : 'data', ...loadMonths(paths) })
+          }
+          if (route === 'GET /year') {
+            const year = Number(url.searchParams.get('year'))
+            if (!Number.isInteger(year) || year < 1950 || year > 2100) return send(400, { error: 'Give a year, like ?year=2026.' })
+            return send(200, readYear(paths, year))
+          }
+          if (route === 'GET /rollover') {
+            const asked = url.searchParams.get('year')
+            if (asked !== null && !/^\d{4}$/.test(asked)) return send(400, { error: 'Give a year, like ?year=2026.' })
+            return send(200, readRollover(paths, asked ? Number(asked) : undefined))
           }
           if (route === 'GET /home') return send(200, readHome(paths))
           if (route === 'GET /assist') return send(200, { conversations: demo ? [] : listConversations(paths) })
@@ -184,6 +199,7 @@ export function localApi(): Plugin {
           if (route === 'PUT /shops') {
             return send(200, { version: saveShops(paths, body.value, body.version) })
           }
+          if (route === 'POST /rollover') return send(200, applyRolloverFiles(paths, body))
           if (route === 'PUT /life') {
             saveLife(paths, body.value, body.version)
             return send(200, readLife(paths))

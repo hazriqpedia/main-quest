@@ -43,9 +43,9 @@ describe('loadMonths', () => {
     expect(loadMonths(paths).advice['2026-10']!.top_per_year_sen).toBeUndefined()
   })
 
-  it('offers the year once enough months are closed, and says when its review is out of date', () => {
+  it('offers the year once a month is closed, as part of a year until twelve are, and says when its review is out of date', () => {
     const card = () => loadMonths(paths).years['2026']!
-    expect(card()).toMatchObject({ year: 2026, months_closed: 4, view: null, outdated: false })
+    expect(card()).toMatchObject({ year: 2026, months_closed: 4, partial: true, view: null, outdated: false })
     const view = { schema_version: 1, written_on: '2026-12-01', based_on: yearForReview(2026, closedMonths(paths)).based_on, year: 2026, summary: 'A steady year.' }
     writeFileSync(paths.yearView(2026), JSON.stringify(view))
     expect(card().view?.summary).toBe('A steady year.')
@@ -54,6 +54,9 @@ describe('loadMonths', () => {
     expect(card().outdated).toBe(true)
     rmSync(paths.monthFile('2026-10'))
     rmSync(paths.monthFile('2026-09'))
+    expect(card().months_closed).toBe(2)
+    rmSync(paths.monthFile('2026-08'))
+    rmSync(paths.monthFile('2026-07'))
     expect(loadMonths(paths).years['2026']).toBeUndefined()
   })
 

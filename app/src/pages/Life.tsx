@@ -24,7 +24,7 @@ function Shell({ data, aside, bar, children }: { data: LifeData; aside: ReactNod
 }
 
 /** One year in figures: what the money and work looked like beside the goals. */
-function YearCard({ snapshot, done, total }: { snapshot: Snapshot; done: number; total: number }) {
+function YearSnapshotCard({ snapshot, done, total }: { snapshot: Snapshot; done: number; total: number }) {
   return (
     <Card className="space-y-4 p-5">
       <div className="flex items-baseline justify-between">
@@ -86,7 +86,7 @@ function Goals() {
   return (
     <Shell
       data={data}
-      aside={<YearCard snapshot={snapshot} done={selected?.done ?? 0} total={selected?.total ?? 0} />}
+      aside={<YearSnapshotCard snapshot={snapshot} done={selected?.done ?? 0} total={selected?.total ?? 0} />}
       bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">{year}</span><span>{selected?.done ?? 0} of {selected?.total ?? 0} goals done</span></div>}
     >
       <LifeViewCard tab="goals" data={data} write={write} onSaved={load} />

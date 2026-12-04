@@ -11,9 +11,11 @@ import { Dashboard } from './pages/Dashboard.tsx'
 import { Life } from './pages/Life.tsx'
 import { Planning } from './pages/Planning.tsx'
 import { Review } from './pages/Review.tsx'
+import { Rollover } from './pages/Rollover.tsx'
 import { Savings } from './pages/Savings.tsx'
 import { Setup } from './pages/Setup.tsx'
 import { MonthForm } from './pages/ThisMonth.tsx'
+import { YearInReview } from './pages/YearInReview.tsx'
 
 /** The second row: the pages within each area. */
 const LIFE = [
@@ -26,8 +28,8 @@ const FINANCE = [
   ['planning', 'Planning'],
   ['savings', 'Savings'],
 ] as const
-type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'ask' | 'setup' | 'about'
-const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'savings', 'ask', 'setup', 'about']
+type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'year' | 'rollover' | 'ask' | 'setup' | 'about'
+const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'year', 'rollover', 'savings', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -37,12 +39,13 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/ (Dashboard), #/life, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/savings, #/ask, #/setup, #/about */
-function readHash(): { page: Page; month: string | undefined } {
-  const [page, month] = window.location.hash.replace(/^#\/?/, '').split('/')
+/** #/ (Dashboard), #/life, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/year/2026, #/rollover, #/savings, #/ask, #/setup, #/about */
+function readHash(): { page: Page; month: string | undefined; year: number | undefined } {
+  const [page, rest] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
     page: page && PAGES.includes(page) ? (page as Page) : 'home',
-    month: month && isMonth(month) ? month : undefined,
+    month: rest && isMonth(rest) ? rest : undefined,
+    year: page === 'year' && rest && /^\d{4}$/.test(rest) ? Number(rest) : undefined,
   }
 }
 
@@ -140,6 +143,8 @@ export function App() {
         {route.page === 'ask' && <Assist />}
         {route.page === 'setup' && <Setup month={THIS_MONTH} />}
         {route.page === 'about' && <About />}
+        {route.page === 'rollover' && <Rollover />}
+        {route.page === 'year' && <YearInReview key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
         {route.page === 'savings' && <Savings />}
         {route.page === 'planning' && <Planning month={THIS_MONTH} />}
         {lifePage && <Life key={lifePage} page={lifePage} />}

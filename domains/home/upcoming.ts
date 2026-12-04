@@ -17,6 +17,13 @@ export interface Coming {
   saved_sen: number | null
 }
 
+/** A yearly date that has passed comes round again: the same day, in the first year that is not behind `today`. */
+export function rolledForward(date: string, today: string): string {
+  let next = date
+  while (next < today) next = `${Number(next.slice(0, 4)) + 1}${next.slice(4)}`
+  return next
+}
+
 const sen = (rm: number | undefined) => (rm === undefined ? null : Math.round(rm * 100))
 
 export function comingUp({ today, events, commitments }: { today: string; events: PlannedEvent[]; commitments: Setup['commitments'] }): Coming[] {
@@ -24,9 +31,7 @@ export function comingUp({ today, events, commitments }: { today: string; events
   const found: Coming[] = []
 
   for (const event of events) {
-    let date = event.date
-    // A yearly date that has passed comes round again.
-    while (event.yearly && date < today) date = `${Number(date.slice(0, 4)) + 1}${date.slice(4)}`
+    const date = event.yearly ? rolledForward(event.date, today) : event.date
     const away = (Date.parse(date) - Date.parse(today)) / 86_400_000
     if (away >= 0 && away <= EVENT_DAYS) {
       found.push({ when: date, title: event.name, kind: 'event', cost_sen: sen(event.estimated_cost_rm), saved_sen: sen(event.saved_rm) })
