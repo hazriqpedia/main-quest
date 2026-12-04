@@ -162,6 +162,23 @@ export const savingsViewSchema = z.strictObject({
     .default([]),
 })
 
+/** What Claude thinks of a year. Shown on Review in the last months of the year. */
+export const yearViewSchema = z.strictObject({
+  schema_version: version,
+  written_on: z.iso.date(),
+  /** `based_on` of the facts it was written from. */
+  based_on: z.string(),
+  year: z.number().int(),
+  summary: z.string().min(1),
+  went_well: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
+  to_change: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
+  /** Small things to do in the first weeks of the new year. */
+  for_january: z.array(z.string().min(1)).max(3).default([]),
+  /** Reliefs worth checking, from the public figures only. */
+  tax: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
+  questions: z.array(z.string().min(1)).max(3).default([]),
+})
+
 const planPoints = z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) }))
 
 /** What Claude thinks about the plan. Shown on Planning; it may disagree with the user. */
@@ -502,6 +519,7 @@ export type About = z.infer<typeof aboutSchema>
 export type SavingsView = z.infer<typeof savingsViewSchema>
 export type Everyday = z.infer<typeof everydaySchema>
 export type PlanView = z.infer<typeof planViewSchema>
+export type YearView = z.infer<typeof yearViewSchema>
 export type GoldKind = (typeof GOLD_KINDS)[number]
 export type AccountsFile = z.infer<typeof accountsFileSchema>
 export type Commitment = z.infer<typeof commitmentSchema>

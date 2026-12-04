@@ -38,6 +38,11 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     /** The plan beside what happened, and what Claude thinks of the plan. */
     planFacts: join(money, 'plan.facts.json'),
     planView: join(money, 'plan.view.json'),
+    /** How money is really spent over many months, worked out for the advice and the fun facts. */
+    habitsFacts: join(money, 'habits.facts.json'),
+    /** A year looked back on: its worked-out figures, and what Claude thinks of it. */
+    yearFacts: (year: number | string) => join(money, `year-${year}.facts.json`),
+    yearView: (year: number | string) => join(money, `year-${year}.view.json`),
     profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     state: join(base, 'state.json'),

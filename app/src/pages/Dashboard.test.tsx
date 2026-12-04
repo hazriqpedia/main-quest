@@ -37,7 +37,13 @@ describe('Dashboard', () => {
     expect(screen.getByText('Life review', { selector: 'span' }).textContent).toContain('Not run yet')
   })
 
-  it('shows Claude’s view of everything together, below the rest', async () => {
+  it('has one light fact for the day, to give a reason to look again', async () => {
+    render(<Dashboard />)
+    const fact = await screen.findByRole('region', { name: 'Fun fact' })
+    expect(fact.textContent!.length).toBeGreaterThan('Fun fact'.length + 10)
+  })
+
+  it('puts the one thing to do first, and the rest of Claude’s view below the rest', async () => {
     writeFileSync(paths.lifeView, JSON.stringify({
       schema_version: 1,
       written_on: day(1),
@@ -50,8 +56,13 @@ describe('Dashboard', () => {
     }))
     render(<Dashboard />)
     const view = await screen.findByRole('region', { name: 'Claude’s view' })
-    for (const text of ['Invented big picture.', 'Strong', 'Invented focus', 'Invented big question?']) expect(view.textContent).toContain(text)
-    // Below what needs you, not above it.
+    for (const text of ['Invented big picture.', 'Strong', 'Invented big question?']) expect(view.textContent).toContain(text)
+    // The one thing is above what needs you, and is not repeated in the view.
+    const focus = screen.getByRole('region', { name: 'If you only do one thing' })
+    expect(focus.textContent).toContain('Invented focus')
+    expect(view.textContent).not.toContain('Invented focus')
+    expect(focus.compareDocumentPosition(screen.getByText('Needs you')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The rest is below what needs you.
     expect(screen.getByText('Needs you').compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

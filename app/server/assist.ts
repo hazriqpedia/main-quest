@@ -16,13 +16,15 @@ import { lifeFacts, readLifeFile } from '../../domains/life/pipeline.ts'
 import { AREAS } from '../../domains/life/schemas.ts'
 import { readAbout, savingsFacts } from '../../domains/money/pipeline.ts'
 import { saveLife } from './life.ts'
+import { PLAIN_WORDS } from '../../core/plain.ts'
 import { RequestError, invalid, versionOf } from './records.ts'
 import { saveAbout } from './savings.ts'
 
 /** Quick enough to chat with, and lighter on your plan than the largest model. */
 const MODEL = 'sonnet'
-const TOOLS = ['Read', 'Grep', 'Glob']
-const REFERENCE = join(import.meta.dirname, '..', '..', 'docs', 'reference')
+export const TOOLS = ['Read', 'Grep', 'Glob']
+export const REFERENCE_DIR = join(import.meta.dirname, '..', '..', 'docs', 'reference')
+const REFERENCE = REFERENCE_DIR
 const TIME_LIMIT_MS = 5 * 60_000
 const LONGEST_MESSAGE = 4000
 /** Earlier messages sent along with a new one. */
@@ -70,11 +72,12 @@ const SYSTEM = `You are the chat inside "main quest", a private app for one pers
 Your working folder is their data. Start with:
 - life.facts.json: goals by year, this month's money, savings, health and activity, dates ahead, and what earlier reviews told them.
 - savings.facts.json: savings, the money health score, Hajj figures, public figures with their sources.
+- money/habits.facts.json: how money is really spent over many months: each category against the usual, places visited most, new places, payments that come monthly but are not planned, small purchases, card fees, spending against pay. Use it for questions about spending habits.
 - about-me.json: their wishes, faith, worries and answers. Follow it and never ask again what it answers.
 Public reference notes are in ${REFERENCE}. Read other files only if the question needs them.
 
 How to answer:
-- Plain everyday words, speaking to "you". Short: a few short paragraphs or a short list. Warm and honest, no guilt.
+- Plain everyday words, speaking to "you". ${PLAIN_WORDS} Short: a few short paragraphs or a short list. Warm and honest, no guilt.
 - Quote only figures you find in the files. Fields ending in _sen are sen (divide by 100 and write RM with thousands separators); account balances and goals are hundredths. Do not add up, average or estimate figures yourself. If the files do not say, say you do not know.
 - Respect their faith without preaching, and give no religious rulings. You are not a financial adviser or a doctor; say so only when it matters.
 - Do not mention file names or technical things.
@@ -87,7 +90,7 @@ Suggesting a change: when something is worth saving and they asked for it or wou
 \`\`\`
 Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-7), learning (title), win (date YYYY-MM-DD, text), happened (year, text), note (text: something about them to remember, in their own voice). They see a card and decide; never say it has been saved.`
 
-export function claudeArgs(): string[] {
+export function claudeArgs(system = SYSTEM): string[] {
   return [
     '-p',
     '--restricted',
@@ -102,11 +105,17 @@ export function claudeArgs(): string[] {
     '--output-format', 'stream-json',
     '--verbose',
     '--include-partial-messages',
-    '--system-prompt', SYSTEM,
+    '--system-prompt', system,
   ]
 }
 
-const runClaude: Runner = async function* ({ args, cwd, input, signal }) {
+/** Never rely on the flags alone: check what Claude actually started with. */
+export function assertReadOnly(event: { tools?: string[]; mcp_servers?: unknown[] }): void {
+  const extra = (event.tools ?? []).filter((tool) => !TOOLS.includes(tool))
+  if (extra.length || event.mcp_servers?.length) throw new Error('Claude started with more than reading tools, so it was stopped.')
+}
+
+export const runClaude: Runner = async function* ({ args, cwd, input, signal }) {
   const env = { ...process.env }
   delete env.CLAUDECODE
   delete env.CLAUDE_CODE_ENTRYPOINT
@@ -227,9 +236,7 @@ export async function ask(
       if (!line.startsWith('{')) continue
       const event = JSON.parse(line)
       if (event.type === 'system' && event.subtype === 'init') {
-        // Never rely on the flags alone: check what it actually started with.
-        const extra = (event.tools as string[]).filter((tool) => !TOOLS.includes(tool))
-        if (extra.length || event.mcp_servers?.length) throw new Error('Claude started with more than reading tools, so it was stopped.')
+        assertReadOnly(event)
       } else if (event.type === 'stream_event') {
         const { delta, content_block: block } = event.event
         if (delta?.type === 'text_delta') {

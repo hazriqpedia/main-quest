@@ -22,6 +22,7 @@ import {
 } from './records.ts'
 import { readLife, saveLife } from './life.ts'
 import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
+import { closeMonth, readStatements, refresh } from './refresh.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -62,6 +63,9 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   GET  /api/life, PUT /api/life    goals by year, learning, wins
  *   GET  /api/about, PUT /api/about  what the user has told us
  *   PUT  /api/shops                categories the user agreed to
+ *   POST /api/refresh              write Claude's view: {kind: money|plan|savings|life|year, month?}
+ *   POST /api/read-statement       read attached card statements into lines: {month, card?}
+ *   POST /api/close-month          close an ended month, or correct a closed one with a reason
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *
@@ -141,6 +145,30 @@ export function localApi(): Plugin {
             }
             return void response.end()
           }
+          if (route === 'POST /refresh') {
+            // Shares the chat's one-at-a-time rule: both use Claude.
+            if (answering) return send(409, { error: 'Claude is still working on something else.' })
+            answering = true
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            try {
+              return send(200, await refresh(paths, body, stop.signal))
+            } finally {
+              answering = false
+            }
+          }
+          if (route === 'POST /read-statement') {
+            if (answering) return send(409, { error: 'Claude is still working on something else.' })
+            answering = true
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            try {
+              return send(200, await readStatements(paths, body, stop.signal))
+            } finally {
+              answering = false
+            }
+          }
+          if (route === 'POST /close-month') return send(200, closeMonth(paths, body))
           if (route === 'POST /assist-proposal') return send(200, applyProposal(paths, body))
           if (route === 'POST /assist-delete') {
             removeConversation(paths, String(body.id))

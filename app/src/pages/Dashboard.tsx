@@ -5,9 +5,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { shortRm, changed } from '../components/savings/words.ts'
 import { BigPicture } from '../components/home/BigPicture.tsx'
+import { UpdateAll } from '../components/home/UpdateAll.tsx'
 import type { HomeData, Upkeep } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { LineChart } from '../components/LineChart.tsx'
+import { FunLineCard } from '../components/FunFact.tsx'
+import { RefreshLine } from '../components/RefreshLine.tsx'
 import { AREA } from '../components/life/words.ts'
 import { Card, Section, Tag, XpBar } from '../components/ui.tsx'
 import { quiet, secondary } from '../form.ts'
@@ -112,11 +115,20 @@ export function Dashboard() {
         {data.problems.length > 0 && (
           <Card className="mb-4 whitespace-pre-wrap text-xs text-zinc-400">Some of this could not be read:{'\n'}{data.problems.join('\n')}</Card>
         )}
+        {data.view?.overall.focus && (
+          <section aria-label="If you only do one thing" className="mb-2">
+            <Card className="p-5">
+              <p className="text-[10px] uppercase tracking-wider text-zinc-500">If you only do one thing</p>
+              <p className="mt-1 text-base font-medium text-zinc-100">{data.view.overall.focus.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-zinc-400">{data.view.overall.focus.detail}</p>
+            </Card>
+          </section>
+        )}
         <NeedsYou data={data} onImported={setData} />
 
         <Section title="What to do next" icon="goals" aside="From Claude’s reviews">
           {data.says.length === 0 ? (
-            <Card className="text-sm text-zinc-500">Nothing yet. Run /life-review or /savings-review in Claude Code.</Card>
+            <Card className="text-sm text-zinc-500">Nothing yet. Write Claude’s view on <a href="#/savings" className={link}>Savings</a>, <a href="#/planning" className={link}>Planning</a> or <a href="#/life" className={link}>Goals</a>.</Card>
           ) : (
             <Card className="py-1">
               <ul className="divide-y divide-zinc-800/40">
@@ -131,6 +143,7 @@ export function Dashboard() {
               </ul>
             </Card>
           )}
+          <UpdateAll says={data.says} onDone={load} />
         </Section>
 
         {data.goals.map((goals) => (
@@ -177,13 +190,16 @@ export function Dashboard() {
         )}
 
         {data.view ? (
-          <BigPicture view={data.view} onSaved={load} />
+          <BigPicture view={data.view} onSaved={load} hideFocus />
         ) : (
-          <p className="mt-8 text-xs text-zinc-500">For Claude’s view of everything together, run /life-review in Claude Code.</p>
+          <div className="mt-8">
+            <RefreshLine kind="life" exists={false} changed={false} subject="a view of everything" onDone={load} />
+          </div>
         )}
       </div>
 
       <aside className="mt-8 space-y-4 lg:mt-0">
+        {data.fun && <FunLineCard fact={data.fun} />}
         {readiness && (
           <Panel title="If pay stopped" href="#/career" open="Career →">
             {readiness.months_usual !== null ? (
@@ -216,6 +232,7 @@ export function Dashboard() {
           <Panel title="Savings" href="#/savings" open="Savings →">
             <p className="text-2xl font-semibold tabular-nums">{rm(savings.total_sen)}</p>
             {savings.change_year_sen !== null && <p className="text-xs tabular-nums text-zinc-400">{changed(savings.change_year_sen, savings.change_from, data.today)}</p>}
+            {savings.owe_sen > 0 && <p className="text-xs text-zinc-500">You owe {rm(savings.owe_sen)}, so you are {rm(Math.abs(savings.net_sen))} {savings.net_sen >= 0 ? 'ahead' : 'behind'}.</p>}
             <LineChart label="Savings over time" points={savings.history.slice(-25).map((p) => ({ month: p.month, value: p.total_sen }))} format={rm} short={shortRm} />
             {savings.score !== null && (
               <div className="border-t border-zinc-800/50 pt-2">

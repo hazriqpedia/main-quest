@@ -35,7 +35,7 @@ This is the product's main taste. Check every screen against it.
 Review and Savings answer a question, so they lead with the answer.
 
 - **Answer first:** one large sentence or total at the top, then what to do, then the figures behind a "See the details" line.
-- **Plain words.** No finance or app terms ("draft", "flag", "budget split", "variable", "merchant"). Say "so far", "needs your attention", "saving goal", "shops".
+- **Plain words.** No finance or app terms ("draft", "flag", "budget split", "variable", "merchant", "cushion", "spread"); the list lives in `core/plain.ts`. Score bands read "Doing well", "Getting by", "Needs care". Say "so far", "needs your attention", "saving goal", "shops".
 - **Few things at once:** at most three of each kind of advice and three things coming up.
 - **Flags** are the scripts' warnings in plain sentences: filled flag for something to look at, outline for good to know, with a link where it can be fixed.
 - A month that is not closed is labelled **preview**, and shows everything a closed one would.
@@ -55,9 +55,13 @@ Review and Savings answer a question, so they lead with the answer.
 - A card statement is attached under its card; one line says what the check found. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 
+## Claude's views: buttons, not commands
+
+Nothing in the app tells the user to open a terminal. Under each Claude view one line says when it was written ("Written 3 Nov. Things have changed since.") with a **Refresh** button: quiet when nothing changed, a boxed button when it did or when nothing is written yet. While it runs the line says what is happening, with **Stop**. Goals, Career and Health share one run, so any of the three refreshes all three. The Dashboard has **Update all** for every view that is older. **Read it** sits on an attached statement; **Close** sits on Review for months that have ended. **Your year** is a card at the end of Review, shown in November to January or once written, with the sums first and Claude's words under them. The tooltip says it uses the Claude plan. Never refresh on a timer.
+
 ## Dashboard and Ask Claude
 
-- The front page is read-only, nothing to type. Main column: what needs the user (with when it was last done; the full list folded), Claude's top point from each review, open goals, what is coming. Side column: if pay stopped, savings, this month, health. Each part opens its page.
+- The front page is read-only, nothing to type. Main column: first **the one thing** Claude would do (from its life view), then what needs the user (with when it was last done; the full list folded), Claude's top point from each review, open goals, what is coming. Side column: if pay stopped, savings, this month, health. Each part opens its page.
 - Reminders show only when due. The one button is "Import it", when a newer health export is already waiting.
 - Ask Claude: starter questions when empty; the user's words in a zinc-800 bubble, Claude's as plain text; suggestions as cards with Save and Not now; past conversations at the side, trash on hover. Always say what is sent to Anthropic.
 

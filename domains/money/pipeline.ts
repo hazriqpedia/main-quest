@@ -18,10 +18,13 @@ import type { SavingsAccount } from './savings.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
 import { planFor } from './plan.ts'
-import { assemble } from './assemble.ts'
+import { assemble, isCurrent } from './assemble.ts'
 import { savingsOverview } from './savings.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
+import { loadHabits } from './habits-file.ts'
+import { funFacts } from './funfacts.ts'
+import { yearForReview } from './year.ts'
 import {
   aboutSchema,
   accountsFileSchema,
@@ -196,6 +199,13 @@ export function savings(paths: DataPaths, now = new Date()) {
     answers: about.score,
   })
 
+  // What you own minus what you owe: what is put by, less what is left on instalments and card bills not yet paid.
+  const installments = setup.commitments
+    .filter((c) => c.kind === 'installment' && isCurrent(c, month))
+    .reduce((total, c) => total + (plan.commitments[c.id]?.left?.sen ?? 0), 0)
+  const cards = (open?.owed ?? []).filter((o) => setup.cards.some((c) => c.id === o.id)).reduce((total, o) => total + (o.amount_sen ?? 0), 0)
+  const net = { own_sen: overview.total_sen, installments_sen: installments, cards_sen: cards, net_sen: overview.total_sen - installments - cards }
+
   const turn = about.hajj?.turn_hijri
   const born = profile?.about.birthday
   const weight = weighInsOf(profile?.weight ?? [], readActivity(paths)?.weigh_ins ?? []).at(-1)
@@ -205,6 +215,7 @@ export function savings(paths: DataPaths, now = new Date()) {
     today: date,
     based_on: sha256(JSON.stringify([file, transfers, about])),
     overview,
+    net,
     health,
     spread,
     about,
@@ -226,7 +237,7 @@ export function readAbout(paths: DataPaths): About {
 
 /** The savings figures an advisor reads, without the month-by-month points. */
 export function savingsFacts(paths: DataPaths, now = new Date()) {
-  const { overview, based_on, today: date, health, age: years, spread, about, hajj_turn, body } = savings(paths, now)
+  const { overview, based_on, today: date, health, age: years, spread, about, hajj_turn, body, net } = savings(paths, now)
   const result = {
     based_on,
     today: date,
@@ -243,6 +254,8 @@ export function savingsFacts(paths: DataPaths, now = new Date()) {
     /** Names to cite in an option's `source`. */
     source_names: Object.keys(SOURCES),
     total_sen: overview.total_sen,
+    /** What you own minus what you owe: the put-by total, less instalments still to pay and card bills not yet paid. */
+    net_worth: net,
     change_year_sen: overview.change_year_sen,
     change_measured_from: overview.change_from,
     gold: overview.gold,
@@ -278,6 +291,16 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   })
   const result = { ...worked, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
   writeJson(paths.facts(month), result)
+  // Beside it: how money is really spent over many months, so advice can compare and not only total.
+  const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]
+  if (habits) writeJson(paths.habitsFacts, { ...habits, fun_candidates: funFacts(habits) })
+  return result
+}
+
+/** A year looked back on, for the year review. */
+export function writeYearFacts(paths: DataPaths, year: number) {
+  const result = yearForReview(year, closedMonths(paths))
+  writeJson(paths.yearFacts(year), result)
   return result
 }
 

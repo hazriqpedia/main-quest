@@ -2,13 +2,12 @@
 import type { ReactNode } from 'react'
 import { SOURCES } from '../../../../domains/money/benchmarks.ts'
 import type { SavingsData } from '../../../shared.ts'
-import { shortDate } from '../../format.ts'
 import { Questions } from '../about/Questions.tsx'
-import { Card, Tag } from '../ui.tsx'
+import { RefreshLine } from '../RefreshLine.tsx'
+import { Card } from '../ui.tsx'
 import { Score } from './Score.tsx'
 import { VERDICT } from './words.ts'
 
-const command = <code className="text-zinc-300">/savings-review</code>
 const heading = 'mb-2 text-sm font-medium text-zinc-100'
 const link = 'cursor-pointer text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100'
 
@@ -33,18 +32,14 @@ export function ViewCard({ data, onOpen, onSaved }: { data: SavingsData; onOpen:
     <section aria-label="Claude’s view" className="mb-8">
       <Card className="space-y-4 p-5">
         <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
-          Claude’s view {view && data.view_outdated && <Tag>older</Tag>}
+          Claude’s view
         </p>
         <Score health={data.health} worry={view?.worry} onSaved={onSaved} />
         {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
 
-        {!view ? (
-          <p className="text-sm text-zinc-500">No written view yet. Run {command} in Claude Code.</p>
-        ) : (
+        <RefreshLine kind="savings" exists={Boolean(view)} written={view?.written_on} changed={data.view_outdated} subject="a view of the savings" onDone={onSaved} />
+        {view && (
           <>
-            {data.view_outdated && (
-              <p className="text-xs text-zinc-500">Your records have changed since this was written on {shortDate(view.written_on)}. Run {command} again.</p>
-            )}
             <div className="border-t border-zinc-800/50 pt-4">
               <p className="text-sm leading-relaxed text-zinc-200">{view.summary}</p>
               {view.for_your_age && (

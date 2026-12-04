@@ -52,3 +52,13 @@ describe('money health score', () => {
     expect(score({ month_after_sen: -1 }).worried).toBe('A little')
   })
 })
+
+describe('the words for how healthy the money is', () => {
+  const all = (value: number) => ({ bills: value, goals: value, debt: value, credit: value, insurance: value, plans: value })
+  const label = (spending_pct: number, liquid_months: number, answers: number) =>
+    healthScore({ spending_pct, liquid_months, debt_pct: 5, month_after_sen: 1, spread: null, answers: all(answers) }).label
+
+  it('are plain, and none is frightening', () => {
+    expect([label(70, 8, 100), label(100, 2, 60), label(120, 0, 0)]).toEqual(['Doing well', 'Getting by', 'Needs care'])
+  })
+})

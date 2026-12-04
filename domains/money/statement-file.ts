@@ -65,7 +65,7 @@ export function statementsOf(paths: DataPaths, month: string): CardStatement[] {
 const LOOK_BACK = 6
 
 /** The bank's lines for a month's attached statement, if read and still the same file. */
-function readLines(paths: DataPaths, month: string, card: string) {
+export function readLines(paths: DataPaths, month: string, card: string) {
   const pdf = paths.statementPdf(month, card)
   const read = paths.statementLines(month, card)
   if (!existsSync(pdf) || !existsSync(read)) return null

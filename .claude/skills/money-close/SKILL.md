@@ -67,6 +67,7 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 |---|---|
 | `months/YYYY-MM.facts.json` | Spending money left (`spending_money`), the statement check (`statement_check`), pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
 | `months/YYYY-MM.draft.json` | This month: where the money went, flags, shops |
+| `money/habits.facts.json` | **How money is really spent over many months** (written with the facts): each category against its usual and the highest or lowest on record, same month last year, places visited most, new places, payments that come monthly but are not in Planning, small purchases, the biggest buy, quiet stretches, card fees over the year, spending against pay, months in a row the saving goal was met, `opportunities` (each with its size per year) and `fun_candidates` |
 | `money/log/*.json` | The user's notes and answers to earlier questions |
 | `money/setup.json` | Every regular payment: look for overlaps and things worth questioning |
 | `about-me.json` | Wishes, faith, goals and answers to earlier questions: follow them, never ask again |
@@ -76,11 +77,15 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 
 ### Think before writing
 
+**Lead with what is biggest and fixable.** Choose one `top` point: the item in `money/habits.facts.json` `opportunities` with the biggest `per_year_sen` that the person can act on, or something else you can show is bigger (say why). Name its id in `ref` so the app prints the yearly size; never write a size yourself. If nothing there is worth a point, leave `top` out rather than inventing one.
+
 Work through each of these. Keep only what is true and useful for **this** person this month.
 
 - **Lead with spending money left** (`spending_money`): take-home less bills, savings and what was bought. It reflects this month; purchases counted only up to `recorded_to`, and anything missing from Belanja makes it look better than it is. The bank figures (what is paid and owed, card statement included) are a second, separate question: will the account cover it?
 - **Statement check** (`statement_check`): what is not in Belanja (name the biggest), fees or interest, charges that look doubled or unfamiliar (ask), subscriptions whose price differs from the payment on Planning. A line paid for more than was recorded is usually other people's share: never count it against the user, and suggest keeping their money aside until the bill.
 - **This month:** why did it end up like this? Separate the one-off from what repeats.
+- **Over time** (`money/habits.facts.json`): is a category above its usual because of one month or a pattern (`highest_ever`, `usual_months`, `same_month_last_year_sen`)? Did spending grow faster than pay (`spending_vs_pay`)? Is there a payment that comes monthly but is not in Planning (`quiet_payments`) or fees on the card (`fees_last_12_months_sen`)? Say how much of this you can see: months of purchases is `months_of_purchases`, and cash or unrecorded buys are not in it.
+- **What happened to last time's advice:** read the earlier narratives. If a point was acted on, say so first; if it was suggested twice and not done, make it smaller or drop it.
 - **Cards:** what the statement says about last month, and what is already on its way to the next one.
 - **The plan** (`everyday.planned_sen`, `left_in_plan_sen`; lines in `setup.everyday`): where this month went differently from what they planned. Questioning the plan itself is `/plan-review`.
 - **Commitments:** how much of take-home is spoken for; what ends soon and what to do with the freed money before it gets absorbed; subscriptions or cover that overlap.
@@ -104,6 +109,8 @@ Work through each of these. Keep only what is true and useful for **this** perso
   "watch": [{ "title": "...", "detail": "..." }],
   "coming_up": ["..."],
   "questions": ["..."],
+  "top": { "title": "...", "detail": "...", "ref": "<id from opportunities>" },
+  "fun": [{ "id": "<id from fun_candidates>", "quip": "A short, friendly line." }],
   "shops": [{ "merchant": "exact name from the draft", "category": "food" }]
 }
 ```
@@ -111,11 +118,15 @@ Work through each of these. Keep only what is true and useful for **this** perso
 | Part | What belongs | How many |
 |---|---|---|
 | `going_well` | Specific habits and progress worth keeping, with the figure that shows it | up to 3 |
-| `improve` | Things to change, biggest effect first, each with a step small enough for next month | up to 3 |
-| `consider` | Decisions and opportunities, with the trade-off, so the user can choose | up to 3 |
+| `improve` | Things to change, biggest effect first, each with a step small enough for next month | up to 2 |
+| `consider` | Decisions and opportunities, with the trade-off, so the user can choose | up to 2 |
+| `top` | The one thing that matters most this month, and why now | exactly one, or none |
+| `fun` | Up to 3 light facts picked by id from `fun_candidates`, each with a quip | up to 3 |
 | `watch` | Risks that are not a problem yet | up to 2 |
 | `coming_up` | Dated costs and events | up to 3 |
 | `questions` | What you need to know to advise better | up to 3 |
+
+Rules for the light facts: pick ones that are true to this person's month and keep at least one nice one. The app prints the sentence and its figures from the facts, so your quip adds a smile and never repeats or changes a number. At most one short sentence, warm and a little cheeky, never about money being wasted, never guilt; leave the quip out when nothing fits. Skip anything that touches faith or health.
 
 Rules for every point:
 
@@ -123,7 +134,7 @@ Rules for every point:
 - **The test:** if the sentence would be true for anyone, cut it or make it specific. "Track your spending" is worthless; "your card statement took 80% of this month's pay" is not.
 - Connect things: an installment ending and a goal; a pay history and a review date; two accounts doing the same job.
 - Be honest and kind. Say plainly when something is a problem. No guilt, no hype.
-- Everyday words, no finance or app terms. Speak to the user as "you".
+- Everyday words, no finance or app terms: avoid the words in `core/plain.ts` (`PLAIN_WORDS`). Speak to the user as "you".
 - Quote only figures from the facts, the draft or earlier month files (sen shown as RM, with thousands separators). Never add, subtract or estimate; if you need a number, add it to `domains/money/insights.ts` with a test.
 - Say how much you know: with no closed month, nothing is a pattern yet. A card statement is last month's spending, so compare it with last month's Belanja, never this month's.
 - Not financial advice: do not recommend specific products or investments.

@@ -1,0 +1,279 @@
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { dataPaths, type DataPaths } from '../../core/paths.ts'
+import { claudeArgs, type Runner } from './assist.ts'
+import { runDemo } from '../../domains/money/demo.ts'
+import { yearViewSchema } from '../../domains/money/schemas.ts'
+import { yearForReview } from '../../domains/money/year.ts'
+import { closedMonths } from '../../domains/money/pipeline.ts'
+import { statementsOf } from '../../domains/money/statement-file.ts'
+import { saveStatement } from './records.ts'
+import { closeMonth, jsonIn, readStatements, refresh } from './refresh.ts'
+
+let root: string
+let paths: DataPaths
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'main-quest-refresh-'))
+  cpSync(join(import.meta.dirname, '..', '..', 'fixtures', 'data'), root, { recursive: true })
+  paths = dataPaths(root)
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const NOW = new Date(2026, 10, 15) // 15 November 2026: October has ended
+const init = (tools = ['Glob', 'Grep', 'Read']) => ({ type: 'system', subtype: 'init', tools, mcp_servers: [] })
+const result = (text: string, isError = false) => ({ type: 'result', subtype: 'success', is_error: isError, result: text })
+const fake = (events: object[], seen?: { args?: string[]; input?: string; cwd?: string }): Runner =>
+  async function* (options) {
+    Object.assign(seen ?? {}, options)
+    for (const event of events) yield JSON.stringify(event)
+  }
+const saying = (value: object, fence = false) => fake([init(), result(fence ? `\`\`\`json\n${JSON.stringify(value)}\n\`\`\`` : JSON.stringify(value))])
+const go = (request: object, run: Runner, signal = new AbortController().signal) => refresh(paths, request, signal, run, NOW)
+
+const plan = { summary: 'Realistic, with one question.', questioning: [{ title: 'Is food enough?', detail: 'It ran over.' }] }
+const advice = { summary: 'A steady month.', going_well: [], improve: [], watch: [], coming_up: [] }
+const life = {
+  goals: { summary: 'Goals are moving.' },
+  career: { summary: 'Career is steady.' },
+  health: { summary: 'Health is improving.' },
+}
+
+describe('what Claude is allowed to do', () => {
+  it('keeps every lock when the system prompt is its own', () => {
+    const args = claudeArgs('anything').join(' ')
+    for (const flag of ['--restricted', '--safe-mode', '--strict-mcp-config', '--tools Read,Grep,Glob', '--permission-prompts none', '--no-session-persistence', '--disable-slash-commands']) {
+      expect(args).toContain(flag)
+    }
+  })
+
+  it('works inside the records folder and is given the skill’s own words', async () => {
+    const seen: { args?: string[]; cwd?: string } = {}
+    await go({ kind: 'plan' }, fake([init(), result(JSON.stringify(plan))], seen))
+    expect(seen.cwd).toBe(paths.base)
+    const prompt = seen.args![seen.args!.indexOf('--system-prompt') + 1]!
+    expect(prompt).toContain('Plan review')
+    expect(prompt).toContain('reply with ONLY the JSON')
+    expect(prompt).toContain('Say "emergency money", not "cushion"')
+  })
+
+  it('stops a Claude that started with more than reading tools, and saves nothing', async () => {
+    await expect(go({ kind: 'plan' }, fake([init(['Read', 'Bash']), result(JSON.stringify(plan))]))).rejects.toThrow(/more than reading tools/)
+    expect(existsSync(paths.planView)).toBe(false)
+  })
+})
+
+describe('Claude’s answer', () => {
+  it('is saved for the plan, with the app’s own stamps, even when Claude supplies others', async () => {
+    await go({ kind: 'plan' }, saying({ ...plan, based_on: 'made-up', written_on: '1999-01-01' }, true))
+    const saved = JSON.parse(readFileSync(paths.planView, 'utf8'))
+    expect(saved.summary).toBe(plan.summary)
+    expect(saved.written_on).toBe('2026-11-15')
+    expect(saved.based_on).not.toBe('made-up')
+    expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.planFacts, 'utf8')).based_on)
+  })
+
+  it('is saved for savings and for life', async () => {
+    await go({ kind: 'savings' }, saying({ summary: 'Fine.', accounts: [] }))
+    expect(JSON.parse(readFileSync(paths.savingsView, 'utf8')).summary).toBe('Fine.')
+    await go({ kind: 'life' }, saying(life))
+    expect(JSON.parse(readFileSync(paths.lifeView, 'utf8')).goals.summary).toBe('Goals are moving.')
+  })
+
+  it('is saved as advice for an open month, tied to that month’s numbers', async () => {
+    await go({ kind: 'money', month: '2026-10' }, saying(advice))
+    const saved = JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8'))
+    expect(saved.month).toBe('2026-10')
+    expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.draft('2026-10'), 'utf8')).fingerprint)
+    // The habits are worked out first, for Claude to read.
+    expect(JSON.parse(readFileSync(paths.habitsFacts, 'utf8')).month).toBe('2026-10')
+  })
+
+  it('is refused, and nothing is saved, when it does not fit the shape', async () => {
+    await expect(go({ kind: 'plan' }, saying({ summary: 'Hi', delete_everything: true }))).rejects.toThrow()
+    await expect(go({ kind: 'plan' }, saying({ nothing: true }))).rejects.toThrow()
+    expect(existsSync(paths.planView)).toBe(false)
+  })
+
+  it('is refused when it is not JSON at all', async () => {
+    await expect(go({ kind: 'plan' }, fake([init(), result('Here is my view: all good!')]))).rejects.toThrow(/anything that could be saved/)
+    expect(existsSync(paths.planView)).toBe(false)
+  })
+
+  it('reports an error from Claude and a stop from the user differently', async () => {
+    await expect(go({ kind: 'plan' }, fake([init(), result('Rate limited', true)]))).rejects.toThrow('Rate limited')
+    const stopped = new AbortController()
+    stopped.abort()
+    await expect(go({ kind: 'plan' }, saying(plan), stopped.signal)).rejects.toThrow('Stopped.')
+  })
+
+  it('reads JSON with or without a fence, and rejects arrays', () => {
+    expect(jsonIn('```json\n{"a":1}\n```')).toEqual({ a: 1 })
+    expect(jsonIn('Sure. {"a":1}')).toEqual({ a: 1 })
+    expect(() => jsonIn('[1]')).toThrow()
+  })
+})
+
+describe('what can be refreshed', () => {
+  it('only the four known views', async () => {
+    await expect(go({ kind: 'everything' }, saying(plan))).rejects.toThrow(/Nothing like that/)
+  })
+
+  it('not a month with nothing entered', async () => {
+    await expect(go({ kind: 'money', month: '2025-01' }, saying(advice))).rejects.toThrow(/Nothing is entered/)
+  })
+
+  it('not a closed month', async () => {
+    await go({ kind: 'money', month: '2026-10' }, saying(advice))
+    closeMonth(paths, { month: '2026-10' }, NOW)
+    await expect(go({ kind: 'money', month: '2026-10' }, saying(advice))).rejects.toThrow(/is closed/)
+  })
+})
+
+describe('the one thing that matters most, and the light facts', () => {
+  it('keeps a reference the scripts worked out, and drops one they did not', async () => {
+    await go({ kind: 'money', month: '2026-10' }, saying(advice)) // writes the habits
+    const habits = JSON.parse(readFileSync(paths.habitsFacts, 'utf8'))
+    const real = habits.opportunities[0]?.id ?? 'none'
+    await go({ kind: 'money', month: '2026-10' }, saying({ ...advice, top: { title: 'Look at this', detail: 'Because.', ref: real } }))
+    expect(JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8')).top.ref).toBe(habits.opportunities.length ? real : undefined)
+    await go({ kind: 'money', month: '2026-10' }, saying({ ...advice, top: { title: 'Look at this', detail: 'Because.', ref: 'made-up' } }))
+    const saved = JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8'))
+    expect(saved.top).toEqual({ title: 'Look at this', detail: 'Because.' })
+  })
+
+  it('keeps only the light facts that exist, with their quips', async () => {
+    await go({ kind: 'money', month: '2026-10' }, saying(advice))
+    const real = JSON.parse(readFileSync(paths.habitsFacts, 'utf8')).fun_candidates[0].id
+    await go({ kind: 'money', month: '2026-10' }, saying({ ...advice, fun: [{ id: real, quip: 'Nice one.' }, { id: 'nope', quip: 'Invented.' }] }))
+    expect(JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8')).fun).toEqual([{ id: real, quip: 'Nice one.' }])
+  })
+})
+
+describe('the review of a year', () => {
+  const year = { summary: 'A steady year.', went_well: [{ title: 'Kept saving', detail: 'The goal was met most months.' }], for_january: ['Move saving to payday.'] }
+
+  it('is saved for that year, tied to its closed months, when Claude’s answer fits', async () => {
+    runDemo(root)
+    await go({ kind: 'year', month: '2026-12' }, saying({ ...year, based_on: 'made-up', year: 1999 }, true))
+    const saved = yearViewSchema.parse(JSON.parse(readFileSync(paths.yearView(2026), 'utf8')))
+    expect(saved.year).toBe(2026)
+    expect(saved.based_on).toBe(yearForReview(2026, closedMonths(paths)).based_on)
+    expect(existsSync(paths.yearFacts(2026))).toBe(true)
+  })
+
+  it('is not written for a year with fewer than three closed months, and Claude is not asked', async () => {
+    runDemo(root)
+    await expect(go({ kind: 'year', month: '2025-12' }, saying(year))).rejects.toThrow(/Fewer than three/)
+    expect(existsSync(paths.yearView(2025))).toBe(false)
+  })
+
+  it('is given the skill’s own words', async () => {
+    runDemo(root)
+    const seen: { args?: string[]; input?: string } = {}
+    await go({ kind: 'year', month: '2026-12' }, fake([init(), result(JSON.stringify(year))], seen))
+    expect(seen.args![seen.args!.indexOf('--system-prompt') + 1]).toContain('Year review')
+    expect(seen.input).toContain('year-2026.facts.json')
+  })
+})
+
+describe('correcting a closed month', () => {
+  it('may write fresh advice for it, only when it is being corrected', async () => {
+    await go({ kind: 'money', month: '2026-10' }, saying(advice))
+    closeMonth(paths, { month: '2026-10' }, NOW)
+    await expect(go({ kind: 'money', month: '2026-10', correcting: 'yes' }, saying(advice))).rejects.toThrow(/is closed/)
+    await go({ kind: 'money', month: '2026-10', correcting: true }, saying({ ...advice, summary: 'After the correction.' }))
+    expect(closeMonth(paths, { month: '2026-10', reason: 'Fixed the food total' }, NOW)).toEqual({ month: '2026-10' })
+    expect(JSON.parse(readFileSync(paths.monthFile('2026-10'), 'utf8')).narrative.summary).toBe('After the correction.')
+  })
+})
+
+describe('closing a month', () => {
+  it('needs advice first, the month to have ended, and a reason to correct it', async () => {
+    expect(() => closeMonth(paths, { month: '2026-10' }, NOW)).toThrow()
+    await go({ kind: 'money', month: '2026-10' }, saying(advice))
+    expect(() => closeMonth(paths, { month: '2026-10' }, new Date(2026, 9, 20))).toThrow(/not ended/)
+    expect(closeMonth(paths, { month: '2026-10' }, NOW)).toEqual({ month: '2026-10' })
+    expect(existsSync(paths.monthFile('2026-10'))).toBe(true)
+    expect(() => closeMonth(paths, { month: '2026-10' }, NOW)).toThrow(/why/)
+    closeMonth(paths, { month: '2026-10', reason: 'Fixed a typo' }, NOW)
+    expect(JSON.parse(readFileSync(paths.monthFile('2026-10'), 'utf8')).revision).toBe(2)
+  })
+
+  it('refuses something that is not a month', () => {
+    expect(() => closeMonth(paths, { month: '../x' }, NOW)).toThrow(/Choose a month/)
+  })
+})
+
+describe('reading a card statement', () => {
+  const pdf = Buffer.from('%PDF-1.7\ninvented').toString('base64')
+  const lines = (total: number) => ({
+    previous_balance_rm: 0,
+    total_due_rm: total,
+    lines: [
+      { date: '2026-10-01', description: 'CONTOH MART', amount_rm: 195, kind: 'purchase' },
+      { date: '2026-10-20', description: 'UNRECORDED PLACE', amount_rm: 72.5, kind: 'purchase' },
+    ],
+  })
+  const attach = () => {
+    runDemo(root) // the invented months, with a card
+    saveStatement(paths, '2026-10', 'demo-card', pdf)
+  }
+  const never = new AbortController().signal
+
+  it('keeps the lines when they add up, tied to the file they came from, and gives the check', async () => {
+    attach()
+    const seen: { input?: string; cwd?: string } = {}
+    expect(await readStatements(paths, { month: '2026-10' }, never, fake([init(), result(JSON.stringify(lines(267.5)))], seen))).toEqual({ read: 1 })
+    expect(seen.input).toContain('money/raw/statements/2026-10-demo-card.pdf')
+    expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(true)
+  })
+
+  it('tries once more when the lines do not add up, then keeps the second reading with the warning', async () => {
+    attach()
+    let calls = 0
+    const run: Runner = async function* () {
+      calls += 1
+      yield JSON.stringify(init())
+      yield JSON.stringify(result(JSON.stringify(lines(300))))
+    }
+    await readStatements(paths, { month: '2026-10' }, never, run)
+    expect(calls).toBe(2)
+    expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(false)
+  })
+
+  it('does nothing for a statement already read, or when none is attached', async () => {
+    runDemo(root)
+    expect(await readStatements(paths, { month: '2026-10' }, never, saying(lines(267.5)))).toEqual({ read: 0 })
+    attach()
+    await readStatements(paths, { month: '2026-10' }, never, saying(lines(267.5)))
+    expect(await readStatements(paths, { month: '2026-10' }, never, saying(lines(267.5)))).toEqual({ read: 0 })
+  })
+
+  it('is read again when that card is asked for by name', async () => {
+    attach()
+    await readStatements(paths, { month: '2026-10' }, never, saying(lines(300)))
+    expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(false)
+    expect(await readStatements(paths, { month: '2026-10', card: 'demo-card' }, never, saying(lines(267.5)))).toEqual({ read: 1 })
+    expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(true)
+  })
+
+  it('is read first when advice is refreshed, and is not asked about a closed month', async () => {
+    attach() // the invented months are closed
+    const inputs: string[] = []
+    const run: Runner = async function* (options) {
+      inputs.push(options.input)
+      yield JSON.stringify(init())
+      yield JSON.stringify(result(JSON.stringify(options.input.startsWith('Read the statement') ? lines(267.5) : advice)))
+    }
+    await expect(go({ kind: 'money', month: '2026-10' }, run)).rejects.toThrow(/is closed/)
+    expect(inputs).toHaveLength(0)
+    await go({ kind: 'money', month: '2026-10', correcting: true }, run)
+    expect(inputs).toHaveLength(2)
+    expect(inputs[0]).toMatch(/^Read the statement/)
+    expect(statementsOf(paths, '2026-10')[0]!.check).not.toBeNull()
+  })
+})
+

@@ -14,7 +14,7 @@ import { rm } from '../format.ts'
 import { useSetupForm } from '../useSetupForm.ts'
 
 export function Planning({ month }: { month: string }) {
-  const { money, change, status, plan, planView, accounts, error } = useSetupForm(month)
+  const { money, change, status, plan, planView, reloadView, accounts, error } = useSetupForm(month)
 
   if (!money || !planView) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
 
@@ -36,7 +36,7 @@ export function Planning({ month }: { month: string }) {
 
   return (
     <WithAside aside={aside} bar={bar}>
-      <PlanViewCard data={planView} />
+      <PlanViewCard data={planView} onRefreshed={() => void reloadView()} />
 
       {plan && plan.checks.length > 0 && (
         <section aria-label="Check this" className="mb-6">
@@ -85,7 +85,7 @@ export function Planning({ month }: { month: string }) {
 
         <Payments money={money} change={change} plan={plan} />
 
-        <Section title="Budget split" icon="budget" aside="How you want your take-home pay to go">
+        <Section title="How your pay is shared" icon="budget" aside="How you want your take-home pay to go">
           <Card className="grid grid-cols-3 gap-3">
             {(['needs', 'wants', 'savings'] as const).map((bucket) => (
               <label key={bucket} className="block text-xs capitalize text-zinc-500">

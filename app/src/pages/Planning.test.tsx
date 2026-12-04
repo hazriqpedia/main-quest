@@ -106,7 +106,7 @@ describe('Planning', () => {
 
   it('keeps payments, savings and the budget split here', async () => {
     await open()
-    for (const name of ['Savings each month', 'Bills', 'Loans and installments', 'Subscriptions and insurance', 'Budget split']) {
+    for (const name of ['Savings each month', 'Bills', 'Loans and installments', 'Subscriptions and insurance', 'How your pay is shared']) {
       expect(screen.getByRole('heading', { name })).toBeTruthy()
     }
   })
@@ -123,8 +123,9 @@ describe('Planning', () => {
     const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
     expect(view.getByText('Is RM 620.00 enough for food?')).toBeTruthy()
     expect(view.getByText(/What is working, what to try/).closest('details')!.open).toBe(false)
-    expect(view.queryByText('older')).toBeNull()
+    expect(view.queryByText(/Things have changed since/)).toBeNull()
+    expect(view.getByRole('button', { name: 'Refresh' })).toBeTruthy()
     type('Food planned', '700')
-    await waitFor(() => expect(view.getByText('older')).toBeTruthy(), SAVED)
+    await waitFor(() => expect(view.getByText(/Things have changed since/)).toBeTruthy(), SAVED)
   })
 })

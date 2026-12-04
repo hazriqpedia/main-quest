@@ -121,7 +121,7 @@ export function healthScore(input: HealthInput): Health {
   // One or two parts would say more about what is missing than about the money.
   const score = known.length >= MINIMUM_PARTS ? Math.round(known.reduce((sum, f) => sum + f.value!, 0) / known.length) : null
   const band = score === null ? null : score >= 80 ? 'healthy' : score >= 40 ? 'coping' : 'vulnerable'
-  const label = band === null ? 'Not enough to say' : { healthy: 'Financially healthy', coping: 'Coping', vulnerable: 'Vulnerable' }[band]
+  const label = band === null ? 'Not enough to say' : { healthy: 'Doing well', coping: 'Getting by', vulnerable: 'Needs care' }[band]
   const overspent = input.month_after_sen !== null && input.month_after_sen < 0
   const worried = band === null ? null : band === 'vulnerable' ? 'Yes' : band === 'coping' || overspent ? 'A little' : 'No'
 

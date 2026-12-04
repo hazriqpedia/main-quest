@@ -37,7 +37,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const life = attempt(() => readLife(paths, now))
   const activity = attempt(() => readActivity(paths))
   const plan = readPlanView(paths, month)
-  const months = attempt(() => loadMonths(paths))
+  const months = attempt(() => loadMonths(paths, now))
   const thisMonth = existsSync(paths.log(month)) ? attempt(() => preview(paths, month, now)) : null
   const setup = existsSync(paths.setup) ? attempt(() => readJson(paths.setup, setupSchema)) : null
   const events = existsSync(paths.goals) ? attempt(() => readJson(paths.goals, goalsFileSchema).events) : null
@@ -73,8 +73,13 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
       : null
   }
 
+  // One light fact from the latest month that has any; the last of the day's picks is the nice one.
+  const funMonth = Object.keys(months?.fun ?? {}).sort().reverse().find((m) => (months!.fun[m] ?? []).length > 0)
+  const fun = funMonth ? (months!.fun[funMonth]!.at(-1) ?? null) : null
+
   return {
     today,
+    fun,
     upkeep: upkeep({
       today,
       health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths) } : null,
@@ -100,6 +105,8 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
       hajj: savings.hajj,
       score: savings.health.score,
       label: savings.health.label,
+      net_sen: savings.net.net_sen,
+      owe_sen: savings.net.installments_sen + savings.net.cards_sen,
     },
     readiness: life ? life.readiness : null,
     hajj_turn: life?.hajj_turn ?? null,

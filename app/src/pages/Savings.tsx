@@ -91,7 +91,7 @@ function Section({ section, index, data, children, onCushion }: {
           <div className="mt-2">
             {cushion && (
               <>
-                <XpBar percent={cushion.percent} label="Safety cushion" />
+                <XpBar percent={cushion.percent} label="Emergency money" />
                 <p className="mt-1 text-xs text-zinc-400">
                   {cushion.percent}% of {rm(cushion.target_sen)} cushion
                   {cushion.months_covered !== null && ` · would cover ${cushion.months_covered} months of your usual spending`}
@@ -99,7 +99,7 @@ function Section({ section, index, data, children, onCushion }: {
               </>
             )}
             <button type="button" disabled={demo} className={`${quiet} mt-1`} onClick={() => setEditing(!editing)}>
-              {cushion ? 'Change target' : 'Set a cushion target'}
+              {cushion ? 'Change target' : 'Set a target'}
             </button>
             {editing && <CushionForm target={data.file.cushion_rm} onSave={onCushion} onCancel={() => setEditing(false)} />}
           </div>

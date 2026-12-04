@@ -5,12 +5,15 @@ import { readJson } from '../../core/files.ts'
 import { narrativeSchema } from '../../core/schemas.ts'
 import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
+import { funFacts, pickFun } from '../../domains/money/funfacts.ts'
+import { loadHabits } from '../../domains/money/habits-file.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
-import { closedMonthSchema } from '../../domains/money/schemas.ts'
+import { closedMonthSchema, yearViewSchema } from '../../domains/money/schemas.ts'
+import { yearForReview } from '../../domains/money/year.ts'
 import { storyOf } from '../../domains/money/story.ts'
 import type { Story } from '../../domains/money/story.ts'
-import type { Advice, MonthView } from '../shared.ts'
+import type { Advice, FunLine, MonthView, YearCard } from '../shared.ts'
 import { versionOf } from './records.ts'
 
 const monthsIn = (folder: string) =>
@@ -21,7 +24,9 @@ const monthsIn = (folder: string) =>
     : []
 
 /** Closed months as saved, and a fresh preview of any entered month that is still open. */
-export function loadMonths(paths: DataPaths): {
+export function loadMonths(paths: DataPaths, now = new Date()): {
+  fun: Record<string, FunLine[]>
+  years: Record<string, YearCard>
   months: MonthView[]
   stories: Record<string, Story>
   advice: Record<string, Advice>
@@ -70,7 +75,54 @@ export function loadMonths(paths: DataPaths): {
     }
   }
 
+  // Light facts: the ones Claude chose with its quips, else a few picked for today.
+  const fun: Record<string, FunLine[]> = {}
+  try {
+    const seed = now.toLocaleDateString('en-CA')
+    const habits = loadHabits(paths, months)
+    for (const { month } of months) {
+      // What the most important point is worth a year: the figure comes from the habits, never from the text.
+      const ref = advice[month]?.narrative.top?.ref
+      const size = ref ? habits[month]?.opportunities.find((o) => o.id === ref)?.per_year_sen : undefined
+      if (size !== undefined) advice[month]!.top_per_year_sen = size
+      const candidates = habits[month] ? funFacts(habits[month]!) : []
+      const chosen = advice[month]?.narrative.fun ?? []
+      const written = chosen.flatMap((c) => {
+        const fact = candidates.find((f) => f.id === c.id)
+        return fact ? [{ ...fact, ...(c.quip ? { quip: c.quip } : {}) }] : []
+      })
+      fun[month] = written.length ? written : pickFun(candidates, `${seed}${month}`, 3)
+    }
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
+
+  // Each year with enough closed months to look back on, with Claude's view of it if one was written.
+  const years: Record<string, YearCard> = {}
+  const closedOnly = months.filter((m): m is Extract<MonthView, { status: 'closed' }> => m.status === 'closed')
+  for (const year of new Set(closedOnly.map((m) => Number(m.month.slice(0, 4))))) {
+    const facts = yearForReview(year, closedOnly)
+    if (!facts.enough) continue
+    let view: YearCard['view'] = null
+    try {
+      if (existsSync(paths.yearView(year))) view = readJson(paths.yearView(year), yearViewSchema)
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+    years[year] = {
+      year,
+      months_closed: facts.months_closed,
+      income_sen: facts.totals.income_sen,
+      saved_sen: facts.totals.saved_sen,
+      saved_pct: facts.totals.saved_pct,
+      view,
+      outdated: view !== null && view.based_on !== facts.based_on,
+    }
+  }
+
   return {
+    fun,
+    years,
     statements,
     months,
     stories: Object.fromEntries(months.map((m) => [m.month, storyOf(m)])),

@@ -96,6 +96,18 @@ function privateValues() {
 const mine = privateValues()
 const problems = []
 
+/**
+ * Old commits cannot be changed, so a figure that was looked at and found to be a coincidence
+ * (invented test amounts that happen to equal a real one) is listed in guard-reviewed.txt as
+ * `<sha> <path>`. Only this one kind can be waived there: never a pattern, a term or a file.
+ */
+const reviewed = new Set(
+  existsSync(join(ROOT, '.githooks', 'guard-reviewed.txt'))
+    ? readFileSync(join(ROOT, '.githooks', 'guard-reviewed.txt'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    : [],
+)
+const FIGURE = 'a figure that also appears in your data folder'
+
 function scanText(label, text, { lockfile = false } = {}) {
   if (lockfile) return // generated from the registry: version numbers and hashes only
   text.split('\n').forEach((line, i) => {
@@ -103,9 +115,7 @@ function scanText(label, text, { lockfile = false } = {}) {
     for (const [pattern, what] of PATTERNS) if (pattern.test(line)) problems.push(`${at}  ${what}`)
     if (mine.terms.some((term) => term.test(line))) problems.push(`${at}  a term from private-terms.txt`)
     for (const [match] of line.matchAll(NUMBER)) {
-      if (mine.numbers.has(Number(match.replaceAll(',', '')))) {
-        problems.push(`${at}  a figure that also appears in your data folder`)
-      }
+      if (mine.numbers.has(Number(match.replaceAll(',', '')))) problems.push(`${at}  ${FIGURE}`)
     }
   })
 }
@@ -123,7 +133,14 @@ function scanCommits(range) {
     const short = sha.slice(0, 7)
     scanText(`commit ${short} message`, git('log', '-1', '--format=%B', sha).replace(/^Co-Authored-By:.*$/gim, ''))
     for (const path of list('diff-tree', '--root', '--no-commit-id', '-r', '-z', '--name-only', '--diff-filter=ACMRT', sha)) {
+      const before = problems.length
       scanFile(path, () => git('show', `${sha}:${path}`), `commit ${short} ${path}`)
+      // A waiver only ever covers a figure in that very file of that very commit.
+      if (reviewed.has(`${short} ${path}`)) {
+        const kept = problems.slice(before).filter((p) => !p.endsWith(`  ${FIGURE}`))
+        problems.length = before
+        problems.push(...kept)
+      }
     }
   }
 }
@@ -162,5 +179,10 @@ if (problems.length > 0) {
 }
 
 if (mode === 'all') {
+  // The hooks only run when git is pointed at them; `npm install` does that, a bare clone does not.
+  let hooks = ''
+  try { hooks = git('config', 'core.hooksPath').trim() } catch { /* not set */ }
+  if (hooks !== '.githooks') console.error('Warning: git is not using .githooks here, so commits and pushes are NOT checked. Run: npm run prepare')
+  if (mine.numbers.size === 0 && mine.terms.length === 0) console.error('Warning: no private figures or terms were found, so only file types and patterns were checked. Is the data folder where the guard looks (data/ or MAIN_QUEST_DATA)?')
   console.log(`Clean. Checked against ${mine.numbers.size} private figures and ${mine.terms.length} private terms.`)
 }

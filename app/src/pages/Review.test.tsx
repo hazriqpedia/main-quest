@@ -59,8 +59,26 @@ describe('Review', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You had RM 1,599.90 of spending money left.')
     expect(screen.getByText('You paid out RM 250.00 more than usual (your last 3 months).')).toBeTruthy()
-    expect(page.querySelector('details')!.open).toBe(false)
-    expect(within(page.querySelector('details')!).getByText('See the details')).toBeTruthy()
+    expect(screen.getByText('See the details').closest('details')!.open).toBe(false)
+    expect(page.querySelectorAll('details[open]')).toHaveLength(0)
+  })
+
+  it('ends with a few light facts, ending on a nice one when there is one', async () => {
+    await open('2026-10')
+    const facts = within(screen.getByRole('region', { name: 'Fun facts' }))
+    expect(facts.getAllByRole('listitem').length).toBeGreaterThan(0)
+    // The facts are worked out from the exports, never typed by Claude.
+    expect(facts.getByText(/RM 310\.00 at Sample Burger/)).toBeTruthy()
+  })
+
+  it('shows Claude’s quip beside the fact it picked, and no fact it made up', async () => {
+    const written = JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8'))
+    writeFileSync(paths.narrative('2026-10'), JSON.stringify({ ...written, fun: [{ id: 'biggest', quip: 'Worth every sen, we hope.' }, { id: 'invented', quip: 'No such fact.' }] }))
+    reopen()
+    await open('2026-10')
+    expect(screen.getByText('Worth every sen, we hope.')).toBeTruthy()
+    expect(screen.queryByText('No such fact.')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Fun fact' })).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('colours only the saved percentage', async () => {
@@ -84,8 +102,9 @@ describe('Review', () => {
     expect(screen.getByText('preview')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You have RM 1,599.90 of spending money left.')
     expect(screen.getByText(/once everything due is paid, card statement included/)).toBeTruthy()
-    const flags = within(screen.getByRole('region', { name: 'Flags' }))
+    const flags = within(screen.getByRole('region', { name: 'Worth a look' }))
     const unpaid = flags.getByText(/^Not paid yet:/).closest('li')!
+    expect(within(unpaid).getByText(/Why it matters: A bill you forget/)).toBeTruthy()
     expect(within(unpaid).getByRole('link', { name: 'Fix' }).getAttribute('href')).toBe('#/month/2026-10')
   })
 
@@ -100,7 +119,63 @@ describe('Review', () => {
     expect(advice.getByText('Set a weekly limit for eating out')).toBeTruthy()
     expect(advice.getByText('Food is where this month differed most.')).toBeTruthy()
     expect(advice.getByText(/Is the year-end trip booked/)).toBeTruthy()
-    expect(advice.getByText(/Things have changed since this was written/)).toBeTruthy()
+    expect(advice.getByText(/Things have changed since/)).toBeTruthy()
+    expect(advice.queryByText(/Claude Code/)).toBeNull()
+  })
+
+  it('refreshes the advice from a button, with no terminal', async () => {
+    const asked: { url: string; body: string }[] = []
+    const earlier = fetch
+    vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+      if (new URL(url, 'http://localhost').pathname === '/api/refresh') {
+        asked.push({ url, body: options!.body! })
+        return { ok: true, status: 200, json: async () => ({ kind: 'money' }) }
+      }
+      return earlier(url, options)
+    })
+    reopen()
+    await open('2026-10')
+    fireEvent.click(within(screen.getByRole('region', { name: 'Claude’s advice' })).getByRole('button', { name: 'Refresh' }))
+
+    await waitFor(() => expect(asked).toHaveLength(1))
+    expect(JSON.parse(asked[0]!.body)).toEqual({ kind: 'money', month: '2026-10' })
+  })
+
+  it('shows the reason when Claude could not write it', async () => {
+    const earlier = fetch
+    vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+      if (new URL(url, 'http://localhost').pathname === '/api/refresh') return { ok: false, status: 502, json: async () => ({ error: 'That took too long.' }) }
+      return earlier(url, options)
+    })
+    reopen()
+    await open('2026-10')
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('That took too long.')
+  })
+
+  it('puts the most important point first, sized from the facts, with the extras folded', async () => {
+    const written = JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8'))
+    const point = (n: number) => ({ title: `Point ${n}`, detail: `Detail ${n}.` })
+    writeFileSync(paths.narrative('2026-10'), JSON.stringify({
+      ...written,
+      top: { title: 'Look at food first', detail: 'It is the biggest change.', ref: 'category:food' },
+      improve: [point(1), point(2), point(3)],
+      consider: [point(4), point(5), point(6)],
+    }))
+    reopen()
+    await open('2026-10')
+    const advice = within(screen.getByRole('region', { name: 'Claude’s advice' }))
+
+    expect(advice.getByText('Most important this month')).toBeTruthy()
+    expect(advice.getByText('Look at food first')).toBeTruthy()
+    // Two of each are open; the third of each waits under one line.
+    const more = advice.getByText(/^More from Claude/).closest('details')!
+    expect(more.open).toBe(false)
+    expect(within(more).getByText('Point 3')).toBeTruthy()
+    expect(within(more).getByText('Point 6')).toBeTruthy()
+    expect(within(more).queryByText('Point 1')).toBeNull()
+    expect(advice.getByText('Point 1').closest('details')).toBeNull()
   })
 
   it('keeps an answer to Claude’s question', async () => {
@@ -115,12 +190,13 @@ describe('Review', () => {
     expect(JSON.parse(readFileSync(paths.about, 'utf8')).notes[0].question).toContain('year-end trip')
   })
 
-  it('says how to get advice when there is none', async () => {
+  it('offers a button to write advice when there is none', async () => {
     reopen()
     rmSync(paths.narrative('2026-10'))
     await open('2026-10')
 
-    expect(screen.getByText('/money-close 2026-10')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Write advice' })).toBeTruthy()
+    expect(screen.queryByText(/Claude Code/)).toBeNull()
   })
 
   it('saves shop categories chosen on the screen', async () => {

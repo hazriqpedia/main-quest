@@ -255,5 +255,8 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
     queue(updated)
   }
 
-  return { money, change, status, plan, planView, accounts, error }
+  /** Only Claude's view has changed on disk; the form is left as it is. */
+  const reloadView = () => api<Records>('records', { month }).then((records) => setPlanView(records.planView))
+
+  return { money, change, status, plan, planView, reloadView, accounts, error }
 }

@@ -37,6 +37,13 @@ export const SKILLS = [
     when: 'Monthly, or after changing goals or answering questions.',
   },
   {
+    name: 'year-review',
+    argument: 'YYYY',
+    what: 'Looks back on a whole year: how much came in and was kept, what went well, what to change, what to do first in January, and tax reliefs worth checking.',
+    makes: 'A “Your year” card on Review, once at least three months of the year are closed.',
+    when: 'At the end of the year, or before tax time.',
+  },
+  {
     name: 'merchant-rules',
     what: 'Sorts shops that have no category, so less is filed under “other”.',
     makes: 'A list of proposed categories; saved only after you agree.',
@@ -60,7 +67,7 @@ const STEPS = [
   ['Set up', 'Add your pay and cards in Setup, and plan your payments and spending on Planning.'],
   ['Pay', 'Each month, type what varies and tick what you have paid or transferred. For a shared bill, keep only your part in Belanja.'],
   ['Attach', 'Add the Belanja export, and the card statement when it arrives.'],
-  ['Review', 'Run /money-close in Claude Code for advice, any time. After the month ends it also saves the month for good.'],
+  ['Review', 'Press Refresh on Review for Claude’s advice, any time. After the month ends, Close the month to keep it for good.'],
 ]
 
 const label = 'text-xs font-medium uppercase tracking-wider text-zinc-500'
@@ -111,7 +118,7 @@ export function About() {
         <div>
           <p className={label}>Skills</p>
           <p className="mt-1 text-sm leading-relaxed text-zinc-400">
-            Type one in Claude Code, opened in the main-quest folder. What it writes appears in the app.
+            The app has a button for each of these, so you rarely need them: Refresh on Review, Planning, Savings and Goals, Read it on a card statement, and Close on Review. To work from the terminal instead, type one in Claude Code, opened in the main-quest folder. What it writes appears in the app.
           </p>
         </div>
         {SKILLS.map((skill) => (

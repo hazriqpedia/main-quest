@@ -5,6 +5,7 @@ import type { Commitment, MonthLog, Records, Summary } from '../../shared.ts'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
+import { CloseMonth } from '../components/CloseMonth.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { StatementAttach } from '../components/StatementAttach.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
@@ -328,7 +329,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     <WithAside aside={aside} bar={bar}>
       {records.closed && (
         <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-400">
-          <span><Tag>closed</Tag> {correcting ? 'Ask Claude to close the month again when you are done.' : 'This month is locked.'}</span>
+          <span><Tag>closed</Tag> {correcting ? 'Make your changes, then close the month again at the bottom.' : 'This month is locked.'}</span>
           {!correcting && !demo && <button type="button" className={secondary} onClick={() => setCorrecting(true)}>Make a correction</button>}
         </Card>
       )}
@@ -488,6 +489,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           <textarea aria-label="Notes" rows={2} className={`${field} w-full`} placeholder="Anything that explains this month: a trip, a repair, a bonus spent" value={form.notes} onChange={(e) => change({ notes: e.target.value })} />
         </Section>
       </fieldset>
+      {records.closed && correcting && <CloseMonth month={month} correcting adviceIsCurrent={false} onDone={() => setCorrecting(false)} />}
     </WithAside>
   )
 }

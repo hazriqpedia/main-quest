@@ -6,8 +6,8 @@ import type { ReactNode } from 'react'
 import type { Life, LifeData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { quiet } from '../../form.ts'
-import { shortDate } from '../../format.ts'
 import { Questions } from '../about/Questions.tsx'
+import { RefreshLine } from '../RefreshLine.tsx'
 import { Card, Tag } from '../ui.tsx'
 import { Checks, known } from './Checks.tsx'
 import { Cheer, Next, Part, Points, hasNext } from './ViewParts.tsx'
@@ -16,7 +16,6 @@ import { AREA } from './words.ts'
 
 export type LifeTab = 'goals' | 'career' | 'health'
 
-const command = <code className="text-zinc-300">/life-review</code>
 const NOT_ADVICE = {
   goals: 'A second opinion from your own records.',
   career: 'A second opinion, not professional career advice.',
@@ -70,7 +69,7 @@ export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data
       <Card className="space-y-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
-            Claude’s view {view && data.view_outdated && <Tag>older</Tag>}
+            Claude’s view
           </p>
           {part && (
             <button type="button" className={quiet} onClick={(e) => skipPast(e.currentTarget.closest('section')!)}>
@@ -79,11 +78,9 @@ export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data
           )}
         </div>
         {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
-        {!part ? (
-          <p className="text-sm text-zinc-500">Nothing written yet. Run {command} in Claude Code.</p>
-        ) : (
+        <RefreshLine kind="life" exists={Boolean(part)} written={view?.written_on} changed={data.view_outdated} subject="a view of your goals, career and health" onDone={onSaved} />
+        {part && (
           <>
-            {data.view_outdated && <p className="text-xs text-zinc-500">Things have changed since {shortDate(view!.written_on)}. Run {command} again.</p>}
             <p className="text-base leading-relaxed text-zinc-100">{part.summary}</p>
             {part.cheer && <Cheer>{part.cheer}</Cheer>}
             {part.moved.length > 0 && (

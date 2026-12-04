@@ -88,6 +88,16 @@ export const narrativeSchema = z.strictObject({
   coming_up: points,
   /** What Claude needs to know to advise better. */
   questions: z.array(z.string().min(1)).default([]),
+  /**
+   * The one thing that matters most this month. `ref` names an item in the habits file's
+   * opportunities; the app prints its size per year from there, never from this text.
+   */
+  top: z.strictObject({ title: z.string().min(1), detail: z.string().min(1), ref: z.string().min(1).optional() }).optional(),
+  /**
+   * Light facts Claude chose from the habits file, by id, each with a short friendly line. The
+   * figures come from the facts, never from here.
+   */
+  fun: z.array(z.strictObject({ id: z.string().min(1), quip: z.string().trim().max(160).optional() })).max(3).default([]),
   /** Suggested categories for shops that have none; saved only when the user agrees. */
   shops: z.array(z.strictObject({ merchant: z.string().min(1), category: z.string().min(1).nullable() })).default([]),
 })

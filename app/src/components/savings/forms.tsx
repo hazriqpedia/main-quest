@@ -274,8 +274,8 @@ export function GoldPrice({ account, today, onSave, onCancel }: {
 export function CushionForm({ target, onSave, onCancel }: { target: number | undefined; onSave: (rm: number | undefined) => Promise<void>; onCancel: () => void }) {
   const [value, setValue] = useState(show(target))
   return (
-    <Form onCancel={onCancel} onSave={() => onSave(amount(value, 'Cushion target') || undefined)}>
-      <AmountField unit="RM" label="Cushion target" value={value} onChange={setValue} placeholder="none" />
+    <Form onCancel={onCancel} onSave={() => onSave(amount(value, 'Emergency money target') || undefined)}>
+      <AmountField unit="RM" label="Emergency money target" value={value} onChange={setValue} placeholder="none" />
       <p className={labelled}>What the emergency accounts should add up to, for example a year of pay.</p>
     </Form>
   )

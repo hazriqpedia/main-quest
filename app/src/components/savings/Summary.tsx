@@ -26,6 +26,11 @@ export function Summary({ data, onUpdateAll }: { data: SavingsData; onUpdateAll:
           <p className="text-xs text-zinc-500">Everything you have put by</p>
           <p data-testid="total" className="text-3xl font-semibold tabular-nums">{rm(data.total_sen)}</p>
           {data.change_year_sen !== null && <p className="text-sm tabular-nums text-zinc-300">{changed(data.change_year_sen, data.change_from, data.today)}</p>}
+          {data.net.installments_sen + data.net.cards_sen > 0 && (
+            <p className="mt-1 text-xs text-zinc-400">
+              After the {rm(data.net.installments_sen + data.net.cards_sen)} you still owe (instalments left and card bills not yet paid), you are {rm(Math.abs(data.net.net_sen))} {data.net.net_sen >= 0 ? 'ahead' : 'behind'}.
+            </p>
+          )}
           {data.gold && <p className="text-xs text-zinc-500">Includes gold worth {rm(data.gold.value_sen)} at your price of {shortDate(data.gold.price_date)}.</p>}
           {!data.gold && grams && <p className="text-xs text-zinc-500">Gold is not counted until you give it a price.</p>}
         </div>

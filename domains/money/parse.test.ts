@@ -39,9 +39,15 @@ describe('parseBelanja', () => {
   it('reads the shop from Notes, without the Apple Pay prefix', () => {
     const csv = '\uFEFF' + belanja(line('2026-10-01', '12.5', 'food', 'Apple Pay - Kedai Contoh'), line('2026-10-02', '5', 'groceries', '"Mart, Contoh"'))
     expect(parseBelanja(csv)).toEqual([
-      { date: '2026-10-01', merchant: 'Kedai Contoh', rawCategory: 'food', amountSen: 1250, method: 'card' },
-      { date: '2026-10-02', merchant: 'Mart, Contoh', rawCategory: 'groceries', amountSen: 500, method: 'card' },
+      { date: '2026-10-01', merchant: 'Kedai Contoh', rawCategory: 'food', amountSen: 1250, method: 'card', time: '12:00' },
+      { date: '2026-10-02', merchant: 'Mart, Contoh', rawCategory: 'groceries', amountSen: 500, method: 'card', time: '12:00' },
     ])
+  })
+
+  it('reads the time of day when there is one, and carries on when there is not', () => {
+    const late = `${HEADER}\n2026-10-01,23:45,5,expense,food,,card,Demo Bank,,Kedai,,,,\n2026-10-02,,5,expense,food,,card,Demo Bank,,Kedai,,,,\n`
+    expect(parseBelanja(late).map((t) => t.time)).toEqual(['23:45', undefined])
+    expect(parseBelanja(`${HEADER}\n2026-10-01,9:05,5,expense,food,,card,Demo Bank,,Kedai,,,,\n`)[0]!.time).toBe('09:05')
   })
 
   it('names a purchase with no note', () => {

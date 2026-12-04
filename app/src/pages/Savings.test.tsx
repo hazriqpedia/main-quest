@@ -75,10 +75,10 @@ describe('Savings: everything together', () => {
     expect(screen.getByText(/Gold is not counted until you give it a price/)).toBeTruthy()
   })
 
-  it('changes the cushion target', async () => {
+  it('changes the emergency money target', async () => {
     await open()
     click('Change target', section('Emergency'))
-    fill('Cushion target', '8000')
+    fill('Emergency money target', '8000')
     click('Save')
     await waitFor(() => expect(section('Emergency').textContent).toContain('50% of RM 8,000.00'))
   })

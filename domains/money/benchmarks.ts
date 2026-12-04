@@ -56,6 +56,18 @@ export const PUBLIC = {
     year: 2026,
     prs_relief_rm: 3_000,
     pay_by: '2026-12-31',
-    note: 'From guides, not an LHDN document: confirm on the LHDN site.',
+    /** Yearly caps as one guide states them (its "YA 2025 figures"). Filing dates and zakat are not in it. */
+    reliefs: {
+      assessment_year: 2025,
+      individual_rm: 9_000,
+      parents_medical_rm: 8_000,
+      epf_rm: 4_000,
+      life_insurance_or_takaful_rm: 3_000,
+      education_and_medical_insurance_rm: 4_000,
+      prs_rm: 3_000,
+      lifestyle_rm: 2_500,
+      sspn_rm: 8_000,
+    },
+    note: 'From one guide, not an LHDN document: confirm on the LHDN site. Filing dates and how zakat is treated are not in it.',
   },
 } as const

@@ -15,7 +15,7 @@ import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.t
 import type { Plan } from '../domains/money/plan.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
-import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, Purpose, SavingsView, Setup } from '../domains/money/schemas.ts'
+import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
 export type Commitment = Setup['commitments'][number]
@@ -50,6 +50,8 @@ export interface AboutData {
 }
 
 export interface SavingsData extends SavingsOverview {
+  /** What you own minus what you owe. */
+  net: { own_sen: number; installments_sen: number; cards_sen: number; net_sen: number }
   health: Health
   spread: Spread
   about: About
@@ -70,9 +72,36 @@ export interface Advice {
   narrative: Narrative
   /** The figures changed after it was written. */
   outdated: boolean
+  /** What the most important point is worth in a year, from the habits file, when it names one. */
+  top_per_year_sen?: number
+}
+
+/** A light fact about a month, with Claude's quip when it wrote one. */
+export interface FunLine {
+  id: string
+  text: string
+  tone: 'nice' | 'neutral' | 'more'
+  quip?: string
+}
+
+/** A year of closed months looked back on: the sums are the scripts', the words are Claude's. */
+export interface YearCard {
+  year: number
+  months_closed: number
+  income_sen: number
+  saved_sen: number
+  saved_pct: number | null
+  /** What Claude wrote, if it has. */
+  view: YearView | null
+  /** The closed months changed after it was written. */
+  outdated: boolean
 }
 
 export interface DashboardData {
+  /** By year: only years with enough closed months to look back on. */
+  years: Record<string, YearCard>
+  /** By month: a few light facts, the same all day. */
+  fun: Record<string, FunLine[]>
   advice: Record<string, Advice>
   rules_version: string | null
   stories: Record<string, Story>
@@ -139,10 +168,12 @@ export interface Said {
 
 export interface HomeData {
   today: string
+  /** One light fact from the latest month, the same all day. */
+  fun: FunLine | null
   upkeep: Upkeep[]
   month: { month: string; story: Story; owed: number } | null
   savings:
-    | (Pick<SavingsOverview, 'total_sen' | 'change_year_sen' | 'change_from' | 'history' | 'hajj'> & { score: number | null; label: string })
+    | (Pick<SavingsOverview, 'total_sen' | 'change_year_sen' | 'change_from' | 'history' | 'hajj'> & { score: number | null; label: string; net_sen: number; owe_sen: number })
     | null
   readiness: Readiness | null
   hajj_turn: LifeData['hajj_turn']

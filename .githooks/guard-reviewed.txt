@@ -1,0 +1,5 @@
+# Old commits that cannot be changed, where a figure looked like one in the data folder but was
+# looked at and is an invented test amount that happens to be equal. `<short sha> <path>`.
+# Only that one kind of finding can be waived here. Never add anything that was real.
+2e85da7 app/server/records.test.ts
+fdcc15f app/server/records.test.ts

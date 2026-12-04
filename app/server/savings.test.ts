@@ -108,3 +108,29 @@ describe('about me', () => {
   })
 })
 
+
+describe('what you own minus what you owe', () => {
+  const NOW = new Date(2026, 10, 15)
+  const withInstallment = (amount: number, ends: string) => {
+    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+    setup.commitments.push({ id: 'laptop', name: 'Laptop', kind: 'installment', amount_rm: amount, active: true, ends })
+    writeFileSync(paths.setup, JSON.stringify(setup))
+  }
+
+  it('is just what is put by when nothing is owed', () => {
+    const { net, total_sen } = readSavings(paths, NOW)
+    expect(net).toEqual({ own_sen: total_sen, installments_sen: 0, cards_sen: 0, net_sen: total_sen })
+  })
+
+  it('takes away what is left on an instalment, counting this month to the last', () => {
+    withInstallment(100, '2027-01') // November, December and January are still to pay
+    const { net, total_sen } = readSavings(paths, NOW)
+    expect(net.installments_sen).toBe(30000)
+    expect(net.net_sen).toBe(total_sen - 30000)
+  })
+
+  it('is given to Claude beside the savings, and to the Dashboard', () => {
+    withInstallment(100, '2027-01')
+    expect(savingsFacts(paths, NOW).net_worth.installments_sen).toBe(30000)
+  })
+})

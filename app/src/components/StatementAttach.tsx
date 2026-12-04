@@ -1,9 +1,10 @@
 /** Attach the bank's PDF for a card, and a line saying what the check found. */
 import { useState } from 'react'
-import type { CardStatement } from '../../shared.ts'
+import type { CardStatement, Records } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { quiet } from '../form.ts'
 import { rm } from '../format.ts'
+import { ReadStatement } from './ReadStatement.tsx'
 
 const asText = (file: File) =>
   new Promise<string>((resolve, reject) => {
@@ -13,10 +14,10 @@ const asText = (file: File) =>
     reader.readAsDataURL(file)
   })
 
-function summary(found: CardStatement, month: string) {
+function summary(found: CardStatement, month: string, reread: () => void) {
   const { check, problem } = found
   if (problem) return problem
-  if (!check) return <>Not checked yet. In Claude Code run <code className="text-zinc-300">/money-close {month}</code>.</>
+  if (!check) return <>Not read yet. <ReadStatement month={month} card={found.card_id} onDone={reread} /></>
   const items = [
     check.not_recorded.length && `${check.not_recorded.length} not in Belanja`,
     check.shared.length && `${rm(check.others_sen)} looks like others’ share`,
@@ -71,7 +72,7 @@ export function StatementAttach({ found, month, onChange }: { found: CardStateme
           </button>
         )}
       </div>
-      {found.attached && <p className="mt-0.5">{summary(found, month)}</p>}
+      {found.attached && <p className="mt-0.5">{summary(found, month, () => void send(() => api<Records>('records', { month })))}</p>}
       {problem && <p role="alert" className="mt-0.5 text-zinc-200">{problem}</p>}
     </div>
   )

@@ -154,11 +154,12 @@ describe('This month: a checklist', () => {
 describe('This month: card statement', () => {
   const pdf = (body: string) => new File([`%PDF-1.7\n${body}`], 'statement.pdf', { type: 'application/pdf' })
 
-  it('attaches the bank’s PDF to the card, and says how to have it checked', async () => {
+  it('attaches the bank’s PDF to the card, and offers to have it read', async () => {
     await open()
     fireEvent.change(await screen.findByLabelText('Demo card statement file'), { target: { files: [pdf('invented')] } })
     expect(await screen.findByText('Statement attached ✓')).toBeTruthy()
-    expect(screen.getByText('/money-close 2026-11')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Read it' })).toBeTruthy()
+    expect(screen.queryByText(/Claude Code/)).toBeNull()
   })
 
   it('refuses a locked PDF and says what to do', async () => {

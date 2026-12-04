@@ -16,6 +16,7 @@ npm run money:savings
 This writes `data/savings.facts.json`: the score and its parts (`health`), age, Hajj savings against the full cost, each account, and the public figures (`public`) with their sources. Also read:
 
 - `data/about-me.json` (also `about` in the facts): wishes, faith, goals, answers to earlier questions, Hajj registration. **Follow it, and never ask again what is answered there.**
+- `docs/reference/tax.md` and `public.tax` in the facts: the yearly relief caps as one guide states them, and what is not known (filing dates, zakat). `net_worth` in the facts is what is put by less instalments left and card bills not yet paid.
 - `docs/reference/hajj.md` and `docs/reference/epf.md`: how those work. Public figures may be quoted from them or from `public`; update them (with the date) when you learn something new. Nothing personal goes into them.
 - `data/profile.json`: age, work, pay history.
 - `data/money/setup.json`: what goes in each month, instalments and when they end, insurance or takaful.
@@ -83,7 +84,7 @@ Up to 4, fitted to this person: their purpose gaps, dates, tax position and pref
 - `points`: up to 3, the things to do, most important first. `questions`: up to 3.
 - `why`: one or two sentences with the account's own figures. `step`: one small thing, or leave it out.
 - Be encouraging where earned, plain where something is off. If a sentence would be true for anyone, cut it.
-- Everyday words. Speak to the user as "you". Warm, no guilt; respectful about faith, never preachy, and give no religious rulings.
+- Everyday words (avoid the words in `core/plain.ts`, `PLAIN_WORDS`). Speak to the user as "you". Warm, no guilt; respectful about faith, never preachy, and give no religious rulings.
 - `questions` are saved with their answers: word them to stand alone, and ask only what changes your advice.
 - Quote only figures from the facts, the references or setup (sen shown as RM with thousands separators; account balances and goals are hundredths). Never add, subtract or estimate: add a missing number to `domains/money/savings.ts`, `health.ts` or `hajj.ts` with a test.
 

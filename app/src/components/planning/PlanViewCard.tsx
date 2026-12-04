@@ -1,11 +1,9 @@
 /** Claude's view of the plan. What to question is open; the rest is folded. */
 import type { ReactNode } from 'react'
 import type { PlanViewData } from '../../../shared.ts'
-import { shortDate } from '../../format.ts'
 import { Questions } from '../about/Questions.tsx'
-import { Card, Tag } from '../ui.tsx'
-
-const command = <code className="text-zinc-300">/plan-review</code>
+import { RefreshLine } from '../RefreshLine.tsx'
+import { Card } from '../ui.tsx'
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -29,22 +27,20 @@ function Points({ points }: { points: { title: string; detail: string }[] }) {
   )
 }
 
-export function PlanViewCard({ data }: { data: PlanViewData }) {
+export function PlanViewCard({ data, onRefreshed }: { data: PlanViewData; onRefreshed: () => void }) {
   const { view, outdated, problem } = data
 
   return (
     <section aria-label="Claude’s view" className="mb-6">
       <Card className="space-y-4 p-5">
         <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
-          Claude’s view {view && outdated && <Tag>older</Tag>}
+          Claude’s view
           <a href="#/ask" className="ml-auto normal-case tracking-normal text-zinc-400 underline hover:text-zinc-100">Ask about this plan</a>
         </p>
         {problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{problem}</p>}
-        {!view ? (
-          <p className="text-sm text-zinc-500">No written view yet. Run {command} in Claude Code, and it will question this plan against your records.</p>
-        ) : (
+        <RefreshLine kind="plan" exists={Boolean(view)} written={view?.written_on} changed={outdated} subject="a view of the plan" onDone={onRefreshed} />
+        {view && (
           <>
-            {outdated && <p className="text-xs text-zinc-500">The plan has changed since this was written on {shortDate(view.written_on)}. Run {command} again.</p>}
             <p className="text-sm leading-relaxed text-zinc-200">{view.summary}</p>
             {view.questioning.length > 0 && (
               <Part title="Worth questioning">

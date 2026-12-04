@@ -21,18 +21,18 @@ A private life review: goals, career, health and money. The user enters things o
 - **History lives in files.** Before writing any analysis, read the previous month's `reviews/` and `months/` files.
 - **Raw inputs are immutable.** Never edit anything in `data/money/raw/`.
 - **Closed months are never silently edited.** Never hand-edit `months/YYYY-MM.json`, `reviews/`, `snapshots/` or `state.json`. A correction goes through `money:close -- YYYY-MM --revise "why"`, only when the user asks.
-- **Offline.** No network calls in scripts or the dev server. Two exceptions: Ask Claude (below), only when the user sends a message; and Claude looking up **public** figures for a savings review: general words only, never anything about the user, and the figure goes into `domains/money/benchmarks.ts` with its source.
+- **Offline.** No network calls in scripts or the dev server. Three exceptions: Ask Claude and the Refresh, Read it and Close buttons (below), only when the user clicks or sends; and Claude looking up **public** figures for a savings review: general words only, never anything about the user, and the figure goes into `domains/money/benchmarks.ts` with its source.
 - **What the user has told us** (faith, goals, answers) is in `data/about-me.json`, shown and editable in Setup. Read it before advising; never copy it into committed files.
 - **References** on how things work (`docs/reference/`) hold public information only, dated and sourced.
 - **History over overwrites.** When adding or changing data, store dated entries and the reason for a change, so the coach can learn from it (`docs/product.md`).
 - **The user's entries are theirs.** Change `setup.json`, logs, `accounts.json` or `goals.json` only when asked, and show what will change first.
-- **Privacy.** Nothing from `data/` goes into committed files, commit messages, fixtures, tests or web searches. Fixtures are invented from scratch, never copied and tweaked from real data.
-- **The guard stays on.** Git hooks block personal data in files, messages and pushes. Never use `--no-verify` or weaken `.githooks/` to get a commit through; fix the content or ask the user. Run `npm run guard` before any commit or push.
+- **Privacy.** Nothing from `data/` goes into committed files, commit messages, fixtures, tests or web searches. Fixtures are invented from scratch, never copied and tweaked from real data. Invented amounts in tests and fixtures must not equal the user's real ones: pick them without looking at `data/`, and run `npm run guard` right after writing any (it compares against the data folder), not only before a commit.
+- **The guard stays on.** Git hooks block personal data in files, messages and pushes. Never use `--no-verify` or weaken `.githooks/` to get a commit through; fix the content or ask the user. Run `npm run guard` before any commit or push. `.githooks/guard-reviewed.txt` lists old commits whose coincidental figure was looked at; it can only ever waive that one kind of finding, and nothing real goes in it.
 - **Not financial or medical advice.** Be a thinking partner. Options may be named when asked, with trade-offs and sources, never as instructions to buy.
 
 ## Tone
 
-Plain, direct, kind. Lead with what matters. Name what went well before what to improve. No guilt, no hype. Suggest at most three changes, each small enough to try next month. Advice is personal: if it would be true for anyone, it is not worth saying (`.claude/skills/money-close`).
+Plain, direct, kind. Lead with what matters. The words to avoid are in `core/plain.ts` (`PLAIN_WORDS`, also sent to Claude by the chat and the buttons): say what they mean instead. Name what went well before what to improve. No guilt, no hype. Suggest at most three changes, each small enough to try next month. Advice is personal: if it would be true for anyone, it is not worth saying (`.claude/skills/money-close`).
 
 ## Data
 
@@ -60,6 +60,9 @@ Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in
 | `money/months/YYYY-MM.draft.json` | Preview numbers | script |
 | `money/months/YYYY-MM.narrative.json` | Advice, questions and shop suggestions, for a preview or a close | Claude |
 | `money/months/YYYY-MM.facts.json` | Worked-out facts the advice is written from | script |
+| `money/habits.facts.json` | How money is really spent: repeat places, small buys, quiet streaks, against usual, with what each would be worth a year; and the light facts to choose from | script |
+| `money/year-YYYY.facts.json`, `money/year-YYYY.view.json` | A year of closed months added up, and Claude's look back on it (`/year-review`) | script, Claude |
+| `docs/reference/tax.md` | Tax relief caps and what is not known, from one outside guide | by hand |
 | `money/months/YYYY-MM.json` | Closed month, written once | script |
 | `snapshots/YYYY-MM.json` | Inputs as they were at close | script |
 | `reviews/YYYY-MM.json` | Combined review | script |
@@ -127,6 +130,17 @@ The chat runs the installed Claude Code. These are safety rules; keep every one,
 - Answers are drawn as plain text, lists and bold: **no links or images**, so nothing in an answer can send anything out.
 - Only the app itself can send (`checkWrite`); one answer at a time; Stop or leaving the page ends the process.
 - After changing the flags or upgrading Claude Code, ask it (on invented data) to write a file, run a command and read outside its folder, and check all three fail.
+
+## Buttons that write Claude's views (`app/server/refresh.ts`)
+
+The Refresh buttons (Review, Planning, Savings, Goals/Career/Health, Dashboard "Update all"), **Read it** on a card statement, and **Close** on Review do what the terminal skills do, so the terminal is optional. They use the same locked runner as Ask Claude (`runClaude`, `claudeArgs`, `assertReadOnly` in `assist.ts`), so every safety rule above holds:
+
+- Claude only reads. It replies with JSON; the app adds `schema_version`, `written_on`, `month` and `based_on` itself (Claude's own are overwritten), validates against the same zod schemas the screens read, and saves through `records.ts`. Nothing Claude says is written unless it fits.
+- The prompt is the skill's own `SKILL.md`, read at run time, with a short preamble: no commands, no web search, JSON only. Edit the skill and both ways follow. Skill steps that need a command, the web or a chat reply are skipped in the app.
+- Kinds: `money`, `plan`, `savings`, `life`, and `year` (needs three closed months of that year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
+- Runs only on a click, one at a time (shared with the chat), Stop ends it, 8 minutes at most. Never refresh automatically: each run uses the user's Claude plan.
+- **Close** is deliberate: confirm first, advice is refreshed if it is missing or older, then `close()`. A closed month is changed only with a reason (the `--revise` path), and its old copy is kept.
+- After changing `refresh.ts` or the flags, run the same check as for the chat (ask it, on invented data, to write, run a command, read outside its folder).
 
 ## Design
 

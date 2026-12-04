@@ -1,6 +1,7 @@
 /** What a card statement shows that your own records did not. */
 import type { CardStatement } from '../../shared.ts'
 import { dayLabel, monthLabel, rm } from '../format.ts'
+import { ReadStatement } from './ReadStatement.tsx'
 import { Card } from './ui.tsx'
 
 type Row = { date: string; description: string; right: string; note?: string }
@@ -26,7 +27,7 @@ function List({ title, why, rows }: { title: string; why: string; rows: Row[] })
   )
 }
 
-export function StatementCheck({ statements }: { statements: CardStatement[] }) {
+export function StatementCheck({ statements, month, onRead }: { statements: CardStatement[]; month: string; onRead: () => void }) {
   const attached = statements.filter((s) => s.attached)
   if (!attached.length) return null
   return (
@@ -39,10 +40,10 @@ export function StatementCheck({ statements }: { statements: CardStatement[] }) 
             {check && <span className="text-zinc-500"> · {rm(check.total_sen)}</span>}
           </p>
           {problem && <p className="text-xs text-zinc-300">{problem}</p>}
-          {!check && !problem && <p className="text-sm text-zinc-500">Attached, not checked yet. Run /money-close in Claude Code.</p>}
+          {!check && !problem && <p className="text-sm text-zinc-500">Attached, not read yet. <ReadStatement month={month} card={card_id} onDone={onRead} /></p>}
           {check && (
             <>
-              {!check.read_ok && <p className="text-sm text-zinc-200">The lines read do not add up to the total, so treat this with care and run /money-close again.</p>}
+              {!check.read_ok && <p className="text-sm text-zinc-200">The lines read do not add up to the total, so treat this with care. <ReadStatement month={month} card={card_id} label="Read it again" onDone={onRead} /></p>}
               <p className="text-sm text-zinc-300">
                 {check.matched === 1 ? '1 purchase matches' : `${check.matched} purchases match`} what you recorded.
                 {check.shared.length > 0 && ` ${rm(check.others_sen)} more was paid than you recorded, likely other people’s share.`}
