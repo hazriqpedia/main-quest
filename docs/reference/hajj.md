@@ -20,6 +20,14 @@ required balances change yearly: check again before relying on this, and confirm
 - The aim is a wait under about 70 years. This is a projection, not a promise.
 - Sources differ on exactly how the balance is counted (general and "Istitoah" accounts together).
 
+## Using Tabung Haji money
+
+Tabung Haji savings can be withdrawn. What matters for the queue is the balance held (RM15,000 from 2029,
+above). The app lets you set how much to keep (`hajj_keep_rm`, default the queue figure) and counts only the
+money above it as money you could reach. Going below it before the end of 2028 may be recoverable, but
+sources say reaching it later does not automatically restore the earlier place: treat it as a floor and
+confirm with THiJARI before relying on it.
+
 ## Appeals (rayuan)
 
 - Opened yearly (2 October 2026 for the 2027 season) through THiJARI; needs at least RM15,000.

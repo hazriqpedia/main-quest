@@ -22,6 +22,19 @@ Since May 2024 new contributions are split: Akaun Persaraan 75% (retirement), Ak
 
 EPF has its own table by age; third-party copies disagree, so use the target shown in i-Akaun.
 
+## When money can come out
+
+| Account | Share of new contributions | When |
+|---|---|---|
+| Akaun Fleksibel | 10% | Any time, at least RM50. One secondary source says once a month: not confirmed. |
+| Akaun Sejahtera | 15% | One withdrawal, in part or whole, between 50 and 54 (the application can be made once). Also home, education and medical uses. |
+| Akaun Persaraan | 75% | Not before 55. |
+| Akaun 55 | | At 55 all three merge into one account. |
+
+So for a job loss only Akaun Fleksibel is reachable before 50. The app (`domains/money/epf.ts`) works the
+dates from the birthday and treats EPF as all locked until 55 when the three amounts have not been typed in
+from i-Akaun. The split from the last balance check is scaled to today's balance, which is close but not exact.
+
 ## Withdrawals that matter for plans
 
 - **Home:** Akaun Sejahtera can be used for buying a home or paying a housing loan (limited to the
@@ -41,3 +54,5 @@ EPF has its own table by age; third-party copies disagree, so use the target sho
 - [Rate for 2025](https://www.thestar.com.my/news/nation/2026/02/28/epf-declares-615-dividend-for-conventional-savings-for-2025)
 - [Retirement income framework](https://www.kwsp.gov.my/en/w/epf-releases-belanjawanku-2024/2025-and-retirement-income-adequacy-framework)
 - [Withdrawal terms](https://www.kwsp.gov.my/en/others/terms-and-conditions)
+- [Retirement for EPF members (malaysia.gov.my)](https://www.malaysia.gov.my/categories/persaraan/persaraan-pencarum-kwsp)
+- [Account restructuring and Akaun Fleksibel (RinggitPlus)](https://ringgitplus.com/en/blog/retirement-planning/epf-account-restructuring-akaun-fleksibel-key-things-that-you-need-to-know.html)

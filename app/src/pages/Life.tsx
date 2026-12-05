@@ -122,7 +122,7 @@ function Ready({ data, write }: { data: LifeData; write: Write }) {
           <Figure large label="At your usual spending" value={months(r.months_usual)} />
           <Figure large label="Regular payments only" value={months(r.months_regular)} note="food and daily needs not included" />
         </div>
-        <p className="text-xs text-zinc-500">From {rm(r.reachable_sen)} you can reach outside retirement, gold left out.</p>
+        <p className="text-xs text-zinc-500">From {rm(r.reachable_sen)} you could reach: emergency and growing money, EPF that can be taken out, and Tabung Haji above what you keep for the queue.</p>
         <ul className="space-y-2 border-t border-zinc-800/50 pt-3">
           {r.checks.map((c) => (
             <li key={c.id} className="flex gap-2 text-sm">

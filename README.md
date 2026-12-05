@@ -34,6 +34,19 @@ Open **http://localhost:5175/?data=fixtures** to look around with invented data,
 
 In VS Code: open **Run and Debug** (`Cmd/Ctrl+Shift+D`), pick **Dashboard (your data)** and press `F5`. Other actions are under **Tasks: Run Task**.
 
+## A second computer
+
+Your data lives outside the repo, in `~/Documents/Private/main-quest`, which iCloud keeps the same on each Mac. The code comes from git. So on a new Mac:
+
+1. Turn on iCloud Drive's **Desktop & Documents**, and wait until `~/Documents/Private/main-quest` is fully downloaded (Finder shows no cloud icons).
+2. Install the tools: `brew install node git`, and Claude Code if you use it.
+3. Clone, preferably **outside** `~/Documents` (iCloud would also sync `node_modules` and `.git`): `git clone https://github.com/hazriqpedia/main-quest.git ~/Developer/main-quest`
+4. `cd ~/Developer/main-quest && npm run setup`. It installs, switches the safety hooks on, writes this Mac's `.env`, and checks the data. Fix anything marked FAIL, then `npm run dev`.
+
+`npm run doctor` re-checks at any time: sync clashes ("name 2.json"), files still downloading, hooks, and the guard.
+
+**One Mac at a time.** iCloud keeps the newest file, it does not merge. Close the app on one Mac before using the other, and let iCloud finish (no cloud arrows) before switching. A page left open on the other Mac says `This changed somewhere else` rather than overwriting.
+
 ## Your first month
 
 1. **Make your copy private.** Create an empty private repo and run `git remote set-url origin <its address>`.
@@ -64,7 +77,7 @@ Loans, installments and buy-now-pay-later (SPayLater and the like) have their ow
 
 ### Savings and goals
 
-Accounts are grouped by what they are for: emergency, hajj, growing, retirement. Tap one to see its graph and history.
+Accounts are grouped by what they are for: emergency, hajj, growing, retirement, other. Tap one to see its graph and history. The side column shows when each saving can be used: what is ready now, what can be sold, what EPF could pay out and when (type in the three i-Akaun amounts on a balance check), and how much Tabung Haji money stays for the Hajj queue.
 
 - A ticked saving is added to the account with the same name; unticking takes it back.
 - **Update all balances** now and then. When a balance differs from what was expected, say whether you put the money in or the account earned it.
@@ -117,7 +130,7 @@ The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `
 
 ## Your data and privacy
 
-- Everything you enter is saved as files in `data/`, which git ignores. To keep it somewhere else (a synced folder, outside the repo), put one line in a file named `.env` at the top of the repo: `MAIN_QUEST_DATA=/full/path/to/folder`. Git ignores `.env` and the guard blocks it, so each computer has its own copy. A `MAIN_QUEST_DATA` set in the terminal wins over the file.
+- Everything you enter is saved as files in the data folder: `data/` in the repo by default (git ignores it), or the folder named in a `.env` line at the top of the repo, `MAIN_QUEST_DATA=/full/path/to/folder` (`npm run setup` writes it). Wherever `data/` appears below, it means that folder. Git ignores `.env` and the guard blocks it, so each computer has its own copy. A `MAIN_QUEST_DATA` set in the terminal wins over the file.
 - **Back up `data/` yourself.** Nothing else keeps a copy. `data/history/` only holds earlier versions on the same disk.
 - The app runs on your machine only. Do not start it with `--host`, which would show your figures to your network. Other websites cannot write to it.
 - **Claude is not offline.** When Claude Code reads files in `data/`, that content is processed by Anthropic's service.
@@ -142,6 +155,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run life:facts` | Work out the facts for the life review |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |
+| `npm run setup` / `npm run doctor` | Prepare a computer / check its data folder, hooks and guard |
 | `npm run guard` | Check for personal data |
 | `npm run test:run` / `lint` / `typecheck` | Checks |
 | `npm run test:coverage` | What the tests do not reach |
@@ -170,6 +184,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
 | `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |
-| `data/` | Your data. Never committed |
+| `scripts/` | `setup.mjs`: first-time setup and `npm run doctor` |
+| `data/` | Your data, usually elsewhere (see above). Never committed |
 
 Claude is a thinking partner here, not a financial advisor or a doctor.

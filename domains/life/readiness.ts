@@ -6,7 +6,7 @@ const CV_DAYS = 183
 const RECENT_DAYS = 90
 
 export interface Readiness {
-  /** Money outside retirement, gold left out. */
+  /** Money you could reach: see reach.ts. Locked retirement money, gold and crypto are left out. */
   reachable_sen: number
   months_usual: number | null
   /** If only the regular payments were made: food and daily needs are not in this. */

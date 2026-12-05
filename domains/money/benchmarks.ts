@@ -63,6 +63,7 @@ export const PUBLIC = {
     basic_at_60_2026_rm: 270_000,
     basic_at_60_2030_rm: 390_000,
     adequate_at_60_rm: 650_000,
+    enhanced_at_60_rm: 1_300_000,
   },
   asb: {
     distribution_fy2025_sen: 5.75,

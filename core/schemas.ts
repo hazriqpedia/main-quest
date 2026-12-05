@@ -37,7 +37,7 @@ export const goalsFileSchema = z.strictObject({
 
 const looseRows = z.array(z.record(z.string(), z.unknown())).optional()
 
-/** About you. Background only: no calculation reads it. */
+/** About you. Background for the coach; the only calculation that reads it is the age at which EPF opens (the birthday). */
 export const profileSchema = z.strictObject({
   schema_version: z.literal(SCHEMA_VERSION),
   about: z.strictObject({

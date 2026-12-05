@@ -2,9 +2,9 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "1. Setup (install + data folders)",
+      "label": "1. Setup (install, hooks, data folder, check)",
       "type": "shell",
-      "command": "npm ci && npm run money:init",
+      "command": "npm run setup",
       "problemMatcher": []
     },
     {

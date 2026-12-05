@@ -31,6 +31,10 @@ function dataFolder() {
   return resolve(ROOT, value || 'data')
 }
 const DATA = dataFolder()
+/** True when the folder was named on purpose (variable or .env), as opposed to the plain data/ default. */
+const NAMED = process.env.MAIN_QUEST_DATA !== undefined
+  ? Boolean(process.env.MAIN_QUEST_DATA)
+  : existsSync(join(ROOT, '.env')) && /^\s*(?:export\s+)?MAIN_QUEST_DATA\s*=\s*\S/m.test(readFileSync(join(ROOT, '.env'), 'utf8'))
 
 // ---- 1. Files that must never be committed ----
 
@@ -127,6 +131,12 @@ function privateValues() {
 
 const mine = privateValues()
 const problems = []
+
+// Without the data there is nothing to compare against, so a named folder that is missing or empty
+// (a synced folder that has not arrived yet) must stop the commit, not quietly weaken the check.
+if (NAMED && mine.numbers.size === 0 && mine.terms.length === 0) {
+  problems.push('data folder  is named by MAIN_QUEST_DATA but missing or empty, so personal figures cannot be checked (still syncing? run npm run doctor)')
+}
 
 /**
  * Old commits cannot be changed, so a figure that was looked at and found to be a coincidence

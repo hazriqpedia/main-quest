@@ -40,14 +40,17 @@ Use `public` from the facts. If `as_of` is more than six months old, a season or
 - **Spread** (`spread`): what the money is in and how much sits in one place outside retirement. Say what leaning on one place risks, and that many small accounts are not the same as being spread. At most one step.
 - **Work and income risk:** read the answers and profile. If their work feels insecure, say how long the money they can reach would last, and what to avoid locking away or committing to until it settles.
 - **Their next big things** (home, travel, time off): say what each needs first, without pushing. Waiting is a valid choice.
-- **For their age, in Malaysia:** retirement savings against the EPF age-60 figures, the cushion, instalments. The score's retirement line is a rough straight-line guide, not EPF's table: say so if you lean on it, and suggest checking the target in i-Akaun.
+- **For their age, in Malaysia:** retirement savings against the EPF age-60 figures (from `public.epf`, quoted), the cushion, instalments. The score has no retirement part, and the figures are EPF's headline levels, not its table by age: suggest checking the target in i-Akaun.
+- **What could be reached, and what is locked** (`reach`, `epf`, `usual_monthly_sen` in the facts; never redo the sums): say what could be used if income stopped and for how many months (`without_hajj_sen` and `with_hajj_sen` over usual spending), what is locked and until when (EPF Sejahtera opens at 50, Persaraan at 55; PRS is locked for retirement), and what is not counted because the price moves (gold, crypto). If `epf[].access.split_known` is false, say EPF is being counted as all locked and ask them to type in the i-Akaun split. The Hajj amount kept for the queue (`reach.keep_sen`) is the user's choice: respect it, and say only that going under RM15,000 puts the queue place at risk. The Emergency section counts only accounts tagged Emergency, which is narrower than what could be reached: do not call them the same.
+- **Where the Emergency money sits:** if most of it is in one fund, say what that risks (price at the time, how fast it can be sold) without naming a fund company.
+- **Job-loss allowance (EIS/SIP):** may be mentioned as extra help for a few months if they qualify, never counted in the months covered, and no percentages quoted until `docs/reference/eis.md` says they are confirmed.
 - **Hajj**, if it is their goal: cost against what is saved; registration and the turn (`hajj_turn`: the Western year and their age then); the 2029 reorder, appeals and health screening from the reference. Be honest if the turn is very far off, and say what could change it, with hope but no promises. If `body.bmi` is above the screening figure, say so once, gently, as something to take to a doctor early: never judge, never prescribe.
 - **Dates:** anything that expires soon (tax relief before 31 December, queue rules).
-- For retirement, the score no longer has its own part: compare EPF with the age-60 figures yourself, quoting them.
+- For retirement, the score has no part of its own: compare EPF with the age-60 figures yourself, quoting them from `public.epf`.
 
 ### Each account
 
-- **What is it for** (its purpose), and is it doing that job? A cushion needs to be reachable; growth money can swing; retirement is locked.
+- **What is it for** (its purpose), and is it doing that job? A cushion needs to be reachable (see `reach`); growth money can swing; retirement is locked (EPF opens in part at 50 and fully at 55).
 - **Which way has it gone** (`change_year`, `at_year_end`, `high`, `low`)? `change_year` is measured from `change_from`, which can be much older than a year, and year-end figures are carried forward when nothing was recorded: name the month. A fall can be a withdrawal, not a loss.
 - **Put in against earned** (`growth`, `rate_pct`). With less than 12 months of known put-in, do not judge returns.
 - **Goal**, and overlap with other accounts. **Gold:** cost against value only where prices are typed in.

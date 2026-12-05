@@ -20,6 +20,7 @@ import { planFacts } from './plan-facts.ts'
 import { loansFacts } from './loans-facts.ts'
 import { planFor } from './plan.ts'
 import { assemble, isCurrent } from './assemble.ts'
+import { holdsOf } from './reach.ts'
 import { savingsOverview } from './savings.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
@@ -149,6 +150,13 @@ export function draft(paths: DataPaths, month: string, now = new Date()): DraftM
 const today = (now: Date) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
+/** What the scores need besides the accounts: the Hajj amount kept for the queue, and the birthday for EPF ages. */
+export function scoreSettings(paths: DataPaths) {
+  const file = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema) : null
+  const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
+  return { ...(file?.hajj_keep_rm !== undefined ? { keep_rm: file.hajj_keep_rm } : {}), birthday: profile?.about.birthday ?? null }
+}
+
 /** The savings as they stand, and a mark that changes whenever the records do. */
 export function savings(paths: DataPaths, now = new Date()) {
   const file = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema) : accountsFileSchema.parse({ schema_version: 1, accounts: [] })
@@ -164,12 +172,12 @@ export function savings(paths: DataPaths, now = new Date()) {
   } catch {
     // A month that cannot be worked out only hides how long the cushion lasts.
   }
-  const overview = savingsOverview({ file, transfers, setup, today: date, usualMonthlySen: usual })
+  const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
+  const overview = savingsOverview({ file, transfers, setup, today: date, usualMonthlySen: usual, birthday: profile?.about.birthday ?? null })
 
   const month = date.slice(0, 7)
   const plan = planFor(setup, month)
   const pay = plan.totals.pay_sen
-  const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
   const about = readAbout(paths)
 
   // The last twelve months with figures: closed ones, and this one if it has been entered.
@@ -186,11 +194,10 @@ export function savings(paths: DataPaths, now = new Date()) {
   const earned = paid.reduce((total, m) => total + m.totals.income_sen!, 0)
 
   const worth = (a: SavingsAccount) => (a.unit === 'RM' ? a.balance : (a.gold?.value_sen ?? 0))
-  const holds = new Map(file.accounts.map((a) => [a.id, a.holds ?? (a.unit === 'g' ? 'gold' : a.purpose === 'retirement' ? 'retirement_fund' : 'other')]))
+  const holds = new Map(file.accounts.map((a) => [a.id, holdsOf(a)]))
   const spread = spreadOf(overview.accounts.map((a) => ({ name: a.name, holds: holds.get(a.id)!, value_sen: worth(a) })))
-  const reachable = overview.accounts
-    .filter((a) => a.unit === 'RM' && a.purpose !== 'retirement')
-    .reduce((total, a) => total + a.balance, 0)
+  // Money you could reach, by the one rule in reach.ts (not the same as the accounts tagged Emergency).
+  const reachable = overview.reach.with_hajj_sen
 
   const health = healthScore({
     spending_pct: earned > 0 ? Math.round((paid.reduce((total, m) => total + m.totals.spend_sen, 0) / earned) * 100) : null,
@@ -221,7 +228,7 @@ export function savings(paths: DataPaths, now = new Date()) {
     health,
     spread,
     about,
-    /** Ringgit outside retirement, and usual money out in a month. */
+    /** Money you could reach (reach.ts), and usual money out in a month. */
     reachable_sen: reachable,
     usual_sen: usual,
     age: age(born, month),
@@ -263,6 +270,9 @@ export function savingsFacts(paths: DataPaths, now = new Date()) {
     gold: overview.gold,
     sections: overview.sections,
     cushion: overview.cushion,
+    /** Which savings could be used and which could not, worked out in reach.ts: quote it, never redo it. */
+    reach: overview.reach,
+    usual_monthly_sen: overview.usual_monthly_sen,
     this_year: overview.year,
     total_at_year_end: overview.history.filter((p) => p.month.endsWith('-12')),
     accounts: overview.accounts.map(({ series: points, history, ...account }) => ({
@@ -293,7 +303,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   })
   // How the month scored, worked out here so that Claude explains the score and never recalculates it.
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
-  const scored = scoreMonths([...closedMonths(paths).filter((m) => m.month !== month), current], accounts, transfersFrom(monthLogs(paths), setup))
+  const scored = scoreMonths([...closedMonths(paths).filter((m) => m.month !== month), current], accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
   const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
   const result = { ...worked, score, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
   writeJson(paths.facts(month), result)
@@ -309,7 +319,7 @@ export function writeYearFacts(paths: DataPaths, year: number) {
   const base = yearForReview(year, closed)
   const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
-  const scored = scoreMonths(closed, accounts, transfersFrom(monthLogs(paths), setup))
+  const scored = scoreMonths(closed, accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
   const view = yearScoreView(year, Object.values(scored.views).map((v) => v.score))
   // Added after `based_on` is worked out, so a review is not marked out of date by the score alone.
   const result = { ...base, score: view ? yearScoreFacts(view) : null }

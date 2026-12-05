@@ -38,7 +38,7 @@ export type ScoreQuestion = keyof typeof SCORE_QUESTIONS
 export interface HealthInput {
   /** Spending (not savings) as a share of income. */
   spending_pct: number | null
-  /** Months of usual spending the money outside retirement would cover. */
+  /** Months of usual spending the money you could reach would cover. */
   liquid_months: number | null
   /** Instalments as a share of take-home pay, shown beside the debt question. */
   debt_pct: number | null
@@ -100,7 +100,7 @@ export function healthScore(input: HealthInput): Health {
       title: 'Money you could reach',
       from: 'records',
       value: months === null ? null : months >= 6 ? 100 : months >= 3 ? 75 : months >= 1 ? 50 : months >= 0.25 ? 25 : 0,
-      detail: months === null ? 'Usual spending is not known yet.' : `Outside retirement it would cover ${months} months of spending.`,
+      detail: months === null ? 'Usual spending is not known yet.' : `Emergency and growing money, EPF you can already take out, and Tabung Haji above what you keep for the queue would cover ${months} months.`,
     },
     asked('goals', 'Saving', 'On track for your goals'),
     asked('debt', 'Borrowing', 'Debts you can manage', input.debt_pct === null ? '' : `Instalments take ${input.debt_pct}% of take-home pay.`),

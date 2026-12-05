@@ -8,6 +8,8 @@
   },
   "scripts": {
     "prepare": "git config core.hooksPath .githooks || exit 0",
+    "setup": "node --disable-warning=ExperimentalWarning scripts/setup.mjs",
+    "doctor": "node --disable-warning=ExperimentalWarning scripts/setup.mjs --check",
     "dev": "vite --config app/vite.config.ts",
     "demo": "node --disable-warning=ExperimentalWarning domains/money/cli.ts demo",
     "money:init": "node --disable-warning=ExperimentalWarning domains/money/cli.ts init",

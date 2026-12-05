@@ -1,17 +1,19 @@
 /** Savings sectioned by what they are for, with the picture or the one you picked beside them. */
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Account, AccountsFile, AccountView, SavingsData } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { WithAside } from '../components/Layout.tsx'
 import { AccountPanel } from '../components/savings/AccountPanel.tsx'
-import { CushionForm, NewAccount, UpdateAll } from '../components/savings/forms.tsx'
+import { CushionForm, KeepForm, NewAccount, UpdateAll } from '../components/savings/forms.tsx'
+import { RetirementCard, WhenYouCanUse } from '../components/savings/Reach.tsx'
 import { SpreadReport } from '../components/savings/SpreadReport.tsx'
 import { SHADES, Summary } from '../components/savings/Summary.tsx'
 import { ViewCard } from '../components/savings/ViewCard.tsx'
 import { changed, held, PURPOSE, VERDICT } from '../components/savings/words.ts'
 import { Card, Tag, XpBar } from '../components/ui.tsx'
+import { PUBLIC } from '../../../domains/money/benchmarks.ts'
 import { quiet } from '../form.ts'
-import { rm } from '../format.ts'
+import { rm, shortDate } from '../format.ts'
 
 const WIDE = '(min-width: 64rem)'
 
@@ -51,14 +53,46 @@ function Line({ account, data, selected, onSelect }: { account: AccountView; dat
   )
 }
 
-function Section({ section, index, data, children, onCushion }: {
+/** What the Emergency figure is made of, so the number can be trusted. */
+function WhereFrom({ data }: { data: SavingsData }) {
+  const usual = data.usual_monthly_sen
+  return (
+    <details className="mt-2 text-xs text-zinc-400">
+      <summary className="cursor-pointer text-zinc-400 underline decoration-zinc-700 underline-offset-4">Where this number comes from</summary>
+      <div className="mt-2 space-y-2">
+        <p>Only accounts you tag Emergency count here. Right now that is:</p>
+        <ul className="space-y-0.5">
+          {data.reach.ready.map((r) => {
+            const checked = data.accounts.find((a) => a.id === r.id)?.checked
+            return (
+              <li key={r.id} className="flex justify-between gap-3 tabular-nums">
+                <span className="text-zinc-300">{r.name} <span className="text-zinc-500">{checked ? `checked ${shortDate(checked)}` : 'never checked'}</span></span>
+                <span className="text-zinc-200">{rm(r.amount_sen)}</span>
+              </li>
+            )
+          })}
+        </ul>
+        <p>
+          {usual !== null
+            ? `Months covered is this total divided by your usual spending, ${rm(usual)} a month: the average of your last three closed months.`
+            : 'Months covered needs your usual spending, which is not known until a month is closed.'}
+        </p>
+        <p>The target is a figure you choose. If income stopped, growing money, EPF you can take out and Tabung Haji above what you keep would also help: see When you can use it.</p>
+      </div>
+    </details>
+  )
+}
+
+function Section({ section, index, data, children, onCushion, onKeep }: {
   section: SavingsData['sections'][number]
   index: number
   data: SavingsData
   children: ReactNode
   onCushion: (rm: number | undefined) => Promise<void>
+  onKeep: (rm: number | undefined) => Promise<void>
 }) {
   const [editing, setEditing] = useState(false)
+  const [keeping, setKeeping] = useState(false)
   const name = PURPOSE[section.purpose]
   const cushion = section.purpose === 'emergency' ? data.cushion : null
 
@@ -73,7 +107,7 @@ function Section({ section, index, data, children, onCushion }: {
           <span className="text-base font-medium tabular-nums">{rm(section.total_sen)}</span>
         </div>
         <p className="flex justify-between gap-3 text-xs tabular-nums text-zinc-500">
-          <span>{section.share_pct}% of everything{section.purpose === 'retirement' && ' · locked for later'}</span>
+          <span>{section.share_pct}% of everything{section.purpose === 'retirement' && (data.reach.epf.some((e) => e.access.split_known) ? ' · EPF locked until 55, part opens at 50' : ' · locked for later')}</span>
           {section.change_year_sen !== null && <span>{changed(section.change_year_sen, section.change_from, data.today)}</span>}
         </p>
         {section.purpose === 'hajj' && data.hajj && (
@@ -85,6 +119,12 @@ function Section({ section, index, data, children, onCushion }: {
                 ? ' · enough to pay in full'
                 : ` · ${rm(data.hajj.short_sen)} to go${data.hajj.months_to_go ? `, about ${data.hajj.months_to_go} month${data.hajj.months_to_go === 1 ? '' : 's'} at your plan` : ''}`}
             </p>
+            <p className="mt-1 text-xs text-zinc-400">
+              {rm(data.reach.keep_sen)} stays for your place in the queue
+              {data.reach.hajj_spare_sen > 0 ? `; ${rm(data.reach.hajj_spare_sen)} above it could be used in an emergency.` : '; nothing above it yet.'}
+            </p>
+            <button type="button" disabled={demo} className={`${quiet} mt-1`} onClick={() => setKeeping(!keeping)}>Change amount kept</button>
+            {keeping && <KeepForm keep={data.file.hajj_keep_rm} fallback={PUBLIC.hajj.queue_balance_rm} onSave={onKeep} onCancel={() => setKeeping(false)} />}
           </div>
         )}
         {section.purpose === 'emergency' && (
@@ -102,6 +142,7 @@ function Section({ section, index, data, children, onCushion }: {
               {cushion ? 'Change target' : 'Set a target'}
             </button>
             {editing && <CushionForm target={data.file.cushion_rm} onSave={onCushion} onCancel={() => setEditing(false)} />}
+            <WhereFrom data={data} />
           </div>
         )}
       </div>
@@ -115,8 +156,23 @@ export function Savings() {
   const [error, setError] = useState<string>()
   const [selected, setSelected] = useState<string>()
   const [adding, setAdding] = useState(false)
-  const [updating, setUpdating] = useState(false)
+  // #/savings/update comes from the dashboard: open the form straight away.
+  const asked = () => window.location.hash === '#/savings/update'
+  const [updating, setUpdating] = useState(asked)
+  const updateRef = useRef<HTMLDivElement>(null)
   const wide = useWide()
+  const loaded = data !== undefined
+
+  useEffect(() => {
+    const follow = () => asked() && setUpdating(true)
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
+
+  // The button sits in the summary but the form opens in the list, often off screen.
+  useEffect(() => {
+    if (updating && loaded) updateRef.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [updating, loaded])
 
   const load = useCallback(() => {
     api<SavingsData>('savings')
@@ -157,6 +213,8 @@ export function Savings() {
   const summary = (
     <div className="space-y-4">
       <Summary data={data} onUpdateAll={() => setUpdating(true)} />
+      <WhenYouCanUse data={data} />
+      <RetirementCard data={data} />
       <SpreadReport data={data} />
     </div>
   )
@@ -180,11 +238,15 @@ export function Savings() {
         </button>
       )}
       {updating && (
-        <div className="mb-8">
+        <div ref={updateRef} className="mb-8 scroll-mt-24">
           <UpdateAll
             accounts={data.accounts}
             today={data.today}
-            onCancel={() => setUpdating(false)}
+            onCancel={() => {
+              setUpdating(false)
+              // Leave the address as the plain page, so a reload does not reopen the form.
+              if (asked()) window.history.replaceState(null, '', '#/savings')
+            }}
             onSave={(checks) =>
               write({ accounts: data.file.accounts.map((a) => (checks.has(a.id) ? { ...a, entries: [...a.entries, checks.get(a.id)!] } : a)) })
             }
@@ -206,7 +268,7 @@ export function Savings() {
 
       {data.accounts.length === 0 && <p className="mb-4 text-sm text-zinc-400">No accounts yet. Add one with what is in it today.</p>}
       {data.sections.map((section, index) => (
-        <Section key={section.purpose} section={section} index={index} data={data} onCushion={(value) => write({ cushion_rm: value })}>
+        <Section key={section.purpose} section={section} index={index} data={data} onCushion={(value) => write({ cushion_rm: value })} onKeep={(value) => write({ hajj_keep_rm: value })}>
           {section.ids.map((id) => {
             const account = data.accounts.find((a) => a.id === id)!
             return (

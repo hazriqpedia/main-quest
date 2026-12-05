@@ -41,6 +41,16 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
   const [failed, setFailed] = useState<string>()
   const due = data.upkeep.filter((u) => u.due)
   const owed = data.month?.owed ?? 0
+  /** Where each can be brought up to date. */
+  const opens = (item: Upkeep) =>
+    ({
+      health_export: '#/health',
+      life_review: '#/life',
+      savings_review: '#/savings',
+      plan_review: '#/planning',
+      money_review: data.month ? `#/month/${data.month.month}` : undefined,
+      balances: '#/savings/update',
+    })[item.id]
 
   const read = async () => {
     setReading(true)
@@ -86,7 +96,15 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
         <dl className="mt-2 space-y-1 text-xs">
           {data.upkeep.map((item) => (
             <div key={item.id} className="flex justify-between gap-3">
-              <dt className="text-zinc-400">{item.title}</dt>
+              <dt className="text-zinc-400">
+                {opens(item) ? (
+                  <a href={opens(item)} className="hover:text-zinc-200" aria-label={`Open ${item.title}`}>
+                    {item.title} <span aria-hidden>›</span>
+                  </a>
+                ) : (
+                  item.title
+                )}
+              </dt>
               <dd className="tabular-nums text-zinc-500">{item.last ? shortDate(item.last) : 'Not yet'}</dd>
             </div>
           ))}

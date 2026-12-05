@@ -237,6 +237,14 @@ describe('improvements', () => {
 })
 
 describe('reachableAt', () => {
+  it('counts Tabung Haji only above the amount kept for the Hajj queue, and never crypto', () => {
+    const make = (id: string, purpose: string, amount: number, extra: object = {}) =>
+      accountSchema.parse({ id, name: id, unit: 'RM', purpose, ...extra, entries: [{ id: `${id}-1`, date: '2026-08-10', type: 'check', amount }] })
+    const accounts = [make('e', 'emergency', 1000), make('th', 'hajj', 2300), make('c', 'growing', 400, { holds: 'crypto' })]
+    expect(reachableAt(accounts, [], '2026-09', { keep_sen: sen(1500) })).toBe(sen(1800))
+    expect(reachableAt(accounts, [], '2026-09', { keep_sen: sen(3000) })).toBe(sen(1000))
+  })
+
   const account = (id: string, purpose: string, unit: string, amount: number, date: string) =>
     accountSchema.parse({ id, name: id, unit, purpose, entries: [{ id: `${id}-1`, date, type: 'check', amount }] })
 

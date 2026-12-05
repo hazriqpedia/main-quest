@@ -1,11 +1,20 @@
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { configuredDataFolder } from '../core/env.ts'
 import { dataPaths } from '../core/paths.ts'
 import { localApi } from './server/plugin.ts'
 
 const repo = join(import.meta.dirname, '..')
+
+// A data folder that is named but missing is usually iCloud not having delivered it yet. Starting
+// anyway would create an empty copy that clashes with the real one when it arrives.
+const configured = configuredDataFolder()
+if (configured && !existsSync(configured)) {
+  throw new Error(`MAIN_QUEST_DATA points at ${configured}, which does not exist yet. Wait for it to sync, or run: npm run doctor`)
+}
 
 // Dev server only, on localhost. There is no build script: the app is never deployed.
 export default defineConfig({

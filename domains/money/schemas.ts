@@ -81,7 +81,7 @@ export const PURPOSES = ['emergency', 'hajj', 'growing', 'retirement', 'other'] 
 export const GOLD_KINDS = ['gap', 'physical', 'card'] as const
 
 /** What the money is actually in, for how spread out it is. */
-export const HOLDS = ['cash', 'savings_fund', 'retirement_fund', 'invest_fund', 'crypto', 'gold', 'other'] as const
+export const HOLDS = ['cash', 'savings_fund', 'retirement_fund', 'epf', 'invest_fund', 'crypto', 'gold', 'other'] as const
 
 export const accountEntrySchema = z.strictObject({
   id: z.string().min(1),
@@ -106,6 +106,10 @@ export const accountEntrySchema = z.strictObject({
   kind: z.enum(GOLD_KINDS).optional(),
   /** Gold only: RM paid when buying, or received when selling. */
   paid_rm: z.number().nonnegative().optional(),
+  /** EPF only, on a check: what i-Akaun showed in each of its three accounts. */
+  split: z
+    .strictObject({ persaraan: z.number().nonnegative(), sejahtera: z.number().nonnegative(), fleksibel: z.number().nonnegative() })
+    .optional(),
 })
 
 export const accountSchema = z
@@ -124,6 +128,12 @@ export const accountSchema = z
   .refine((a) => a.unit === 'RM' || a.entries.every((e) => e.type === 'check' || e.kind), {
     message: 'say which kind of gold',
   })
+  .refine((a) => a.entries.every((e) => !e.split || (a.unit === 'RM' && e.type === 'check')), {
+    message: 'an EPF split belongs on a balance check of a ringgit account',
+  })
+  .refine((a) => a.entries.every((e) => !e.split || Math.abs(e.split.persaraan + e.split.sejahtera + e.split.fleksibel - e.amount) <= 1), {
+    message: 'the three EPF accounts must add up to the balance',
+  })
 
 export const accountsFileSchema = z
   .strictObject({
@@ -131,6 +141,8 @@ export const accountsFileSchema = z
     accounts: z.array(accountSchema),
     /** The safety cushion the emergency accounts should add up to. */
     cushion_rm: z.number().positive().optional(),
+    /** Tabung Haji money kept for the Hajj queue. Above it counts as money you could reach. Default: the queue minimum. */
+    hajj_keep_rm: z.number().nonnegative().optional(),
   })
   .refine((v) => new Set(v.accounts.map((a) => a.id)).size === v.accounts.length, { message: 'two accounts share an id' })
 

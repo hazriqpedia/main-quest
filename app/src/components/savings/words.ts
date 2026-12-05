@@ -15,6 +15,7 @@ export const HOLDS_LABEL: Record<Holds, string> = {
   cash: 'Cash and e-wallets',
   savings_fund: 'Savings funds',
   retirement_fund: 'Retirement funds',
+  epf: 'EPF (KWSP)',
   invest_fund: 'Investment funds',
   crypto: 'Crypto',
   gold: 'Gold',

@@ -38,6 +38,13 @@ describe('Dashboard', () => {
     expect(screen.getByText('Life review', { selector: 'span' }).textContent).toContain('Not run yet')
   })
 
+  it('links each upkeep line to where it is brought up to date', async () => {
+    render(<Dashboard />)
+    await screen.findByText('Apple Health', { selector: 'span' })
+    expect(screen.getByRole('link', { name: 'Open Life review' }).getAttribute('href')).toBe('#/life')
+    expect(screen.getByRole('link', { name: 'Open Apple Health' }).getAttribute('href')).toBe('#/health')
+  })
+
   it('has one light fact for the day, to give a reason to look again', async () => {
     render(<Dashboard />)
     const fact = await screen.findByRole('region', { name: 'Fun fact' })

@@ -87,6 +87,8 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 
 - Sectioned by what the money is for, with the section's share and change in its heading.
 - Words in the main column (Claude's view and the score, above the sections); totals and graphs in the side column. The column shows everything together, or the saving you picked; on a phone the picked one opens under its line.
+- **Side column, in order:** the total (with how much of it could be used if needed), the chart and split by purpose; **When you can use it** (ready now, can be sold in days, EPF you can take out, Tabung Haji above the kept amount, then what is not counted or has to wait, with dates; one line says how many months it covers); **Retirement** (EPF's three accounts, when each opens, progress to the age-60 Adequate level); **How spread out you are**.
+- **Emergency** has a "Where this number comes from" fold: the accounts tagged Emergency with their last-checked dates, and how usual spending is worked out. **Hajj** says how much stays for the queue and how much above it could be used.
 - **Graphs** (`LineChart`): one solid white line; a second only as a dashed grey "money you put in", named in a key. One axis from zero, three gridlines, the value read in the caption on hover or arrow keys, and the history list as the table view.
 
 ## Scores

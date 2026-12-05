@@ -7,6 +7,7 @@ import { growth, ledger, series, type Growth, type Movement, type Transfer } fro
 import { PUBLIC } from './benchmarks.ts'
 import { goalProgress } from './compute.ts'
 import { goldByKind, type Gold } from './gold.ts'
+import { holdsOf, reachOf, splitOf, type Reach } from './reach.ts'
 import { PURPOSES, type Account, type AccountsFile, type Purpose, type Setup } from './schemas.ts'
 
 /** A balance older than this is worth checking again. */
@@ -61,7 +62,18 @@ export interface SavingsOverview {
     change_from: string | null
     ids: string[]
   }[]
-  cushion: { target_sen: number; held_sen: number; percent: number; months_covered: number | null } | null
+  /** `accounts` is every account tagged Emergency: what the figure is made of. */
+  cushion: {
+    target_sen: number
+    held_sen: number
+    percent: number
+    months_covered: number | null
+    accounts: { id: string; name: string; balance_sen: number; checked: string | null }[]
+  } | null
+  /** Which savings could be used, in the order you would use them, and which could not. */
+  reach: Reach
+  /** Usual money out in a month: the average of the last three closed months. */
+  usual_monthly_sen: number | null
   /** Hajj savings against this season's full cost, before any assistance. */
   hajj: { season: string; cost_sen: number; held_sen: number; percent: number; short_sen: number; months_to_go: number | null } | null
   year: { put_in_sen: number; earned_sen: number; unexplained: number }
@@ -83,13 +95,15 @@ function putInLine(moves: Movement[], points: SavingsAccount['series'], known: G
     .map((p) => ({ month: p.month, value: oldest[start]!.after + sum(later.filter((m) => m.date.slice(0, 7) <= p.month).map(own)) }))
 }
 
-export function savingsOverview({ file, transfers, setup, today, usualMonthlySen }: {
+export function savingsOverview({ file, transfers, setup, today, usualMonthlySen, birthday = null }: {
   file: AccountsFile
   transfers: Transfer[]
   setup: Setup
   today: string
   /** Usual money out in a month, for how long a cushion lasts. */
   usualMonthlySen: number | null
+  /** For the ages at which EPF opens. */
+  birthday?: string | null
 }): SavingsOverview {
   const month = today.slice(0, 7)
   const lastYear = addMonths(month, -12)
@@ -208,6 +222,13 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
   const pilgrimCost = toSen(PUBLIC.hajj.full_cost_rm)
   const pilgrimShort = Math.max(pilgrimCost - pilgrimHeld, 0)
   const pilgrimMonthly = sum(pilgrims.map((a) => a.monthly_sen))
+  const reach = reachOf(
+    accounts.map((a) => {
+      const raw = file.accounts.find((r) => r.id === a.id)!
+      return { id: a.id, name: a.name, unit: a.unit, purpose: a.purpose, holds: holdsOf(raw), balance: a.balance, value_sen: worth(a), split: splitOf(raw) }
+    }),
+    { keep_sen: toSen(file.hajj_keep_rm ?? PUBLIC.hajj.queue_balance_rm), birthday, today },
+  )
   const thisYear = ringgit.map((a) => growth(books.get(a.id)!, `${today.slice(0, 4)}-01-01`))
 
   return {
@@ -224,8 +245,11 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
           held_sen: emergency,
           percent: Math.min(Math.floor((emergency / toSen(file.cushion_rm)) * 100), 100),
           months_covered: usualMonthlySen && usualMonthlySen > 0 ? Math.round((emergency / usualMonthlySen) * 10) / 10 : null,
+          accounts: accounts.filter((a) => a.purpose === 'emergency').map((a) => ({ id: a.id, name: a.name, balance_sen: worth(a), checked: a.checked })),
         }
       : null,
+    reach,
+    usual_monthly_sen: usualMonthlySen,
     hajj: pilgrims.length
       ? {
           season: PUBLIC.hajj.season,

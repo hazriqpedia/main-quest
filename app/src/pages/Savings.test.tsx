@@ -94,6 +94,39 @@ describe('Savings: everything together', () => {
     expect(stored('emergency-fund').entries.at(-1)).toMatchObject({ type: 'check', amount: 4100 })
   })
 
+  it('opens the update form straight away from the dashboard link', async () => {
+    window.location.hash = '#/savings/update'
+    try {
+      await open()
+      expect(screen.getByLabelText('Emergency fund now')).toBeTruthy()
+      click('Cancel')
+      expect(window.location.hash).toBe('#/savings')
+    } finally {
+      window.location.hash = ''
+    }
+  })
+
+  it('counts an unchanged balance as checked', async () => {
+    await open()
+    click('Update all balances')
+    click('Emergency fund is as expected')
+    click('Save')
+
+    await waitFor(() => expect(stored('emergency-fund').entries.at(-1)).toMatchObject({ type: 'check', amount: 4000 }))
+    expect(total()).toBe('RM 5,300.00')
+  })
+
+  it('marks every balance as expected in one tap', async () => {
+    await open()
+    click('Update all balances')
+    click('All are as expected')
+    click('Save')
+
+    await waitFor(() => expect(stored('emergency-fund').entries.at(-1)).toMatchObject({ type: 'check', amount: 4000 }))
+    expect(stored('demo-fund').entries.at(-1)).toMatchObject({ type: 'check' })
+    expect(total()).toBe('RM 5,300.00')
+  })
+
   it('adds an account under a purpose', async () => {
     await open()
     click('+ Account')
@@ -330,5 +363,125 @@ describe('Savings: gold', () => {
     fill('Grams', '5')
     click('Save', panel())
     expect((await screen.findByRole('alert')).textContent).toContain('only 2 g')
+  })
+})
+
+// Invented: born 10 March 1990, so EPF opens in part in 2040 and fully in 2045.
+function withEpf(extra: object = {}) {
+  const file = JSON.parse(readFileSync(paths.accounts, 'utf8'))
+  file.accounts.push({
+    id: 'epf', name: 'EPF', unit: 'RM', purpose: 'retirement', holds: 'epf',
+    entries: [{ id: 'epf-1', date: '2026-10-01', type: 'check', amount: 2000, split: { persaraan: 1500, sejahtera: 300, fleksibel: 200 } }],
+    ...extra,
+  })
+  writeFileSync(paths.accounts, JSON.stringify(file))
+  writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { birthday: '1990-03-10' }, weight: [], salary_history: [], bonuses: [], balances: [] }))
+}
+
+describe('Savings: when you can use it', () => {
+  it('says how much could be used, and leaves locked retirement money out', async () => {
+    withEpf()
+    await open()
+    // Emergency 4,000 + unit trust 1,300 + EPF Fleksibel 200; the other 1,800 of EPF is locked.
+    expect(total()).toBe('RM 7,300.00')
+    expect(screen.getByTestId('usable').textContent).toContain('RM 5,500.00 of it could be used if needed')
+    const card = section('When you can use it')
+    expect(card.textContent).toContain('Ready now')
+    expect(card.textContent).toContain('Emergency fund')
+    expect(card.textContent).toContain('Akaun Fleksibel')
+    expect(card.textContent).toContain('Opens at 50')
+    expect(card.textContent).toContain('Locked until 55')
+    expect(card.textContent).toMatch(/Mar 2040/)
+    expect(card.textContent).toMatch(/Mar 2045/)
+  })
+
+  it('shows what EPF holds, when each part opens, and says so in the section header', async () => {
+    withEpf()
+    await open()
+    const card = section('Retirement and EPF')
+    expect(within(card).getByText('Akaun Fleksibel · any time')).toBeTruthy()
+    expect(card.textContent).toContain('RM 300.00')
+    expect(card.textContent).toMatch(/Akaun Sejahtera · opens at 50, .*Mar 2040/)
+    expect(card.textContent).toMatch(/Akaun Persaraan · locked until 55, .*Mar 2045/)
+    expect(card.textContent).toContain('Adequate level at 60')
+    expect(section('Retirement').textContent).toContain('EPF locked until 55, part opens at 50')
+  })
+
+  it('treats EPF as all locked, and says what to type in, when the split was never entered', async () => {
+    withEpf({ entries: [{ id: 'epf-1', date: '2026-10-01', type: 'check', amount: 2000 }] })
+    await open()
+    expect(screen.getByTestId('usable').textContent).toContain('RM 5,300.00 of it could be used if needed')
+    expect(section('Retirement and EPF').textContent).toContain('All of it counts as locked until 55')
+    expect(section('Retirement').textContent).toContain('locked for later')
+  })
+
+  it('saves the three EPF accounts with a balance check, and refuses a split that does not add up', async () => {
+    withEpf({ entries: [{ id: 'epf-1', date: '2026-10-01', type: 'check', amount: 2000 }] })
+    await select(/^EPF/)
+    click('Check balance')
+    fill('What the account shows', '3000')
+    fill('Akaun Persaraan', '2000')
+    fill('Akaun Sejahtera', '500')
+    fill('Akaun Fleksibel', '100')
+    click('Save', panel())
+    expect((await screen.findByRole('alert')).textContent).toContain('must add up')
+
+    fill('Akaun Fleksibel', '500')
+    click('Save', panel())
+    await waitFor(() => expect(stored('epf').entries.at(-1).split).toEqual({ persaraan: 2000, sejahtera: 500, fleksibel: 500 }))
+  })
+
+  it('will not save half an EPF split', async () => {
+    withEpf()
+    await select(/^EPF/)
+    click('Check balance')
+    fill('What the account shows', '3000')
+    fill('Akaun Fleksibel', '3000')
+    click('Save', panel())
+    expect((await screen.findByRole('alert')).textContent).toContain('all three')
+  })
+
+  it('counts Tabung Haji only above the amount kept for the queue', async () => {
+    const file = JSON.parse(readFileSync(paths.accounts, 'utf8'))
+    file.accounts[1].purpose = 'hajj'
+    file.hajj_keep_rm = 500
+    writeFileSync(paths.accounts, JSON.stringify(file))
+    await open()
+    // Emergency 4,000 plus Tabung Haji 1,300 less the 500 kept.
+    expect(screen.getByTestId('usable').textContent).toContain('RM 4,800.00 of it could be used if needed')
+    expect(section('Hajj').textContent).toContain('RM 500.00 stays for your place in the queue')
+    expect(section('Hajj').textContent).toContain('RM 800.00 above it could be used in an emergency')
+  })
+
+  it('changes the amount kept for the Hajj queue', async () => {
+    const file = JSON.parse(readFileSync(paths.accounts, 'utf8'))
+    file.accounts[1].purpose = 'hajj'
+    writeFileSync(paths.accounts, JSON.stringify(file))
+    await open()
+    expect(section('Hajj').textContent).toContain('nothing above it yet')
+    click('Change amount kept', section('Hajj'))
+    fill('Kept for the Hajj queue', '300')
+    click('Save', section('Hajj'))
+    await waitFor(() => expect(JSON.parse(readFileSync(paths.accounts, 'utf8')).hajj_keep_rm).toBe(300))
+  })
+})
+
+describe('Savings: where Emergency comes from', () => {
+  it('lists the accounts behind the figure and how usual spending is meant', async () => {
+    await open()
+    const emergency = section('Emergency')
+    expect(within(emergency).getByText('Where this number comes from')).toBeTruthy()
+    expect(emergency.textContent).toContain('Only accounts you tag Emergency count here')
+    expect(emergency.textContent).toMatch(/Emergency fund\s*checked/)
+  })
+})
+
+describe('Savings: finding the EPF fields', () => {
+  it('tells a retirement account how to get the three EPF amounts', async () => {
+    withEpf({ holds: 'retirement_fund' })
+    await select(/^EPF/)
+    click('Check balance')
+    expect(screen.queryByLabelText('Akaun Fleksibel')).toBeNull()
+    expect(panel().textContent).toContain('Is this EPF?')
   })
 })

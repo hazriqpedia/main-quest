@@ -72,7 +72,16 @@ describe('savings overview', () => {
   it('measures the cushion against its target and usual spending', () => {
     expect(overview([rainy, fund], { cushion: 12000, usual: 150000 }).cushion).toEqual({
       target_sen: 1200000, held_sen: 300000, percent: 25, months_covered: 2,
+      accounts: [{ id: 'rainy', name: 'Rainy day', balance_sen: 300000, checked: '2026-09-10' }],
     })
+  })
+
+  it('says which savings could be reached, with usual spending beside it', () => {
+    const { reach, usual_monthly_sen } = overview([rainy, fund], { usual: 150000 })
+    expect(reach.ready_sen).toBe(300000)
+    expect(reach.sellable_sen).toBe(100000)
+    expect(reach.with_hajj_sen).toBe(400000)
+    expect(usual_monthly_sen).toBe(150000)
   })
 
   it('measures the Hajj savings against the full cost', () => {

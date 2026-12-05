@@ -327,7 +327,7 @@ export function AccountPanel({ account, record, data, save, remove, onClose }: {
       </div>
       {action === 'edit' && <EditForm account={record} onSave={save} onCancel={close} />}
       {(action === 'in' || action === 'dividend' || action === 'out' || action === 'check') && (
-        <EntryForm key={action} type={action} today={data.today} onSave={(entry) => add(entry)} onCancel={close} />
+        <EntryForm key={action} type={action} today={data.today} epf={record.holds === 'epf'} couldBeEpf={record.purpose === 'retirement' && record.holds !== 'epf'} onSave={(entry) => add(entry)} onCancel={close} />
       )}
       {(action === 'buy' || action === 'sell') && (
         <GoldTrade key={action} type={action === 'buy' ? 'in' : 'out'} account={account} today={data.today} onSave={(entry) => add(entry)} onCancel={close} />

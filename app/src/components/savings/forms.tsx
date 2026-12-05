@@ -92,20 +92,39 @@ const dated = (date: string) => {
 }
 
 /** Add money, a dividend, a withdrawal, or what the account shows. */
-export function EntryForm({ type, today, onSave, onCancel }: {
+export function EntryForm({ type, today, epf = false, couldBeEpf = false, onSave, onCancel }: {
   type: 'in' | 'dividend' | 'out' | 'check'
   today: string
+  /** An EPF account: a balance check can also say what i-Akaun shows in each of its three accounts. */
+  epf?: boolean
+  /** A retirement account not yet marked EPF: say how to get the three fields. */
+  couldBeEpf?: boolean
   onSave: (entry: AccountEntry) => Promise<void>
   onCancel: () => void
 }) {
   const [value, setValue] = useState('')
   const [date, setDate] = useState(today)
   const [note, setNote] = useState('')
+  const [parts, setParts] = useState({ persaraan: '', sejahtera: '', fleksibel: '' })
   const label = type === 'check' ? 'What the account shows' : 'Amount'
+  const withSplit = epf && type === 'check'
+  /** All three or none: a half-typed split would say nothing true. */
+  const splitOf = (total: number) => {
+    const typed = [amount(parts.persaraan, 'Akaun Persaraan'), amount(parts.sejahtera, 'Akaun Sejahtera'), amount(parts.fleksibel, 'Akaun Fleksibel')]
+    if (typed.every((v) => v === undefined)) return undefined
+    if (typed.some((v) => v === undefined)) throw new Error('Type all three EPF accounts, or leave all three empty.')
+    const [persaraan, sejahtera, fleksibel] = typed as [number, number, number]
+    if (Math.abs(persaraan + sejahtera + fleksibel - total) > 1) throw new Error('The three EPF accounts must add up to what the account shows.')
+    return { persaraan, sejahtera, fleksibel }
+  }
   return (
     <Form
       onCancel={onCancel}
-      onSave={() => onSave({ id: crypto.randomUUID(), type, date: dated(date), amount: required(value, label), ...(note.trim() ? { note: note.trim() } : {}) })}
+      onSave={() => {
+        const total = required(value, label)
+        const split = withSplit ? splitOf(total) : undefined
+        return onSave({ id: crypto.randomUUID(), type, date: dated(date), amount: total, ...(note.trim() ? { note: note.trim() } : {}), ...(split ? { split } : {}) })
+      }}
     >
       <div className="grid grid-cols-2 gap-3">
         <AmountField unit="RM" label={label} value={value} onChange={setValue} />
@@ -115,6 +134,19 @@ export function EntryForm({ type, today, onSave, onCancel }: {
         Note
         <input aria-label="Note" placeholder="optional" className={`${field} mt-1 w-full`} value={note} onChange={(e) => setNote(e.target.value)} />
       </label>
+      {withSplit && (
+        <div className="space-y-2">
+          <p className={labelled}>From i-Akaun (optional). This shows what you could take out now, and when the rest opens.</p>
+          <div className="grid grid-cols-3 gap-3">
+            <AmountField unit="RM" label="Akaun Persaraan" value={parts.persaraan} onChange={(text) => setParts({ ...parts, persaraan: text })} />
+            <AmountField unit="RM" label="Akaun Sejahtera" value={parts.sejahtera} onChange={(text) => setParts({ ...parts, sejahtera: text })} />
+            <AmountField unit="RM" label="Akaun Fleksibel" value={parts.fleksibel} onChange={(text) => setParts({ ...parts, fleksibel: text })} />
+          </div>
+        </div>
+      )}
+      {couldBeEpf && type === 'check' && (
+        <p className={labelled}>Is this EPF? Close this, choose Name and goal, and set what the money is in to EPF (KWSP). This form then asks for Akaun Persaraan, Sejahtera and Fleksibel.</p>
+      )}
       {type === 'check' && <p className={labelled}>An earlier date fills in past history from a statement.</p>}
     </Form>
   )
@@ -276,7 +308,18 @@ export function CushionForm({ target, onSave, onCancel }: { target: number | und
   return (
     <Form onCancel={onCancel} onSave={() => onSave(amount(value, 'Emergency money target') || undefined)}>
       <AmountField unit="RM" label="Emergency money target" value={value} onChange={setValue} placeholder="none" />
-      <p className={labelled}>What the emergency accounts should add up to, for example a year of pay.</p>
+      <p className={labelled}>What the accounts tagged Emergency should add up to, for example a year of pay.</p>
+    </Form>
+  )
+}
+
+/** How much Tabung Haji money stays put for the Hajj queue. Anything above it counts as money you could reach. */
+export function KeepForm({ keep, fallback, onSave, onCancel }: { keep: number | undefined; fallback: number; onSave: (rm: number | undefined) => Promise<void>; onCancel: () => void }) {
+  const [value, setValue] = useState(show(keep))
+  return (
+    <Form onCancel={onCancel} onSave={() => onSave(amount(value, 'Kept for the Hajj queue'))}>
+      <AmountField unit="RM" label="Kept for the Hajj queue" value={value} onChange={setValue} placeholder={String(fallback)} />
+      <p className={labelled}>Leave empty to use RM{fallback.toLocaleString('en-MY')}, the balance Tabung Haji's queue rule asks for from 2029. Only what is above this counts as money you could reach.</p>
     </Form>
   )
 }
@@ -290,6 +333,8 @@ export function UpdateAll({ accounts, today, onSave, onCancel }: {
 }) {
   const [values, setValues] = useState<Record<string, string>>({})
   const ringgit = accounts.filter((a) => a.unit === 'RM')
+  /** What the books say it holds, as typed text. Saving it as is counts as checked. */
+  const expected = (a: AccountView) => (a.balance / 100).toFixed(2)
   return (
     <Form
       onCancel={onCancel}
@@ -304,7 +349,14 @@ export function UpdateAll({ accounts, today, onSave, onCancel }: {
         await onSave(checks)
       }}
     >
-      <p className="text-sm text-zinc-300">Type what each account shows today. Leave blank to skip.</p>
+      <p className="text-sm text-zinc-300">Type what each account shows today, or say it is the same as expected. Leave blank to skip.</p>
+      <button
+        type="button"
+        className={`${quiet} underline underline-offset-4`}
+        onClick={() => setValues(Object.fromEntries(ringgit.map((a) => [a.id, values[a.id]?.trim() ? values[a.id]! : expected(a)])))}
+      >
+        All are as expected
+      </button>
       <ul className="divide-y divide-zinc-800/40">
         {ringgit.map((a) => (
           <li key={a.id} className="flex items-center justify-between gap-3 py-1.5">
@@ -312,7 +364,14 @@ export function UpdateAll({ accounts, today, onSave, onCancel }: {
               <span className="block truncate">{a.name}</span>
               <span className="block text-xs tabular-nums text-zinc-500">expected {held(a.balance, 'RM')}</span>
             </span>
-            <MoneyInput label={`${a.name} now`} className="w-36 shrink-0" value={values[a.id] ?? ''} onChange={(text) => setValues({ ...values, [a.id]: text })} />
+            <span className="flex shrink-0 items-center gap-3">
+              {values[a.id] !== expected(a) && (
+                <button type="button" aria-label={`${a.name} is as expected`} className={quiet} onClick={() => setValues({ ...values, [a.id]: expected(a) })}>
+                  Same
+                </button>
+              )}
+              <MoneyInput label={`${a.name} now`} className="w-36 shrink-0" value={values[a.id] ?? ''} onChange={(text) => setValues({ ...values, [a.id]: text })} />
+            </span>
           </li>
         ))}
       </ul>

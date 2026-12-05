@@ -10,12 +10,14 @@
  * so every month is always scored by the same formula and months stay comparable.
  */
 import { monthIndex } from '../../core/month.ts'
-import { ledger, type Transfer } from './accounts.ts'
+import type { Transfer } from './accounts.ts'
+import { PUBLIC } from './benchmarks.ts'
+import { reachAt } from './reach.ts'
 import type { Account, ClosedMonth, DraftMonth } from './schemas.ts'
 import { usualSpending } from './insights.ts'
 import { rm } from './story.ts'
 
-export const FORMULA_VERSION = 1
+export const FORMULA_VERSION = 2
 
 export const PARTS = {
   saving: { title: 'Saving', weight: 25 },
@@ -41,7 +43,7 @@ type Month = DraftMonth | ClosedMonth
 
 /** What the month file cannot know by itself. Both are null when the savings records are missing. */
 export interface ScoreContext {
-  /** Months of usual spending that the money outside retirement covered at the end of the month. */
+  /** Months of usual spending that the money you could reach covered at the end of the month. */
   safety_months: number | null
   /** Usual money out in a month, to size a step of emergency money. */
   usual_month_sen: number | null
@@ -372,13 +374,12 @@ export function improvements(month: Month, score: MonthScore, context: ScoreCont
     .map((i) => ({ ...i, points: round1(i.points) }))
 }
 
-/** What the money outside retirement held at the end of `month`, in sen. Gold, held in grams, is left out. */
-export function reachableAt(accounts: Account[], transfers: Transfer[], month: string): number {
-  return sum(
-    accounts
-      .filter((a) => a.unit === 'RM' && a.purpose !== 'retirement')
-      .map((a) => ledger(a, transfers, month).balance),
-  )
+/**
+ * What you could reach at the end of `month`, in sen: emergency and growing money, EPF that can
+ * already be taken out, and Tabung Haji above the amount kept for the Hajj queue. See reach.ts.
+ */
+export function reachableAt(accounts: Account[], transfers: Transfer[], month: string, options: { keep_sen?: number; birthday?: string | null } = {}): number {
+  return reachAt(accounts, transfers, month, { keep_sen: options.keep_sen ?? Math.round(PUBLIC.hajj.queue_balance_rm * 100), birthday: options.birthday ?? null }).with_hajj_sen
 }
 
 export interface ScoreRun {
@@ -419,7 +420,7 @@ export interface ScoreView {
  * Scores for a run of months, oldest first, each against the one before. The month's own emergency
  * money and usual spending are worked out here, from the savings records, as they stood at its end.
  */
-export function scoreMonths(months: Month[], accounts: Account[], transfers: Transfer[]) {
+export function scoreMonths(months: Month[], accounts: Account[], transfers: Transfer[], options: { keep_rm?: number; birthday?: string | null } = {}) {
   const views: Record<string, ScoreView> = {}
   const scored: MonthScore[] = []
   let previous: MonthScore | null = null
@@ -428,7 +429,7 @@ export function scoreMonths(months: Month[], accounts: Account[], transfers: Tra
   for (const month of ordered) {
     const closedBefore = ordered.filter((m): m is ClosedMonth => m.status === 'closed' && m.month < month.month)
     const usual = usualSpending(closedBefore, month).usual_monthly_sen
-    const reachable = accounts.length ? reachableAt(accounts, transfers, month.month) : null
+    const reachable = accounts.length ? reachableAt(accounts, transfers, month.month, { ...(options.keep_rm !== undefined ? { keep_sen: Math.round(options.keep_rm * 100) } : {}), birthday: options.birthday ?? null }) : null
     const context: ScoreContext = {
       safety_months: reachable !== null && usual > 0 ? reachable / usual : null,
       usual_month_sen: usual > 0 ? usual : null,

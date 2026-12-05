@@ -16,8 +16,10 @@ const NOTION = `https://app.notion.com/p/Page-${'a1'.repeat(16)}`
 let root: string
 let repo: string
 
+let dataFolder = ''
+
 function git(...args: string[]) {
-  const env = { ...process.env, MAIN_QUEST_DATA: '', GIT_CONFIG_GLOBAL: '/dev/null' }
+  const env = { ...process.env, MAIN_QUEST_DATA: dataFolder, GIT_CONFIG_GLOBAL: '/dev/null' }
   return spawnSync('git', args, { cwd: repo, encoding: 'utf8', env })
 }
 
@@ -37,6 +39,7 @@ function commit(path: string, content: string, message = 'change') {
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'main-quest-guard-'))
   repo = join(root, 'repo')
+  dataFolder = ''
   mkdirSync(repo)
   git('init', '-q', '-b', 'main')
   git('config', 'user.name', 'Test')
@@ -49,6 +52,21 @@ beforeEach(() => {
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
 describe('guard', () => {
+  it('stops every commit while a named data folder has not arrived or is empty', () => {
+    dataFolder = join(root, 'not-synced-yet')
+    expect(commit('docs/note.md', 'Rent is 1500 in 2026.\n').status).not.toBe(0)
+    mkdirSync(dataFolder)
+    expect(commit('docs/note.md', 'Rent is 1500 in 2026.\n').status).not.toBe(0)
+  })
+
+  it('checks against a named data folder that has arrived', () => {
+    dataFolder = join(root, 'synced')
+    mkdirSync(dataFolder)
+    writeFileSync(join(dataFolder, 'private-terms.txt'), `${TERM}\n`)
+    expect(commit('docs/note.md', 'Rent is 1500 in 2026.\n').status).toBe(0)
+    expect(commit('docs/other.md', `Works at ${TERM}\n`).status).not.toBe(0)
+  })
+
   it('lets ordinary files through', () => {
     expect(commit('docs/note.md', 'Rent is 1500 in 2026.\n').status).toBe(0)
   })

@@ -8,7 +8,7 @@ import type { DataPaths } from '../../core/paths.ts'
 import { funFacts, pickFun } from '../../domains/money/funfacts.ts'
 import { loadHabits } from '../../domains/money/habits-file.ts'
 import { transfersFrom } from '../../domains/money/accounts.ts'
-import { monthLogs, preview } from '../../domains/money/pipeline.ts'
+import { monthLogs, preview, scoreSettings } from '../../domains/money/pipeline.ts'
 import { scoreMonths, type ScoreView } from '../../domains/money/score.ts'
 import { statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, closedMonthSchema, setupSchema, yearViewSchema } from '../../domains/money/schemas.ts'
@@ -135,7 +135,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   try {
     const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
     const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
-    scored = scoreMonths(months, accounts, transfersFrom(monthLogs(paths), setup))
+    scored = scoreMonths(months, accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
   } catch (error) {
     problems.push((error as Error).message)
   }

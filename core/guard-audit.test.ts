@@ -72,10 +72,18 @@ describe('the audit of history', () => {
 
   it('warns when the hooks are not switched on, and when it has nothing of yours to compare with', () => {
     commit('a.ts', 'export {}\n')
-    const result = spawnSync('node', [GUARD, 'all'], { cwd: repo, encoding: 'utf8', env: { ...process.env, MAIN_QUEST_DATA: join(data, 'missing') } })
+    // The plain default (no data/ yet) only warns; a folder named on purpose that is missing blocks, see below.
+    const result = spawnSync('node', [GUARD, 'all'], { cwd: repo, encoding: 'utf8', env: { ...process.env, MAIN_QUEST_DATA: '' } })
     expect(result.status).toBe(0)
     expect(result.stderr).toContain('NOT checked')
     expect(result.stderr).toContain('only file types and patterns')
+  })
+
+  it('blocks when the named data folder is missing, rather than checking against nothing', () => {
+    commit('a.ts', 'export {}\n')
+    const result = spawnSync('node', [GUARD, 'all'], { cwd: repo, encoding: 'utf8', env: { ...process.env, MAIN_QUEST_DATA: join(data, 'missing') } })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('missing or empty')
   })
 
   it('follows the data folder named in .env, so figures kept outside the repo are still compared', () => {

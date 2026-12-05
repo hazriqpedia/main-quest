@@ -19,7 +19,7 @@ export function spreadOf(holdings: { name: string; holds: Holds; value_sen: numb
     })
     .sort((a, b) => b.total_sen - a.total_sen)
 
-  const outside = held.filter((h) => h.holds !== 'retirement_fund').sort((a, b) => b.value_sen - a.value_sen)
+  const outside = held.filter((h) => h.holds !== 'retirement_fund' && h.holds !== 'epf').sort((a, b) => b.value_sen - a.value_sen)
   const outsideTotal = sum(outside.map((h) => h.value_sen))
   return {
     by_type: types,
