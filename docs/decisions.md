@@ -107,6 +107,26 @@
 - **“Bills” means utilities** (the user's correction of an “all bills” total that included subscriptions and installments).
 - **Planning is a simulation** (the user's words): laid out like their old monthly sheet, with each month ahead showing what would be left.
 
+## 2026-12-05
+
+- **Month score and year score added** beside Money health (the user wanted every month review to end in a score that is fun and says why it is better or worse than last month). Money health stays "where you stand now"; the month score is "how this month went"; the year score is the average of the year's closed months. Chosen together: two scores, each with one meaning; worked out on read with a formula version (no change to closed month files, so history stays comparable); built in phases (Review, then Dashboard and Year, then skills).
+- **Last month's score is not an input to this month's** (pushback on the user's first idea): it would double count, damp real change and make the change meaningless. It is used for the change, a rolling average and the streak instead.
+- **Seasonal:** known events in the month are added to usual spending, and only shop spending is compared with usual (bills are compared separately), so predictable lumps are not punished. Same-month-last-year is not used until twelve months are closed.
+- **Smooth curves instead of the steps** Money health uses, so a small change in a month cannot move the score by a lot.
+- **Year score is behaviour only for now** (average of months). Putting year-end Money health into it needs the six asked answers to be dated; left for later.
+- **Open on purpose:** weights and the "Doing well" line at 80 are a first guess, to be checked against how months felt once there are several real closed months.
+
+- **Review is two columns; the score and its graph moved beside the story** (the user wanted a points and graph summary on the right of Review, and a hint of it on a closed month). Score, per-part bars, what changed, what would raise it and the trend now sit in the side column (same pattern as the other screens); this bends the earlier rule that the graph stays folded, because it is now beside the story and not in the way of it. A closed month on This month shows a short taste of the review (score, headline, top point) to draw the user in without repeating it. No change to score maths, so `FORMULA_VERSION` stays 1.
+
+- **Buy now, pay later is an installment, not a Setup section** (the user has SPayLater; Atome and others are not in use). It is repaid through a card or bank, which "Paid from" already covers, and it has the same shape as an installment: amount, last month, source. Net worth, the debt score, "last payment frees money" and layoff readiness already read installments, so a new kind would mean changing about ten checks for no gain. Domain notes are in `docs/reference/bnpl.md`. An optional `lender` tag on a payment line (for example "SPayLater") is added so a provider's combined monthly repayment can be told from a car loan and checked against the statement.
+- **The statement check allows a few sen of difference on installments** (5 sen): providers split a price into equal parts, so a charge can be a sen off the amount in Setup, which made real installments show as "not recorded".
+
+- **Loans get their own tab** (the user's idea: Planning was overwhelming, 13 of about 35 payment lines were loans). Still payment lines of kind `installment`: the tab is a view and editor over them, so Planning, This month, the debt score and readiness need no change, and what Planning shows for loans is read from the same lines, live, never copied. Planning keeps one Loans line that links to the tab. Added with it: Claude's view for loans (`/loans-review`, `loans.facts.json`, `loans.view.json`) with progress from the closed months and the Debt score; optional `started` and `price_rm` on a plan, never required or back-filled, for progress and cost on top of the price; lenders grouped without regard to case.
+- **Planning opens folded, in the order pay is spent** (bills, subscriptions and insurance, loans, savings, everyday, split). One "Worth a look" card holds the instant checks (each opens its section) above Claude's view, whose questions are folded. The side column is one card plus two folds (Line by line, Next 6 months). Everyday used to come first; it moved down to follow the arithmetic of "Left in this plan".
+
+- **Planning opens with “Your month”** (take-home, planned spending, saved, left) in the main column, because the side column is not shown on a phone. Planned spending leaves savings out (they are kept, as with spending money left); the sums are in `plan.totals`, not the screen.
+- **The guard ignores public figures copied into `*.facts.json`** (`public` and `bnpl` keys only). Those files copy `benchmarks.ts`, so a public figure with decimals (the zakat gold price) matched its own copy. Everything else in those files still counts, and a test says so.
+
 ## Open
 
 - **Backup and encryption of `data/`:** nothing set up on purpose yet. It is not in git; check what the folder syncs to. Health totals are now in it, so settle this soon.

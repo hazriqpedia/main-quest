@@ -16,17 +16,21 @@ import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Plan } from '../domains/money/plan.ts'
+import type { LenderGroup, Loan, Loans } from '../domains/money/loans.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
-import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
+import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
+import type { scoreMonths } from '../domains/money/score.ts'
+import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
+export type { ScoreView, YearScoreView }
 export type Commitment = Setup['commitments'][number]
-export type { Everyday, MonthLog, PayChange, Plan, PlanView, Setup }
+export type { Everyday, LenderGroup, Loan, Loans, LoansView, MonthLog, PayChange, Plan, PlanView, Setup }
 
 export interface PlanViewData {
   view: PlanView | null
-  /** The plan changed after the view was written. */
+  /** The plan (or the loans, on Loans) changed after the view was written. */
   outdated: boolean
   problem: string | null
 }
@@ -112,6 +116,8 @@ export interface YearData {
   /** Absent when no month of the year is closed. */
   card: YearCard | null
   money: Pick<YearFacts, 'totals' | 'months' | 'most_left' | 'least_left' | 'top_places'> | null
+  /** How steady the year was out of 100, from its closed months, against the year before. */
+  score: YearScoreView | null
   recap: YearRecap
   snapshot: Snapshot
   /** Files that could not be read, so one bad file does not blank the page. */
@@ -133,6 +139,10 @@ export interface DashboardData {
   problems: string[]
   /** By month: the attached card statements. */
   statements: Record<string, CardStatement[]>
+  /** By month: how it went out of 100, what changed since the month before, and what would raise it. */
+  scores: Record<string, ScoreView>
+  /** The scores over time: rolling average, streak, best and worst month. Null if they could not be worked out. */
+  score_run: ReturnType<typeof scoreMonths>['run'] | null
 }
 
 /** The month's totals so far, worked out by the scripts. */
@@ -174,6 +184,9 @@ export interface Records {
   /** A usual month as planned. */
   plan: Plan | null
   planView: PlanViewData
+  /** Loans and installments, worked out from the same payment lines. */
+  loans: Loans | null
+  loansView: PlanViewData
 }
 
 export type { Upkeep, Coming }
@@ -192,6 +205,18 @@ export interface HomeData {
   /** One light fact from the latest month, the same all day. */
   fun: FunLine | null
   upkeep: Upkeep[]
+  /** How the latest closed month went out of 100, with the months before it. Null until one can be scored. */
+  month_score: {
+    month: string
+    score: number
+    label: string
+    delta: number | null
+    about_same: boolean
+    before_month: string | null
+    points: { month: string; value: number }[]
+    streak: number
+    best: { month: string; score: number } | null
+  } | null
   month: { month: string; story: Story; owed: number } | null
   savings:
     | (Pick<SavingsOverview, 'total_sen' | 'change_year_sen' | 'change_from' | 'history' | 'hajj'> & { score: number | null; label: string; net_sen: number; owe_sen: number })

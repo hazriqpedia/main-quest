@@ -47,9 +47,16 @@ describe('header', () => {
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
   })
 
+  it('has no month picker on Loans, and keeps Finance lit', async () => {
+    await open('#/loans')
+    expect(screen.getByRole('link', { name: 'Loans' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
+  })
+
   it('shows the second row with the month picker inside Finance', async () => {
     await open('#/review/2026-09')
-    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings'])
+    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings', 'Loans'])
     // Review is opened from This month, so that tab stays lit.
     expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('link', { name: '← This month' }).getAttribute('href')).toBe('#/month/2026-09')

@@ -11,12 +11,26 @@
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 const list = (...args) => git(...args).split('\0').filter(Boolean)
 const ROOT = git('rev-parse', '--show-toplevel').trim()
-const DATA = resolve(process.env.MAIN_QUEST_DATA || join(ROOT, 'data'))
+
+/** The same rule as core/env.ts: the variable, else a MAIN_QUEST_DATA line in .env, else data/. */
+function dataFolder() {
+  let value = process.env.MAIN_QUEST_DATA
+  if (value === undefined && existsSync(join(ROOT, '.env'))) {
+    for (const line of readFileSync(join(ROOT, '.env'), 'utf8').split('\n')) {
+      const found = /^\s*(?:export\s+)?MAIN_QUEST_DATA\s*=\s*(.*?)\s*$/.exec(line)
+      if (found) { value = found[1].replace(/^(["'])(.*)\1$/, '$2').replace(/\s+#.*$/, ''); break }
+    }
+  }
+  if (value === '~' || value?.startsWith('~/')) value = join(homedir(), value.slice(2))
+  return resolve(ROOT, value || 'data')
+}
+const DATA = dataFolder()
 
 // ---- 1. Files that must never be committed ----
 
@@ -67,11 +81,29 @@ function readTree(path, files = []) {
   return files
 }
 
+/**
+ * Worked-out facts files carry a copy of the public figures from `domains/money/benchmarks.ts`
+ * under these keys. They are not the user's, and a public figure would otherwise match itself.
+ * Only these two top-level keys, only in `*.facts.json`; everything else in those files still counts.
+ */
+const PUBLIC_COPIES = ['public', 'bnpl']
+
+function ownText(file, text) {
+  if (!/\.facts\.json$/i.test(file)) return text
+  try {
+    const facts = JSON.parse(text)
+    for (const key of PUBLIC_COPIES) delete facts[key]
+    return JSON.stringify(facts)
+  } catch {
+    return text
+  }
+}
+
 function privateValues() {
   const numbers = new Set()
   const terms = []
   for (const file of readTree(DATA)) {
-    const text = readFileSync(file, 'utf8')
+    const text = ownText(file, readFileSync(file, 'utf8'))
     if (file === join(DATA, 'private-terms.txt')) {
       for (const line of text.split('\n').map((l) => l.trim())) {
         if (line && !line.startsWith('#')) terms.push(line)

@@ -43,11 +43,19 @@ Review and Savings answer a question, so they lead with the answer.
 
 ## Planning
 
-- Order: Claude's view, **Check this**, cards and everyday spending by card then bank, savings, payments, budget split. Side: the month on one sheet ending in **Left in this plan** (like the user's old spreadsheet), where it goes (thin grey bars), month by month.
+- It opens with **Your month**: take-home (since when, and the change), planned spending (payments, loans, everyday), saved, and left (or “Over”), with one thin bar and a legend, so the picture is there on a phone too, where the side column is hidden. Savings are kept, not spent, so they are not in planned spending.
+- Order follows the pay: one card with **Worth a look** (the instant checks, each tap opens the section it is about) over Claude's view; then bills, subscriptions and insurance, a **Loans** line that links to the Loans tab, savings, cards and everyday spending by card then bank, and the budget split. Every section is folded to one line (title, count, monthly total) and opens on a tap. Side: **Left in this plan** with where it goes (thin grey bars) in the same card; **Line by line** and **Next 6 months** folded below it.
+- Loans are not edited here; the Loans line is read from the same payment lines, never a copy.
 - A card reads like its bill: installments, utilities, insurance and subscriptions (worked out, names folded), then the typed lines.
 - Call it “Left in this plan”, never “Spending money left”. Below nothing reads “over by RM …”.
 - Claude's view opens on its summary and the titles under “Worth questioning”; each explanation and the rest are folded.
 - An everyday amount is typed in place; tap its name for category and what pays it.
+
+## Loans
+
+- A second tab in Finance, after Savings, with the Savings layout: main column and a sticky side column (a bar along the bottom on a phone).
+- Claude's view first (with **Worth a look** above it), then one section per lender (the largest monthly first, loans with no lender last under “Other loans”), each line reading like a Planning payment: name, source, what is left, amount. Cleared loans are folded away with what they give back.
+- Side: **Paid each month** with its share of pay; still to pay, free in (the month after the last payment), the Debt score; **When it ends** lists each last payment and what it frees. Progress is a count (“9 of 18 paid”), only when the first payment is known.
 
 ## Money figures
 
@@ -80,6 +88,13 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 - Sectioned by what the money is for, with the section's share and change in its heading.
 - Words in the main column (Claude's view and the score, above the sections); totals and graphs in the side column. The column shows everything together, or the saving you picked; on a phone the picked one opens under its line.
 - **Graphs** (`LineChart`): one solid white line; a second only as a dashed grey "money you put in", named in a key. One axis from zero, three gridlines, the value read in the caption on hover or arrow keys, and the history list as the table view.
+
+## Scores
+
+- **Month score** on Review sits in the **side column** (sticky, `WithAside` wide), beside the story: the number, "out of 100", the band, an `XpBar`, then one line of change ("▼ 15 down from September", arrows and no colour). Below it, in order: a thin grey bar for each part of the score ("Where the points came from", value and what it counts for), at most three parts that changed (with this month's reason and last month's), at most three things that would raise it, each with its points, and the month score graph. How it works and every part against last month stay folded. On a narrow screen the same card follows the split bar, and the bottom bar shows just the number and band.
+- **This month, once the month is closed**, the side column opens with a short taste of the review: the score (number, band, `XpBar`, change line), the headline sentence, the one most important point, and "Read the review". Nothing more; parts, graph, changes and the rest of the advice stay on Review. An open month keeps the plain Review link.
+- **Dashboard** has a small Month score panel (latest closed month, the same arrow line, a `LineChart` of recent months, the streak and best month). **Your year** has "Your year in score": the average of the months, months doing well, best and lowest month, what held it back most, and what changed since the year before.
+- Month score and Money health are told apart in words: one says how the month went, the other where you stand. No game words; the band words are the same ("Doing well", "Getting by", "Needs care").
 
 ## RPG accents
 

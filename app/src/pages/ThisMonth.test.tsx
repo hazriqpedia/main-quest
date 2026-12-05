@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
+import { loadMonths } from '../../server/dashboardData.ts'
 import { readRecords, saveLog, saveStatement, summarise } from '../../server/records.ts'
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
@@ -25,6 +26,7 @@ beforeEach(() => {
     const month = searchParams.get('month')!
     let body: unknown
     if (pathname === '/api/records') body = readRecords(paths, month)
+    else if (pathname === '/api/dashboard') body = { source: 'local', ...loadMonths(paths) }
     else if (pathname === '/api/log' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       body = { version: saveLog(paths, month, sent.value, sent.version, sent.correcting), ...summarise(paths, month) }
@@ -135,6 +137,23 @@ describe('This month: a checklist', () => {
     tick('Emergency fund transferred')
     await waitFor(() => expect(part('Savings')).not.toContain('moved so far'), SAVED)
     expect(summary.getByRole('link', { name: /Review/ }).getAttribute('href')).toBe('#/review/2026-11')
+  })
+
+  it('gives a closed month a short taste of its review, and an open one the plain link', async () => {
+    const open11 = await open('2026-11')
+    expect(open11.getByRole('link', { name: /Review/ }).getAttribute('href')).toBe('#/review/2026-11')
+    expect(open11.queryByText('Read the review')).toBeNull()
+    cleanup()
+
+    const closed = await open('2026-10')
+    const teaser = await closed.findByRole('link', { name: 'Month review' })
+    expect(teaser.getAttribute('href')).toBe('#/review/2026-10')
+    expect(within(teaser).getByRole('progressbar', { name: 'Month review' }).getAttribute('aria-valuenow')).toBe('72')
+    expect(within(teaser).getByText('You had RM 1,599.90 of spending money left.')).toBeTruthy()
+    expect(within(teaser).getByText('Read the review')).toBeTruthy()
+    // Only a taste: the parts, the graph and the long advice stay on the Review screen.
+    expect(within(teaser).queryByText('Where the points came from')).toBeNull()
+    expect(within(teaser).queryByRole('img')).toBeNull()
   })
 
   it('shows no balances', async () => {

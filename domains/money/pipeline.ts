@@ -17,6 +17,7 @@ import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
+import { loansFacts } from './loans-facts.ts'
 import { planFor } from './plan.ts'
 import { assemble, isCurrent } from './assemble.ts'
 import { savingsOverview } from './savings.ts'
@@ -24,6 +25,7 @@ import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
 import { loadHabits } from './habits-file.ts'
 import { funFacts } from './funfacts.ts'
+import { scoreFacts, scoreMonths, yearScoreFacts, yearScoreView } from './score.ts'
 import { yearForReview } from './year.ts'
 import {
   aboutSchema,
@@ -289,7 +291,11 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
     current,
     history: closedMonths(paths),
   })
-  const result = { ...worked, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
+  // How the month scored, worked out here so that Claude explains the score and never recalculates it.
+  const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+  const scored = scoreMonths([...closedMonths(paths).filter((m) => m.month !== month), current], accounts, transfersFrom(monthLogs(paths), setup))
+  const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
+  const result = { ...worked, score, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
   writeJson(paths.facts(month), result)
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]
@@ -299,7 +305,14 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
 
 /** A year looked back on, for the year review. */
 export function writeYearFacts(paths: DataPaths, year: number) {
-  const result = yearForReview(year, closedMonths(paths))
+  const closed = closedMonths(paths)
+  const base = yearForReview(year, closed)
+  const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
+  const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+  const scored = scoreMonths(closed, accounts, transfersFrom(monthLogs(paths), setup))
+  const view = yearScoreView(year, Object.values(scored.views).map((v) => v.score))
+  // Added after `based_on` is worked out, so a review is not marked out of date by the score alone.
+  const result = { ...base, score: view ? yearScoreFacts(view) : null }
   writeJson(paths.yearFacts(year), result)
   return result
 }
@@ -332,6 +345,33 @@ export function writePlanFacts(paths: DataPaths, now = new Date()) {
     .flatMap((m) => paidStatements(paths, m))
   const result = { today: date, ...planFacts({ month, setup, last: lastStatements(paths, month), worked, months, statements }) }
   writeJson(paths.planFacts, result)
+  return result
+}
+
+/** The loans beside the months so far, for the loans review. */
+export function writeLoansFacts(paths: DataPaths, now = new Date()) {
+  const date = today(now)
+  const month = date.slice(0, 7)
+  if (!existsSync(paths.setup)) throw new Error('Nothing set up yet. Fill in the Setup screen first.')
+  const setup = readJson(paths.setup, setupSchema)
+  const closed = closedMonths(paths)
+  const open = monthLogs(paths)
+    .map((log) => log.month)
+    .filter((m) => !closed.some((c) => c.month === m))
+    .map((m) => preview(paths, m, now))
+  const months = [...closed, ...open]
+  const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+  const worked = adviceFacts({
+    month,
+    setup,
+    profile: existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null,
+    accounts,
+    transfers: transfersFrom(monthLogs(paths), setup),
+    current: months.find((m) => m.month === month) ?? preview(paths, month, now),
+    history: closed,
+  })
+  const result = { today: date, ...loansFacts({ month, setup, worked, months, accounts }), bnpl: PUBLIC.bnpl }
+  writeJson(paths.loansFacts, result)
   return result
 }
 

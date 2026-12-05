@@ -12,7 +12,7 @@ import { preview } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
 import type { MonthStates, Records, Summary } from '../shared.ts'
-import { planOf, readPlanView } from './plan.ts'
+import { loansFor, planOf, readLoansView, readPlanView } from './plan.ts'
 
 export class RequestError extends Error {
   status: number
@@ -96,12 +96,15 @@ export function readRecords(paths: DataPaths, month: string): Records {
   checkMonth(month)
   const read = <T>(path: string, load: () => T) => (existsSync(path) ? load() : null)
   const setup = read(paths.setup, () => readJson(paths.setup, setupSchema))
+  const plan = setup && planOf(paths, month)
   return {
     month,
     setup,
     accounts: accountNames(paths),
-    plan: setup && planOf(paths, month),
+    plan,
     planView: readPlanView(paths, month),
+    loans: loansFor(setup, month, plan),
+    loansView: readLoansView(paths, month),
     setupVersion: versionOf(paths.setup),
     log: read(paths.log(month), () => readJson(paths.log(month), logSchema)),
     logVersion: versionOf(paths.log(month)),

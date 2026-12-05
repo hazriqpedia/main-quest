@@ -6,7 +6,8 @@ import { readJson } from '../../core/files.ts'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { reviewSchema } from '../../core/schemas.ts'
 import { runDemo } from './demo.ts'
-import { close, draft, init, rebuildState } from './pipeline.ts'
+import { close, closedMonths, draft, facts, init, rebuildState, writeYearFacts } from './pipeline.ts'
+import { yearForReview } from './year.ts'
 import { stateSchema } from './schemas.ts'
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'data')
@@ -497,5 +498,25 @@ describe('flags are in plain words', () => {
     expect(flags.length).toBeGreaterThan(0)
     expect(flags.map((f) => f.message).join(' ')).not.toMatch(/commitment|merchant|variable|CSV|category rule|target/i)
     expect(flags.find((f) => f.code === 'unmatched_merchants')?.message).toMatch(/^1 shop has no category yet\.$/)
+  })
+})
+
+describe('the score in the facts for Claude', () => {
+  it('gives a month its score, what changed since the month before, and what would raise it, as figures only', () => {
+    runDemo(root)
+    rmSync(paths.monthFile('2026-10'))
+    const written = facts(paths, '2026-10', NOW)
+    expect(JSON.parse(readFileSync(paths.facts('2026-10'), 'utf8')).score).toEqual(JSON.parse(JSON.stringify(written.score)))
+    expect(written.score).toMatchObject({ month: '2026-10', provisional: true, change: { since: '2026-09' } })
+    expect(written.score!.score).toBeGreaterThan(0)
+    expect(written.score!.change!.drivers.length).toBeGreaterThan(0)
+    expect(written.score!.to_raise.length).toBeLessThanOrEqual(3)
+  })
+
+  it('gives a year its score without changing what its review is tied to', () => {
+    runDemo(root)
+    const written = writeYearFacts(paths, 2026)
+    expect(written.score).toMatchObject({ year: 2026, months_scored: 4, partial: true, change: null })
+    expect(written.based_on).toBe(yearForReview(2026, closedMonths(paths)).based_on)
   })
 })

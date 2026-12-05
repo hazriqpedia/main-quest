@@ -79,6 +79,17 @@ describe('facts for advice', () => {
     ])
   })
 
+  it('adds up installments by lender, since a provider sends one repayment for all its plans', () => {
+    const tagged = setupSchema.parse({
+      ...setup,
+      commitments: setup.commitments.map((c) => (c.id === 'phone' || c.id === 'sofa' ? { ...c, lender: 'Demo Later' } : c)),
+    })
+    const result = adviceFacts({ month: '2026-11', setup: tagged, profile, accounts, transfers: [], current: month('2026-11', 'draft', 200000) as never, history: [] })
+    expect(result.installments_by_lender).toEqual([{ lender: 'Demo Later', plans: 2, monthly_sen: 30000, left_sen: 90000 }])
+    expect(result.installments.find((i) => i.name === 'Car')?.lender).toBeNull()
+    expect(facts().installments_by_lender).toEqual([]) // untagged data still reads fine
+  })
+
   it('totals the costs that come once or twice a year', () => {
     expect(facts().yearly_costs).toEqual({
       items: [{ name: 'Road tax', month: '2027-03', amount_sen: 24000 }],

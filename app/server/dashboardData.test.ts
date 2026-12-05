@@ -60,6 +60,19 @@ describe('loadMonths', () => {
     expect(loadMonths(paths).years['2026']).toBeUndefined()
   })
 
+  it('scores every month, each against the one before, with the open month marked as not final', () => {
+    rmSync(paths.monthFile('2026-10'))
+    const { scores, score_run: run } = loadMonths(paths)
+    expect(Object.keys(scores)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10'])
+    expect(scores['2026-07']!.delta).toBeNull()
+    expect(scores['2026-08']!.delta!.before_month).toBe('2026-07')
+    expect(scores['2026-10']!.score.provisional).toBe(true)
+    // The drivers and the rest add up to the change that is shown.
+    const d = scores['2026-10']!.delta!
+    expect(d.drivers.reduce((total, x) => total + x.points, 0) + d.rest).toBeCloseTo(d.delta_raw!, 9)
+    expect(run!.points).toHaveLength(4)
+  })
+
   it('reports a broken closed file instead of previewing over it', () => {
     writeFileSync(paths.monthFile('2026-10'), '{')
     const result = loadMonths(paths)
@@ -68,6 +81,6 @@ describe('loadMonths', () => {
   })
 
   it('is empty when there is no data yet', () => {
-    expect(loadMonths(dataPaths(join(root, 'nothing')))).toEqual({ fun: {}, years: {}, months: [], stories: {}, advice: {}, rules_version: null, problems: [], statements: {} })
+    expect(loadMonths(dataPaths(join(root, 'nothing')))).toEqual({ fun: {}, years: {}, months: [], stories: {}, advice: {}, rules_version: null, problems: [], statements: {}, scores: {}, score_run: { points: [], rolling: null, streak: 0, best: null, worst: null } })
   })
 })

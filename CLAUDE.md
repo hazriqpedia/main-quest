@@ -36,12 +36,13 @@ Plain, direct, kind. Lead with what matters. The words to avoid are in `core/pla
 
 ## Data
 
-Root is `data/` (git-ignored), or `$MAIN_QUEST_DATA`. Paths are defined once, in `core/paths.ts`; schemas in `core/schemas.ts` and `domains/money/schemas.ts`.
+Root is `data/` (git-ignored), or the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own `.env` (`core/env.ts`; the guard reads it the same way). Tests switch `.env` off. Paths are defined once, in `core/paths.ts`; schemas in `core/schemas.ts` and `domains/money/schemas.ts`.
 
 | Path | What | Written by |
 |---|---|---|
-| `money/setup.json` | Pay history and payday and cards (Setup); payments, savings plan, budget split and everyday lines (Planning) | Setup and Planning screens |
+| `money/setup.json` | Pay history and payday and cards (Setup); payments, savings plan, budget split and everyday lines (Planning); loans and installments, which are payments of kind `installment` (Loans) | Setup, Planning and Loans screens |
 | `money/plan.facts.json`, `money/plan.view.json` | The plan beside what happened, and what Claude thinks of the plan | script, Claude |
+| `money/loans.facts.json`, `money/loans.view.json` | The loans and installments (worked out from `setup.json`), and what Claude thinks of them (`/loans-review`) | script, Claude |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
 | `money/raw/belanja/YYYY-MM.csv` | Expense export; what spending money left counts | user |
 | `money/raw/statements/YYYY-MM-<card>.pdf` | Card statement as the bank sent it, by the month it is paid | This month screen |
@@ -90,6 +91,7 @@ The bank rule the user gave: left over = income − what is actually paid that m
 - **Account balances** (`domains/money/accounts.ts`): the last checked figure plus everything after it. Monthly transfers are not copied into `accounts.json`; they are read from the ticked savings in the logs, so unticking takes them back. Gold is in grams and ringgit transfers do not add to it. A withdrawal or dividend never changes a month's Left.
 - **Put in versus earned:** a check that differs from what was expected counts as neither until the user says where it came from (`added`). Imported balances only draw history and are never asked about. A yearly rate needs 12 months of known put-in.
 - **Money health score** (`domains/money/health.ts`): the eight parts and bands of the Financial Health Network's FinHealth Score (our wording; private use), measured from records where possible and otherwise asked, plus a ninth for spread (`spread.ts`). Equal weights; no score from fewer than three parts. Claude explains it, never recalculates it.
+- **Month score and year score** (`domains/money/score.ts`, `FORMULA_VERSION`): how a month or year *went*, beside Money health which says where you *stand*. Six fixed-weight parts (saving 25, spending 20, bills paid 15, emergency money 15, instalments 10, goals 15), each a smooth 0 to 100 curve; parts that cannot be measured are left out and the rest scaled, with the coverage said; no score from fewer than three. Worked out on read from the closed month files and the savings records, never stored, so every month is always scored by the same formula. The previous month's score is never an input; it is only used for the change, which is split exactly into parts (`scoreDelta`). A month that used more than it had is held at 59. The year score is the average of the year's closed months. Changing any weight or curve means bumping `FORMULA_VERSION` and a dated line in `docs/decisions.md`. Claude explains the `score` block in the facts files and never recalculates it.
 - **Gold** is held as GAP, physical or Wealth Card (`domains/money/gold.ts`). Value is grams times a buy-back price the user typed; nothing is looked up. Cost leaves at the average when sold. The history line of the total leaves gold out.
 - **Card statements** attached on This month (`money/raw/statements/<month paid>-<card>.pdf`) are copied into lines during `/money-close` and checked by `domains/money/statement.ts`: the lines must add up to the statement's total before anything is concluded. Never copy names, addresses or card numbers out of one.
 - **Belanja** gives spending money left and categories. It is never added to the bank's money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
@@ -101,6 +103,8 @@ A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spr
 - **Everyday lines are a plan only.** They never enter This month, Review or spending money left; purchases come from Belanja. Closing a month keeps them in the snapshot.
 - **A card's usual bill** = its current payments + its everyday lines, shown beside what it last charged (the bank's statement once read, else what was typed). It is only a hint on This month.
 - **Instant checks** are scripts and show at most three. **Claude's view** (`/plan-review`) must test the plan against records and may disagree with the user (`.claude/skills/plan-review`).
+- **Loans have their own tab** (`domains/money/loans.ts`, `app/src/pages/Loans.tsx`). They are still payment lines of kind `installment` in `setup.json`, so Planning, This month, the debt score and readiness read them as before and an edit on either screen shows on the other. Nothing about loans is stored twice: Planning's Loans row, `plan.groups.installment` and the Loans screen are all worked out from the same lines. `lender` groups them (BNPL included); optional `started` and `price_rm` give progress and what a plan adds to the price. `/loans-review` writes Claude's view there; `/plan-review` leaves loan judgement to it.
+- **Planning opens folded:** each section is one line with what is inside it; an instant check opens the section it is about.
 - **This month is a checklist:** totals (`domains/money/checklist.ts`, everything with an amount, ticked or not) but never a balance or “left”. **“Bills” there means utility bills only** (kind bill unless `utility: false`), by card or bank; installments, insurance and subscriptions are not bills to this user. A figure is compared with last month only when both months have every amount. Review is opened from it and has no tab. Review and the Dashboard keep the balances.
 
 ## Code
@@ -137,7 +141,7 @@ The Refresh buttons (Review, Planning, Savings, Goals/Career/Health, Dashboard "
 
 - Claude only reads. It replies with JSON; the app adds `schema_version`, `written_on`, `month` and `based_on` itself (Claude's own are overwritten), validates against the same zod schemas the screens read, and saves through `records.ts`. Nothing Claude says is written unless it fits.
 - The prompt is the skill's own `SKILL.md`, read at run time, with a short preamble: no commands, no web search, JSON only. Edit the skill and both ways follow. Skill steps that need a command, the web or a chat reply are skipped in the app.
-- Kinds: `money`, `plan`, `savings`, `life`, and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
+- Kinds: `money`, `plan`, `loans`, `savings`, `life`, and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
 - Runs only on a click, one at a time (shared with the chat), Stop ends it, 8 minutes at most. Never refresh automatically: each run uses the user's Claude plan.
 - **Close** is deliberate: confirm first, advice is refreshed if it is missing or older, then `close()`. A closed month is changed only with a reason (the `--revise` path), and its old copy is kept.
 - After changing `refresh.ts` or the flags, run the same check as for the chat (ask it, on invented data, to write, run a command, read outside its folder).

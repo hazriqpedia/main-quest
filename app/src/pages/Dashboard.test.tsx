@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { runDemo } from '../../../domains/money/demo.ts'
 import { readHome } from '../../server/home.ts'
 import { Dashboard } from './Dashboard.tsx'
 
@@ -64,6 +65,23 @@ describe('Dashboard', () => {
     expect(focus.compareDocumentPosition(screen.getByText('Needs you')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The rest is below what needs you.
     expect(screen.getByText('Needs you').compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('shows how the latest closed month went, against the one before, with a link to why', async () => {
+    runDemo(root) // closes July to October
+    render(<Dashboard />)
+    const panel = (await screen.findByText('Month score', { selector: 'h2, h3, span, p' })).closest('section, div')!.parentElement!
+    const bar = within(panel).getByRole('progressbar', { name: 'Month score' })
+    expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0)
+    expect(panel.textContent).toContain('October 2026')
+    expect(panel.textContent).toMatch(/(up|down) \d+ from September|About the same as September/)
+    expect(within(panel).getByRole('link', { name: /Why/ }).getAttribute('href')).toBe('#/review/2026-10')
+  })
+
+  it('has no month score before a month is closed', async () => {
+    render(<Dashboard />)
+    await screen.findByText('Needs you')
+    expect(screen.queryByRole('progressbar', { name: 'Month score' })).toBeNull()
   })
 
   it('puts savings, readiness and this year’s open goals together', async () => {

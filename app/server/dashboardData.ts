@@ -7,9 +7,11 @@ import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { funFacts, pickFun } from '../../domains/money/funfacts.ts'
 import { loadHabits } from '../../domains/money/habits-file.ts'
-import { preview } from '../../domains/money/pipeline.ts'
+import { transfersFrom } from '../../domains/money/accounts.ts'
+import { monthLogs, preview } from '../../domains/money/pipeline.ts'
+import { scoreMonths, type ScoreView } from '../../domains/money/score.ts'
 import { statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
-import { closedMonthSchema, yearViewSchema } from '../../domains/money/schemas.ts'
+import { accountsFileSchema, closedMonthSchema, setupSchema, yearViewSchema } from '../../domains/money/schemas.ts'
 import { yearForReview } from '../../domains/money/year.ts'
 import { storyOf } from '../../domains/money/story.ts'
 import type { Story } from '../../domains/money/story.ts'
@@ -54,6 +56,8 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   rules_version: string | null
   problems: string[]
   statements: Record<string, CardStatement[]>
+  scores: Record<string, ScoreView>
+  score_run: ReturnType<typeof scoreMonths>['run'] | null
 } {
   const months: MonthView[] = []
   const problems: string[] = []
@@ -126,9 +130,21 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     years[year] = yearCard(paths, facts, problems)
   }
 
+  // How each month went, with what changed since the month before. Without savings records it is scored on the month alone.
+  let scored: ReturnType<typeof scoreMonths> | null = null
+  try {
+    const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+    const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
+    scored = scoreMonths(months, accounts, transfersFrom(monthLogs(paths), setup))
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
+
   return {
     fun,
     years,
+    scores: scored?.views ?? {},
+    score_run: scored?.run ?? null,
     statements,
     months,
     stories: Object.fromEntries(months.map((m) => [m.month, storyOf(m)])),

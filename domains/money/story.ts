@@ -25,7 +25,7 @@ export interface Story {
 }
 
 const money = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const rm = (sen: number) => `RM ${money.format(Math.abs(sen) / 100)}`
+export const rm = (sen: number) => `RM ${money.format(Math.abs(sen) / 100)}`
 const things = (n: number) => (n === 1 ? '1 thing is' : `${n} things are`)
 
 function usual(month: DraftMonth | ClosedMonth): Story['usual'] {

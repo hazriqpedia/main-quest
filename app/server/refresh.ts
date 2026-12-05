@@ -14,20 +14,20 @@ import type { DataPaths } from '../../core/paths.ts'
 import { monthEnded } from '../../core/month.ts'
 import { lifeViewSchema } from '../../domains/life/schemas.ts'
 import { lifeFacts } from '../../domains/life/pipeline.ts'
-import { close, draft, facts, savingsFacts, writePlanFacts, writeYearFacts } from '../../domains/money/pipeline.ts'
-import { planViewSchema, savingsViewSchema, yearViewSchema } from '../../domains/money/schemas.ts'
+import { close, draft, facts, savingsFacts, writeLoansFacts, writePlanFacts, writeYearFacts } from '../../domains/money/pipeline.ts'
+import { loansViewSchema, planViewSchema, savingsViewSchema, yearViewSchema } from '../../domains/money/schemas.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { statementLinesSchema } from '../../domains/money/statement.ts'
 import { assertReadOnly, claudeArgs, runClaude, type Runner } from './assist.ts'
 import { RequestError, invalid, save, versionOf } from './records.ts'
 
-export const REFRESH_KINDS = ['money', 'plan', 'savings', 'life', 'year'] as const
+export const REFRESH_KINDS = ['money', 'plan', 'loans', 'savings', 'life', 'year'] as const
 export type RefreshKind = (typeof REFRESH_KINDS)[number]
 
 /** Reading a whole record takes a while; this is the most it is given. */
 const TIME_LIMIT_MS = 8 * 60_000
 const SKILLS = join(import.meta.dirname, '..', '..', '.claude', 'skills')
-const SKILL: Record<RefreshKind, string> = { money: 'money-close', plan: 'plan-review', savings: 'savings-review', life: 'life-review', year: 'year-review' }
+const SKILL: Record<RefreshKind, string> = { money: 'money-close', plan: 'plan-review', loans: 'loans-review', savings: 'savings-review', life: 'life-review', year: 'year-review' }
 const today = (now: Date) => now.toLocaleDateString('en-CA')
 
 /** The skill's own words, so the button and the terminal can never drift apart. */
@@ -123,6 +123,10 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
     if (kind === 'plan') {
       const worked = writePlanFacts(paths, now)
       return { file: paths.planView, stamp: { ...stamped, based_on: worked.based_on }, schema: planViewSchema, input: 'Write the view of the plan. Start with money/plan.facts.json.' }
+    }
+    if (kind === 'loans') {
+      const worked = writeLoansFacts(paths, now)
+      return { file: paths.loansView, stamp: { ...stamped, based_on: worked.based_on }, schema: loansViewSchema, input: 'Write the view of the loans. Start with money/loans.facts.json.' }
     }
     if (kind === 'savings') {
       const worked = savingsFacts(paths, now)

@@ -49,6 +49,12 @@ export const commitmentSchema = z.strictObject({
   auto: z.boolean().optional(),
   /** Last month an installment is paid. */
   ends: monthSchema.optional(),
+  /** Installments: the month of the first payment. With `ends` it gives how far along the plan is. */
+  started: monthSchema.optional(),
+  /** Installments: what it cost at the shop, or was borrowed. With `started` and `ends` it gives what the plan costs on top. */
+  price_rm: rm.optional(),
+  /** Who it is owed to, when that matters (a buy now, pay later provider such as SPayLater). A label, not a link to anything. */
+  lender: z.string().trim().min(1).optional(),
   /** A bill that is not a utility (a rotating savings group, say) says false. See `isUtility`. */
   utility: z.boolean().optional(),
   active: z.boolean(),
@@ -198,6 +204,9 @@ export const planViewSchema = z.strictObject({
   since_last: z.string().min(1).optional(),
   questions: z.array(z.string().min(1)).max(3).default([]),
 })
+
+/** What Claude thinks about the loans. Same shape as the plan's view; shown on Loans. */
+export const loansViewSchema = planViewSchema
 
 /** What the user has told us about themselves: answers, wishes, and the score questions. */
 export const aboutSchema = z.strictObject({
@@ -519,6 +528,7 @@ export type About = z.infer<typeof aboutSchema>
 export type SavingsView = z.infer<typeof savingsViewSchema>
 export type Everyday = z.infer<typeof everydaySchema>
 export type PlanView = z.infer<typeof planViewSchema>
+export type LoansView = z.infer<typeof loansViewSchema>
 export type YearView = z.infer<typeof yearViewSchema>
 export type GoldKind = (typeof GOLD_KINDS)[number]
 export type AccountsFile = z.infer<typeof accountsFileSchema>

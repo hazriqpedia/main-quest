@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The Your year page against the real data service, on a throwaway copy of invented data. */
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -42,6 +42,17 @@ afterEach(() => {
 })
 
 describe('Your year', () => {
+  it('scores the year as the average of its closed months, and says so, with the first year having nothing to compare with', async () => {
+    render(<YearInReview year={2026} />)
+    const card = within(await screen.findByRole('region', { name: 'Year score' }))
+    expect(Number(card.getByRole('progressbar', { name: 'Year score' }).getAttribute('aria-valuenow'))).toBeGreaterThan(0)
+    expect(card.getByText(/months? doing well/)).toBeTruthy()
+    expect(card.getByText(/The average of the months/)).toBeTruthy()
+    expect(card.getByText(/Based on 4 of 12 months/)).toBeTruthy()
+    expect(card.getByText(/first year with a score/)).toBeTruthy()
+    expect(card.getByText(/Best month:/)).toBeTruthy()
+  })
+
   it('says it is only part of the year, with how many months it covers', async () => {
     render(<YearInReview year={2026} />)
     expect(await screen.findByRole('heading', { name: 'Your 2026' })).toBeTruthy()

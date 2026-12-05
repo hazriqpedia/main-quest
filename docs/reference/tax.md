@@ -23,7 +23,7 @@ The guide adds that EPF and life insurance together are RM 7,000, and PRS is sep
 ## Not in the guide (do not fill in from memory)
 
 - When to file, and the e-Filing dates.
-- Whether zakat is a relief or a rebate, and how it is claimed.
+- How zakat is claimed and by when. LHDN's rebate page (updated 10 Jul 2026) lists it as a **rebate**, limited to the tax payable, not a relief; see `zakat.md`.
 - Which relief applies to someone who is not a resident.
 
 Say these are unknown and point to the LHDN site. Not tax advice.

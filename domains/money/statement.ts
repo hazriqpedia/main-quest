@@ -31,6 +31,8 @@ export type StatementLines = z.infer<typeof statementLinesSchema>
 
 /** Banks post a day or two after the card is used. */
 const DAYS_APART = 3
+/** Instalments are split by the provider, so a charge can differ from Setup by a sen or two. */
+const BILL_TOLERANCE_SEN = 5
 const COMMON_WORDS = new Set(['kuala', 'lumpur', 'malaysia', 'store', 'shop', 'online', 'berhad'])
 
 /** What the card was used for on a statement: purchases and fees, less refunds. Payments left out. */
@@ -107,7 +109,8 @@ export function checkStatement({ statement, purchases, bills, entered_sen }: {
   const spare = [...bills]
   const known: StatementCheck['bills'] = []
   left = left.filter((line) => {
-    const at = spare.findIndex((b) => b.amount_sen === line.amount_sen)
+    const gap = (b: { amount_sen: number }) => Math.abs(b.amount_sen - line.amount_sen)
+    const at = spare.reduce((best, b, i) => (gap(b) <= BILL_TOLERANCE_SEN && (best < 0 || gap(b) < gap(spare[best]!)) ? i : best), -1)
     if (at < 0) return true
     known.push({ ...line, name: spare[at]!.name })
     spare.splice(at, 1)

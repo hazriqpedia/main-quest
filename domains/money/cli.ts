@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { dataPaths } from '../../core/paths.ts'
 import { runDemo } from './demo.ts'
-import { close, draft, facts, init, savingsFacts, writePlanFacts, writeYearFacts } from './pipeline.ts'
+import { close, draft, facts, init, savingsFacts, writeLoansFacts, writePlanFacts, writeYearFacts } from './pipeline.ts'
 import type { ClosedMonth, DraftMonth } from './schemas.ts'
 
 const USAGE = `Usage:
@@ -12,6 +12,7 @@ const USAGE = `Usage:
   npm run money:facts -- YYYY-MM
   npm run money:savings
   npm run money:plan
+  npm run money:loans
   npm run money:year -- YYYY
   npm run money:close -- YYYY-MM [--revise "why"]`
 
@@ -40,7 +41,7 @@ try {
 
   if (command === 'demo') {
     const target = join(import.meta.dirname, '..', '..', '.demo')
-    const result = runDemo(target)
+    const result = runDemo(target, { loans: true })
     console.log('Demo on invented data: four months closed. The latest:\n')
     report(result, dataPaths(target).monthFile(result.month))
     console.log(`\nLook around in ${target} (safe to delete).\nFor the dashboard: npm run dev, then open http://localhost:5175/?data=fixtures`)
@@ -58,6 +59,9 @@ try {
   } else if (command === 'plan') {
     console.log(JSON.stringify(writePlanFacts(paths), null, 2))
     console.log(`Written: ${paths.planFacts}`)
+  } else if (command === 'loans') {
+    console.log(JSON.stringify(writeLoansFacts(paths), null, 2))
+    console.log(`Written: ${paths.loansFacts}`)
   } else if (command === 'year' && /^\d{4}$/.test(month ?? '')) {
     console.log(JSON.stringify(writeYearFacts(paths, Number(month)), null, 2))
     console.log(`Written: ${paths.yearFacts(Number(month))}`)

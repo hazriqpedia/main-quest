@@ -7,6 +7,7 @@ import type { YearData } from '../../shared.ts'
 import { api } from '../api.ts'
 import { FunFacts } from '../components/FunFact.tsx'
 import { Figure } from '../components/Layout.tsx'
+import { YearScoreCard } from '../components/ScoreCard.tsx'
 import { Card, Section, Tag, XpBar } from '../components/ui.tsx'
 import { YearReview } from '../components/YearReview.tsx'
 import { quiet } from '../form.ts'
@@ -91,6 +92,14 @@ export function YearInReview({ year }: { year: number }) {
       <Section title="Money" icon="income">
         <Money data={data} />
       </Section>
+
+      {data.score && (
+        <Section title="Your year in score" icon="analysis">
+          <Card className="p-5">
+            <YearScoreCard view={data.score} />
+          </Card>
+        </Section>
+      )}
 
       {goals.total > 0 && (
         <Section title="Goals" icon="goals" aside={`${goals.done} of ${goals.total} done`}>

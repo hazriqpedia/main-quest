@@ -31,7 +31,7 @@ describe('a usual month as planned', () => {
 
   it('takes payments, savings and everyday spending off the take-home', () => {
     // 1500 + 100 + 200 + 240 spread over 12 + 20.
-    expect(plan.totals).toEqual({ pay_sen: 500000, commitments_sen: 184000, savings_sen: 100000, left_sen: 216000, everyday_sen: 83000, balance_sen: 133000 })
+    expect(plan.totals).toEqual({ pay_sen: 500000, commitments_sen: 184000, payments_sen: 164000, loans_sen: 20000, spending_sen: 267000, savings_sen: 100000, left_sen: 216000, everyday_sen: 83000, balance_sen: 133000 })
   })
 
   it('estimates each card from what it carries and what is bought on it, without finished installments', () => {
@@ -94,6 +94,14 @@ describe('what is worth a second look', () => {
     expect(planFor(over, MONTH).checks[0]).toEqual({ code: 'over', message: 'This plan is RM 670.00 more than your take-home pay.' })
   })
 
+  it('says how much everyday spending would have to come down to clear an overspend', () => {
+    expect(planFor(setup({ pay: [{ from: '2026-01', net_rm: 3000 }] }), MONTH).over).toEqual({ short_sen: 67000, cut_pct: 81 })
+    // Everyday spending alone could not cover it.
+    expect(planFor(setup({ pay: [{ from: '2026-01', net_rm: 2000 }] }), MONTH).over).toEqual({ short_sen: 167000, cut_pct: null })
+    expect(planFor(setup(), MONTH).over).toBeNull()
+    expect(planFor(setup({ pay: [] }), MONTH).over).toBeNull()
+  })
+
   it('compares a card with what it last charged', () => {
     expect(planFor(setup(), MONTH, [statement(150000)]).checks[0]).toEqual({
       code: 'under_blue',
@@ -106,6 +114,9 @@ describe('what is worth a second look', () => {
   it('says when savings fall short of the target', () => {
     expect(codes(setup({ savings_plan: [{ name: 'Rainy day', amount_rm: 900 }] }))).toContain('savings')
     expect(codes(setup())).not.toContain('savings')
+    expect(planFor(setup({ savings_plan: [{ name: 'Rainy day', amount_rm: 900 }] }), MONTH).savings_target).toEqual({ target_sen: 100000, short_sen: 10000 })
+    expect(planFor(setup(), MONTH).savings_target).toEqual({ target_sen: 100000, short_sen: 0 })
+    expect(planFor(setup({ pay: [] }), MONTH).savings_target).toBeNull()
   })
 
   it('asks for everyday spending when there is none, and about a card without any', () => {

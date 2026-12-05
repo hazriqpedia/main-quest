@@ -107,7 +107,7 @@ export function Dashboard() {
   if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
 
-  const { savings, readiness, month, health } = data
+  const { savings, readiness, month, health, month_score: monthScore } = data
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-8">
@@ -263,6 +263,29 @@ export function Dashboard() {
                 <XpBar percent={savings.hajj.percent} label="Hajj savings" />
                 {data.hajj_turn && <p className="mt-1 text-xs text-zinc-500">Your turn: {data.hajj_turn.hijri}H, about {data.hajj_turn.year}.</p>}
               </div>
+            )}
+          </Panel>
+        )}
+
+        {monthScore && (
+          <Panel title="Month score" href={`#/review/${monthScore.month}`} open="Why →">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-2xl font-semibold tabular-nums">{monthScore.score}</span>
+              <span className="text-xs text-zinc-500">out of 100 · {monthLabel(monthScore.month)}</span>
+            </p>
+            <p className="text-sm text-zinc-100">{monthScore.label}</p>
+            <XpBar percent={monthScore.score} label="Month score" />
+            {monthScore.delta !== null && monthScore.before_month && (
+              <p className="text-xs text-zinc-400">
+                {monthScore.about_same ? 'About the same as' : `${monthScore.delta > 0 ? '▲ up' : '▼ down'} ${Math.abs(monthScore.delta)} from`} {monthLabel(monthScore.before_month).split(' ')[0]}
+              </p>
+            )}
+            <LineChart label="Month score" points={monthScore.points.slice(-12)} format={(v) => String(Math.round(v))} short={(v) => String(Math.round(v))} />
+            {(monthScore.streak > 1 || monthScore.best) && (
+              <p className="text-xs text-zinc-500">
+                {monthScore.streak > 1 && `${monthScore.streak} months in a row doing well. `}
+                {monthScore.best && monthScore.points.length > 1 && `Best so far: ${monthScore.best.score} in ${monthLabel(monthScore.best.month)}.`}
+              </p>
             )}
           </Panel>
         )}

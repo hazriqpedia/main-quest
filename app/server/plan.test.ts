@@ -4,8 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { preview, writePlanFacts } from '../../domains/money/pipeline.ts'
-import { planOf, readPlanView } from './plan.ts'
+import { preview, writeLoansFacts, writePlanFacts } from '../../domains/money/pipeline.ts'
+import { loansFor, planOf, readLoansView, readPlanView } from './plan.ts'
 import { readRecords, saveLog, saveSetup } from './records.ts'
 
 let root: string
@@ -54,5 +54,50 @@ describe('the plan', () => {
     const food = facts.planned_against_recorded.find((c) => c.category === 'food')!
     expect(food.planned_sen).toBe(62000)
     expect(food.recorded.some((m) => m.sen > 0)).toBe(true)
+  })
+})
+
+const loan = { id: 'demo-loan', name: 'Demo loan', kind: 'installment' as const, amount_rm: 73.5, ends: '2027-02', lender: 'Demo Lender', active: true, variable: false }
+
+describe('the loans', () => {
+  it('come from the same payment lines as the plan, so the two cannot disagree', () => {
+    const { setup, setupVersion } = readRecords(paths, '2026-10')
+    saveSetup(paths, { ...setup!, commitments: [...setup!.commitments, loan] }, setupVersion)
+    const seen = readRecords(paths, '2026-10')
+    expect(seen.loans!.monthly_sen).toBe(7350)
+    expect(seen.plan!.groups.installment).toBe(seen.loans!.monthly_sen)
+    expect(loansFor(null, '2026-10', null)).toBeNull()
+  })
+
+  it('change what is left in the plan when a loan changes, with no other step', () => {
+    const { setup, setupVersion } = readRecords(paths, '2026-10')
+    saveSetup(paths, { ...setup!, commitments: [...setup!.commitments, loan] }, setupVersion)
+    const before = readRecords(paths, '2026-10')
+    const next = before.setup!.commitments.map((c) => (c.id === loan.id ? { ...c, amount_rm: 100 } : c))
+    saveSetup(paths, { ...before.setup!, commitments: next }, before.setupVersion)
+    const after = readRecords(paths, '2026-10')
+    expect(before.plan!.totals.balance_sen! - after.plan!.totals.balance_sen!).toBe(2650)
+    expect(after.loans!.monthly_sen).toBe(10000)
+  })
+
+  it('mark Claude’s view older once a loan changes, but not when only the plan changes', () => {
+    expect(readLoansView(paths, '2026-10')).toMatchObject({ outdated: false, problem: null })
+    const { setup, setupVersion } = readRecords(paths, '2026-10')
+    saveSetup(paths, { ...setup!, everyday: [] }, setupVersion)
+    expect(readLoansView(paths, '2026-10').outdated).toBe(false)
+    const again = readRecords(paths, '2026-10')
+    saveSetup(paths, { ...again.setup!, commitments: [...again.setup!.commitments, loan] }, again.setupVersion)
+    expect(readLoansView(paths, '2026-10').outdated).toBe(true)
+  })
+
+  it('write the facts a review needs, with the months so far', () => {
+    const { setup, setupVersion } = readRecords(paths, '2026-11')
+    saveSetup(paths, { ...setup!, commitments: [...setup!.commitments, loan] }, setupVersion)
+    const facts = writeLoansFacts(paths, NOW)
+    expect(JSON.parse(readFileSync(paths.loansFacts, 'utf8')).based_on).toBe(facts.based_on)
+    expect(facts.loans).toMatchObject({ count: 1, monthly_sen: 7350 })
+    expect(facts.by_lender[0]).toMatchObject({ lender: 'Demo Lender', owed_sen: 7350 * 4 })
+    expect(facts.history.length).toBeGreaterThan(0)
+    expect(facts.bnpl.as_of).toBeTruthy()
   })
 })

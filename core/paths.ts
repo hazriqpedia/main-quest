@@ -1,7 +1,8 @@
 import { join, resolve } from 'node:path'
+import { configuredDataFolder } from './env.ts'
 
-/** Every data location in one place. `MAIN_QUEST_DATA` moves the root outside the repo. */
-export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
+/** Every data location in one place. `MAIN_QUEST_DATA` (or the repo's `.env`) moves the root outside the repo. */
+export function dataPaths(root = configuredDataFolder()) {
   const base = resolve(root || join(import.meta.dirname, '..', 'data'))
   const money = join(base, 'money')
   const months = join(money, 'months')
@@ -38,6 +39,9 @@ export function dataPaths(root = process.env.MAIN_QUEST_DATA) {
     /** The plan beside what happened, and what Claude thinks of the plan. */
     planFacts: join(money, 'plan.facts.json'),
     planView: join(money, 'plan.view.json'),
+    /** The loans worked out for Claude, and what Claude thinks of them. */
+    loansFacts: join(money, 'loans.facts.json'),
+    loansView: join(money, 'loans.view.json'),
     /** How money is really spent over many months, worked out for the advice and the fun facts. */
     habitsFacts: join(money, 'habits.facts.json'),
     /** A year looked back on: its worked-out figures, and what Claude thinks of it. */

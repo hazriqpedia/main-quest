@@ -75,6 +75,17 @@ describe('Claude’s answer', () => {
     expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.planFacts, 'utf8')).based_on)
   })
 
+  it('is saved for the loans, tied to the loans only, with the skill’s own words given', async () => {
+    const seen: { args?: string[] } = {}
+    await go({ kind: 'loans' }, fake([init(), result(JSON.stringify({ summary: 'Coming down.' }))], seen))
+    expect(seen.args![seen.args!.indexOf('--system-prompt') + 1]).toContain('Loans review')
+    const saved = JSON.parse(readFileSync(paths.loansView, 'utf8'))
+    expect(saved.summary).toBe('Coming down.')
+    expect(saved.written_on).toBe('2026-11-15')
+    expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.loansFacts, 'utf8')).based_on)
+    expect(existsSync(paths.planView)).toBe(false)
+  })
+
   it('is saved for savings and for life', async () => {
     await go({ kind: 'savings' }, saying({ summary: 'Fine.', accounts: [] }))
     expect(JSON.parse(readFileSync(paths.savingsView, 'utf8')).summary).toBe('Fine.')

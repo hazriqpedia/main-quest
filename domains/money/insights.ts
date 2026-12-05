@@ -59,11 +59,18 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
       name: c.name,
       monthly_sen: plan.commitments[c.id]!.monthly_sen,
       ends: c.ends ?? null,
+      lender: c.lender ?? null,
       months_left: plan.commitments[c.id]!.left?.months ?? null,
       left_sen: plan.commitments[c.id]!.left?.sen ?? null,
       on_card: Boolean(c.card_id),
     }))
     .sort((a, b) => (a.ends ?? '9').localeCompare(b.ends ?? '9'))
+
+  /** One line per lender: a provider sends a single repayment for all its plans, which is what a statement shows. */
+  const byLender = [...new Set(installments.flatMap((i) => (i.lender ? [i.lender] : [])))].map((lender) => {
+    const plans = installments.filter((i) => i.lender === lender)
+    return { lender, plans: plans.length, monthly_sen: sum(plans.map((i) => i.monthly_sen)), left_sen: sum(plans.map((i) => i.left_sen ?? 0)) }
+  })
 
   const endings = [...new Set(installments.flatMap((i) => (i.ends ? [i.ends] : [])))]
   let freed = 0
@@ -149,6 +156,7 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
       by_kind_sen: plan.groups,
     },
     installments,
+    installments_by_lender: byLender,
     frees_up: freesUp,
     subscriptions_and_insurance: live
       .filter((c) => c.kind === 'subscription' || c.kind === 'insurance')

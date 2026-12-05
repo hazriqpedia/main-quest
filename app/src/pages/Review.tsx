@@ -1,13 +1,15 @@
 /** The month in plain words: the answer first, then flags and advice, with the figures folded away. */
 import { useCallback, useEffect, useState } from 'react'
-import type { Advice as Written, CardStatement, DashboardData, FunLine, MonthView, Story, YearCard } from '../../shared.ts'
+import type { Advice as Written, CardStatement, DashboardData, FunLine, MonthView, ScoreView, Story, YearCard } from '../../shared.ts'
 import { api } from '../api.ts'
 import { Advice } from '../components/Advice.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
 import { FunFacts } from '../components/FunFact.tsx'
+import { WithAside } from '../components/Layout.tsx'
 import { YearLink } from '../components/YearReview.tsx'
 import { Flags } from '../components/Flags.tsx'
 import { MonthDetails } from '../components/MonthDetails.tsx'
+import { ScoreCard } from '../components/ScoreCard.tsx'
 import { ShopSorter } from '../components/ShopSorter.tsx'
 import { StatementCheck } from '../components/StatementCheck.tsx'
 import { Card, SAVED_TARGET, Tag } from '../components/ui.tsx'
@@ -68,7 +70,10 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function Answer({ view, story, history, advice, version, reload, statements, fun, year }: {
+function Answer({ view, story, history, advice, version, reload, statements, fun, year, score, scoreBefore, run }: {
+  score: ScoreView | undefined
+  scoreBefore: ScoreView | undefined
+  run: DashboardData['score_run'] | undefined
   fun: FunLine[]
   year: YearCard | undefined
   statements: CardStatement[]
@@ -81,8 +86,10 @@ function Answer({ view, story, history, advice, version, reload, statements, fun
 }) {
   const open = view.status === 'draft'
   const coming = view.upcoming_events.slice(0, 3)
+  const scored = score?.score.score != null
+  const card = score && <ScoreCard view={score} before={scoreBefore} run={run ?? null} />
 
-  return (
+  const body = (
     <>
       <p className="flex items-center gap-2 text-sm text-zinc-500">
         {monthLabel(view.month)}
@@ -92,6 +99,8 @@ function Answer({ view, story, history, advice, version, reload, statements, fun
       {story.after && <p className="mt-1 text-sm text-zinc-400">{story.after}</p>}
       {open && <p className="mt-1 text-xs text-zinc-500">The month is not closed yet, so this can still change.</p>}
       <Split parts={story.parts} />
+      {/* Beside the story on wide screens; here, right after the split, on narrow ones. */}
+      {card && <div className={scored ? 'mt-6 lg:hidden' : 'mt-6'}>{card}</div>}
 
       <Block title="Compared with usual">{story.usual.text}</Block>
       {story.saving && (
@@ -106,6 +115,8 @@ function Answer({ view, story, history, advice, version, reload, statements, fun
       {open && view.month < today().slice(0, 7) && (
         <CloseMonth month={view.month} adviceIsCurrent={Boolean(advice) && !advice!.outdated} onDone={() => void reload()} />
       )}
+      {/* Figures or advice can be redone for a closed month too, with a reason, and the old version is kept. */}
+      {!open && <CloseMonth month={view.month} correcting adviceIsCurrent={false} onDone={() => void reload()} />}
       {open && <ShopSorter month={view} suggested={advice?.narrative.shops ?? []} version={version} onSaved={reload} />}
 
       {coming.length > 0 && (
@@ -142,6 +153,16 @@ function Answer({ view, story, history, advice, version, reload, statements, fun
       </details>
     </>
   )
+
+  if (!score || !scored) return <div className="mx-auto max-w-2xl">{body}</div>
+
+  const bar = (
+    <p className="flex items-baseline gap-2 text-sm">
+      <span className="font-semibold tabular-nums text-zinc-100">{score.score.score}</span>
+      <span className="text-xs text-zinc-500">out of 100 · {score.score.label}</span>
+    </p>
+  )
+  return <WithAside wide aside={card} bar={bar}>{body}</WithAside>
 }
 
 /** The month chosen in the header, with up to five months before it for trends. */
@@ -162,7 +183,7 @@ export function Review({ month }: { month: string }) {
   const story = data.stories[month]
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       {data.problems.map((problem) => (
         <Card key={problem} className="mb-4 whitespace-pre-wrap text-sm text-zinc-300">{problem}</Card>
       ))}
@@ -178,6 +199,9 @@ export function Review({ month }: { month: string }) {
           statements={data.statements?.[month] ?? []}
           fun={data.fun?.[month] ?? []}
           year={data.years?.[month.slice(0, 4)]}
+          score={data.scores?.[month]}
+          scoreBefore={data.scores?.[data.scores?.[month]?.delta?.before_month ?? '']}
+          run={data.score_run}
         />
       ) : (
         <Card className="text-sm text-zinc-400">

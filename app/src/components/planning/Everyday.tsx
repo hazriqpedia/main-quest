@@ -7,7 +7,8 @@ import { monthLabel, rm } from '../../format.ts'
 import type { EverydayRow, MoneyForm } from '../../useSetupForm.ts'
 import { MoneyInput } from '../MoneyInput.tsx'
 import { TrashButton } from '../rows.tsx'
-import { Card, Section, Tag } from '../ui.tsx'
+import { Fold } from '../Fold.tsx'
+import { Card, Tag } from '../ui.tsx'
 
 const title = (category: string) => `${category[0]!.toUpperCase()}${category.slice(1)}`
 const labelled = 'block text-xs text-zinc-500'
@@ -26,7 +27,7 @@ const SUGGESTIONS: [string, Category][] = [
   ['Travel', 'travel'],
 ]
 
-export function Everyday({ money, change, plan }: { money: MoneyForm; change: (next: Partial<MoneyForm>) => void; plan: Plan | null }) {
+export function Everyday({ money, change, plan, open: folded, onToggle }: { money: MoneyForm; change: (next: Partial<MoneyForm>) => void; plan: Plan | null; open: boolean; onToggle: () => void }) {
   const [openRow, setOpenRow] = useState<string>()
   const edit = (key: string, next: Partial<EverydayRow>) => change({ everyday: money.everyday.map((e) => (e.key === key ? { ...e, ...next } : e)) })
   const add = (card: string) => {
@@ -85,7 +86,15 @@ export function Everyday({ money, change, plan }: { money: MoneyForm; change: (n
   const places = [...money.cards.filter((c) => c.name.trim()), { key: '', id: '', name: 'Bank or cash' }]
 
   return (
-    <Section title="Cards and everyday spending" icon="transactions" aside="Try amounts freely: a simulation, never counted as spent">
+    <Fold
+      id="everyday"
+      title="Cards and everyday spending"
+      icon="transactions"
+      open={folded}
+      onToggle={onToggle}
+      summary={<span className="tabular-nums">{money.everyday.length} {money.everyday.length === 1 ? 'line' : 'lines'} · {rm(plan?.totals.everyday_sen ?? 0)}</span>}
+    >
+      <p className="mb-3 text-xs text-zinc-500">Try amounts freely: a simulation, never counted as spent.</p>
       <div className="space-y-3">
         {places.map((place) => {
           const info = place.key ? plan?.cards[place.id] : undefined
@@ -101,17 +110,20 @@ export function Everyday({ money, change, plan }: { money: MoneyForm; change: (n
                   </p>
                 </div>
                 {info && info.parts.length > 0 && (
-                  <div className="mt-1 border-b border-zinc-800/40 pb-1">
-                    {info.parts.map((part) => (
-                      <details key={part.label}>
-                        <summary className="flex cursor-pointer items-center gap-2 py-1 text-sm text-zinc-500 hover:text-zinc-300">
-                          <span className="flex-1">{part.label} <span className="text-xs">· {part.names.length}</span></span>
-                          <span className="pr-9 tabular-nums">{rm(part.sen)}</span>
-                        </summary>
-                        <p className="pb-1 text-xs text-zinc-500">{part.names.join(', ')}</p>
-                      </details>
-                    ))}
-                  </div>
+                  <details className="mt-1 border-b border-zinc-800/40 pb-1">
+                    <summary className="cursor-pointer py-1 text-xs text-zinc-500 hover:text-zinc-300">Already on this card · {info.parts.reduce((n, part) => n + part.names.length, 0)} payments</summary>
+                    <dl className="space-y-1 pb-1 pt-1 text-sm text-zinc-500">
+                      {info.parts.map((part) => (
+                        <div key={part.label}>
+                          <div className="flex justify-between gap-3">
+                            <dt>{part.label}</dt>
+                            <dd className="tabular-nums">{rm(part.sen)}</dd>
+                          </div>
+                          <p className="text-xs">{part.names.join(', ')}</p>
+                        </div>
+                      ))}
+                    </dl>
+                  </details>
                 )}
                 <div className="mt-1">{money.everyday.filter((e) => e.card === place.key).map(line)}</div>
                 <button type="button" aria-label={`Add a line to ${place.name}`} className={quiet} onClick={() => add(place.key)}>+ Line</button>
@@ -120,6 +132,6 @@ export function Everyday({ money, change, plan }: { money: MoneyForm; change: (n
           )
         })}
       </div>
-    </Section>
+    </Fold>
   )
 }

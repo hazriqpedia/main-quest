@@ -1,0 +1,176 @@
+/**
+ * Loans and installments (buy now, pay later included) worked out from the same payment lines the
+ * Planning screen reads, so a change on either shows on both. Nothing here is stored. Pure.
+ * Money is integer sen.
+ */
+import { addMonths, monthIndex } from '../../core/month.ts'
+import { planFor, type Plan } from './plan.ts'
+import { debtCurve } from './score.ts'
+import type { Commitment, Setup } from './schemas.ts'
+
+const toSen = (rm: number) => Math.round(rm * 100)
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
+const monthName = (month: string) =>
+  new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
+const rm = (sen: number) => `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const listed = (names: string[]) => (names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+
+/** Loans taking this share of pay or more are said to be heavy. */
+const HEAVY_PCT = 20
+/** A loan this close to its last payment is worth deciding the freed money for. */
+const ENDING_MONTHS = 3
+
+export interface Loan {
+  id: string
+  name: string
+  /** As typed. Null when none is said. */
+  lender: string | null
+  card_id: string | null
+  /** What it takes each month (a plan due in some months only is spread over twelve). */
+  monthly_sen: number
+  ends: string | null
+  /** Payments left including this month, and what they come to. Null when no last month is set. */
+  left: { months: number; sen: number } | null
+  status: 'current' | 'paused' | 'finished'
+  /** From `started` and `ends`: how far along. Null when either is not said. */
+  progress: { paid: number; of: number; percent: number } | null
+  /** From `price_rm`, `started` and `ends`: what it costs beyond the price. Null when not enough is said. */
+  extra: { sen: number; pct_of_price: number } | null
+}
+
+export interface LenderGroup {
+  /** Lower case; empty for loans with no lender. */
+  key: string
+  /** The first spelling used, or empty. */
+  label: string
+  loans: Loan[]
+  /** Current ones only. */
+  monthly_sen: number
+  owed_sen: number
+  /** The latest last payment among current loans, or null if any has none. */
+  last_end: string | null
+}
+
+export interface Loans {
+  month: string
+  count: number
+  monthly_sen: number
+  /** What is still to pay on current loans with a last month. */
+  owed_sen: number
+  /** Current loans with no last month, so the total owed is more than shown. */
+  open_ended: number
+  pay_sen: number | null
+  share_pct: number | null
+  /** The Debt part of the month score for this share, 0 to 100. */
+  debt_score: number | null
+  /** The month after the last payment; null while any current loan has no last month, or there are none. */
+  debt_free: string | null
+  lenders: LenderGroup[]
+  /** Each month a loan makes its last payment, with what that frees and what remains. */
+  schedule: { month: string; ends: string[]; freed_sen: number; monthly_after_sen: number }[]
+  finished: { id: string; name: string; ends: string; monthly_sen: number }[]
+  paused: number
+  checks: { code: string; message: string }[]
+}
+
+function loanOf(c: Commitment, plan: Plan, month: string): Loan {
+  const info = plan.commitments[c.id]!
+  let progress: Loan['progress'] = null
+  let extra: Loan['extra'] = null
+  if (c.started && c.ends && c.ends >= c.started) {
+    const of = monthIndex(c.ends) - monthIndex(c.started) + 1
+    const paid = Math.min(of, Math.max(0, monthIndex(month) - monthIndex(c.started)))
+    progress = { paid, of, percent: Math.round((paid / of) * 100) }
+    if (c.price_rm !== undefined && c.price_rm > 0) {
+      const sen = toSen(c.amount_rm) * of - toSen(c.price_rm)
+      if (sen >= 0) extra = { sen, pct_of_price: Math.round((sen / toSen(c.price_rm)) * 1000) / 10 }
+    }
+  }
+  return {
+    id: c.id,
+    name: c.name,
+    lender: c.lender ?? null,
+    card_id: c.card_id ?? null,
+    monthly_sen: info.monthly_sen,
+    ends: c.ends ?? null,
+    left: info.left,
+    status: info.status,
+    progress,
+    extra,
+  }
+}
+
+function groupsOf(loans: Loan[]): LenderGroup[] {
+  const groups = new Map<string, LenderGroup>()
+  for (const loan of loans) {
+    const key = loan.lender?.trim().toLowerCase() ?? ''
+    const group = groups.get(key) ?? { key, label: loan.lender?.trim() ?? '', loans: [], monthly_sen: 0, owed_sen: 0, last_end: null }
+    group.loans.push(loan)
+    groups.set(key, group)
+  }
+  for (const group of groups.values()) {
+    const current = group.loans.filter((l) => l.status === 'current')
+    group.loans.sort((a, b) => (a.ends ?? '9999-12').localeCompare(b.ends ?? '9999-12') || a.name.localeCompare(b.name))
+    group.monthly_sen = sum(current.map((l) => l.monthly_sen))
+    group.owed_sen = sum(current.map((l) => l.left?.sen ?? 0))
+    group.last_end = current.length && current.every((l) => l.ends) ? current.map((l) => l.ends!).sort().at(-1)! : null
+  }
+  // Largest monthly first; loans with no lender last.
+  return [...groups.values()].sort((a, b) => Number(a.key === '') - Number(b.key === '') || b.monthly_sen - a.monthly_sen || a.label.localeCompare(b.label))
+}
+
+export function loansOf(setup: Setup, month: string, plan: Plan = planFor(setup, month)): Loans {
+  const all = setup.commitments.filter((c) => c.kind === 'installment')
+  const loans = all.map((c) => loanOf(c, plan, month))
+  const shown = loans.filter((l) => l.status !== 'finished')
+  const current = loans.filter((l) => l.status === 'current')
+  const monthly = sum(current.map((l) => l.monthly_sen))
+  const pay = plan.totals.pay_sen
+  const share = pay ? Math.round((monthly / pay) * 100) : null
+  const open = current.filter((l) => !l.ends)
+
+  const endings = [...new Set(current.flatMap((l) => (l.ends ? [l.ends] : [])))].sort()
+  const schedule = endings.map((at) => {
+    const ending = current.filter((l) => l.ends === at)
+    const freed = sum(ending.map((l) => l.monthly_sen))
+    return {
+      month: at,
+      ends: ending.map((l) => l.name),
+      freed_sen: freed,
+      monthly_after_sen: sum(current.filter((l) => !l.ends || l.ends > at).map((l) => l.monthly_sen)),
+    }
+  })
+
+  const finished = loans.filter((l) => l.status === 'finished').map((l) => ({ id: l.id, name: l.name, ends: l.ends!, monthly_sen: l.monthly_sen }))
+  const checks: Loans['checks'] = []
+  if (open.length) {
+    checks.push({ code: 'no_end', message: `${listed(open.map((l) => l.name))} ${open.length === 1 ? 'has' : 'have'} no last payment month, so the date you are free cannot be worked out.` })
+  }
+  if (share !== null && share >= HEAVY_PCT) {
+    checks.push({ code: 'heavy', message: `Loans take ${share}% of your take-home pay (${rm(monthly)}).` })
+  }
+  const soon = schedule.find((s) => s.month <= addMonths(month, ENDING_MONTHS - 1))
+  if (soon) {
+    checks.push({ code: 'ends', message: `${listed(soon.ends)}: last payment ${monthName(soon.month)}, freeing ${rm(soon.freed_sen)} a month. Decide where it goes.` })
+  }
+
+  return {
+    month,
+    count: current.length,
+    monthly_sen: monthly,
+    owed_sen: sum(current.map((l) => l.left?.sen ?? 0)),
+    open_ended: open.length,
+    pay_sen: pay,
+    share_pct: share,
+    debt_score: share === null ? null : Math.round(debtCurve(share)),
+    debt_free: current.length && !open.length ? addMonths(endings.at(-1)!, 1) : null,
+    lenders: groupsOf(shown),
+    schedule,
+    finished,
+    paused: loans.filter((l) => l.status === 'paused').length,
+    checks: checks.slice(0, 3),
+  }
+}
+
+/** Only the parts of the setup that change the loans, for marking Claude's view as older. */
+export const loansPart = (setup: Setup) => setup.commitments.filter((c) => c.kind === 'installment')

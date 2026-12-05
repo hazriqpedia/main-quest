@@ -11,6 +11,21 @@ export const SOURCES = {
   epf_framework: 'https://www.kwsp.gov.my/en/w/epf-releases-belanjawanku-2024/2025-and-retirement-income-adequacy-framework',
   asb: 'https://www.malaymail.com/news/money/2025/12/19/pnb-declares-575-sen-asb-income-distribution-rm104b-payout-for-fy2025/202526',
   tax: 'https://versa.com.my/tax-reliefs-malaysia-2026-complete-guide-to-what-you-can-claim/',
+  zakat_nisab: 'https://www.zakat.com.my/info-zakat/arkib-nisab-tahunan/',
+  zakat_savings: 'https://www.zakat.com.my/info-zakat/jenis-jenis-zakat/zakat-wang-simpanan/',
+  zakat_epf: 'https://www.zakat.com.my/info-zakat/jenis-jenis-zakat/zakat-kwsp/',
+  zakat_gold: 'https://www.zakat.com.my/info-zakat/jenis-jenis-zakat/zakat-emas/',
+  zakat_digital: 'https://www.zakat.com.my/info-zakat/jenis-jenis-zakat/zakat-aset-digital/',
+  zakat_rebate: 'https://www.hasil.gov.my/individu/rebat/',
+  zakat_asb: 'https://www.utusan.com.my/ekonomi/2022/02/zakat-asb-dikenakan-atas-nilai-pokok-dividen/',
+  zakat_asnb_class_b: 'https://www.thestar.com.my/business/business-news/2026/06/09/asnb-enhances-zakat-fulfilment-via-new-zakat-al-mustaghallat-khultah-method',
+  zakat_th: 'https://www.sinarharian.com.my/article/790762/berita/nasional/status-pembayaran-zakat-pendeposit-sah-patuh-hukum-syarak---tabung-haji',
+  th_2025: 'https://www.freemalaysiatoday.com/category/nation/2026/03/18/tabung-haji-announces-highest-profit-distribution-in-8-years',
+  asb_history: 'https://www.pnb.com.my/sites/default/files/2024-12/Kenyataan%20Akhbar_Dividen%20ASB%202024.pdf',
+  epf_history: 'https://ringgitplus.com/en/guides/historical-epf-dividend-rates/',
+  bnpl_spaylater_fees: 'https://help.shopee.com.my/portal/4/article/169159-[SPayLater]-What-fees-are-charged-when-I-use-SPayLater',
+  bnpl_spaylater_late: 'https://help.shopee.com.my/portal/4/article/78605-[SPayLater]-What-are-SPayLater-late-charges',
+  bnpl_bnm_policy: 'https://www.bnm.gov.my/documents/20124/938039/pd-pf-sep25.pdf',
 } as const
 
 export type SourceName = keyof typeof SOURCES
@@ -69,5 +84,79 @@ export const PUBLIC = {
       sspn_rm: 8_000,
     },
     note: 'From one guide, not an LHDN document: confirm on the LHDN site. Filing dates and how zakat is treated are not in it.',
+  },
+  /**
+   * Zakat as the Federal Territories authority (PPZ-MAIWP, which serves Kuala Lumpur) publishes it.
+   * Public information only; it is not a ruling. Details and caveats: docs/reference/zakat.md.
+   * Nisab and the gold price are set once a year (the 2026 row was posted 2026-02-26): check it in January.
+   */
+  zakat: {
+    as_of: '2026-12-05',
+    year: 2026,
+    nisab_rm: 33_996,
+    nisab_grams_gold: 85,
+    gold_price_rm_per_g: 399.95,
+    rate_pct: 2.5,
+    /** PPZ-MAIWP counts the balance at the end of the savings year, adding accounts together. */
+    savings_basis: 'final balance of the year, accounts added together',
+    /** Worn jewellery has its own, higher threshold in the Federal Territories. */
+    worn_gold_threshold_g: 800,
+    /** EPF is not zakatable while locked; it falls due when a withdrawal is allowed (fatwa of 1 Nov 2019). */
+    epf: 'due on the amount that can be withdrawn, not on the locked balance',
+    /** Income tax: zakat is a rebate against tax payable, not a relief that lowers income (LHDN page, 2026-07-10). */
+    tax_treatment: 'rebate, limited to tax payable',
+    /** ASB, ASB 2, ASB 3 Didik, ASM, ASM 2 Wawasan and ASM 3 are covered. Other ASNB products are not named. */
+    asb_ppz_method: 'self-funded: 2.5% of principal plus income received, once nisab and a full year are met',
+    asnb_class_b: {
+      rate_pct: 2.57,
+      base: 'income distribution only, not the principal',
+      effective: '2026-05-25',
+      opt_in: true,
+      /** ASNB says a switch to Class B cannot be reversed. */
+      reversible: false,
+      /** Paid by ASNB to state zakat agencies. Whether PPZ-MAIWP accepts it as the whole of a Federal Territories holder's zakat is not stated: sources conflict. */
+      federal_territories_confirmed: false,
+    },
+    tabung_haji: {
+      /** TH pays zakat on depositors' behalf and says they need not pay again (1979 national fatwa; MKI 2024). */
+      pays_on_behalf: true,
+      zakat_2025_pct: 2.577,
+      zakat_2025_rm: 95_300_000,
+      distribution_2025_rm: 3_220_000_000,
+    },
+  },
+  /**
+   * Buy now, pay later as the providers publish it. Public information only; details and caveats:
+   * docs/reference/bnpl.md. Fees change often: check the provider's page before relying on one.
+   * No Atome late fee is kept because sources disagree.
+   */
+  bnpl: {
+    as_of: '2026-12-05',
+    spaylater: {
+      /** Charged every month on the original amount, on longer plans. A 3-month marketplace plan has none. */
+      processing_fee_pct_per_month: 1.5,
+      late_charge_rm: 10,
+      late_charge_note: 'RM10 or the bill amount, whichever is lower; the account is frozen until paid',
+    },
+    /** Our own arithmetic, not published: 1.5% a month flat on the original amount over 12 months. */
+    spaylater_12_month_yearly_cost_approx_pct: 33,
+    bnm_policy: 'Bank Negara personal financing policy document, 30 September 2025: BNPL from banks and licensed lenders is reported to CCRIS',
+    non_bank_rules: 'Consumer Credit Act 2025; start date and regulator name unconfirmed',
+  },
+  /**
+   * Yearly rates by provider, to compare past years. Not like for like, so read `basis`:
+   * Tabung Haji's rate is announced AFTER the zakat it pays; ASB and EPF are announced before any zakat.
+   * TH 2018 to 2024 come from news snippets, not read in full: confirm in TH's annual reports.
+   */
+  rates: {
+    basis: {
+      tabung_haji: 'profit distribution after zakat paid by TH',
+      asb: 'sen per unit, dividend plus bonus, before any zakat; the 2020 and 2022 totals include an extra bonus on the first 30,000 units',
+      epf: 'dividend, before any zakat (EPF is zakatable on withdrawal)',
+    },
+    tabung_haji_pct: { 2018: 1.25, 2019: 3.05, 2020: 3.1, 2021: 3.1, 2022: 3.1, 2023: 3.1, 2024: 3.25, 2025: 3.5 },
+    asb_sen: { 2020: 5.0, 2021: 5.0, 2022: 5.1, 2023: 5.25, 2024: 5.75, 2025: 5.75 },
+    epf_conventional_pct: { 2018: 6.15, 2019: 5.45, 2020: 5.2, 2021: 6.1, 2022: 5.35, 2023: 5.5, 2024: 6.3, 2025: 6.15 },
+    epf_shariah_pct: { 2018: 5.9, 2019: 5.0, 2020: 4.9, 2021: 5.65, 2022: 4.75, 2023: 5.4, 2024: 6.3, 2025: 6.15 },
   },
 } as const

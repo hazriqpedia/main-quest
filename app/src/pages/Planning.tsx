@@ -1,22 +1,42 @@
 /** Plan a usual month: what comes in, what must be paid, what is bought, and what is left. */
+import { useState } from 'react'
 import { demo } from '../api.ts'
 import { AccountInput } from '../components/AccountInput.tsx'
+import { Fold } from '../components/Fold.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { Everyday } from '../components/planning/Everyday.tsx'
+import { LoansRow } from '../components/planning/LoansRow.tsx'
 import { Payments } from '../components/planning/Payments.tsx'
 import { leftText, PlanSummary } from '../components/planning/PlanSummary.tsx'
-import { PlanViewCard } from '../components/planning/PlanViewCard.tsx'
+import { PlanHero } from '../components/planning/PlanHero.tsx'
+import { PlanViewCard, type Look } from '../components/planning/PlanViewCard.tsx'
 import { TrashButton } from '../components/rows.tsx'
-import { Card, Section } from '../components/ui.tsx'
+import { Card } from '../components/ui.tsx'
 import { field, quiet } from '../form.ts'
 import { rm } from '../format.ts'
 import { useSetupForm } from '../useSetupForm.ts'
 
+/** Where an instant check points: a section of this page, or another screen. */
+function whereTo(code: string): Pick<Look, 'section' | 'href'> {
+  if (code === 'savings') return { section: 'savings' }
+  if (code === 'no_everyday' || code === 'card_without_everyday' || code.startsWith('under_')) return { section: 'everyday' }
+  if (code === 'ends') return { href: '#/loans' }
+  return {}
+}
+
 export function Planning({ month }: { month: string }) {
-  const { money, change, status, plan, planView, reloadView, accounts, error } = useSetupForm(month)
+  const { money, change, status, plan, planView, reloadView, loans, accounts, error } = useSetupForm(month)
+  const [opened, setOpened] = useState<Set<string>>(new Set())
 
   if (!money || !planView) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
+
+  const isOpen = (id: string) => opened.has(id)
+  const toggle = (id: string) => setOpened((now) => { const next = new Set(now); if (!next.delete(id)) next.add(id); return next })
+  const reveal = (id: string) => {
+    setOpened((now) => new Set(now).add(id))
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
+  }
 
   const aside = (
     <>
@@ -33,23 +53,13 @@ export function Planning({ month }: { month: string }) {
       <span className="text-xs text-zinc-500">{status}</span>
     </div>
   )
+  const looks: Look[] = (plan?.checks ?? []).map((check) => ({ ...check, ...whereTo(check.code) }))
+  const saving = money.savings.reduce((sum, row) => sum + (Number(row.amount.replaceAll(',', '')) || 0), 0)
 
   return (
     <WithAside aside={aside} bar={bar}>
-      <PlanViewCard data={planView} onRefreshed={() => void reloadView()} />
-
-      {plan && plan.checks.length > 0 && (
-        <section aria-label="Check this" className="mb-6">
-          <Card className="px-5 py-4">
-            <h2 className="mb-2 text-xs uppercase tracking-wider text-zinc-500">Check this</h2>
-            <ul className="space-y-1.5 text-sm text-zinc-300">
-              {plan.checks.map((check) => (
-                <li key={check.code}>{check.message}</li>
-              ))}
-            </ul>
-          </Card>
-        </section>
-      )}
+      <PlanHero plan={plan} />
+      <PlanViewCard data={planView} looks={looks} onLook={reveal} onRefreshed={() => void reloadView()} />
 
       {plan?.totals.pay_sen === null && (
         <p className="mb-4 text-sm text-zinc-400">
@@ -58,9 +68,18 @@ export function Planning({ month }: { month: string }) {
       )}
 
       <fieldset disabled={demo} className="min-w-0">
-        <Everyday money={money} change={change} plan={plan} />
+        <Payments money={money} change={change} plan={plan} isOpen={isOpen} toggle={toggle} />
+        <LoansRow loans={loans} />
 
-        <Section title="Savings each month" icon="savings" aside="Pick an account; ticked months add to it">
+        <Fold
+          id="savings"
+          title="Savings each month"
+          icon="savings"
+          open={isOpen('savings')}
+          onToggle={() => toggle('savings')}
+          summary={<span className="tabular-nums">{money.savings.length} · {rm(Math.round(saving * 100))} a month</span>}
+        >
+          <p className="mb-3 text-xs text-zinc-500">Pick an account; ticked months add to it.</p>
           <Card className="space-y-2">
             {money.savings.map((row) => {
               const edit = (next: Partial<typeof row>) => change({ savings: money.savings.map((s) => (s.key === row.key ? { ...s, ...next } : s)) })
@@ -81,11 +100,19 @@ export function Planning({ month }: { month: string }) {
             })}
             <button type="button" className={quiet} onClick={() => change({ savings: [...money.savings, { key: crypto.randomUUID(), name: '', amount: '', goal: '' }] })}>+ Saving</button>
           </Card>
-        </Section>
+        </Fold>
 
-        <Payments money={money} change={change} plan={plan} />
+        <Everyday money={money} change={change} plan={plan} open={isOpen('everyday')} onToggle={() => toggle('everyday')} />
 
-        <Section title="How your pay is shared" icon="budget" aside="How you want your take-home pay to go">
+        <Fold
+          id="split"
+          title="How your pay is shared"
+          icon="budget"
+          open={isOpen('split')}
+          onToggle={() => toggle('split')}
+          summary={<span className="tabular-nums">{money.budget.needs} / {money.budget.wants} / {money.budget.savings}</span>}
+        >
+          <p className="mb-3 text-xs text-zinc-500">How you want your take-home pay to go.</p>
           <Card className="grid grid-cols-3 gap-3">
             {(['needs', 'wants', 'savings'] as const).map((bucket) => (
               <label key={bucket} className="block text-xs capitalize text-zinc-500">
@@ -95,7 +122,7 @@ export function Planning({ month }: { month: string }) {
               </label>
             ))}
           </Card>
-        </Section>
+        </Fold>
       </fieldset>
     </WithAside>
   )

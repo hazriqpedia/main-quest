@@ -25,25 +25,48 @@ export function PlanSummary({ plan }: { plan: Plan | null }) {
           <div>
             <p className={heading}>Left in this plan</p>
             <p className="text-3xl font-semibold tabular-nums">{leftText(plan?.totals.balance_sen ?? null)}</p>
+            <p className="mt-1 text-xs text-zinc-500">Take-home {rm(plan?.totals.pay_sen ?? null)}, less payments, savings and everyday spending.</p>
           </div>
-          <dl className="space-y-1 border-t border-zinc-800/50 pt-3 text-sm">
-            <Amount label="Take-home" value={rm(plan?.totals.pay_sen ?? null)} />
-          </dl>
-          {plan && plan.sheet.length > 0 && (
-            <dl className="space-y-1 border-t border-zinc-800/50 pt-3 text-sm">
-              {plan.sheet.map((row) => (
-                <Amount key={row.key} label={row.label} value={rm(row.sen)} />
+          {plan && plan.spread.length > 0 && (
+            <div aria-label="Where it goes" className="space-y-2 border-t border-zinc-800/50 pt-3">
+              <h3 className={heading}>Where it goes</h3>
+              {plan.spread.map((part) => (
+                <div key={part.key}>
+                  <p className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="text-zinc-400">{part.label}</span>
+                    <span className="tabular-nums text-zinc-100">
+                      {rm(part.sen)}
+                      {part.pct !== null && <span className="ml-2 inline-block w-9 text-right text-xs text-zinc-500">{part.pct}%</span>}
+                    </span>
+                  </p>
+                  {part.pct !== null && (
+                    <div aria-hidden className="mt-0.5 h-1 rounded bg-zinc-800">
+                      <div className={`h-1 rounded ${part.key === 'left' ? 'bg-zinc-100' : 'bg-zinc-500'}`} style={{ width: `${Math.min(part.pct, 100)}%` }} />
+                    </div>
+                  )}
+                </div>
               ))}
-            </dl>
+            </div>
           )}
           <p className="text-xs text-zinc-500">A usual month. What really happened is on Review.</p>
         </Card>
       </section>
 
+      {plan && plan.sheet.length > 0 && (
+        <details className="rounded-xl border border-zinc-800/50 px-5 py-3 text-sm">
+          <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">Line by line</summary>
+          <dl className="mt-3 space-y-1">
+            {plan.sheet.map((row) => (
+              <Amount key={row.key} label={row.label} value={rm(row.sen)} />
+            ))}
+          </dl>
+        </details>
+      )}
+
       {plan && plan.forecast.length > 0 && (
-        <section aria-label="Month by month">
-          <Card className="space-y-2 p-5 text-sm">
-            <h3 className={heading}>Month by month</h3>
+        <details aria-label="Month by month" className="rounded-xl border border-zinc-800/50 px-5 py-3 text-sm">
+          <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">Next {plan.forecast.length} months</summary>
+          <div className="mt-3 space-y-2">
             {plan.forecast.map((m) => (
               <div key={m.month}>
                 <p className="flex justify-between gap-3">
@@ -54,33 +77,9 @@ export function PlanSummary({ plan }: { plan: Plan | null }) {
                 {m.finished.length > 0 && <p className="text-xs text-zinc-500">Finished: {m.finished.join(', ')} · {rm(m.freed_sen)} a month back</p>}
               </div>
             ))}
-            <p className="border-t border-zinc-800/50 pt-2 text-xs text-zinc-500">If nothing else changes. Yearly ones land in their own month here, not spread, so a month can differ from the figure above.</p>
-          </Card>
-        </section>
-      )}
-
-      {plan && plan.spread.length > 0 && (
-        <section aria-label="Where it goes">
-          <Card className="space-y-2 p-5">
-            <h3 className={heading}>Where it goes</h3>
-            {plan.spread.map((part) => (
-              <div key={part.key}>
-                <p className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="text-zinc-400">{part.label}</span>
-                  <span className="tabular-nums text-zinc-100">
-                    {rm(part.sen)}
-                    {part.pct !== null && <span className="ml-2 inline-block w-9 text-right text-xs text-zinc-500">{part.pct}%</span>}
-                  </span>
-                </p>
-                {part.pct !== null && (
-                  <div aria-hidden className="mt-0.5 h-1 rounded bg-zinc-800">
-                    <div className={`h-1 rounded ${part.key === 'left' ? 'bg-zinc-100' : 'bg-zinc-500'}`} style={{ width: `${Math.min(part.pct, 100)}%` }} />
-                  </div>
-                )}
-              </div>
-            ))}
-          </Card>
-        </section>
+            <p className="border-t border-zinc-800/50 pt-2 text-xs text-zinc-500">If nothing else changes. Yearly ones land in their own month here, not spread, so a month can differ from the figure above. All the loans are on the <a href="#/loans" className="text-zinc-300 underline">Loans</a> tab.</p>
+          </div>
+        </details>
       )}
     </>
   )

@@ -50,6 +50,13 @@ describe('checking a card statement against what you recorded', () => {
     expect(result.fees).toEqual([{ date: '2031-03-20', description: 'LATE CHARGE', amount_sen: 1000 }])
   })
 
+  it('matches an instalment a sen or two off Setup, but not one that is far off', () => {
+    const near = { ...statement, previous_balance_rm: 0, total_due_rm: 35.01, lines: [line('2031-03-09', 'DEMO STREAM SERVICE', 35.01)] }
+    expect(checkStatement({ ...input, statement: near }).bills).toHaveLength(1)
+    const far = { ...near, total_due_rm: 35.5, lines: [line('2031-03-09', 'DEMO STREAM SERVICE', 35.5)] }
+    expect(checkStatement({ ...input, statement: far }).bills).toHaveLength(0)
+  })
+
   it('lists card purchases you recorded that are not on it, leaving cash out', () => {
     expect(result.not_on_statement).toEqual([{ date: '2031-03-07', description: 'Corner Kopi', amount_sen: 900 }])
   })

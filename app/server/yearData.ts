@@ -3,15 +3,17 @@ import type { DataPaths } from '../../core/paths.ts'
 import { lifeOverview } from '../../domains/life/pipeline.ts'
 import { yearRecap } from '../../domains/life/yearRecap.ts'
 import { closedMonths } from '../../domains/money/pipeline.ts'
+import { yearScoreView } from '../../domains/money/score.ts'
 import { yearForReview } from '../../domains/money/year.ts'
 import type { Snapshot, YearData } from '../shared.ts'
-import { yearCard } from './dashboardData.ts'
+import { loadMonths, yearCard } from './dashboardData.ts'
 
 export function readYear(paths: DataPaths, year: number, now = new Date()): YearData {
   const facts = yearForReview(year, closedMonths(paths))
   const overview = lifeOverview(paths, now)
   const at = overview.years.findIndex((y) => y.year === year)
   const problems: string[] = []
+  const scores = Object.values(loadMonths(paths, now).scores).map((v) => v.score)
   const snapshot: Snapshot = overview.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
 
   return {
@@ -27,6 +29,7 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
           top_places: facts.top_places,
         }
       : null,
+    score: facts.enough ? yearScoreView(year, scores) : null,
     recap: yearRecap(year, {
       facts,
       goals: overview.years[at],

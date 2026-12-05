@@ -43,6 +43,7 @@ Statements are attached on This month, under the month they are **paid**. For ea
 - Use the transaction date when shown, with the year from the statement date.
 - `total_due_rm` is the statement's new balance; `previous_balance_rm` the balance it started from.
 - **Never copy the name, address, card or account numbers** into this file or the chat.
+- **Buy now, pay later:** a line like SPAYLATER REPAYMENT, ATOME or GRAB PAYLATER is the provider's one repayment for every plan due that month, not a single purchase. Keep it as `purchase` and copy the description as printed. Instalment lines such as `15/24 INSTALMENT` are `purchase` too.
 
 3. Run the command again. `read_ok` must be true (previous balance plus every line equals the total). If it is not, read the PDF again for a missed or misread line. Never change an amount to make it fit; if it still does not, say so.
 
@@ -65,7 +66,7 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 
 | Read | For |
 |---|---|
-| `months/YYYY-MM.facts.json` | Spending money left (`spending_money`), the statement check (`statement_check`), pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
+| `months/YYYY-MM.facts.json` | **`score`: the month's score out of 100**, each part with its reason, what changed since the month before and which parts drove it, and what would raise it (see below). Spending money left (`spending_money`), the statement check (`statement_check`), pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
 | `months/YYYY-MM.draft.json` | This month: where the money went, flags, shops |
 | `money/habits.facts.json` | **How money is really spent over many months** (written with the facts): each category against its usual and the highest or lowest on record, same month last year, places visited most, new places, payments that come monthly but are not in Planning, small purchases, the biggest buy, quiet stretches, card fees over the year, spending against pay, months in a row the saving goal was met, `opportunities` (each with its size per year) and `fun_candidates` |
 | `money/log/*.json` | The user's notes and answers to earlier questions |
@@ -75,6 +76,17 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 | `accounts.json`, `goals.json` | Targets, what has been taken out, events ahead |
 | Earlier `months/*.narrative.json` and `reviews/` | What was suggested before, and whether it happened |
 
+### The month score
+
+`score` in the facts is worked out by `domains/money/score.ts`. **Explain it; never recalculate, round or re-weigh it.**
+
+- Say the score and the label once, near the start of `summary`, with the change since the month before when there is one (`change.points`, `change.since`). If `change.about_same` is true, say so and do not invent a story. If `provisional` or `change.not_final` is true, say it is so far and can still move.
+- Explain a change with `change.drivers` only, biggest first, using each driver's `now` and `before` sentences. If `parts_compared_differ` is true, say that different parts were measured.
+- `to_raise` is the app's own list of what would raise it, with points. Pick at most one or two for `improve` or `consider`, in your own words, with the points as given. Do not add others and do not promise the points.
+- If `held_at` is set, say the month was held at that limit because more went out than came in.
+- Follow through: if last month's narrative suggested something that is now in `change.drivers` as helping, say it worked. If it was suggested twice and the part did not move, make it smaller or drop it.
+- Never say a score is good or bad beyond its label. It is a guide to what changed, not a verdict on the person.
+
 ### Think before writing
 
 **Lead with what is biggest and fixable.** Choose one `top` point: the item in `money/habits.facts.json` `opportunities` with the biggest `per_year_sen` that the person can act on, or something else you can show is bigger (say why). Name its id in `ref` so the app prints the yearly size; never write a size yourself. If nothing there is worth a point, leave `top` out rather than inventing one.
@@ -83,6 +95,7 @@ Work through each of these. Keep only what is true and useful for **this** perso
 
 - **Lead with spending money left** (`spending_money`): take-home less bills, savings and what was bought. It reflects this month; purchases counted only up to `recorded_to`, and anything missing from Belanja makes it look better than it is. The bank figures (what is paid and owed, card statement included) are a second, separate question: will the account cover it?
 - **Statement check** (`statement_check`): what is not in Belanja (name the biggest), fees or interest, charges that look doubled or unfamiliar (ask), subscriptions whose price differs from the payment on Planning. A line paid for more than was recorded is usually other people's share: never count it against the user, and suggest keeping their money aside until the bill.
+- **Buy now, pay later** (`docs/reference/bnpl.md`): find the provider's repayment line in `statement_check` (it may sit in `not_recorded` or `before_records`). Compare it with the installments in Planning for that provider (`lender`, or by name) due that month: say if they add up, and name the gap if not. Never count both the repayment and its plans. A late charge on the statement is a fee: say so once, with the figure. If the repayment is dated before records start, say it could not be checked. Quote fees from `docs/reference/bnpl.md`; do not recall them.
 - **This month:** why did it end up like this? Separate the one-off from what repeats.
 - **Over time** (`money/habits.facts.json`): is a category above its usual because of one month or a pattern (`highest_ever`, `usual_months`, `same_month_last_year_sen`)? Did spending grow faster than pay (`spending_vs_pay`)? Is there a payment that comes monthly but is not in Planning (`quiet_payments`) or fees on the card (`fees_last_12_months_sen`)? Say how much of this you can see: months of purchases is `months_of_purchases`, and cash or unrecorded buys are not in it.
 - **What happened to last time's advice:** read the earlier narratives. If a point was acted on, say so first; if it was suggested twice and not done, make it smaller or drop it.

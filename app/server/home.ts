@@ -77,9 +77,28 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const funMonth = Object.keys(months?.fun ?? {}).sort().reverse().find((m) => (months!.fun[m] ?? []).length > 0)
   const fun = funMonth ? (months!.fun[funMonth]!.at(-1) ?? null) : null
 
+  // The latest closed month's score: a month still open is not final, so it is not what the front page leads with.
+  const finished = months?.months.filter((m) => m.status === 'closed').at(-1)?.month
+  const scored = finished ? months?.scores[finished] : undefined
+  const monthScore =
+    finished && scored?.score.score != null
+      ? {
+          month: finished,
+          score: scored.score.score,
+          label: scored.score.label,
+          delta: scored.delta?.delta ?? null,
+          about_same: scored.delta?.about_same ?? false,
+          before_month: scored.delta?.before_month ?? null,
+          points: (months?.score_run?.points ?? []).filter((p) => !p.provisional && p.score !== null).map((p) => ({ month: p.month, value: p.score! })),
+          streak: months?.score_run?.streak ?? 0,
+          best: months?.score_run?.best ?? null,
+        }
+      : null
+
   return {
     today,
     fun,
+    month_score: monthScore,
     upkeep: upkeep({
       today,
       health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths) } : null,

@@ -93,7 +93,7 @@ export function localApi(): Plugin {
           const demo = url.searchParams.get('data') === 'fixtures'
           const month = url.searchParams.get('month') ?? ''
           const route = `${request.method} ${url.pathname}`
-          if (demo) runDemo(DEMO)
+          if (demo) runDemo(DEMO, { loans: true })
           const paths = demo ? dataPaths(DEMO) : dataPaths()
 
           if (route === 'GET /dashboard') {
@@ -194,7 +194,7 @@ export function localApi(): Plugin {
             // The screen asks for the plan of the month it is showing.
             // `readRecords` also refuses a month that is not one.
             const seen = month ? readRecords(paths, month) : null
-            return send(200, { version, plan: seen?.plan ?? null, planView: seen?.planView ?? null })
+            return send(200, { version, plan: seen?.plan ?? null, planView: seen?.planView ?? null, loans: seen?.loans ?? null, loansView: seen?.loansView ?? null })
           }
           if (route === 'PUT /shops') {
             return send(200, { version: saveShops(paths, body.value, body.version) })

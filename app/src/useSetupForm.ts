@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { savingKey } from '../../domains/money/assemble.ts'
 import type { Category } from '../../domains/money/categories.ts'
 import { DEFAULT_BUDGET } from '../../domains/money/schemas.ts'
-import type { Commitment, Plan, PlanViewData, Records, Setup as SetupData } from '../shared.ts'
+import type { Commitment, Loans, Plan, PlanViewData, Records, Setup as SetupData } from '../shared.ts'
 import { linkFor } from './components/AccountInput.tsx'
 import type { PayRow } from './components/WorkAndPay.tsx'
 import { api } from './api.ts'
@@ -24,6 +24,12 @@ export interface Row {
   months: number[]
   dueDay: string
   ends: string
+  /** Installments only: who it is owed to. Empty means not said. */
+  lender: string
+  /** Installments only: the month of the first payment, for how far along it is. Empty means not said. */
+  started: string
+  /** Installments only: what it cost at the shop, or was borrowed, for what it costs on top. Empty means not said. */
+  price: string
   variable: boolean
   active: boolean
   /** Undefined means the default for its kind. */
@@ -75,6 +81,9 @@ const toMoney = (setup: SetupData | null, accounts: Records['accounts']): MoneyF
     months: c.due_months ?? [],
     dueDay: show(c.due_day),
     ends: c.ends ?? '',
+    lender: c.lender ?? '',
+    started: c.started ?? '',
+    price: show(c.price_rm),
     variable: c.variable,
     active: c.active,
     auto: c.auto,
@@ -167,6 +176,9 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
         const value = amount(row.amount, name)
         if (value === undefined && !row.variable) throw new Error(`${name} still needs an amount.`)
         if (row.ends && !MONTH.test(row.ends)) throw new Error(`${name}: choose the month of the last payment.`)
+        if (row.started && !MONTH.test(row.started)) throw new Error(`${name}: choose the month of the first payment.`)
+        if (row.started && row.ends && row.started > row.ends) throw new Error(`${name}: the first payment comes after the last.`)
+        const price = amount(row.price, `${name} price`)
         const day = amount(row.dueDay, `${name} due day`)
         if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${name}: the due day is 1 to 31.`)
         const card = cards.find((c) => c.key === row.card)?.id
@@ -179,6 +191,9 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
           ...(day === undefined ? {} : { due_day: day }),
           ...(card ? { card_id: card } : {}),
           ...(row.kind === 'installment' && row.ends ? { ends: row.ends } : {}),
+          ...(row.kind === 'installment' && row.lender.trim() ? { lender: row.lender.trim() } : {}),
+          ...(row.kind === 'installment' && row.started ? { started: row.started } : {}),
+          ...(row.kind === 'installment' && price !== undefined ? { price_rm: price } : {}),
           variable: row.variable,
           active: row.active,
           ...(card && row.auto !== undefined ? { auto: row.auto } : {}),
@@ -216,6 +231,8 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
   const [money, setMoney] = useState<MoneyForm>()
   const [plan, setPlan] = useState<Plan | null>(null)
   const [planView, setPlanView] = useState<PlanViewData>()
+  const [loans, setLoans] = useState<Loans | null>(null)
+  const [loansView, setLoansView] = useState<PlanViewData>()
   const [accounts, setAccounts] = useState<Records['accounts']>([])
   const [error, setError] = useState<string>()
   const version = useRef<string | null>(null)
@@ -229,6 +246,8 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
         version.current = records.setupVersion
         setPlan(records.plan)
         setPlanView(records.planView)
+        setLoans(records.loans)
+        setLoansView(records.loansView)
         setAccounts(records.accounts)
         setMoney(toMoney(records.setup, records.accounts))
         loaded.current?.(records)
@@ -238,12 +257,14 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
 
   const { status, queue } = useAutosave<MoneyForm>(async (form) => {
     const value = toSetup(form, ids.current)
-    const request = api<{ version: string; plan: Plan | null; planView: PlanViewData | null }>('setup', { method: 'PUT', month, body: { value, version: version.current } })
+    const request = api<{ version: string; plan: Plan | null; planView: PlanViewData | null; loans: Loans | null; loansView: PlanViewData | null }>('setup', { method: 'PUT', month, body: { value, version: version.current } })
     writing = request
     const result = await request
     version.current = result.version
     setPlan(result.plan)
     if (result.planView) setPlanView(result.planView)
+    setLoans(result.loans)
+    if (result.loansView) setLoansView(result.loansView)
     // New rows now have ids; keep them so their plan details show.
     const withId = <T extends { key: string; id: string }>(row: T) => (row.id ? row : { ...row, id: ids.current.get(row.key) ?? '' })
     setMoney((now) => now && { ...now, rows: now.rows.map(withId), everyday: now.everyday.map(withId) })
@@ -257,6 +278,7 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
 
   /** Only Claude's view has changed on disk; the form is left as it is. */
   const reloadView = () => api<Records>('records', { month }).then((records) => setPlanView(records.planView))
+  const reloadLoansView = () => api<Records>('records', { month }).then((records) => setLoansView(records.loansView))
 
-  return { money, change, status, plan, planView, reloadView, accounts, error }
+  return { money, change, status, plan, planView, reloadView, loans, loansView, reloadLoansView, accounts, error }
 }

@@ -77,4 +77,45 @@ describe('the audit of history', () => {
     expect(result.stderr).toContain('NOT checked')
     expect(result.stderr).toContain('only file types and patterns')
   })
+
+  it('follows the data folder named in .env, so figures kept outside the repo are still compared', () => {
+    write('.gitignore', '.env\n')
+    write('.env', `MAIN_QUEST_DATA=${data}\n`)
+    const without = { ...process.env }
+    delete without.MAIN_QUEST_DATA
+    commit('a.test.ts', `const x = ${Number(FIGURE) / 100}\n`)
+    const result = spawnSync('node', [GUARD, 'all'], { cwd: repo, encoding: 'utf8', env: without })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('also appears in your data folder')
+  })
+})
+
+describe('public figures copied into worked-out facts', () => {
+  // Invented. A facts file holds a copy of a public figure, and also one of the user's own.
+  const PUBLIC_FIGURE = '7342.19'
+  const OWN_FIGURE = '5918.64'
+  const commit = (text: string) => {
+    write('benchmarks.ts', text)
+    git('add', 'benchmarks.ts')
+    git('-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'invented')
+  }
+  beforeEach(() => {
+    writeFileSync(join(data, 'thing.facts.json'), JSON.stringify({ public: { price: Number(PUBLIC_FIGURE) }, bnpl: { fee: Number(PUBLIC_FIGURE) }, mine: { balance: Number(OWN_FIGURE) } }))
+  })
+
+  it('does not count as the user’s own, so a public figure is not blocked by its own copy', () => {
+    commit(`export const price = ${PUBLIC_FIGURE}\n`)
+    expect(guard('all').status).toBe(0)
+  })
+
+  it('still counts everything else in the same file', () => {
+    commit(`export const balance = ${OWN_FIGURE}\n`)
+    expect(guard('all').status).toBe(1)
+  })
+
+  it('counts a public-looking key in any other kind of file', () => {
+    writeFileSync(join(data, 'accounts.json'), JSON.stringify({ public: { price: Number(PUBLIC_FIGURE) } }))
+    commit(`export const price = ${PUBLIC_FIGURE}\n`)
+    expect(guard('all').status).toBe(1)
+  })
 })

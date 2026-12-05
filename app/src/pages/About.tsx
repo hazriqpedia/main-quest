@@ -25,10 +25,22 @@ export const SKILLS = [
     when: 'After changing the plan, and monthly.',
   },
   {
+    name: 'loans-review',
+    what: 'Judges your loans, installments and buy-now-pay-later: how far along they are, what the Debt score says and why, what they cost, when you are free, and what the freed money could do.',
+    makes: 'Claude’s view on Loans, with things to try and questions to answer.',
+    when: 'After adding or changing a loan, and monthly.',
+  },
+  {
     name: 'savings-review',
     what: 'Looks over your savings: whether to worry, how you compare for your age in Malaysia, each account, spread, and Hajj. May look up public figures.',
     makes: 'The score, Claude’s view, a few options for new money and questions, on Savings.',
     when: 'Monthly, or after updating your balances.',
+  },
+  {
+    name: 'zakat-review',
+    what: 'Looks at your savings through zakat in Kuala Lumpur: what it touches, how Tabung Haji and ASNB handle it, and how past rates compare between providers. May look up public figures. Gives no rulings.',
+    makes: 'Zakat points, notes on accounts, options and questions added to Claude’s view on Savings.',
+    when: 'When weighing more ASNB or Tabung Haji, and each January when the nisab changes.',
   },
   {
     name: 'life-review',

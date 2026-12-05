@@ -7,7 +7,7 @@ import { api, demo } from '../api.ts'
 import { quiet, secondary } from '../form.ts'
 import { shortDate } from '../format.ts'
 
-export type RefreshKind = 'money' | 'plan' | 'savings' | 'life' | 'year'
+export type RefreshKind = 'money' | 'plan' | 'loans' | 'savings' | 'life' | 'year'
 
 export function RefreshLine({ kind, month, exists, written, changed, subject, onDone }: {
   kind: RefreshKind

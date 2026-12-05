@@ -42,7 +42,7 @@ In VS Code: open **Run and Debug** (`Cmd/Ctrl+Shift+D`), pick **Dashboard (your 
 4. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. It is a checklist: the side column shows what is still to pay, money in and out, and savings against your target, with a link to Review. There is no save button.
 5. **Any time,** in Claude Code: `/money-close YYYY-MM`. Claude writes personal advice that appears on **Review**, even for the month so far (labelled preview). After the month ends it also saves the month for good.
 
-Every month after that is steps 4 and 5. **Review** tells you how the month went. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
+Every month after that is steps 4 and 5. **Review** tells you how the month went, with a **Month score** out of 100: what changed since last month and why, and what would raise it. The Dashboard shows the latest score and **Your year** averages them. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
 
 ### What is filled in for you
 
@@ -57,6 +57,10 @@ Bills marked **varies** count once you type them. Only **ticked** items count in
 ### Planning
 
 A usual month: take-home, payments, savings and everyday spending, and what is left. Each card shows what a usual bill comes to beside what it last charged. Everyday lines are a plan only and are never counted as spent. **Check this** lists what looks off as you type; `/plan-review` in Claude Code writes Claude's view, which is meant to question the plan, not agree with it.
+
+### Loans
+
+Loans, installments and buy-now-pay-later (SPayLater and the like) have their own tab, next to Savings. Plans are grouped by lender, each with what is left to pay and its last month; the side shows what you pay each month, what is still owed, the month you are free, and what each last payment gives back. Add the **first payment** and the **price** of a plan (both optional) to see how far along it is and what it costs on top. The same lines are counted on Planning and This month, so a change here moves them at once. `/loans-review` (or its Refresh button) writes Claude's view.
 
 ### Savings and goals
 
@@ -113,7 +117,7 @@ The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `
 
 ## Your data and privacy
 
-- Everything you enter is saved as files in `data/`, which git ignores. Set `MAIN_QUEST_DATA` to keep it somewhere else.
+- Everything you enter is saved as files in `data/`, which git ignores. To keep it somewhere else (a synced folder, outside the repo), put one line in a file named `.env` at the top of the repo: `MAIN_QUEST_DATA=/full/path/to/folder`. Git ignores `.env` and the guard blocks it, so each computer has its own copy. A `MAIN_QUEST_DATA` set in the terminal wins over the file.
 - **Back up `data/` yourself.** Nothing else keeps a copy. `data/history/` only holds earlier versions on the same disk.
 - The app runs on your machine only. Do not start it with `--host`, which would show your figures to your network. Other websites cannot write to it.
 - **Claude is not offline.** When Claude Code reads files in `data/`, that content is processed by Anthropic's service.

@@ -46,6 +46,8 @@ const open = async (month: string) => {
   await screen.findByRole('heading', { level: 1 })
   return view.container
 }
+/** The score sits in the side column on wide screens; a copy follows the headline on narrow ones. */
+const side = () => within(screen.getByRole('complementary')).getByRole('region', { name: 'Month score' })
 /** Back to an open month with nothing ticked. */
 const reopen = () => {
   rmSync(paths.monthFile('2026-10'))
@@ -93,6 +95,13 @@ describe('Review', () => {
     await open('2026-10')
     expect(screen.getByRole('heading', { name: 'Claude’s advice' })).toBeTruthy()
     expect(screen.queryByText('preview')).toBeNull()
+  })
+
+  it('lets a closed month be closed again, with a reason, so its advice can be written afresh', async () => {
+    await open('2026-10')
+    fireEvent.click(screen.getByRole('button', { name: 'Close October 2026 again' }))
+    expect(screen.getByLabelText(/Why is it being corrected/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Close again' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('labels an open month a preview and flags what needs doing', async () => {
@@ -221,6 +230,46 @@ describe('Review', () => {
   it('has no finance jargon on the page', async () => {
     const page = await open('2026-10')
     expect(page.textContent).not.toMatch(/\bdraft\b|\bflags?\b|budget split|variable|merchant|commitment/i)
+  })
+
+  it('scores the month, says what changed since the last one and why, and what would raise it', async () => {
+    await open('2026-10')
+    const card = within(side())
+    expect(card.getByRole('progressbar', { name: 'Month score' }).getAttribute('aria-valuenow')).toBe('72')
+    expect(card.getByText('Getting by')).toBeTruthy()
+    expect(card.getByText('▼ 15 down from September')).toBeTruthy()
+    // What changed: the biggest part first, with this month's reason and last month's.
+    const changed = card.getByText('What changed').nextElementSibling!
+    expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Spending')
+    expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Before:')
+    const raise = card.getByText('What would raise it').nextElementSibling!
+    expect(within(raise as HTMLElement).getAllByRole('listitem').length).toBeLessThanOrEqual(3)
+    expect(within(raise as HTMLElement).getAllByRole('listitem')[0]!.textContent).toMatch(/^\+\d/)
+  })
+
+  it('lists every part of the score with its points, and shows the trend beside the story', async () => {
+    await open('2026-10')
+    const card = within(side())
+    const parts = card.getByText('Where the points came from').nextElementSibling as HTMLElement
+    expect(within(parts).getAllByRole('listitem').length).toBeGreaterThanOrEqual(3)
+    expect(within(parts).getAllByRole('listitem')[0]!.textContent).toMatch(/counts \d+%/)
+    expect(card.getByText('Score over time')).toBeTruthy()
+    expect(card.getByRole('img', { name: /^Month score: from/ })).toBeTruthy()
+  })
+
+  it('has nothing to compare the first scored month with, and keeps how it works folded away', async () => {
+    const page = await open('2026-07')
+    const card = within(side())
+    expect(card.getByText(/nothing to compare with yet/)).toBeTruthy()
+    expect(card.queryByText('What changed')).toBeNull()
+    expect(page.querySelectorAll('details[open]')).toHaveLength(0)
+    expect(card.getByText('How this score works').closest('details')!.textContent).toContain('Money health on the Savings page')
+  })
+
+  it('marks the score of an open month as not final', async () => {
+    reopen()
+    await open('2026-10')
+    expect(within(side()).getByText('so far')).toBeTruthy()
   })
 
   it('says when nothing is entered', async () => {

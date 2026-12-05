@@ -26,6 +26,14 @@ describe('the year in review', () => {
     expect(year.money?.months.map((m) => m.month)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10'])
   })
 
+  it('scores the year from its closed months only, and has no score for a year with none', () => {
+    const { score } = readYear(paths, 2026, now)
+    expect(score!.score.months_scored).toBe(4)
+    expect(score!.score.partial).toBe(true)
+    expect(score!.delta).toBeNull()
+    expect(readYear(paths, 2025, now).score).toBeNull()
+  })
+
   it('has the goals, wins and learning of that year, and none from another', () => {
     const goal = (id: string, year: number, done: boolean) => ({ id, year, title: `Goal ${id}`, area: 'other', done })
     writeFileSync(

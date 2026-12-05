@@ -23,4 +23,6 @@ Rule format:
 - `commitment_id` is only for merchants that are a commitment already listed on Planning (an electricity bill logged in Belanja too). Those rows are left out of variable spend, so confirm each one.
 - To keep something in "other" on purpose, add a rule with category `other`.
 
+- Buy now, pay later providers (SPayLater, Atome, Grab PayLater) are repaid through a card or bank statement line, which rules never see: a rule here only applies to Belanja rows. Do not propose one for a repayment line. If the provider's name does appear in Belanja for a purchase made through it, categorise by what was bought, not by the provider.
+
 Rules apply to drafts and future closes. Closed months do not change.

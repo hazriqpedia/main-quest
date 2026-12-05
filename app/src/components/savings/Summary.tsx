@@ -28,7 +28,7 @@ export function Summary({ data, onUpdateAll }: { data: SavingsData; onUpdateAll:
           {data.change_year_sen !== null && <p className="text-sm tabular-nums text-zinc-300">{changed(data.change_year_sen, data.change_from, data.today)}</p>}
           {data.net.installments_sen + data.net.cards_sen > 0 && (
             <p className="mt-1 text-xs text-zinc-400">
-              After the {rm(data.net.installments_sen + data.net.cards_sen)} you still owe (instalments left and card bills not yet paid), you are {rm(Math.abs(data.net.net_sen))} {data.net.net_sen >= 0 ? 'ahead' : 'behind'}.
+              After the {rm(data.net.installments_sen + data.net.cards_sen)} you still owe (instalments left and card bills not yet paid), you are {rm(Math.abs(data.net.net_sen))} {data.net.net_sen >= 0 ? 'ahead' : 'behind'}. {data.net.installments_sen > 0 && <a href="#/loans" className="text-zinc-300 underline">See the loans</a>}
             </p>
           )}
           {data.gold && <p className="text-xs text-zinc-500">Includes gold worth {rm(data.gold.value_sen)} at your price of {shortDate(data.gold.price_date)}.</p>}

@@ -7,6 +7,7 @@ import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
+import { ReviewTeaser } from '../components/ReviewTeaser.tsx'
 import { StatementAttach } from '../components/StatementAttach.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { MonthTotals } from '../components/MonthTotals.tsx'
@@ -265,8 +266,18 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     if (needsAmount) document.getElementById(`fill-${id}`)?.focus()
   }
+  const reviewLink = (
+    <a href={`#/review/${month}`} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 px-5 py-3 text-sm text-zinc-200 hover:border-zinc-600 hover:text-zinc-100">
+      <span>
+        Review
+        <span className="block text-xs text-zinc-500">How the month is going, with advice</span>
+      </span>
+      <span aria-hidden>→</span>
+    </a>
+  )
   const aside = (
     <>
+      {records.closed && <ReviewTeaser month={month} fallback={reviewLink} />}
       {s && owed.length === 0 && (
         <Card className="p-5 text-sm text-zinc-300">
           <AllPaid />
@@ -303,13 +314,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
 
       {s && <MonthTotals totals={s.checklist} />}
 
-      <a href={`#/review/${month}`} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 px-5 py-3 text-sm text-zinc-200 hover:border-zinc-600 hover:text-zinc-100">
-        <span>
-          Review
-          <span className="block text-xs text-zinc-500">How the month is going, with advice</span>
-        </span>
-        <span aria-hidden>→</span>
-      </a>
+      {!records.closed && reviewLink}
       <SaveLine status={status} />
     </>
   )
@@ -380,7 +385,9 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               if (rows.length === 0) return null
               return (
                 <div key={title} className="border-b border-zinc-800/40 py-1.5 last:border-0">
-                  <h3 className="pl-8 pt-1 text-[10px] uppercase tracking-wider text-zinc-500">{title}</h3>
+                  <h3 className="pl-8 pt-1 text-[10px] uppercase tracking-wider text-zinc-500">
+                    {kinds.includes('installment') ? <a href="#/loans" className="hover:text-zinc-300">{title}</a> : title}
+                  </h3>
                   {rows.map(paymentRow)}
                 </div>
               )

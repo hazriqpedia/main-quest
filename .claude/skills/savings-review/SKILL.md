@@ -16,7 +16,7 @@ npm run money:savings
 This writes `data/savings.facts.json`: the score and its parts (`health`), age, Hajj savings against the full cost, each account, and the public figures (`public`) with their sources. Also read:
 
 - `data/about-me.json` (also `about` in the facts): wishes, faith, goals, answers to earlier questions, Hajj registration. **Follow it, and never ask again what is answered there.**
-- `docs/reference/tax.md` and `public.tax` in the facts: the yearly relief caps as one guide states them, and what is not known (filing dates, zakat). `net_worth` in the facts is what is put by less instalments left and card bills not yet paid.
+- `docs/reference/tax.md` and `public.tax` in the facts: the yearly relief caps as one guide states them, and what is not known (filing dates). For zakat (Tabung Haji, ASB and ASNB, EPF, gold) and past rates by provider, use `/zakat-review` and `docs/reference/zakat.md`; do not rule on it here. `net_worth` in the facts is what is put by less instalments left and card bills not yet paid.
 - `docs/reference/hajj.md` and `docs/reference/epf.md`: how those work. Public figures may be quoted from them or from `public`; update them (with the date) when you learn something new. Nothing personal goes into them.
 - `data/profile.json`: age, work, pay history.
 - `data/money/setup.json`: what goes in each month, instalments and when they end, insurance or takaful.
@@ -34,7 +34,9 @@ Use `public` from the facts. If `as_of` is more than six months old, a season or
 
 ### The whole picture
 
+- **Two scores exist.** `health` here is where they stand now. The month score and year score (on Review and Your year, from `money-close` and `year-review`) say how a month or year went. Never mix them or quote one as the other.
 - **Should they worry?** Start from `health.worried` and the parts scoring under 75; explain in plain words what is fine and what is not. Never argue with the score: if it seems wrong, say what it cannot see. If parts are unanswered, say the score is partial and ask them to answer the quick questions.
+- **Buy now, pay later** (`docs/reference/bnpl.md`, `public.bnpl`): plans owed count against `net_worth` only if each is a Planning installment with a last month. If something the user said (about-me, a statement) is not there, say the figure is too high by that much, quoting the facts, and ask them to add it. A paid plan costs more than savings usually earn, so repaying it comes before new investing; a free short plan can run. Do not say lenders cannot see it.
 - **Spread** (`spread`): what the money is in and how much sits in one place outside retirement. Say what leaning on one place risks, and that many small accounts are not the same as being spread. At most one step.
 - **Work and income risk:** read the answers and profile. If their work feels insecure, say how long the money they can reach would last, and what to avoid locking away or committing to until it settles.
 - **Their next big things** (home, travel, time off): say what each needs first, without pushing. Waiting is a valid choice.

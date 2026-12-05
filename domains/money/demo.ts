@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { dataPaths } from '../../core/paths.ts'
 import type { z } from 'zod'
 import type { narrativeSchema } from '../../core/schemas.ts'
+import { loansBasis } from './loans-facts.ts'
 import { planBasis } from './plan-facts.ts'
 import { close, draft, init } from './pipeline.ts'
 import { readJson, writeJson } from '../../core/files.ts'
@@ -54,8 +55,28 @@ const PLAN_VIEW: Omit<PlanView, 'based_on'> = {
   questions: ['Is the year-end trip part of this plan?'],
 }
 
-/** Closes four months and returns the last. */
-export function runDemo(target: string): ClosedMonth {
+/** Stands in for what Claude writes in a loans review. */
+const LOANS_VIEW: Omit<PlanView, 'based_on'> = {
+  schema_version: 1,
+  written_on: '2026-10-31',
+  summary: 'Invented example text. The loans are light for your pay and the last one ends in the new year.',
+  working: [{ title: 'The load is small', detail: 'Loans take a small share of pay, well inside the light range.' }],
+  questioning: [{ title: 'Where will the freed money go?', detail: 'When the last plan ends, that amount is free each month and has no job yet.' }],
+  tries: [{ title: 'Name a job for the freed amount', gives: 'It does not melt into everyday spending.', costs: 'One decision before the last payment.' }],
+  keep_going: 'Every plan cleared is a fixed cost gone for good.',
+  questions: [],
+}
+
+/** Invented loans for the demo screens. Added after the months are closed, so no closed month changes. */
+const DEMO_LOANS = [
+  { id: 'phone-plan', name: 'Phone plan', kind: 'installment', amount_rm: 94.5, card_id: 'demo-card', lender: 'Demo Pay', started: '2026-06', ends: '2027-05', price_rm: 1040, active: true, variable: false },
+  { id: 'laptop-plan', name: 'Laptop plan', kind: 'installment', amount_rm: 187.25, lender: 'Demo Pay', started: '2026-03', ends: '2027-08', active: true, variable: false },
+  { id: 'chair-plan', name: 'Chair plan', kind: 'installment', amount_rm: 83.4, ends: '2026-12', active: true, variable: false },
+  { id: 'desk-plan', name: 'Desk plan', kind: 'installment', amount_rm: 61.1, ends: '2026-08', active: true, variable: false },
+] as const
+
+/** Closes four months and returns the last. With `loans`, the demo also owes a few invented ones. */
+export function runDemo(target: string, options: { loans?: boolean } = {}): ClosedMonth {
   // Never reads MAIN_QUEST_DATA: the folder removed here is only ever the demo's own.
   const paths = dataPaths(target)
   rmSync(paths.base, { recursive: true, force: true })
@@ -67,7 +88,12 @@ export function runDemo(target: string): ClosedMonth {
     writeJson(paths.narrative(month), { month, based_on: fingerprint, ...text })
     return close(paths, month, { now: NOW })
   })
+  if (options.loans) {
+    const plain = readJson(paths.setup, setupSchema)
+    writeJson(paths.setup, { ...plain, commitments: [...plain.commitments, ...DEMO_LOANS] })
+  }
   const setup = readJson(paths.setup, setupSchema)
   writeJson(paths.planView, { ...PLAN_VIEW, based_on: planBasis(setup, '2026-10') })
+  writeJson(paths.loansView, { ...LOANS_VIEW, based_on: loansBasis(setup, '2026-10') })
   return closed.at(-1)!
 }

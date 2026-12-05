@@ -75,6 +75,12 @@ export interface Plan {
   totals: {
     pay_sen: number | null
     commitments_sen: number
+    /** Bills, subscriptions and insurance: commitments without the loans. */
+    payments_sen: number
+    /** Installments and buy now pay later. */
+    loans_sen: number
+    /** What goes out: commitments and everyday spending. Savings are kept, so they are not in it. */
+    spending_sen: number
     savings_sen: number
     /** Take-home less payments and savings. */
     left_sen: number | null
@@ -82,6 +88,13 @@ export interface Plan {
     /** What is left in the plan once everyday spending is taken off too. */
     balance_sen: number | null
   }
+  /** Savings planned against the savings share of the budget split. Null without pay. */
+  savings_target: { target_sen: number; short_sen: number } | null
+  /**
+   * When the plan is over take-home: how much, and how much of everyday spending would clear it.
+   * `cut_pct` is null when everyday spending alone could not cover it. Null when not over.
+   */
+  over: { short_sen: number; cut_pct: number | null } | null
   /** The budget split in money, from this month's take-home pay. */
   budget: { needs_sen: number; wants_sen: number; savings_sen: number } | null
   /** Where take-home goes, largest first, then what is left. */
@@ -284,11 +297,20 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     totals: {
       pay_sen: paySen,
       commitments_sen: commitmentsSen,
+      payments_sen: commitmentsSen - groups.installment,
+      loans_sen: groups.installment,
+      spending_sen: commitmentsSen + everydaySen,
       savings_sen: savingsSen,
       left_sen: leftSen,
       everyday_sen: everydaySen,
       balance_sen: balanceSen,
     },
+    savings_target:
+      paySen === null ? null : { target_sen: Math.round((paySen * setup.budget.savings) / 100), short_sen: Math.max(Math.round((paySen * setup.budget.savings) / 100) - savingsSen, 0) },
+    over:
+      balanceSen === null || balanceSen >= 0
+        ? null
+        : { short_sen: -balanceSen, cut_pct: everydaySen >= -balanceSen ? Math.ceil((-balanceSen / everydaySen) * 100) : null },
     spread,
     sheet,
     forecast: forecastOf(setup, month),
