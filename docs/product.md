@@ -60,11 +60,26 @@ The ✳ page is a chat about the user's own records, through their installed Cla
 
 ## Data the coach will need
 
-When adding or changing data, prefer fields that help these questions. Useful next:
+When adding or changing data, prefer fields that help these questions. Keep each one dated, small to enter, and optional.
 
-- **Why behind a goal,** and goals that are not about money.
-- **Skills and learning:** skills, certifications and education are recorded; still wanted are dates and what is being learned now.
-- **Health:** sleep, activity, resting heart rate from exports, summarised per month like money.
-- **Life events** with what they cost in the end, not only the estimate.
+### Ranked by value for the effort (2026-12-06)
 
-Keep each one dated, small to enter, and optional.
+What would most help Claude review better, suggest better, cover more and score more truly. The main limit is not missing kinds of data but short history and score parts that rest on the user's answers rather than records.
+
+| # | Data | What it improves | Effort |
+|---|---|---|---|
+| 1 | **Older months for comparison only:** past Belanja exports and card statements, imported as history that is never closed or scored | Usual spending, trends and habit checks need many months to tell a bad month from a normal one | One-time import |
+| 2 | **Follow-through on advice:** for each suggestion, tried, skipped or worked, with one line on why (`assist/` only records whether a card was saved) | Claude stops repeating what did not work; without it, advice is a diary | One tap per suggestion at the next review |
+| 3 | **Money health parts measured, not asked:** | The health score reflects records, not a feeling | Mostly one-time |
+| | a. Bills on time: date ticked against the due date | `bills` from the logs | Code only, no typing |
+| | b. Credit score: a free CTOS or CCRIS report once a year | `credit` | Once a year |
+| | c. Insurance: each policy's cover, who it covers, renewal date | `insurance`, plus renewal reminders | Once |
+| | d. Planning ahead: nominees on EPF, Tabung Haji and ASNB; a will or hibah | `plans` | Once |
+| 4 | **Life events with costs:** trips, Hajj, road tax, insurance renewals, car service; the estimate first, then what it cost in the end | Planning and "can I afford this?" see big costs coming; estimate versus actual shows how far off guesses run | Small, as they come |
+| 5 | **Career:** CV updated date, dates and current status on learning items, wins as they happen | "What should I learn for my next raise?" and layoff readiness | Small |
+| 6 | **Health from the existing export:** resting heart rate and steps beside sleep and walking, summarised per month like money | Health trends beyond weight | Code only |
+| 7 | **Why a goal was missed,** and the why behind each goal, including goals that are not about money | Goals sized so they get kept, not just repeated | One line per goal |
+
+Also worth having later: a money_splitter JSON import for the user's exact share of a shared bill and what friends still owe (`docs/product-review.md`, section 3).
+
+**Avoid:** anything that needs daily or weekly typing (mood, food logs); data that goes stale is worse than none. Do not change score weights or curves until item 1 gives enough months to check the change against.
