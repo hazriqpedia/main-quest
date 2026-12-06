@@ -1,13 +1,15 @@
 /** The Dashboard: one look across money and life. Read-only; each part fails on its own. */
 import { existsSync, statSync } from 'node:fs'
-import { addMonths } from '../../core/month.ts'
+import { addMonths, lookBackYear, startYear } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, narrativeSchema } from '../../core/schemas.ts'
 import { upkeep } from '../../domains/home/freshness.ts'
-import { comingUp } from '../../domains/home/upcoming.ts'
+import { comingUp, dueSoon } from '../../domains/home/upcoming.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
+import { weightTrend } from '../../domains/life/weight.ts'
+import { headline } from '../../domains/money/headline.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { setupSchema } from '../../domains/money/schemas.ts'
 import { storyOf } from '../../domains/money/story.ts'
@@ -15,9 +17,18 @@ import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
 import { readPlanView } from './plan.ts'
 import { readLife } from './life.ts'
+import { readRollover } from './rollover.ts'
 import { readSavings } from './savings.ts'
 
 const day = (date: Date) => date.toLocaleDateString('en-CA')
+
+/** How much of the calendar year has passed, as a whole percent, for a date `YYYY-MM-DD`. */
+export function yearGonePct(today: string): number {
+  const year = Number(today.slice(0, 4))
+  const start = Date.UTC(year, 0, 1)
+  const end = Date.UTC(year + 1, 0, 1)
+  return Math.round(((Date.parse(today) - start) / (end - start)) * 100)
+}
 
 export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const today = day(now)
@@ -69,7 +80,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const goalsOf = (wanted: number) => {
     const found = life?.years.find((y) => y.year === wanted)
     return found && found.total > 0
-      ? { year: wanted, done: found.done, total: found.total, open: found.goals.filter((g) => !g.done).map(({ id, title, area }) => ({ id, title, area })) }
+      ? { year: wanted, done: found.done, total: found.total, year_gone_pct: wanted < year ? 100 : wanted > year ? 0 : yearGonePct(today), open: found.goals.filter((g) => !g.done).map(({ id, title, area }) => ({ id, title, area })) }
       : null
   }
 
@@ -95,6 +106,25 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
         }
       : null
 
+  const coming = attempt(() => comingUp({ today, events: events ?? [], commitments: setup?.commitments ?? [] })) ?? []
+
+  // The turn of the year: a look back, and what to carry over. Tasks, so they sit with what needs doing.
+  const yearEnd: HomeData['year_end'] = []
+  const back = lookBackYear(today)
+  if (back !== null) yearEnd.push({ id: 'look_back', title: `Look back on ${back}`, detail: 'How the year went: money, goals and what you did.', href: `#/year/${back}` })
+  const starting = startYear(today)
+  if (starting !== null) {
+    const rollover = attempt(() => readRollover(paths, starting - 1, now))
+    const left = rollover ? rollover.items.length : null
+    yearEnd.push({
+      id: 'start',
+      title: `Start ${starting}`,
+      detail: left === null ? 'Carry over goals, savings targets and yearly dates.' : left === 0 ? 'Nothing left to carry over.' : `${left} thing${left === 1 ? '' : 's'} to carry over: goals, targets or yearly dates.`,
+      href: '#/rollover',
+      ...(left === 0 ? { done: true } : {}),
+    })
+  }
+
   return {
     today,
     fun,
@@ -118,8 +148,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
     month: thisMonth ? { month, story: storyOf(thisMonth), owed: thisMonth.owed.length } : null,
     savings: savings && {
       total_sen: savings.total_sen,
-      change_year_sen: savings.change_year_sen,
-      change_from: savings.change_from,
+      headline: headline({ total_sen: savings.total_sen, history: savings.history, today, accounts: stale }),
       history: savings.history,
       hajj: savings.hajj,
       score: savings.health.score,
@@ -134,10 +163,13 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
     health: life && {
       weight_kg: life.weight?.latest_kg ?? null,
       goal_kg: life.life.health.weight_goal?.target_kg ?? null,
+      trend: weightTrend(life.weigh_ins, today),
       activity: life.activity?.last ?? null,
       habits: life.habits.map((h) => ({ id: h.id, title: h.title, count: h.week.count, per_week: h.per_week })),
     },
-    coming_up: attempt(() => comingUp({ today, events: events ?? [], commitments: setup?.commitments ?? [] })) ?? [],
+    coming_up: coming,
+    due_soon: dueSoon(coming, today),
+    year_end: yearEnd,
     says,
     view: life?.view?.overall
       ? {

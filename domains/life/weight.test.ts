@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { habitWeek, weightPlan } from './weight.ts'
+import { habitWeek, weightPlan, weightTrend } from './weight.ts'
 
 // All invented.
 const weigh = (date: string, kg: number) => ({ date, kg })
@@ -68,5 +68,15 @@ describe('habits', () => {
 
   it('counts this week once it is met', () => {
     expect(habitWeek({ ...habit, done: [...habit.done, '2026-11-12'] }, '2026-11-15')).toMatchObject({ count: 2, met: true, streak: 3 })
+  })
+})
+
+describe('weight trend', () => {
+  it('is the change over the last weeks, from weigh-ins at least a fortnight apart', () => {
+    expect(weightTrend([weigh('2026-10-01', 100), weigh('2026-10-25', 97), weigh('2026-11-12', 95.8)], '2026-11-15')).toEqual({ change_kg: -1.2, weeks: 4 })
+  })
+  it('has none from one weigh-in or ones too close together', () => {
+    expect(weightTrend([weigh('2026-11-12', 95)], '2026-11-15')).toBeNull()
+    expect(weightTrend([weigh('2026-11-08', 96), weigh('2026-11-12', 95)], '2026-11-15')).toBeNull()
   })
 })

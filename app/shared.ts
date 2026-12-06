@@ -8,6 +8,7 @@ import type { Spread } from '../domains/money/spread.ts'
 import type { Area, GoalsYearView, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
+import type { Headline } from '../domains/money/headline.ts'
 import type { RolloverPlan } from '../domains/home/rollover.ts'
 import type { YearRecap } from '../domains/life/yearRecap.ts'
 import type { YearFacts } from '../domains/money/year.ts'
@@ -221,18 +222,24 @@ export interface HomeData {
   } | null
   month: { month: string; story: Story; owed: number } | null
   savings:
-    | (Pick<SavingsOverview, 'total_sen' | 'change_year_sen' | 'change_from' | 'history' | 'hajj'> & { score: number | null; label: string; net_sen: number; owe_sen: number })
+    | (Pick<SavingsOverview, 'total_sen' | 'history' | 'hajj'> & { headline: Headline } & { score: number | null; label: string; net_sen: number; owe_sen: number })
     | null
   readiness: Readiness | null
   hajj_turn: LifeData['hajj_turn']
-  goals: { year: number; done: number; total: number; open: Pick<LifeGoal, 'id' | 'title' | 'area'>[] }[]
+  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; open: Pick<LifeGoal, 'id' | 'title' | 'area'>[] }[]
   health: {
     weight_kg: number | null
     goal_kg: number | null
+    /** The change over the last weeks, when two weigh-ins are far enough apart. */
+    trend: { change_kg: number; weeks: number } | null
     activity: NonNullable<LifeData['activity']>['last']
     habits: { id: string; title: string; count: number; per_week: number }[]
   } | null
   coming_up: Coming[]
+  /** What is due in the next days, and how much is already set aside for it. */
+  due_soon: { days: number; count: number; total_sen: number; saved_sen: number }
+  /** The turn of the year: tasks that belong with what needs you. Empty the rest of the year. */
+  year_end: { id: 'look_back' | 'start'; title: string; detail: string; href: string; done?: boolean }[]
   says: Said[]
   /** The big picture from the life review. */
   view: { overall: NonNullable<LifeView['overall']>; written_on: string; older: boolean; questions: string[] } | null

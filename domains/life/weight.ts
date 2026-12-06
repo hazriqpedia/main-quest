@@ -151,3 +151,12 @@ export function habitWeek(habit: { per_week: number; done: string[] }, today: st
   for (let from = start - 7; countFrom(from) >= habit.per_week; from -= 7) streak += 1
   return { days, count, met, streak }
 }
+
+/** How the weight moved over the last weeks: the latest weigh-in against the first one in the window. Null without two weigh-ins at least a fortnight apart. */
+export function weightTrend(weighIns: WeighIn[], today: string, weeks = 4): { change_kg: number; weeks: number } | null {
+  const inWindow = weighIns.filter((w) => day(today) - day(w.date) <= weeks * 7).sort((a, b) => a.date.localeCompare(b.date))
+  const first = inWindow[0]
+  const last = inWindow.at(-1)
+  if (!first || !last || day(last.date) - day(first.date) < MINIMUM_SPAN) return null
+  return { change_kg: one(last.kg - first.kg), weeks }
+}

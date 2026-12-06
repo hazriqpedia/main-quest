@@ -3,11 +3,10 @@
  * stand at the side. Nothing to type; every part opens its own page.
  */
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { shortRm, changed } from '../components/savings/words.ts'
+import { shortRm, moved } from '../components/savings/words.ts'
 import { BigPicture } from '../components/home/BigPicture.tsx'
 import { UpdateAll } from '../components/home/UpdateAll.tsx'
 import type { HomeData, Upkeep } from '../../shared.ts'
-import { lookBackYear, startYear } from '../../../core/month.ts'
 import { api, demo } from '../api.ts'
 import { LineChart } from '../components/LineChart.tsx'
 import { FunLineCard } from '../components/FunFact.tsx'
@@ -16,6 +15,9 @@ import { AREA } from '../components/life/words.ts'
 import { Card, Section, Tag, XpBar } from '../components/ui.tsx'
 import { quiet, secondary } from '../form.ts'
 import { monthLabel, rm, shortDate } from '../format.ts'
+
+/** Of what Career checks, these are things to do; the money one is shown with the savings. */
+const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
 
 const link = 'cursor-pointer text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100'
 const when = (value: string) => (value.length === 7 ? monthLabel(value) : shortDate(value))
@@ -41,6 +43,8 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
   const [failed, setFailed] = useState<string>()
   const due = data.upkeep.filter((u) => u.due)
   const owed = data.month?.owed ?? 0
+  const yearEnd = data.year_end.filter((y) => !y.done)
+  const groundwork = data.readiness?.checks.filter((c) => !c.done && TO_DO_CHECKS.has(c.id)) ?? []
   /** Where each can be brought up to date. */
   const opens = (item: Upkeep) =>
     ({
@@ -64,7 +68,8 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
   }
 
   return (
-    <Section title="Needs you" icon="flags" first>
+    <>
+      <h3 className="mb-2 mt-5 text-xs uppercase tracking-wider text-zinc-500">Needs you</h3>
       <Card className="py-1">
         <ul className="divide-y divide-zinc-800/40">
           {owed > 0 && (
@@ -87,7 +92,19 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
               )}
             </li>
           ))}
-          {!due.length && !owed && <li className="py-2.5 text-sm text-zinc-500">Nothing. You are up to date.</li>}
+          {yearEnd.map((item) => (
+            <li key={item.id} className="py-2.5 text-sm">
+              <a href={item.href} className={link}>{item.title}</a>
+              <span className="block text-xs text-zinc-500">{item.detail}</span>
+            </li>
+          ))}
+          {groundwork.map((check) => (
+            <li key={check.id} className="py-2.5 text-sm">
+              <a href="#/career" className={link}>{check.label}</a>
+              <span className="block text-xs text-zinc-500">{check.detail}</span>
+            </li>
+          ))}
+          {!due.length && !owed && !yearEnd.length && !groundwork.length && <li className="py-2.5 text-sm text-zinc-500">Nothing. You are up to date.</li>}
         </ul>
         {failed && <p role="alert" className="pb-2 text-xs text-zinc-300">{failed}</p>}
       </Card>
@@ -110,7 +127,17 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
           ))}
         </dl>
       </details>
-    </Section>
+    </>
+  )
+}
+
+/** One line of a panel: what it is, then the figure. */
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <p className="flex items-baseline justify-between gap-3 text-sm">
+      <span className="text-zinc-400">{label}</span>
+      <span className="text-right tabular-nums text-zinc-100">{children}</span>
+    </p>
   )
 }
 
@@ -126,6 +153,11 @@ export function Dashboard() {
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
 
   const { savings, readiness, month, health, month_score: monthScore } = data
+  const thisYear = Number(data.today.slice(0, 4))
+  const owes = savings ? savings.owe_sen : 0
+  const stale = savings?.headline.stale
+  const milestone = savings?.headline.milestone
+  const cushion = readiness?.months_usual ?? readiness?.months_regular ?? null
 
   return (
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-8">
@@ -134,18 +166,22 @@ export function Dashboard() {
         {data.problems.length > 0 && (
           <Card className="mb-4 whitespace-pre-wrap text-xs text-zinc-400">Some of this could not be read:{'\n'}{data.problems.join('\n')}</Card>
         )}
-        {data.view?.overall.focus && (
-          <section aria-label="If you only do one thing" className="mb-2">
-            <Card className="p-5">
-              <p className="text-[10px] uppercase tracking-wider text-zinc-500">If you only do one thing</p>
-              <p className="mt-1 text-base font-medium text-zinc-100">{data.view.overall.focus.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-zinc-400">{data.view.overall.focus.detail}</p>
-            </Card>
-          </section>
-        )}
-        <NeedsYou data={data} onImported={setData} />
+        <Section title="Today" icon="flags" first>
+          {data.view?.overall.focus && (
+            <section aria-label="If you only do one thing">
+              <Card className="p-5">
+                <p className="text-[10px] uppercase tracking-wider text-zinc-500">If you only do one thing</p>
+                <p className="mt-1 text-base font-medium text-zinc-100">{data.view.overall.focus.title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-zinc-400">{data.view.overall.focus.detail}</p>
+              </Card>
+            </section>
+          )}
+          <NeedsYou data={data} onImported={setData} />
 
-        <Section title="What to do next" icon="goals" aside="From Claude’s reviews">
+          <div className="mb-2 mt-5 flex items-baseline justify-between gap-4">
+            <h3 className="text-xs uppercase tracking-wider text-zinc-500">What to do next</h3>
+            <span className="text-xs text-zinc-500">From Claude’s reviews</span>
+          </div>
           {data.says.length === 0 ? (
             <Card className="text-sm text-zinc-500">Nothing yet. Write Claude’s view on <a href="#/savings" className={link}>Savings</a>, <a href="#/planning" className={link}>Planning</a> or <a href="#/life" className={link}>Goals</a>.</Card>
           ) : (
@@ -165,28 +201,41 @@ export function Dashboard() {
           <UpdateAll says={data.says} onDone={load} />
         </Section>
 
-        {data.goals.map((goals) => (
-          <Section key={goals.year} title={`Goals for ${goals.year}`} icon="analysis" aside={`${goals.done} of ${goals.total} done`}>
-            <Card className="py-3">
-              {goals.open.length === 0 ? (
-                <p className="text-sm text-zinc-300">All done. <a href="#/life" className={link}>Set the next ones</a></p>
-              ) : (
-                <ul className="space-y-2">
-                  {goals.open.map((g) => (
-                    <li key={g.id} className="flex items-center gap-2 text-sm text-zinc-300">
-                      <span aria-hidden className="text-zinc-600">○</span>
-                      <a href="#/life" className="min-w-0 hover:text-zinc-100">{g.title}</a>
-                      <Tag>{AREA[g.area]}</Tag>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </Section>
-        ))}
+        {data.goals.map((goals) => {
+          const percent = goals.total > 0 ? Math.round((goals.done / goals.total) * 100) : 0
+          return (
+            <Section key={goals.year} title={`Goals for ${goals.year}`} icon="analysis" aside={`${goals.done} of ${goals.total} done`}>
+              <Card className="space-y-3 py-3">
+                <div>
+                  <XpBar percent={percent} label={`Goals for ${goals.year}`} />
+                  {goals.year === thisYear && (
+                    <p className="mt-1.5 text-xs tabular-nums text-zinc-500">{percent}% done · {goals.year_gone_pct}% of the year gone</p>
+                  )}
+                </div>
+                {goals.open.length === 0 ? (
+                  <p className="text-sm text-zinc-300">All done. <a href="#/life" className={link}>Set the next ones</a></p>
+                ) : (
+                  <ul className="space-y-2">
+                    {goals.open.map((g) => (
+                      <li key={g.id} className="flex items-center gap-2 text-sm text-zinc-300">
+                        <span aria-hidden className="text-zinc-600">○</span>
+                        <a href="#/life" className="min-w-0 hover:text-zinc-100">{g.title}</a>
+                        <Tag>{AREA[g.area]}</Tag>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </Section>
+          )
+        })}
 
         {data.coming_up.length > 0 && (
-          <Section title="Coming up" icon="calendar">
+          <Section
+            title="Coming up"
+            icon="calendar"
+            aside={data.due_soon.count > 0 && `Next ${data.due_soon.days} days: ${rm(data.due_soon.total_sen)}${data.due_soon.saved_sen > 0 ? `, ${rm(data.due_soon.saved_sen)} set aside` : ''}`}
+          >
             <Card className="py-1">
               <ul className="divide-y divide-zinc-800/40">
                 {data.coming_up.map((c) => (
@@ -218,50 +267,78 @@ export function Dashboard() {
       </div>
 
       <aside className="mt-8 space-y-4 lg:mt-0">
-        {lookBackYear(data.today) !== null && (
-          <Panel title={`Your ${lookBackYear(data.today)}`} href={`#/year/${lookBackYear(data.today)}`} open="Look back →">
-            <p className="text-sm text-zinc-300">A look at how the year went: money, goals and what you did.</p>
-          </Panel>
-        )}
-        {startYear(data.today) !== null && (
-          <Panel title={`Start ${startYear(data.today)}`} href="#/rollover" open="Set up →">
-            <p className="text-sm text-zinc-300">Carry over goals, savings targets and yearly dates, and see what changes.</p>
-          </Panel>
-        )}
-        {data.fun && <FunLineCard fact={data.fun} />}
-        {readiness && (
-          <Panel title="If pay stopped" href="#/career" open="Career →">
-            {readiness.months_usual !== null ? (
+        {(month || monthScore) && (
+          <Panel
+            title="This month"
+            href={`#/review/${month?.month ?? monthScore!.month}`}
+            open={month ? 'Review →' : 'Why →'}
+          >
+            {month && (
               <>
-                <p className="text-2xl font-semibold tabular-nums">{readiness.months_usual} months</p>
-                <p className="text-xs text-zinc-500">
-                  at your usual spending{readiness.months_regular !== null && ` · ${readiness.months_regular} on regular payments only`}
-                </p>
+                <p className="text-xs text-zinc-500">{monthLabel(month.month)}{month.story.so_far ? ' so far' : ''}</p>
+                {month.story.left_sen !== null && (
+                  <p className="text-2xl font-semibold tabular-nums">
+                    {rm(month.story.left_sen)}{' '}
+                    <span className="text-sm font-normal text-zinc-500">
+                      {month.story.parts.some((p) => p.label === 'Spent') ? (month.story.left_sen < 0 ? 'over your spending money' : 'to spend') : month.story.left_sen < 0 ? 'short' : 'left'}
+                    </span>
+                  </p>
+                )}
+                {month.story.after && <p className="text-xs text-zinc-400">{month.story.after}</p>}
+                {month.story.saving && <p className="text-xs text-zinc-400">{month.story.saving.text}</p>}
+                <p className="text-xs text-zinc-500">{month.story.usual.text}</p>
               </>
-            ) : readiness.months_regular !== null ? (
-              <>
-                <p className="text-2xl font-semibold tabular-nums">{readiness.months_regular} months</p>
-                <p className="text-xs text-zinc-500">on regular payments only. Your usual spending is not known yet.</p>
-              </>
-            ) : (
-              <p className="text-sm text-zinc-500">Add your payments and savings to see how long they would last.</p>
             )}
-            <ul className="space-y-1 border-t border-zinc-800/50 pt-2">
-              {readiness.checks.map((check) => (
-                <li key={check.id} className="flex gap-2 text-xs">
-                  <span aria-hidden className={`w-3 text-center ${check.done ? 'text-zinc-500' : 'font-bold text-zinc-100'}`}>{check.done ? '✓' : '!'}</span>
-                  <span className={check.done ? 'text-zinc-500' : 'text-zinc-200'}>{check.label}<span className="sr-only">{check.done ? ', done' : ', to do'}</span></span>
-                </li>
-              ))}
-            </ul>
+            {monthScore && (
+              <div className={month ? 'space-y-1 border-t border-zinc-800/50 pt-2' : 'space-y-1'}>
+                <p className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-2xl font-semibold tabular-nums">{monthScore.score}</span>
+                  <span className="text-xs text-zinc-500">out of 100 · {monthLabel(monthScore.month)}</span>
+                  {month && <a href={`#/review/${monthScore.month}`} className={`${quiet} ml-auto`}>Why →</a>}
+                </p>
+                <p className="text-sm text-zinc-100">{monthScore.label}</p>
+                <XpBar percent={monthScore.score} label="Month score" />
+                {monthScore.delta !== null && monthScore.before_month && (
+                  <p className="text-xs text-zinc-400">
+                    {monthScore.about_same ? 'About the same as' : `${monthScore.delta > 0 ? '▲ up' : '▼ down'} ${Math.abs(monthScore.delta)} from`} {monthLabel(monthScore.before_month).split(' ')[0]}
+                  </p>
+                )}
+                <LineChart label="Month score" points={monthScore.points.slice(-12)} format={(v) => String(Math.round(v))} short={(v) => String(Math.round(v))} />
+                {(monthScore.streak > 1 || monthScore.best) && (
+                  <p className="text-xs text-zinc-500">
+                    {monthScore.streak > 1 && `${monthScore.streak} months in a row doing well. `}
+                    {monthScore.best && monthScore.points.length > 1 && `Best so far: ${monthScore.best.score} in ${monthLabel(monthScore.best.month)}.`}
+                  </p>
+                )}
+              </div>
+            )}
           </Panel>
         )}
 
         {savings && (
           <Panel title="Savings" href="#/savings" open="Savings →">
             <p className="text-2xl font-semibold tabular-nums">{rm(savings.total_sen)}</p>
-            {savings.change_year_sen !== null && <p className="text-xs tabular-nums text-zinc-400">{changed(savings.change_year_sen, savings.change_from, data.today)}</p>}
-            {savings.owe_sen > 0 && <p className="text-xs text-zinc-500">You owe {rm(savings.owe_sen)}, so you are {rm(Math.abs(savings.net_sen))} {savings.net_sen >= 0 ? 'ahead' : 'behind'}.</p>}
+            <div className="space-y-1">
+              {savings.headline.this_year_sen !== null && <Row label={`So far in ${savings.headline.year}`}>{moved(savings.headline.this_year_sen)}</Row>}
+              {owes > 0 && <Row label={`After the ${rm(owes)} you owe`}>{rm(Math.abs(savings.net_sen))} {savings.net_sen >= 0 ? 'ahead' : 'behind'}</Row>}
+              {readiness && cushion !== null && (
+                <Row label={readiness.months_usual !== null ? 'If pay stopped' : 'If pay stopped, regular payments only'}>
+                  {cushion} months <a href="#/career" className={quiet}>Career →</a>
+                </Row>
+              )}
+            </div>
+            {milestone && (
+              <p className="text-xs text-zinc-400">
+                {rm(milestone.to_go_sen)} to RM {shortRm(milestone.target_sen)}
+                {milestone.months !== null && `, about ${milestone.months} month${milestone.months === 1 ? '' : 's'} at your recent pace`}.
+              </p>
+            )}
+            {stale && (
+              <p className="text-xs text-zinc-400">
+                {stale.count} balance{stale.count === 1 ? ' is' : 's are'} out of date{stale.since ? `, the oldest last checked in ${monthLabel(stale.since)}` : ', one never checked'}, so these figures may be off.{' '}
+                <a href="#/savings/update" className={link}>Update</a>
+              </p>
+            )}
             <LineChart label="Savings over time" points={savings.history.slice(-25).map((p) => ({ month: p.month, value: p.total_sen }))} format={rm} short={shortRm} />
             {savings.score !== null && (
               <div className="border-t border-zinc-800/50 pt-2">
@@ -285,51 +362,19 @@ export function Dashboard() {
           </Panel>
         )}
 
-        {monthScore && (
-          <Panel title="Month score" href={`#/review/${monthScore.month}`} open="Why →">
-            <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-2xl font-semibold tabular-nums">{monthScore.score}</span>
-              <span className="text-xs text-zinc-500">out of 100 · {monthLabel(monthScore.month)}</span>
-            </p>
-            <p className="text-sm text-zinc-100">{monthScore.label}</p>
-            <XpBar percent={monthScore.score} label="Month score" />
-            {monthScore.delta !== null && monthScore.before_month && (
-              <p className="text-xs text-zinc-400">
-                {monthScore.about_same ? 'About the same as' : `${monthScore.delta > 0 ? '▲ up' : '▼ down'} ${Math.abs(monthScore.delta)} from`} {monthLabel(monthScore.before_month).split(' ')[0]}
-              </p>
-            )}
-            <LineChart label="Month score" points={monthScore.points.slice(-12)} format={(v) => String(Math.round(v))} short={(v) => String(Math.round(v))} />
-            {(monthScore.streak > 1 || monthScore.best) && (
-              <p className="text-xs text-zinc-500">
-                {monthScore.streak > 1 && `${monthScore.streak} months in a row doing well. `}
-                {monthScore.best && monthScore.points.length > 1 && `Best so far: ${monthScore.best.score} in ${monthLabel(monthScore.best.month)}.`}
-              </p>
-            )}
-          </Panel>
-        )}
-
-        {month && (
-          <Panel title={`${monthLabel(month.month)}${month.story.so_far ? ' so far' : ''}`} href={`#/review/${month.month}`} open="Review →">
-            {month.story.left_sen !== null && (
-              <p className="text-2xl font-semibold tabular-nums">
-                {rm(month.story.left_sen)}{' '}
-                <span className="text-sm font-normal text-zinc-500">
-                  {month.story.parts.some((p) => p.label === 'Spent') ? (month.story.left_sen < 0 ? 'over your spending money' : 'to spend') : month.story.left_sen < 0 ? 'short' : 'left'}
-                </span>
-              </p>
-            )}
-            {month.story.after && <p className="text-xs text-zinc-400">{month.story.after}</p>}
-            {month.story.saving && <p className="text-xs text-zinc-400">{month.story.saving.text}</p>}
-            <p className="text-xs text-zinc-500">{month.story.usual.text}</p>
-          </Panel>
-        )}
-
         {health && (health.weight_kg !== null || health.activity || health.habits.length > 0) && (
           <Panel title="Health" href="#/health" open="Health →">
             {health.weight_kg !== null && (
-              <p className="text-2xl font-semibold tabular-nums">
-                {health.weight_kg} kg{health.goal_kg !== null && <span className="text-sm font-normal text-zinc-500"> → {health.goal_kg} kg</span>}
-              </p>
+              <>
+                <p className="text-2xl font-semibold tabular-nums">
+                  {health.weight_kg} kg{health.goal_kg !== null && <span className="text-sm font-normal text-zinc-500"> → {health.goal_kg} kg</span>}
+                </p>
+                {health.trend && (
+                  <p className="text-xs tabular-nums text-zinc-400">
+                    {health.trend.change_kg === 0 ? 'No change' : `${health.trend.change_kg > 0 ? '+' : '−'}${Math.abs(health.trend.change_kg)} kg`} in {health.trend.weeks} weeks
+                  </p>
+                )}
+              </>
             )}
             <ul className="space-y-1 text-xs">
               {health.habits.map((habit) => (
@@ -355,6 +400,8 @@ export function Dashboard() {
             </ul>
           </Panel>
         )}
+
+        {data.fun && <FunLineCard fact={data.fun} />}
       </aside>
     </div>
   )

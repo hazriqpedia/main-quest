@@ -67,7 +67,7 @@ describe('Review', () => {
 
   it('ends with a few light facts, ending on a nice one when there is one', async () => {
     await open('2026-10')
-    const facts = within(screen.getByRole('region', { name: 'Fun facts' }))
+    const facts = within(screen.getByRole('region', { name: 'Insights' }))
     expect(facts.getAllByRole('listitem').length).toBeGreaterThan(0)
     // The facts are worked out from the exports, never typed by Claude.
     expect(facts.getByText(/RM 310\.00 at Sample Burger/)).toBeTruthy()
@@ -80,7 +80,7 @@ describe('Review', () => {
     await open('2026-10')
     expect(screen.getByText('Worth every sen, we hope.')).toBeTruthy()
     expect(screen.queryByText('No such fact.')).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Fun fact' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(screen.getByRole('region', { name: 'Insights' })).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('colours only the saved percentage', async () => {

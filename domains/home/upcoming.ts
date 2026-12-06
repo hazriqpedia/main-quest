@@ -51,3 +51,18 @@ export function comingUp({ today, events, commitments }: { today: string; events
 
   return found.sort((a, b) => a.when.localeCompare(b.when))
 }
+
+/** Look-ahead for money: what is due within `days`, and how much of it is already set aside. Instalment endings free money and are not counted. */
+export function dueSoon(coming: Coming[], today: string, days = 30): { days: number; count: number; total_sen: number; saved_sen: number } {
+  const due = coming.filter((c) => {
+    if (c.kind === 'ends' || c.cost_sen === null) return false
+    const away = (Date.parse(c.when.length === 7 ? `${c.when}-01` : c.when) - Date.parse(today)) / 86_400_000
+    return away <= days
+  })
+  return {
+    days,
+    count: due.length,
+    total_sen: due.reduce((total, c) => total + c.cost_sen!, 0),
+    saved_sen: due.reduce((total, c) => total + (c.saved_sen ?? 0), 0),
+  }
+}
