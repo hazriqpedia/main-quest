@@ -19,6 +19,7 @@
     "money:savings": "node --disable-warning=ExperimentalWarning domains/money/cli.ts savings",
     "money:year": "node --disable-warning=ExperimentalWarning domains/money/cli.ts year",
     "money:loans": "node --disable-warning=ExperimentalWarning domains/money/cli.ts loans",
+    "money:tax": "node --disable-warning=ExperimentalWarning domains/money/cli.ts tax",
     "money:plan": "node --disable-warning=ExperimentalWarning domains/money/cli.ts plan",
     "life:facts": "node --disable-warning=ExperimentalWarning domains/life/cli.ts",
     "life:health": "node --disable-warning=ExperimentalWarning domains/life/health-cli.ts",

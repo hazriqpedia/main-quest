@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { dataPaths } from '../../core/paths.ts'
 import { runDemo } from './demo.ts'
-import { close, draft, facts, init, savingsFacts, writeLoansFacts, writePlanFacts, writeYearFacts } from './pipeline.ts'
+import { close, draft, facts, init, savingsFacts, writeLoansFacts, writePlanFacts, writeTaxFacts, writeYearFacts } from './pipeline.ts'
 import type { ClosedMonth, DraftMonth } from './schemas.ts'
 
 const USAGE = `Usage:
@@ -13,6 +13,7 @@ const USAGE = `Usage:
   npm run money:savings
   npm run money:plan
   npm run money:loans
+  npm run money:tax -- YYYY
   npm run money:year -- YYYY
   npm run money:close -- YYYY-MM [--revise "why"]`
 
@@ -62,6 +63,9 @@ try {
   } else if (command === 'loans') {
     console.log(JSON.stringify(writeLoansFacts(paths), null, 2))
     console.log(`Written: ${paths.loansFacts}`)
+  } else if (command === 'tax' && /^\d{4}$/.test(month ?? '')) {
+    console.log(JSON.stringify(writeTaxFacts(paths, Number(month)), null, 2))
+    console.log(`Written: ${paths.taxFacts(Number(month))}`)
   } else if (command === 'year' && /^\d{4}$/.test(month ?? '')) {
     console.log(JSON.stringify(writeYearFacts(paths, Number(month)), null, 2))
     console.log(`Written: ${paths.yearFacts(Number(month))}`)

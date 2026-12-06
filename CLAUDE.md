@@ -43,6 +43,8 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `money/setup.json` | Pay history and payday and cards (Setup); payments, savings plan, budget split and everyday lines (Planning); loans and installments, which are payments of kind `installment` (Loans) | Setup, Planning and Loans screens |
 | `money/plan.facts.json`, `money/plan.view.json` | The plan beside what happened, and what Claude thinks of the plan | script, Claude |
 | `money/loans.facts.json`, `money/loans.view.json` | The loans and installments (worked out from `setup.json`), and what Claude thinks of them (`/loans-review`) | script, Claude |
+| `money/tax-YYYY.json` | A year's tax records: dated entries, each under a relief from that year's list, with receipt kept and where it came from | Tax screen |
+| `money/tax-YYYY.facts.json`, `money/tax-YYYY.view.json` | That year's ledger worked out against the caps, what the records could add, and what Claude thinks of it (`/tax-review`) | script, Claude |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
 | `money/raw/belanja/YYYY-MM.csv` | Expense export; what spending money left counts | user |
 | `money/raw/statements/YYYY-MM-<card>.pdf` | Card statement as the bank sent it, by the month it is paid | This month screen |
@@ -64,7 +66,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `money/months/YYYY-MM.facts.json` | Worked-out facts the advice is written from | script |
 | `money/habits.facts.json` | How money is really spent: repeat places, small buys, quiet streaks, against usual, with what each would be worth a year; and the light facts to choose from | script |
 | `money/year-YYYY.facts.json`, `money/year-YYYY.view.json` | A year of closed months added up, and Claude's look back on it (`/year-review`) | script, Claude |
-| `docs/reference/tax.md` | Tax relief caps and what is not known, from one outside guide | by hand |
+| `docs/reference/tax.md` | LHDN's reliefs, gifts and zakat treatment by year, and what is not known | by hand |
 | `money/months/YYYY-MM.json` | Closed month, written once | script |
 | `snapshots/YYYY-MM.json` | Inputs as they were at close | script |
 | `reviews/YYYY-MM.json` | Combined review | script |
@@ -106,6 +108,7 @@ A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spr
 - **A card's usual bill** = its current payments + its everyday lines, shown beside what it last charged (the bank's statement once read, else what was typed). It is only a hint on This month.
 - **Instant checks** are scripts and show at most three. **Claude's view** (`/plan-review`) must test the plan against records and may disagree with the user (`.claude/skills/plan-review`).
 - **Loans have their own tab** (`domains/money/loans.ts`, `app/src/pages/Loans.tsx`). They are still payment lines of kind `installment` in `setup.json`, so Planning, This month, the debt score and readiness read them as before and an edit on either screen shows on the other. Nothing about loans is stored twice: Planning's Loans row, `plan.groups.installment` and the Loans screen are all worked out from the same lines. `lender` groups them (BNPL included); optional `started` and `price_rm` give progress and what a plan adds to the price. `/loans-review` writes Claude's view there; `/plan-review` leaves loan judgement to it.
+- **Tax has its own tab, one ledger per year** (`domains/money/tax.ts`, `tax-catalog.ts`, `app/src/pages/Tax.tsx`). LHDN's list of reliefs and gifts is kept by assessment year in `tax-catalog.ts` (a year without one uses the latest earlier list and says so). Reliefs count up to their cap; gifts and zakat are kept apart and never added to them; an entry whose relief is not on the year's list is kept, not counted. It is a ledger, not a calculator: it never says what tax is owed. **Found in your records** offers PRS and EPF money added, ticked savings into them, insurance premiums and ticked zakat; nothing is added until the user taps Add, and `from` stops it being offered twice. `/tax-review` writes Claude's view for that year.
 - **Planning opens folded:** each section is one line with what is inside it; an instant check opens the section it is about.
 - **This month is a checklist:** totals (`domains/money/checklist.ts`, everything with an amount, ticked or not) but never a balance or “left”. **“Bills” there means utility bills only** (kind bill unless `utility: false`), by card or bank; installments, insurance and subscriptions are not bills to this user. A figure is compared with last month only when both months have every amount. Review is opened from it and has no tab. Review and the Dashboard keep the balances.
 
@@ -118,6 +121,13 @@ The app is local only: no build or deploy. Every write goes through `app/server/
 **Tests live in the repo.** A bug gets a failing test before the fix. Rules are tested in `domains/`, the save service in `app/server/`, and what the screen shows in `app/src/pages/*.test.tsx` (real screen, real save service, throwaway data). A throwaway browser script is fine for looking at layout, but is not a test. `npm run test:coverage` shows what is not covered.
 
 **Check cheaply.** The user runs this only on their own Mac, in Safari: do not test or screenshot phone widths. Tests are the proof; take a screenshot only when a layout really changed, one laptop width, one page. Keep command output short.
+
+**A new screen or Claude view is not done until it reaches the places that tie the app together.** Check each, and say in the report which apply:
+
+- **Dashboard** (`app/server/home.ts`): a Claude view gets a "What to do next" line (`Said`, and `KIND_OF` in `UpdateAll.tsx`; a test fails if a refresh kind has none); something with a deadline or season gets a Needs you task (`year_end`).
+- **Your year** (`app/server/yearData.ts`, `YearInReview.tsx`): anything kept by year gets a short section there with a link to its screen.
+- **Navigation**: a tab in the right row of `App.tsx`, with the App test's tab list; pages that choose a year use the header's `picker-slot`.
+- **About** (`SKILLS` in `About.tsx`, tested) for a new skill, and the related skills (for example `year-review`) told to read the new files.
 
 After any code change, all three must pass:
 
@@ -143,7 +153,7 @@ The Refresh buttons (Review, Planning, Savings, Goals/Career/Health, Dashboard "
 
 - Claude only reads. It replies with JSON; the app adds `schema_version`, `written_on`, `month` and `based_on` itself (Claude's own are overwritten), validates against the same zod schemas the screens read, and saves through `records.ts`. Nothing Claude says is written unless it fits.
 - The prompt is the skill's own `SKILL.md`, read at run time, with a short preamble: no commands, no web search, JSON only. Edit the skill and both ways follow. Skill steps that need a command, the web or a chat reply are skipped in the app.
-- Kinds: `money`, `plan`, `loans`, `savings`, `life`, `goals_year` (the goals of one other year, from its own facts), and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
+- Kinds: `money`, `plan`, `loans`, `tax` (one year, from its own facts), `savings`, `life`, `goals_year` (the goals of one other year, from its own facts), and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
 - Runs only on a click, one at a time (shared with the chat), Stop ends it, 8 minutes at most. Never refresh automatically: each run uses the user's Claude plan.
 - **Close** is deliberate: confirm first, advice is refreshed if it is missing or older, then `close()`. A closed month is changed only with a reason (the `--revise` path), and its old copy is kept.
 - After changing `refresh.ts` or the flags, run the same check as for the chat (ask it, on invented data, to write, run a command, read outside its folder).

@@ -43,12 +43,15 @@ function Points({ points }: { points: { title: string; detail: string }[] }) {
 const WORDS = {
   plan: { subject: 'a view of the plan', ask: 'Ask about this plan' },
   loans: { subject: 'a view of the loans', ask: 'Ask about these loans' },
+  tax: { subject: 'a view of the tax records', ask: 'Ask about tax' },
 } as const
 
-export function PlanViewCard({ data, onRefreshed, kind = 'plan', looks = [], onLook }: {
+export function PlanViewCard({ data, onRefreshed, kind = 'plan', month, looks = [], onLook }: {
   data: PlanViewData
   onRefreshed: () => void
-  kind?: Extract<RefreshKind, 'plan' | 'loans'>
+  kind?: Extract<RefreshKind, 'plan' | 'loans' | 'tax'>
+  /** Tax only: any month of the year the view is about. */
+  month?: string
   /** The instant checks, shown first. */
   looks?: Look[]
   onLook?: (section: string) => void
@@ -90,7 +93,7 @@ export function PlanViewCard({ data, onRefreshed, kind = 'plan', looks = [], onL
           <a href="#/ask" className="ml-auto normal-case tracking-normal text-zinc-400 underline hover:text-zinc-100">{WORDS[kind].ask}</a>
         </p>
         {problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{problem}</p>}
-        <RefreshLine kind={kind} exists={Boolean(view)} written={view?.written_on} changed={outdated} subject={WORDS[kind].subject} onDone={onRefreshed} />
+        <RefreshLine kind={kind} month={month} exists={Boolean(view)} written={view?.written_on} changed={outdated} subject={WORDS[kind].subject} onDone={onRefreshed} />
         {view && (
           <>
             <p className="text-sm leading-relaxed text-zinc-200">{view.summary}</p>

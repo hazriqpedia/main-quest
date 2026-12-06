@@ -12,6 +12,7 @@ export function dataPaths(root = configuredDataFolder()) {
 
   return {
     base,
+    money,
     rawBelanja: join(money, 'raw', 'belanja'),
     logs,
     months,
@@ -44,6 +45,10 @@ export function dataPaths(root = configuredDataFolder()) {
     /** The loans worked out for Claude, and what Claude thinks of them. */
     loansFacts: join(money, 'loans.facts.json'),
     loansView: join(money, 'loans.view.json'),
+    /** A year's tax records (what the user typed), the figures Claude reads, and what Claude thinks of them. */
+    tax: (year: number | string) => join(money, `tax-${year}.json`),
+    taxFacts: (year: number | string) => join(money, `tax-${year}.facts.json`),
+    taxView: (year: number | string) => join(money, `tax-${year}.view.json`),
     /** How money is really spent over many months, worked out for the advice and the fun facts. */
     habitsFacts: join(money, 'habits.facts.json'),
     /** A year looked back on: its worked-out figures, and what Claude thinks of it. */

@@ -163,6 +163,39 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('link', { name: /Start 20/ })).toBeNull()
   })
 
+  it('asks to check the year’s tax reliefs in November and December, and to gather last year’s in January', async () => {
+    at('2026-12-06')
+    const december = render(<Dashboard />)
+    const tax = await screen.findByRole('link', { name: 'Tax reliefs for 2026' })
+    expect(tax.getAttribute('href')).toBe('#/tax/2026')
+    expect(tax.closest('li')!.textContent).toContain('Nothing recorded for 2026 yet')
+    december.unmount()
+    // All invented: one entry with room left and no receipt.
+    writeFileSync(paths.tax(2026), JSON.stringify({ schema_version: 1, year: 2026, entries: [{ id: 'a', date: '2026-03-03', relief: 'prs', item: 'Test fund', amount_rm: 321.55, receipt: false }] }))
+    at('2026-12-06')
+    const withOne = render(<Dashboard />)
+    expect((await screen.findByRole('link', { name: 'Tax reliefs for 2026' })).closest('li')!.textContent).toContain('26 days left. Room left in 1 relief you use. 1 without a receipt.')
+    withOne.unmount()
+    at('2027-01-10')
+    const january = render(<Dashboard />)
+    expect((await screen.findByRole('link', { name: 'Gather 2026 tax records' })).getAttribute('href')).toBe('#/tax/2026')
+    january.unmount()
+    at('2026-06-10')
+    render(<Dashboard />)
+    await screen.findByRole('region', { name: 'Insights' })
+    expect(screen.queryByRole('link', { name: /tax/i })).toBeNull()
+  })
+
+  it('brings the first point from Claude’s views of Loans and Tax into What to do next', async () => {
+    const view = (summary: string, title: string) => ({ schema_version: 1, written_on: day(1), based_on: 'old', summary, working: [], questioning: [{ title, detail: 'Why.' }], tries: [], questions: [] })
+    writeFileSync(paths.loansView, JSON.stringify(view('Loans.', 'Invented loans point')))
+    writeFileSync(paths.tax(new Date().getFullYear()), JSON.stringify({ schema_version: 1, year: new Date().getFullYear(), entries: [] }))
+    writeFileSync(paths.taxView(new Date().getFullYear()), JSON.stringify({ ...view('Tax.', 'Invented tax point'), year: new Date().getFullYear() }))
+    render(<Dashboard />)
+    expect((await screen.findByText('Invented loans point')).closest('li')!.textContent).toContain('Loans →')
+    expect(screen.getByText('Invented tax point').closest('li')!.querySelector('a')!.getAttribute('href')).toBe(`#/tax/${new Date().getFullYear()}`)
+  })
+
   it('totals what is due in the next days beside Coming up', async () => {
     const data = readHome(paths)
     const coming = { when: data.today, title: 'Invented trip', kind: 'event' as const, cost_sen: 120000, saved_sen: 20000 }

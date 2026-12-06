@@ -7,14 +7,32 @@ import type { RefreshKind } from '../RefreshLine.tsx'
 
 type Job = { kind: RefreshKind; name: string; month?: string }
 
+/**
+ * Which Claude view each Dashboard line comes from. Every view the app can write must have a line here
+ * (a test checks it), so a new screen with a Claude view is never left off the Dashboard.
+ */
+export const KIND_OF: Record<Said['from'], RefreshKind> = {
+  Money: 'money',
+  Plan: 'plan',
+  Loans: 'loans',
+  Tax: 'tax',
+  Savings: 'savings',
+  Goals: 'life',
+  Career: 'life',
+  Health: 'life',
+}
+const NAMES: Partial<Record<RefreshKind, string>> = { money: 'Money advice', plan: 'Plan', loans: 'Loans', tax: 'Tax', savings: 'Savings', life: 'Goals, career and health' }
+
 /** Goals, Career and Health come from one run, so they count once. */
 export function olderJobs(says: Said[]): Job[] {
   const jobs: Job[] = []
   for (const said of says.filter((s) => s.older)) {
-    if (said.from === 'Money') jobs.push({ kind: 'money', name: 'Money advice', month: said.href.split('/').at(-1) })
-    else if (said.from === 'Plan') jobs.push({ kind: 'plan', name: 'Plan' })
-    else if (said.from === 'Savings') jobs.push({ kind: 'savings', name: 'Savings' })
-    else if (!jobs.some((j) => j.kind === 'life')) jobs.push({ kind: 'life', name: 'Goals, career and health' })
+    const kind = KIND_OF[said.from]
+    if (jobs.some((j) => j.kind === kind)) continue
+    const last = said.href.split('/').at(-1)
+    // Money advice is for a month; the tax view is for a year, sent as a month of it.
+    const month = kind === 'money' ? last : kind === 'tax' ? `${last}-01` : undefined
+    jobs.push({ kind, name: NAMES[kind]!, ...(month ? { month } : {}) })
   }
   return jobs
 }

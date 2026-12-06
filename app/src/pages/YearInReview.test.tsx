@@ -42,6 +42,19 @@ afterEach(() => {
 })
 
 describe('Your year', () => {
+  it('shows the year’s tax records with a way to Tax, and says when there are none', async () => {
+    const { unmount } = render(<YearInReview year={2026} />)
+    expect((await screen.findByText(/Nothing recorded for tax in 2026/)).querySelector('a')!.getAttribute('href')).toBe('#/tax/2026')
+    unmount()
+    // All invented.
+    writeFileSync(paths.tax(2026), JSON.stringify({ schema_version: 1, year: 2026, entries: [{ id: 'a', date: '2026-03-03', relief: 'sports', item: 'Test gym', amount_rm: 1234.65, receipt: true }] }))
+    render(<YearInReview year={2026} />)
+    const tax = (await screen.findByRole('link', { name: 'Open Tax for 2026' })).closest('section')!
+    expect(tax.textContent).toContain('RM 1,000.00')
+    expect(tax.textContent).toContain('27 days left')
+  })
+
+
   it('scores the year as the average of its closed months, and says so, with the first year having nothing to compare with', async () => {
     render(<YearInReview year={2026} />)
     const card = within(await screen.findByRole('region', { name: 'Year score' }))

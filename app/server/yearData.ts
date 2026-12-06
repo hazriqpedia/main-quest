@@ -7,6 +7,7 @@ import { yearScoreView } from '../../domains/money/score.ts'
 import { yearForReview } from '../../domains/money/year.ts'
 import type { Snapshot, YearData } from '../shared.ts'
 import { loadMonths, yearCard } from './dashboardData.ts'
+import { taxGlance } from './tax.ts'
 
 export function readYear(paths: DataPaths, year: number, now = new Date()): YearData {
   const facts = yearForReview(year, closedMonths(paths))
@@ -14,6 +15,13 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
   const at = overview.years.findIndex((y) => y.year === year)
   const problems: string[] = []
   const scores = Object.values(loadMonths(paths, now).scores).map((v) => v.score)
+  let tax: YearData['tax'] = null
+  try {
+    const glance = taxGlance(paths, year, now)
+    tax = glance && { totals: glance.summary.totals, days_left: glance.summary.days_left, summary: glance.view.view?.summary ?? null }
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
   const snapshot: Snapshot = overview.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
 
   return {
@@ -38,6 +46,7 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
       weight: overview.weigh_ins,
     }),
     snapshot,
+    tax,
     problems,
   }
 }

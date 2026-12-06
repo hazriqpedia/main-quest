@@ -56,6 +56,26 @@ function Money({ data }: { data: YearData }) {
   )
 }
 
+function Tax({ data }: { data: YearData }) {
+  const { tax, year } = data
+  const open = <a href={`#/tax/${year}`} className="text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100">Open Tax for {year}</a>
+  if (!tax || tax.totals.entries === 0) {
+    return <p className="text-sm text-zinc-500">Nothing recorded for tax in {year}. {open} to keep reliefs, gifts and zakat.</p>
+  }
+  return (
+    <Card className="space-y-4 p-5">
+      {tax.summary && <p className="text-sm leading-relaxed text-zinc-200">{tax.summary}</p>}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Figure label="Reliefs counted" value={rm(tax.totals.reliefs_counted_sen)} note="Up to each cap" />
+        <Figure label="Gifts" value={rm(tax.totals.gifts_sen)} />
+        <Figure label="Zakat" value={rm(tax.totals.zakat_sen)} />
+        <Figure label="No receipt" value={String(tax.totals.without_receipt)} note={tax.days_left !== null ? `${tax.days_left} days left` : undefined} />
+      </div>
+      <p className="border-t border-zinc-800/50 pt-3 text-sm">{open}</p>
+    </Card>
+  )
+}
+
 export function YearInReview({ year }: { year: number }) {
   const [data, setData] = useState<YearData>()
   const [error, setError] = useState<string>()
@@ -76,8 +96,7 @@ export function YearInReview({ year }: { year: number }) {
 
   return (
     <div className="max-w-3xl">
-      <a href="#/" className={quiet}>← Dashboard</a>
-      <header className="mt-4 flex items-baseline justify-between gap-4">
+      <header className="flex items-baseline justify-between gap-4">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-semibold tabular-nums">Your {year}</h1>
           {recap.partial && recap.months_closed > 0 && <Tag>Based on {recap.months_closed} of 12 months</Tag>}
@@ -91,6 +110,10 @@ export function YearInReview({ year }: { year: number }) {
 
       <Section title="Money" icon="income">
         <Money data={data} />
+      </Section>
+
+      <Section title="Tax" icon="income">
+        <Tax data={data} />
       </Section>
 
       {data.score && (

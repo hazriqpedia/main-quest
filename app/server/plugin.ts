@@ -25,6 +25,7 @@ import {
 import { readLife, saveLife } from './life.ts'
 import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
 import { closeMonth, readStatements, refresh } from './refresh.ts'
+import { readTax, saveTax } from './tax.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -66,9 +67,10 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   GET  /api/months               which months are open or closed
  *   GET  /api/savings, PUT /api/accounts
  *   GET  /api/life, PUT /api/life    goals by year, learning, wins
+ *   GET  /api/tax?year=, PUT /api/tax?year=   one year's tax records, with what the records could add
  *   GET  /api/about, PUT /api/about  what the user has told us
  *   PUT  /api/shops                categories the user agreed to
- *   POST /api/refresh              write Claude's view: {kind: money|plan|savings|life|year, month?}
+ *   POST /api/refresh              write Claude's view: {kind: money|plan|loans|tax|savings|life|year, month?}
  *   POST /api/read-statement       read attached card statements into lines: {month, card?}
  *   POST /api/close-month          close an ended month, or correct a closed one with a reason
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
@@ -119,6 +121,7 @@ export function localApi(): Plugin {
           if (route === 'GET /savings') return send(200, readSavings(paths))
           if (route === 'GET /about') return send(200, loadAbout(paths))
           if (route === 'GET /life') return send(200, readLife(paths))
+          if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year'))))
 
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
           checkWrite(request.headers)
@@ -203,6 +206,11 @@ export function localApi(): Plugin {
           if (route === 'PUT /life') {
             saveLife(paths, body.value, body.version)
             return send(200, readLife(paths))
+          }
+          if (route === 'PUT /tax') {
+            const year = Number(url.searchParams.get('year'))
+            saveTax(paths, year, body.value, body.version)
+            return send(200, readTax(paths, year))
           }
           if (route === 'PUT /about') {
             saveAbout(paths, body.value, body.version)

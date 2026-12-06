@@ -86,6 +86,17 @@ describe('Claude’s answer', () => {
     expect(existsSync(paths.planView)).toBe(false)
   })
 
+  it('is saved for the tax records of one year, in its own file, tied to that year’s ledger', async () => {
+    const seen: { args?: string[]; input?: string } = {}
+    await go({ kind: 'tax', month: '2026-01' }, fake([init(), result(JSON.stringify({ summary: 'One relief used.', year: 1999 }))], seen))
+    expect(seen.args![seen.args!.indexOf('--system-prompt') + 1]).toContain('Tax review')
+    expect(seen.input).toContain('tax-2026.facts.json')
+    const saved = JSON.parse(readFileSync(paths.taxView(2026), 'utf8'))
+    expect(saved).toMatchObject({ summary: 'One relief used.', year: 2026, written_on: '2026-11-15' })
+    expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.taxFacts(2026), 'utf8')).based_on)
+    expect(existsSync(paths.loansView)).toBe(false)
+  })
+
   it('is saved for savings and for life', async () => {
     await go({ kind: 'savings' }, saying({ summary: 'Fine.', accounts: [] }))
     expect(JSON.parse(readFileSync(paths.savingsView, 'utf8')).summary).toBe('Fine.')

@@ -23,6 +23,7 @@ This writes `data/money/year-YYYY.facts.json`: the closed months with income, mo
 - `data/about-me.json`: wishes, faith, goals and answers. **Follow it, and never ask again what is answered there.**
 - `data/savings.facts.json`: what is put by, and `net_worth`.
 - `docs/reference/tax.md`: what the tax caps are and what is **not** known.
+- `data/money/tax-YYYY.view.json` and `tax-YYYY.json`, if there: what is already recorded for the year and what Claude said about it on Tax. Build on it rather than repeat it; if there is no tax record, say the Tax tab is where to keep one.
 
 ## 2. Judge
 

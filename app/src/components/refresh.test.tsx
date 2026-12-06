@@ -6,7 +6,8 @@ import type { Said } from '../../shared.ts'
 import { CloseMonth } from './CloseMonth.tsx'
 import { YearLink, YearReview } from './YearReview.tsx'
 import type { YearCard } from '../../shared.ts'
-import { olderJobs, UpdateAll } from './home/UpdateAll.tsx'
+import { KIND_OF, olderJobs, UpdateAll } from './home/UpdateAll.tsx'
+import { REFRESH_KINDS } from '../../server/refresh.ts'
 
 const said = (from: Said['from'], older: boolean, href = '#/x'): Said => ({ from, href, older, title: 't', detail: 'd' })
 let calls: { path: string; body: Record<string, unknown> }[]
@@ -33,6 +34,18 @@ describe('Update all', () => {
     expect(olderJobs(says).map((j) => j.kind)).toEqual(['money', 'savings', 'life'])
     expect(olderJobs(says)[0]!.month).toBe('2026-11')
     expect(olderJobs([said('Plan', false)])).toEqual([])
+  })
+
+  it('has a Dashboard line for every Claude view the app can write, so a new one is not forgotten', () => {
+    // Yearly looks back reach the Dashboard as year-end tasks, not as lines.
+    const elsewhere = new Set(['year', 'goals_year'])
+    const missing = REFRESH_KINDS.filter((kind) => !elsewhere.has(kind) && !Object.values(KIND_OF).includes(kind))
+    expect(missing, 'Add the new view to Said in app/shared.ts, to KIND_OF, and to readHome in app/server/home.ts').toEqual([])
+  })
+
+  it('refreshes loans, and the tax view for the year its line is about', () => {
+    const jobs = olderJobs([said('Loans', true, '#/loans'), said('Tax', true, '#/tax/2026')])
+    expect(jobs.map((j) => [j.kind, j.month])).toEqual([['loans', undefined], ['tax', '2026-01']])
   })
 
   it('shows nothing when everything is fresh', () => {

@@ -220,6 +220,35 @@ export const planViewSchema = z.strictObject({
 /** What Claude thinks about the loans. Same shape as the plan's view; shown on Loans. */
 export const loansViewSchema = planViewSchema
 
+/** What Claude thinks about a year's tax records. Same shape as the plan's view; shown on Tax. */
+export const taxViewSchema = planViewSchema.extend({ year: z.number().int() })
+
+/** One thing that may lower tax: a payment, a gift or a zakat paid, in a year. */
+export const taxEntrySchema = z.strictObject({
+  id: z.string().min(1),
+  date: z.iso.date(),
+  /** A relief id from that year's list (`tax-catalog.ts`). An id the list no longer has is kept and shown as unlisted. */
+  relief: z.string().regex(/^[a-z0-9_]+$/, 'use lowercase letters, digits and underscores'),
+  /** What it was, or who it was paid to. */
+  item: z.string().trim().min(1),
+  amount_rm: z.number().positive(),
+  /** Whether the receipt or statement is kept: LHDN can ask for it. */
+  receipt: z.boolean().default(false),
+  note: z.string().trim().min(1).optional(),
+  /** The record it was taken from, so it is not offered twice (`tax.ts`, `foundIn`). */
+  from: z.string().min(1).optional(),
+})
+
+/** One file per year: the tax records of that calendar year. */
+export const taxFileSchema = z
+  .strictObject({
+    schema_version: version,
+    year: z.number().int().min(2000).max(2100),
+    entries: z.array(taxEntrySchema),
+  })
+  .refine((f) => new Set(f.entries.map((e) => e.id)).size === f.entries.length, { message: 'two entries share an id' })
+  .refine((f) => f.entries.every((e) => e.date.startsWith(`${f.year}-`)), { message: 'an entry is dated outside the year' })
+
 /** What the user has told us about themselves: answers, wishes, and the score questions. */
 export const aboutSchema = z.strictObject({
   schema_version: version,
@@ -541,6 +570,9 @@ export type SavingsView = z.infer<typeof savingsViewSchema>
 export type Everyday = z.infer<typeof everydaySchema>
 export type PlanView = z.infer<typeof planViewSchema>
 export type LoansView = z.infer<typeof loansViewSchema>
+export type TaxView = z.infer<typeof taxViewSchema>
+export type TaxEntry = z.infer<typeof taxEntrySchema>
+export type TaxFile = z.infer<typeof taxFileSchema>
 export type YearView = z.infer<typeof yearViewSchema>
 export type GoldKind = (typeof GOLD_KINDS)[number]
 export type AccountsFile = z.infer<typeof accountsFileSchema>

@@ -14,20 +14,20 @@ import type { DataPaths } from '../../core/paths.ts'
 import { monthEnded } from '../../core/month.ts'
 import { goalsYearViewSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
 import { lifeFacts, lifeYearFacts } from '../../domains/life/pipeline.ts'
-import { close, draft, facts, savingsFacts, writeLoansFacts, writePlanFacts, writeYearFacts } from '../../domains/money/pipeline.ts'
-import { loansViewSchema, planViewSchema, savingsViewSchema, yearViewSchema } from '../../domains/money/schemas.ts'
+import { close, draft, facts, savingsFacts, writeLoansFacts, writePlanFacts, writeTaxFacts, writeYearFacts } from '../../domains/money/pipeline.ts'
+import { loansViewSchema, planViewSchema, savingsViewSchema, taxViewSchema, yearViewSchema } from '../../domains/money/schemas.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { statementLinesSchema } from '../../domains/money/statement.ts'
 import { assertReadOnly, claudeArgs, runClaude, type Runner } from './assist.ts'
 import { RequestError, invalid, save, versionOf } from './records.ts'
 
-export const REFRESH_KINDS = ['money', 'plan', 'loans', 'savings', 'life', 'year', 'goals_year'] as const
+export const REFRESH_KINDS = ['money', 'plan', 'loans', 'tax', 'savings', 'life', 'year', 'goals_year'] as const
 export type RefreshKind = (typeof REFRESH_KINDS)[number]
 
 /** Reading a whole record takes a while; this is the most it is given. */
 const TIME_LIMIT_MS = 8 * 60_000
 const SKILLS = join(import.meta.dirname, '..', '..', '.claude', 'skills')
-const SKILL: Record<RefreshKind, string> = { money: 'money-close', plan: 'plan-review', loans: 'loans-review', savings: 'savings-review', life: 'life-review', year: 'year-review', goals_year: 'life-review' }
+const SKILL: Record<RefreshKind, string> = { money: 'money-close', plan: 'plan-review', loans: 'loans-review', tax: 'tax-review', savings: 'savings-review', life: 'life-review', year: 'year-review', goals_year: 'life-review' }
 const today = (now: Date) => now.toLocaleDateString('en-CA')
 
 /** The skill's own words, so the button and the terminal can never drift apart. */
@@ -36,7 +36,7 @@ function skillText(kind: RefreshKind): string {
 }
 
 function system(kind: RefreshKind, now: Date, month: string): string {
-  const stamps = kind === 'money' ? 'schema_version, month, based_on' : kind === 'year' || kind === 'goals_year' ? 'schema_version, written_on, based_on, year' : 'schema_version, written_on, based_on'
+  const stamps = kind === 'money' ? 'schema_version, month, based_on' : kind === 'year' || kind === 'goals_year' || kind === 'tax' ? 'schema_version, written_on, based_on, year' : 'schema_version, written_on, based_on'
   return `You write one part of "main quest", a private life review for one person. Today is ${today(now)}.
 
 You can only read files. You cannot run commands, write files or browse the web. Your working folder is their records; paths in the notes below that begin with the records folder's name mean your working folder. Docs about how things work are in the reference folder you were given.
@@ -127,6 +127,11 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
     if (kind === 'loans') {
       const worked = writeLoansFacts(paths, now)
       return { file: paths.loansView, stamp: { ...stamped, based_on: worked.based_on }, schema: loansViewSchema, input: 'Write the view of the loans. Start with money/loans.facts.json.' }
+    }
+    if (kind === 'tax') {
+      const year = Number(month.slice(0, 4))
+      const worked = writeTaxFacts(paths, year, now)
+      return { file: paths.taxView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: taxViewSchema, input: `Write the view of the tax records of ${year}. Start with money/tax-${year}.facts.json.` }
     }
     if (kind === 'savings') {
       const worked = savingsFacts(paths, now)

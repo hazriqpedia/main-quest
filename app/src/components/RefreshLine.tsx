@@ -7,11 +7,11 @@ import { api, demo } from '../api.ts'
 import { quiet, secondary } from '../form.ts'
 import { shortDate } from '../format.ts'
 
-export type RefreshKind = 'money' | 'plan' | 'loans' | 'savings' | 'life' | 'year' | 'goals_year'
+export type RefreshKind = 'money' | 'plan' | 'loans' | 'tax' | 'savings' | 'life' | 'year' | 'goals_year'
 
 export function RefreshLine({ kind, month, exists, written, changed, subject, onDone }: {
   kind: RefreshKind
-  /** Only for a month's advice. */
+  /** For a month's advice; for the tax view, any month of its year. */
   month?: string
   /** Whether anything has been written yet. */
   exists: boolean

@@ -22,6 +22,9 @@ import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
 import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
 import type { scoreMonths } from '../domains/money/score.ts'
+import type { TaxEntry } from '../domains/money/schemas.ts'
+import type { Found, TaxSummary } from '../domains/money/tax.ts'
+import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
 import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
@@ -53,6 +56,23 @@ export type LifeData = ReturnType<typeof lifeOverview> & {
   year_views: Record<string, { view: GoalsYearView | null; can_write: boolean; outdated: boolean }>
   problem: string | null
 }
+
+/** What the Tax screen reads for one year. */
+export interface TaxData {
+  year: number
+  version: string | null
+  entries: TaxEntry[]
+  summary: TaxSummary
+  /** In the records, not taken into the ledger yet. */
+  found: Found[]
+  view: PlanViewData
+  /** The years to choose from, oldest first. */
+  years: number[]
+  /** This calendar year. */
+  now: number
+  source: typeof TAX_SOURCES
+}
+export type { Found, TaxEntry, TaxSummary }
 
 export interface AboutData {
   about: About
@@ -123,6 +143,8 @@ export interface YearData {
   score: YearScoreView | null
   recap: YearRecap
   snapshot: Snapshot
+  /** The year's tax records: what counts, and Claude's summary of them if written. */
+  tax: { totals: TaxSummary['totals']; days_left: number | null; summary: string | null } | null
   /** Files that could not be read, so one bad file does not blank the page. */
   problems: string[]
 }
@@ -196,7 +218,7 @@ export type { Upkeep, Coming }
 
 /** The one thing each of Claude's reviews puts first. */
 export interface Said {
-  from: 'Money' | 'Plan' | 'Savings' | 'Goals' | 'Career' | 'Health'
+  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Savings' | 'Goals' | 'Career' | 'Health'
   href: string
   title: string
   detail: string
@@ -239,7 +261,7 @@ export interface HomeData {
   /** What is due in the next days, and how much is already set aside for it. */
   due_soon: { days: number; count: number; total_sen: number; saved_sen: number }
   /** The turn of the year: tasks that belong with what needs you. Empty the rest of the year. */
-  year_end: { id: 'look_back' | 'start'; title: string; detail: string; href: string; done?: boolean }[]
+  year_end: { id: 'look_back' | 'start' | 'tax'; title: string; detail: string; href: string; done?: boolean }[]
   says: Said[]
   /** The big picture from the life review. */
   view: { overall: NonNullable<LifeView['overall']>; written_on: string; older: boolean; questions: string[] } | null

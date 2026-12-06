@@ -15,7 +15,8 @@ import { setupSchema } from '../../domains/money/schemas.ts'
 import { storyOf } from '../../domains/money/story.ts'
 import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
-import { readPlanView } from './plan.ts'
+import { readLoansView, readPlanView } from './plan.ts'
+import { taxGlance } from './tax.ts'
 import { readLife } from './life.ts'
 import { readRollover } from './rollover.ts'
 import { readSavings } from './savings.ts'
@@ -48,6 +49,9 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const life = attempt(() => readLife(paths, now))
   const activity = attempt(() => readActivity(paths))
   const plan = readPlanView(paths, month)
+  const loans = readLoansView(paths, month)
+  const thisYear = Number(today.slice(0, 4))
+  const tax = attempt(() => taxGlance(paths, thisYear, now))
   const months = attempt(() => loadMonths(paths, now))
   const thisMonth = existsSync(paths.log(month)) ? attempt(() => preview(paths, month, now)) : null
   const setup = existsSync(paths.setup) ? attempt(() => readJson(paths.setup, setupSchema)) : null
@@ -71,6 +75,10 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   say('Money', `#/review/${reviewed}`, narrative?.improve[0] ?? narrative?.consider[0], advice?.outdated ?? false)
   const asked = plan.view?.questioning[0] ?? plan.view?.tries[0]
   say('Plan', '#/planning', asked && { title: asked.title, detail: 'detail' in asked ? asked.detail : asked.gives }, plan.outdated)
+  const loansAsked = loans.view?.questioning[0] ?? loans.view?.tries[0]
+  say('Loans', '#/loans', loansAsked && { title: loansAsked.title, detail: 'detail' in loansAsked ? loansAsked.detail : loansAsked.gives }, loans.outdated)
+  const taxAsked = tax?.view.view?.questioning[0] ?? tax?.view.view?.tries[0]
+  say('Tax', `#/tax/${thisYear}`, taxAsked && { title: taxAsked.title, detail: 'detail' in taxAsked ? taxAsked.detail : taxAsked.gives }, tax?.view.outdated ?? false)
   say('Savings', '#/savings', savings?.view?.points[0], savings?.view_outdated ?? false)
   say('Goals', '#/life', life?.view?.goals.points[0], life?.view_outdated ?? false)
   say('Career', '#/career', life?.view?.career.points[0], life?.view_outdated ?? false)
@@ -112,6 +120,22 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const yearEnd: HomeData['year_end'] = []
   const back = lookBackYear(today)
   if (back !== null) yearEnd.push({ id: 'look_back', title: `Look back on ${back}`, detail: 'How the year went: money, goals and what you did.', href: `#/year/${back}` })
+  // The last two months of the year are when a relief can still be used; in January, the records are gathered for filing.
+  const taxYear = Number(today.slice(5, 7)) >= 11 ? year : Number(today.slice(5, 7)) === 1 ? year - 1 : null
+  if (taxYear !== null) {
+    const glance = taxYear === thisYear ? tax : attempt(() => taxGlance(paths, taxYear, now))
+    const s = glance?.summary
+    const room = s?.lines.filter((l) => l.group === 'relief' && l.used_sen > 0 && (l.room_sen ?? 0) > 0).length ?? 0
+    const missing = s?.totals.without_receipt ?? 0
+    const detail = !s || s.totals.entries === 0
+      ? `Nothing recorded for ${taxYear} yet: PRS, EPF, insurance, gifts, zakat, gym, books, medical.`
+      : [
+          s.days_left !== null ? `${s.days_left} days left.` : `${taxYear} has ended.`,
+          room > 0 && s.days_left !== null ? `Room left in ${room} relief${room === 1 ? '' : 's'} you use.` : '',
+          missing > 0 ? `${missing} without a receipt.` : '',
+        ].filter(Boolean).join(' ')
+    yearEnd.push({ id: 'tax', title: taxYear === year ? `Tax reliefs for ${taxYear}` : `Gather ${taxYear} tax records`, detail, href: `#/tax/${taxYear}` })
+  }
   const starting = startYear(today)
   if (starting !== null) {
     const rollover = attempt(() => readRollover(paths, starting - 1, now))

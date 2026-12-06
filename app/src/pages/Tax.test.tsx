@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+/** The real Tax screen against the real save service, on a throwaway copy of invented data. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { runDemo } from '../../../domains/money/demo.ts'
+import { accountsFileSchema } from '../../../domains/money/schemas.ts'
+import { readJson, writeJson } from '../../../core/files.ts'
+import { readTax, saveTax } from '../../server/tax.ts'
+import { Tax } from './Tax.tsx'
+
+let root: string
+let paths: DataPaths
+
+// All invented.
+const entry = (id: string, more: object = {}) => ({ id, date: '2026-04-09', relief: 'prs', item: 'Test fund', amount_rm: 318.45, receipt: false, ...more })
+const NOW = new Date(2026, 11, 6)
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'main-quest-taxpage-'))
+  runDemo(root)
+  paths = dataPaths(root)
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW })
+  vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    const { pathname, searchParams } = new URL(url, 'http://localhost')
+    const year = Number(searchParams.get('year'))
+    let body: unknown
+    if (pathname === '/api/tax' && options?.method === 'PUT') {
+      const sent = JSON.parse(options.body!)
+      saveTax(paths, year, sent.value, sent.version)
+      body = readTax(paths, year, NOW)
+    } else if (pathname === '/api/tax') body = readTax(paths, year, NOW)
+    else throw new Error(`Unexpected request ${pathname}`)
+    return { ok: true, status: 200, json: async () => body }
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  rmSync(root, { recursive: true, force: true })
+})
+
+const saved = () => JSON.parse(readFileSync(paths.tax(2026), 'utf8')).entries as { relief: string; item: string; amount_rm: number; receipt: boolean; from?: string }[]
+const open = async () => {
+  render(<Tax year={2026} />)
+  await screen.findByRole('region', { name: 'Claude’s view' })
+}
+
+describe('Tax', () => {
+  it('writes nothing just by opening, and says a year with nothing in it is empty', async () => {
+    await open()
+    expect(screen.getByText(/Nothing recorded for 2026 yet/)).toBeTruthy()
+    expect(() => readFileSync(paths.tax(2026))).toThrow()
+  })
+
+  it('adds an entry under its relief, with what counts and what is left', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '+ Entry' }))
+    const form = screen.getByRole('form', { name: 'New entry' })
+    fireEvent.change(within(form).getByLabelText('Relief'), { target: { value: 'prs' } })
+    fireEvent.change(within(form).getByLabelText('What it was'), { target: { value: 'Test fund' } })
+    fireEvent.change(within(form).getByLabelText('Amount (RM)'), { target: { value: '1,250.4' } })
+    fireEvent.click(within(form).getByLabelText('I have the receipt'))
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }))
+
+    const section = await screen.findByRole('region', { name: 'Reliefs' })
+    await waitFor(() => expect(section.textContent).toContain('PRS and deferred annuity'))
+    expect(section.textContent).toContain('RM 1,250.40')
+    expect(section.textContent).toContain('of RM 3,000.00')
+    expect(section.textContent).toContain('RM 1,749.60 left.')
+    expect(saved()).toEqual([expect.objectContaining({ relief: 'prs', item: 'Test fund', amount_rm: 1250.4, receipt: true })])
+  })
+
+  it('refuses an entry with no relief or an amount that is not a number, and says why', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '+ Entry' }))
+    const form = screen.getByRole('form', { name: 'New entry' })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }))
+    expect(within(form).getByRole('alert').textContent).toContain('Choose which relief')
+    fireEvent.change(within(form).getByLabelText('Relief'), { target: { value: 'sports' } })
+    fireEvent.change(within(form).getByLabelText('What it was'), { target: { value: 'Gym' } })
+    fireEvent.change(within(form).getByLabelText('Amount (RM)'), { target: { value: 'lots' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }))
+    expect(within(form).getByRole('alert').textContent).toContain('is not an amount')
+    expect(() => readFileSync(paths.tax(2026))).toThrow()
+  })
+
+  it('marks a receipt kept, and warns about what is above a cap and what has no receipt', async () => {
+    saveTax(paths, 2026, { schema_version: 1, year: 2026, entries: [entry('a', { relief: 'sports', item: 'Test gym', amount_rm: 1411.9 })] }, null)
+    await open()
+    expect((await screen.findByRole('region', { name: 'Reliefs' })).textContent).toContain('RM 411.90 above the cap does not count.')
+    expect(screen.getByLabelText('Worth a look') ? screen.getByLabelText('Worth a look').textContent : '').toContain('no receipt marked')
+    fireEvent.click(screen.getByLabelText('Receipt kept for Test gym'))
+    await waitFor(() => expect(saved()[0]!.receipt).toBe(true))
+  })
+
+  it('offers what the records hold and adds it only when asked, remembering where it came from', async () => {
+    const accounts = readJson(paths.accounts, accountsFileSchema)
+    accounts.accounts.push({ id: 'test-prs', name: 'Test PRS', unit: 'RM', purpose: 'retirement', holds: 'retirement_fund', entries: [{ id: 'in1', date: '2026-05-20', type: 'in', amount: 733.15 }] })
+    writeJson(paths.accounts, accounts)
+    await open()
+    const found = screen.getByRole('region', { name: 'Found in your records' })
+    expect(found.textContent).toContain('Test PRS')
+    expect(() => readFileSync(paths.tax(2026))).toThrow()
+    expect((within(found).getByLabelText('Relief for Test PRS') as HTMLSelectElement).value).toBe('prs')
+    fireEvent.click(within(found).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(saved()).toEqual([expect.objectContaining({ relief: 'prs', amount_rm: 733.15, from: 'account:test-prs:in1' })]))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Found in your records' })).toBeNull())
+  })
+
+  it('removes an entry', async () => {
+    saveTax(paths, 2026, { schema_version: 1, year: 2026, entries: [entry('a'), entry('b', { item: 'Second fund', amount_rm: 51.75 })] }, null)
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /Second fund/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(saved().map((e) => e.item)).toEqual(['Test fund']))
+  })
+})

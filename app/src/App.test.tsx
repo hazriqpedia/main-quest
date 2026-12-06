@@ -36,7 +36,7 @@ describe('header', () => {
 
   it('has its own second row for Life', async () => {
     await open('#/career')
-    expect(names(screen.getByRole('navigation', { name: 'Life' }))).toEqual(['Goals', 'Career', 'Health'])
+    expect(names(screen.getByRole('navigation', { name: 'Life' }))).toEqual(['Goals', 'Career', 'Health', 'Your year'])
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
   })
@@ -54,9 +54,24 @@ describe('header', () => {
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
   })
 
+  it('opens Your year from the Life row, and keeps Life lit there', async () => {
+    await open('#/year/2025')
+    expect(screen.getByRole('link', { name: 'Your year' }).getAttribute('href')).toBe('#/year')
+    expect(screen.getByRole('link', { name: 'Your year' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('has no month picker on Tax, a place for the year picker beside the tabs, and keeps Finance lit', async () => {
+    await open('#/tax/2025')
+    expect(document.getElementById('picker-slot')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Tax' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
+  })
+
   it('shows the second row with the month picker inside Finance', async () => {
     await open('#/review/2026-09')
-    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings', 'Loans'])
+    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings', 'Loans', 'Tax'])
     // Review is opened from This month, so that tab stays lit.
     expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('link', { name: '← This month' }).getAttribute('href')).toBe('#/month/2026-09')

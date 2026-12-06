@@ -31,6 +31,12 @@ export const SKILLS = [
     when: 'After adding or changing a loan, and monthly.',
   },
   {
+    name: 'tax-review',
+    what: 'Looks over a year’s tax records: what is recorded against each relief and the room left, what your records hold that is not in yet, receipts missing, and what is worth doing before the year ends.',
+    makes: 'Claude’s view on Tax, for that year, with things to try and questions to answer.',
+    when: 'In the last months of the year, and before filing.',
+  },
+  {
     name: 'savings-review',
     what: 'Looks over your savings: whether to worry, how you compare for your age in Malaysia, each account, spread, and Hajj. May look up public figures.',
     makes: 'The score, Claude’s view, a few options for new money and questions, on Savings.',

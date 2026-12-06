@@ -18,6 +18,7 @@ import type { SavingsAccount } from './savings.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
 import { loansFacts } from './loans-facts.ts'
+import { taxFacts } from './tax-facts.ts'
 import { planFor } from './plan.ts'
 import { assemble, isCurrent } from './assemble.ts'
 import { holdsOf } from './reach.ts'
@@ -38,6 +39,7 @@ import {
   setupSchema,
   snapshotSchema,
   stateSchema,
+  taxFileSchema,
   type About,
   type ClosedMonth,
   type DraftMonth,
@@ -382,6 +384,17 @@ export function writeLoansFacts(paths: DataPaths, now = new Date()) {
   })
   const result = { today: date, ...loansFacts({ month, setup, worked, months, accounts }), bnpl: PUBLIC.bnpl }
   writeJson(paths.loansFacts, result)
+  return result
+}
+
+/** A year's tax records beside what the rest of the records hold, for the tax review. */
+export function writeTaxFacts(paths: DataPaths, year: number, now = new Date()) {
+  const date = today(now)
+  const read = (y: number) => (existsSync(paths.tax(y)) ? readJson(paths.tax(y), taxFileSchema).entries : null)
+  const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
+  const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+  const result = taxFacts({ year, today: date, entries: read(year) ?? [], previous: read(year - 1), setup, accounts, logs: monthLogs(paths) })
+  writeJson(paths.taxFacts(year), result)
   return result
 }
 
