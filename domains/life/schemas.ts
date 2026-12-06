@@ -125,6 +125,26 @@ const overall = z.strictObject({
   cheer: text.optional(),
 })
 
+/** What Claude thinks of the goals, on the Goals tab. */
+const goalsPart = z.strictObject({
+  summary: headline,
+  ...depth,
+  points,
+  suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text })).max(4).default([]),
+})
+
+/**
+ * What Claude thinks of the goals of one year other than this one: a look back on a past year, or
+ * a look at next year's plan. This year's is the Goals part of the life view.
+ */
+export const goalsYearViewSchema = z.strictObject({
+  schema_version: z.literal(1),
+  written_on: z.iso.date(),
+  based_on: z.string(),
+  year,
+  ...goalsPart.shape,
+})
+
 /**
  * What Claude thinks, tab by tab, shown at the top of each Life tab. Suggestions are added to
  * the user's records only when they tap them.
@@ -134,12 +154,7 @@ export const lifeViewSchema = z.strictObject({
   written_on: z.iso.date(),
   based_on: z.string(),
   overall: overall.optional(),
-  goals: z.strictObject({
-    summary: headline,
-    ...depth,
-    points,
-    suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text })).max(4).default([]),
-  }),
+  goals: goalsPart,
   career: z.strictObject({
     summary: headline,
     ...depth,
@@ -162,4 +177,5 @@ export type Life = z.infer<typeof lifeSchema>
 export type Activity = z.infer<typeof activitySchema>
 export type LifeGoal = z.infer<typeof lifeGoalSchema>
 export type LifeView = z.infer<typeof lifeViewSchema>
+export type GoalsYearView = z.infer<typeof goalsYearViewSchema>
 export type Area = (typeof AREAS)[number]

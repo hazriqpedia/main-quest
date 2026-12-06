@@ -1,5 +1,5 @@
 /** Life: goals year by year, work and learning, and health. Money sits beside it where it matters. */
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { LifeData, Snapshot } from '../../shared.ts'
 import { demo } from '../api.ts'
 import { Figure, WithAside } from '../components/Layout.tsx'
@@ -7,6 +7,7 @@ import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
 import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
 import { TextList } from '../components/life/TextList.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
+import { YearPicker } from '../components/YearPicker.tsx'
 import { Health } from './Health.tsx'
 import { Card, Section, XpBar } from '../components/ui.tsx'
 import { quiet, shortMonth, today } from '../form.ts'
@@ -47,67 +48,64 @@ function YearSnapshotCard({ snapshot, done, total }: { snapshot: Snapshot; done:
   )
 }
 
-function Goals() {
+function Goals({ year: asked }: { year: number | undefined }) {
   const { data, error, problem, write, load } = useLife()
-  const [chosen, setChosen] = useState<number>()
-  const [planning, setPlanning] = useState(false)
   if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
 
   const now = Number(data.today.slice(0, 4))
-  const years = planning && !data.years.some((y) => y.year === now + 1)
-    ? [{ year: now + 1, goals: [], done: 0, total: 0, happened: [] }, ...data.years]
-    : data.years
-  const year = chosen ?? now
+  // Next year is always there to plan; the rest are the years that have something in them.
+  const years = (data.years.some((y) => y.year === now + 1) ? data.years : [{ year: now + 1, goals: [], done: 0, total: 0, happened: [] }, ...data.years])
+    .toSorted((a, b) => a.year - b.year)
+  const year = asked !== undefined && asked >= years[0]!.year && asked <= now + 1 ? asked : now
   const at = data.years.findIndex((y) => y.year === year)
   const snapshot = data.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
-  const selected = years.find((y) => y.year === year)
-
-  const happened = (y: (typeof years)[number]) => (
-    <div className="mt-3 border-t border-zinc-800/50 pt-2">
-      <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">What happened</p>
-      <TextList
-        items={y.happened.map((h) => ({ id: h.id, text: h.text, plain: h.text }))}
-        label={`What happened in ${y.year}`}
-        addText="+ Add"
-        onAdd={(text) => write((life) => ({ ...life, happened: [...life.happened, { id: crypto.randomUUID(), year: y.year, text }] }))}
-        onRemove={(id) => void write((life) => ({ ...life, happened: life.happened.filter((h) => h.id !== id) })).catch(() => undefined)}
-      />
-    </div>
-  )
-  const body = (y: (typeof years)[number]) => (
-    <Card className="py-3">
-      <GoalList goals={y.goals} write={write} carryTo={y.year < now ? now : undefined} />
-      <div className="mt-1"><NewGoal year={y.year} accounts={data.accounts} write={write} /></div>
-      {y.year <= now && happened(y)}
-    </Card>
-  )
+  const y = years.find((candidate) => candidate.year === year)!
+  const go = (next: number) => {
+    window.location.hash = next === now ? '#/life' : `#/life/${next}`
+  }
+  // Unfinished goals from before are one tap away, not a pile on this page.
+  const behind = year >= now ? years.filter((o) => o.year < now && o.goals.some((g) => !g.done)) : []
+  const behindCount = behind.reduce((total, o) => total + o.goals.filter((g) => !g.done).length, 0)
 
   return (
     <Shell
       data={data}
-      aside={<YearSnapshotCard snapshot={snapshot} done={selected?.done ?? 0} total={selected?.total ?? 0} />}
-      bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">{year}</span><span>{selected?.done ?? 0} of {selected?.total ?? 0} goals done</span></div>}
+      aside={<YearSnapshotCard snapshot={snapshot} done={y.done} total={y.total} />}
+      bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">{year}</span><span>{y.done} of {y.total} goals done</span></div>}
     >
-      <LifeViewCard tab="goals" data={data} write={write} onSaved={load} />
+      <YearPicker year={year} now={now} choices={years.map((o) => ({ year: o.year, done: o.done, total: o.total }))} onChange={go} />
+      <LifeViewCard tab="goals" data={data} write={write} onSaved={load} year={year} />
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
-      {!years.some((y) => y.year > now) && (
-        <button type="button" className={`${quiet} mb-3`} onClick={() => { setPlanning(true); setChosen(now + 1) }}>+ Plan {now + 1}</button>
-      )}
-      {years.map((y) => {
-        const title = `${y.year}${y.total ? ` · ${y.done} of ${y.total} done` : ''}`
-        return y.year >= now ? (
-          <section key={y.year} aria-label={String(y.year)} className="mb-6" onFocusCapture={() => setChosen(y.year)} onClick={() => setChosen(y.year)}>
-            <h2 className="mb-2 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">{title}</h2>
-            {body(y)}
-          </section>
-        ) : (
-          <details key={y.year} aria-label={String(y.year)} className="mb-2 border-b border-zinc-800/50 pb-2" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && setChosen(y.year)}>
-            <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">{title}</summary>
-            <div className="mt-3">{body(y)}</div>
-          </details>
-        )
-      })}
+      <section aria-label={String(year)} className="mb-6">
+        <h2 className="mb-2 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">
+          {year}{y.total ? ` · ${y.done} of ${y.total} done` : ''}
+        </h2>
+        {behindCount > 0 && (
+          <p className="mb-2 text-xs text-zinc-500">
+            {behindCount} unfinished from earlier years.{' '}
+            <button type="button" className={`${quiet} underline underline-offset-4`} onClick={() => go(behind.at(-1)!.year)}>
+              See {behind.at(-1)!.year}
+            </button>
+          </p>
+        )}
+        <Card className="py-3">
+          <GoalList goals={y.goals} write={write} carryTo={year < now ? now : undefined} />
+          <div className="mt-1"><NewGoal year={year} accounts={data.accounts} write={write} /></div>
+          {year <= now && (
+            <div className="mt-3 border-t border-zinc-800/50 pt-2">
+              <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">What happened</p>
+              <TextList
+                items={y.happened.map((h) => ({ id: h.id, text: h.text, plain: h.text }))}
+                label={`What happened in ${year}`}
+                addText="+ Add"
+                onAdd={(text) => write((life) => ({ ...life, happened: [...life.happened, { id: crypto.randomUUID(), year, text }] }))}
+                onRemove={(id) => void write((life) => ({ ...life, happened: life.happened.filter((h) => h.id !== id) })).catch(() => undefined)}
+              />
+            </div>
+          )}
+        </Card>
+      </section>
     </Shell>
   )
 }
@@ -247,6 +245,6 @@ function Career() {
   )
 }
 
-export function Life({ page }: { page: LifePage }) {
-  return page === 'career' ? <Career /> : page === 'health' ? <Health /> : <Goals />
+export function Life({ page, year }: { page: LifePage; year?: number | undefined }) {
+  return page === 'career' ? <Career /> : page === 'health' ? <Health /> : <Goals year={year} />
 }

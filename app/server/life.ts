@@ -2,11 +2,11 @@
 import { existsSync } from 'node:fs'
 import { parseWith, readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { lifeOverview } from '../../domains/life/pipeline.ts'
+import { lifeOverview, yearBasedOn, yearHasRecords } from '../../domains/life/pipeline.ts'
 import { upkeep } from '../../domains/home/freshness.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
-import { lifeSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
+import { goalsYearViewSchema, lifeSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
 import type { LifeData } from '../shared.ts'
 import { invalid, save, versionOf } from './records.ts'
 
@@ -18,6 +18,19 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
     if (existsSync(paths.lifeView)) view = readJson(paths.lifeView, lifeViewSchema)
   } catch (error) {
     problem = (error as Error).message
+  }
+  // The view of each other year, and whether it can be written at all (is anything recorded for it).
+  const yearViews: LifeData['year_views'] = {}
+  const thisYear = Number(overview.today.slice(0, 4))
+  for (const { year } of [...overview.years, ...(overview.years.some((y) => y.year === thisYear + 1) ? [] : [{ year: thisYear + 1 }])]) {
+    if (year === thisYear) continue
+    let written: LifeData['year_views'][string]['view'] = null
+    try {
+      if (existsSync(paths.lifeYearView(year))) written = readJson(paths.lifeYearView(year), goalsYearViewSchema)
+    } catch (error) {
+      problem = [problem, (error as Error).message].filter(Boolean).join('\n')
+    }
+    yearViews[year] = { view: written, can_write: yearHasRecords(overview, year), outdated: written !== null && written.based_on !== yearBasedOn(overview, year) }
   }
   const activity = readActivity(paths)
   const exportUpkeep = activity
@@ -37,6 +50,7 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
     profile_version: versionOf(paths.profile),
     view,
     view_outdated: view !== null && view.based_on !== overview.based_on,
+    year_views: yearViews,
     problem,
   }
 }

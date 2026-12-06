@@ -27,6 +27,8 @@ export function dataPaths(root = configuredDataFolder()) {
     life: join(base, 'life.json'),
     lifeView: join(base, 'life.view.json'),
     lifeFacts: join(base, 'life.facts.json'),
+    lifeYearFacts: (year: number | string) => join(base, `life-${year}.facts.json`),
+    lifeYearView: (year: number | string) => join(base, `life-${year}.view.json`),
     /** Daily totals taken from an Apple Health export. */
     activity: join(base, 'health.json'),
     /** Conversations with Claude in the app. */

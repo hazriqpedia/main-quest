@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -91,6 +91,25 @@ describe('Claude’s answer', () => {
     expect(JSON.parse(readFileSync(paths.savingsView, 'utf8')).summary).toBe('Fine.')
     await go({ kind: 'life' }, saying(life))
     expect(JSON.parse(readFileSync(paths.lifeView, 'utf8')).goals.summary).toBe('Goals are moving.')
+  })
+
+  it('is saved for the goals of one other year, in its own file, leaving this year’s view alone', async () => {
+    writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [{ id: 'g1', year: 2025, title: 'Invented goal', area: 'travel', done: true }], happened: [] }))
+    const seen: { input?: string } = {}
+    await go({ kind: 'goals_year', month: '2025-01' }, fake([init(), result(JSON.stringify({ summary: 'A year of one goal.', year: 1999 }))], seen))
+    const saved = JSON.parse(readFileSync(paths.lifeYearView(2025), 'utf8'))
+    expect(saved).toMatchObject({ summary: 'A year of one goal.', year: 2025, written_on: '2026-11-15' })
+    expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.lifeYearFacts(2025), 'utf8')).based_on)
+    expect(JSON.parse(readFileSync(paths.lifeYearFacts(2025), 'utf8'))).toMatchObject({ year: 2025, looking: 'back', total: 1, done: 1 })
+    expect(seen.input).toContain('life-2025.facts.json')
+    expect(existsSync(paths.lifeView)).toBe(false)
+  })
+
+  it('does not ask Claude about a year with nothing recorded, or about this year', async () => {
+    writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [], happened: [] }))
+    await expect(go({ kind: 'goals_year', month: '2024-01' }, saying({ summary: 'x' }))).rejects.toThrow(/Nothing is recorded for 2024/)
+    await expect(go({ kind: 'goals_year', month: '2026-01' }, saying({ summary: 'x' }))).rejects.toThrow(/this year/)
+    expect(existsSync(paths.lifeYearView(2024))).toBe(false)
   })
 
   it('is saved as advice for an open month, tied to that month’s numbers', async () => {

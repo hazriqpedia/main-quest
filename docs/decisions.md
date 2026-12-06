@@ -129,6 +129,7 @@
 
 - **Planning opens with “Your month”** (take-home, planned spending, saved, left) in the main column, because the side column is not shown on a phone. Planned spending leaves savings out (they are kept, as with spending money left); the sums are in `plan.totals`, not the screen.
 - **The guard ignores public figures copied into `*.facts.json`** (`public` and `bnpl` keys only). Those files copy `benchmarks.ts`, so a public figure with decimals (the zakat gold price) matched its own copy. Everything else in those files still counts, and a test says so.
+- **Every year has its own view of its goals** (the user saw the same Claude's view under every year, which made no sense). This year keeps `life.view.json` (goals, career, health, overall). Each other year, past or next, has `life-YYYY.view.json`, only about its goals, written on a click from `life-YYYY.facts.json` (`goals_year` refresh kind, same skill). A year with no view shows a banner and a button; a year with nothing recorded says there is not enough yet. Never auto-run: each uses the user's Claude plan.
 
 ## Open
 

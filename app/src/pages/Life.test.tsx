@@ -52,18 +52,40 @@ afterEach(() => {
 
 const stored = () => JSON.parse(readFileSync(paths.life, 'utf8'))
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-async function open(page: LifePage = 'life') {
-  render(<Life page={page} />)
+async function open(page: LifePage = 'life', at?: number) {
+  render(<Life page={page} year={at} />)
   await screen.findByRole('region', page === 'health' ? { name: 'x' } : { name: 'Claude’s view' }).catch(() => undefined)
 }
 const thisYear = () => screen.getByRole('region', { name: String(year) })
 
 describe('Life: goals', () => {
-  it('shows this year with progress from savings, and past years folded', async () => {
+  it('shows this year with progress from savings, and one year at a time', async () => {
     await open()
     expect(thisYear().textContent).toContain('Fill the fund')
     expect(thisYear().textContent).toContain('RM 4,000.00 of RM 8,000.00')
-    expect(screen.getByText(`${year - 1} · 0 of 1 done`).closest('details')!.open).toBe(false)
+    expect(screen.queryByText('See the sea')).toBeNull()
+    expect(screen.getByText(/1 unfinished from earlier years/)).toBeTruthy()
+  })
+
+  it('moves between years like months, and lists the years to pick from', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Next year' }))
+    expect(window.location.hash).toBe(`#/life/${year + 1}`)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${year}`) }))
+    const list = within(screen.getByRole('dialog', { name: 'Choose a year' }))
+    expect(list.getByRole('button', { name: new RegExp(`${year - 1}`) })).toBeTruthy()
+    fireEvent.click(list.getByRole('button', { name: new RegExp(`${year - 1}`) }))
+    expect(window.location.hash).toBe(`#/life/${year - 1}`)
+    window.location.hash = ''
+  })
+
+  it('shows a past year on its own, with its unfinished goals', async () => {
+    await open('life', year - 1)
+    expect(screen.getByRole('region', { name: String(year - 1) }).textContent).toContain('See the sea')
+    expect(screen.queryByText('Fill the fund')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Previous year' }) as HTMLButtonElement).disabled).toBe(true)
+    // Claude's view of this year is not shown under another year.
+    expect(screen.queryByText('Invented goals view.')).toBeNull()
   })
 
   it('adds a goal, ticks it and removes it', async () => {
@@ -82,8 +104,8 @@ describe('Life: goals', () => {
   })
 
   it('carries an unfinished goal into this year', async () => {
-    await open()
-    fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}`, hidden: true }))
+    await open('life', year - 1)
+    fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))
     await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, carried_from: year - 1, done: false }))
   })
 
@@ -142,6 +164,34 @@ const writeView = () =>
     health: { summary: 'Invented health view.', points: [], habits: [{ title: 'Suggested habit', per_week: 2, why: 'Because.' }] },
     questions: [{ tab: 'goals', text: 'Goals question?' }, { tab: 'career', text: 'Career question?' }, { tab: 'health', text: 'Health question?' }],
   }))
+
+describe('Life: each year has its own view', () => {
+  it('says so when another year has none yet, and never shows this year’s view there', async () => {
+    writeView()
+    await open('life', year - 1)
+    const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
+    expect(view.getByText('Nothing written yet.')).toBeTruthy()
+    expect(view.getByRole('button', { name: `Write a view of the goals of ${year - 1}` })).toBeTruthy()
+    expect(view.queryByText('Invented goals view.')).toBeNull()
+  })
+
+  it('shows the view written for that year', async () => {
+    writeFileSync(paths.lifeYearView(year - 1), JSON.stringify({
+      schema_version: 1, written_on: '2026-11-01', based_on: 'x', year: year - 1, summary: 'Invented look back.', points: [], suggested: [],
+    }))
+    await open('life', year - 1)
+    const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
+    expect(view.getByText('Invented look back.')).toBeTruthy()
+    expect(view.getByText(/Things have changed since/)).toBeTruthy()
+  })
+
+  it('says there is not enough when nothing is recorded for the year', async () => {
+    await open('life', year + 1)
+    const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
+    expect(view.getByText(new RegExp(`Not enough recorded for ${year + 1}`))).toBeTruthy()
+    expect(view.queryByRole('button', { name: /Write a view/ })).toBeNull()
+  })
+})
 
 describe('Life: Claude’s view on each tab', () => {
   it.each([

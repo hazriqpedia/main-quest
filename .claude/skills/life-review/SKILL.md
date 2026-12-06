@@ -117,6 +117,20 @@ Per tab: **Goals** also notices what they want but have no goal for, balance acr
 - Suggestions are added only when they tap them; never edit `life.json` unless asked.
 - Not professional career, medical or financial advice.
 
+## One other year
+
+Each year but this one has its own view of its goals on the Goals tab (a past year looked back on, or next year looked at as a plan). It is written from `data/life-YYYY.facts.json` (`npm run life:facts` does not write it; the Refresh button on that year does), and goes to `data/life-YYYY.view.json`. Write **only** the `goals` object, flat, with the year added:
+
+```json
+{ "schema_version": 1, "written_on": "YYYY-MM-DD", "based_on": "<based_on from the facts>", "year": 2025,
+  "summary": "...", "cheer": "...", "moved": [], "checks": [{ "ref": "<goal id>", "verdict": "done", "now": "...", "judgement": "..." }],
+  "next": { "week": [], "month": [], "later": [] }, "points": [], "watch": [], "suggested": [] }
+```
+
+- `looking: "back"`: what they set, what got done and what slipped, what that year says about what they finish, and what to carry into this year. Verdicts describe how it ended (`done`, or `at_risk`/`rethink` for one that did not happen). `next` is what to take forward, not what to do in that year.
+- `looking: "ahead"`: whether the plan fits the time and money (`time_ahead`, `numbers`) and what a good first step is.
+- Use `goal_patterns`, `earlier_years` and `about`. Nothing about career, health or the overall picture: those are only for this year. Same limits and tone as above.
+
 ## Reply
 
 Say it is on Life (`http://localhost:5175/#/life`) and the Dashboard, the verdicts that matter, what only they can answer, and link any public sources you relied on.

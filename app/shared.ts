@@ -5,7 +5,7 @@ import type { Checklist } from '../domains/money/checklist.ts'
 import type { Movement } from '../domains/money/accounts.ts'
 import type { Health, ScoreQuestion } from '../domains/money/health.ts'
 import type { Spread } from '../domains/money/spread.ts'
-import type { Area, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
+import type { Area, GoalsYearView, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
 import type { RolloverPlan } from '../domains/home/rollover.ts'
@@ -48,6 +48,8 @@ export type LifeData = ReturnType<typeof lifeOverview> & {
   profile_version: string | null
   view: LifeView | null
   view_outdated: boolean
+  /** What Claude thinks of the goals of each year but this one, by year. */
+  year_views: Record<string, { view: GoalsYearView | null; can_write: boolean; outdated: boolean }>
   problem: string | null
 }
 

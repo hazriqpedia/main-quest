@@ -41,13 +41,13 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/ (Dashboard), #/life, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/year/2026, #/rollover, #/savings, #/loans, #/ask, #/setup, #/about */
+/** #/ (Dashboard), #/life, #/life/2026, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/year/2026, #/rollover, #/savings, #/loans, #/ask, #/setup, #/about */
 function readHash(): { page: Page; month: string | undefined; year: number | undefined } {
   const [page, rest] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
     page: page && PAGES.includes(page) ? (page as Page) : 'home',
     month: rest && isMonth(rest) ? rest : undefined,
-    year: page === 'year' && rest && /^\d{4}$/.test(rest) ? Number(rest) : undefined,
+    year: (page === 'year' || page === 'life') && rest && /^\d{4}$/.test(rest) ? Number(rest) : undefined,
   }
 }
 
@@ -130,6 +130,7 @@ export function App() {
                 ))}
               </nav>
               {monthly && <MonthPicker month={month} thisMonth={THIS_MONTH} states={states} onChange={changeMonth} />}
+              {route.page === 'life' && <div id="picker-slot" />}
             </div>
           </div>
         )}
@@ -150,7 +151,7 @@ export function App() {
         {route.page === 'savings' && <Savings />}
         {route.page === 'loans' && <Loans month={THIS_MONTH} />}
         {route.page === 'planning' && <Planning month={THIS_MONTH} />}
-        {lifePage && <Life key={lifePage} page={lifePage} />}
+        {lifePage && <Life key={lifePage} page={lifePage} year={route.year} />}
         {route.page === 'review' && (
           <>
             <a href={`#/month/${month}`} className="mb-4 inline-block text-sm text-zinc-400 hover:text-zinc-100">

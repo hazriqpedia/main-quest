@@ -52,15 +52,19 @@ function Suggestion({ title, why, action, onAdd }: { title: ReactNode; why: stri
   )
 }
 
-export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data: LifeData; write: Write; onSaved: () => void }) {
-  const { view, life } = data
-  const part = view?.[tab]
+export function LifeViewCard({ tab, data, write, onSaved, year }: { tab: LifeTab; data: LifeData; write: Write; onSaved: () => void; year?: number }) {
+  const { life } = data
+  // Another year has a view of its own, only about its goals: never this year's, which would mislead.
+  const elsewhere = tab === 'goals' && year !== undefined && year !== Number(data.today.slice(0, 4))
+  const other = elsewhere ? (data.year_views[year] ?? { view: null, can_write: false, outdated: false }) : undefined
+  const view = elsewhere ? null : data.view
+  const part = other ? other.view : view?.[tab]
   const checks = part ? known(part.checks, life) : []
-  const questions = view?.questions.filter((q) => q.tab === tab).map((q) => q.text) ?? []
+  const questions = other ? [] : (view?.questions.filter((q) => q.tab === tab).map((q) => q.text) ?? [])
   const add = (change: (before: Life) => Life) => void write(change).catch(() => undefined)
   const has = (list: { title: string }[], title: string) => list.some((x) => x.title.toLowerCase() === title.toLowerCase())
 
-  const goals = view?.goals.suggested.filter((s) => !has(life.goals.filter((g) => g.year === s.year), s.title)) ?? []
+  const goals = (other ? other.view : view?.goals)?.suggested.filter((s) => !has(life.goals.filter((g) => g.year === s.year), s.title)) ?? []
   const steps = view?.career.learning.filter((s) => !has(life.learning, s.title)) ?? []
   const habits = view?.health.habits.filter((s) => !has(life.health.habits, s.title)) ?? []
 
@@ -78,7 +82,13 @@ export function LifeViewCard({ tab, data, write, onSaved }: { tab: LifeTab; data
           )}
         </div>
         {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
-        <RefreshLine kind="life" exists={Boolean(part)} written={view?.written_on} changed={data.view_outdated} subject="a view of your goals, career and health" onDone={onSaved} />
+        {other && !other.can_write ? (
+          <p className="text-xs text-zinc-500">Not enough recorded for {year} to look at yet. Add its goals or what happened, then ask Claude.</p>
+        ) : other ? (
+          <RefreshLine kind="goals_year" month={`${year}-01`} exists={Boolean(part)} written={other.view?.written_on} changed={other.outdated} subject={`a view of the goals of ${year}`} onDone={onSaved} />
+        ) : (
+          <RefreshLine kind="life" exists={Boolean(part)} written={view?.written_on} changed={data.view_outdated} subject="a view of your goals, career and health" onDone={onSaved} />
+        )}
         {part && (
           <>
             <p className="text-base leading-relaxed text-zinc-100">{part.summary}</p>

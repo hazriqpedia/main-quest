@@ -53,6 +53,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `life.json` | Goals by year, what happened, learning plan, wins, CV date, weight goal, weekly habits | Life screens |
 | `health.json` | Daily walking, strength, sleep and weigh-ins taken from an Apple Health export; the export itself is never copied in | `npm run life:health` |
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
+| `life-YYYY.facts.json`, `life-YYYY.view.json` | Facts for one other year's goals, and Claude's look back on it (or at the plan, for next year); this year's is the Goals part of `life.view.json` | script, Claude |
 | `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
 | `assist/*.json` | Conversations from Ask Claude, with what became of each suggestion | app |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
@@ -142,7 +143,7 @@ The Refresh buttons (Review, Planning, Savings, Goals/Career/Health, Dashboard "
 
 - Claude only reads. It replies with JSON; the app adds `schema_version`, `written_on`, `month` and `based_on` itself (Claude's own are overwritten), validates against the same zod schemas the screens read, and saves through `records.ts`. Nothing Claude says is written unless it fits.
 - The prompt is the skill's own `SKILL.md`, read at run time, with a short preamble: no commands, no web search, JSON only. Edit the skill and both ways follow. Skill steps that need a command, the web or a chat reply are skipped in the app.
-- Kinds: `money`, `plan`, `loans`, `savings`, `life`, and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
+- Kinds: `money`, `plan`, `loans`, `savings`, `life`, `goals_year` (the goals of one other year, from its own facts), and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
 - Runs only on a click, one at a time (shared with the chat), Stop ends it, 8 minutes at most. Never refresh automatically: each run uses the user's Claude plan.
 - **Close** is deliberate: confirm first, advice is refreshed if it is missing or older, then `close()`. A closed month is changed only with a reason (the `--revise` path), and its old copy is kept.
 - After changing `refresh.ts` or the flags, run the same check as for the chat (ask it, on invented data, to write, run a command, read outside its folder).

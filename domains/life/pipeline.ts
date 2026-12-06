@@ -210,3 +210,74 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
   writeJson(paths.lifeFacts, result)
   return result
 }
+
+type Overview = ReturnType<typeof lifeOverview>
+
+/** What is recorded for a year other than this one, or null when there is nothing to look at. */
+function yearRecord(overview: Overview, year: number) {
+  const at = overview.years.findIndex((y) => y.year === year)
+  const entry = overview.years[at]
+  if (!entry || (!entry.goals.length && !entry.happened.length)) return null
+  return { entry, snapshot: overview.snapshots[at]! }
+}
+
+/** Whether a year has anything recorded for Claude to look at. This year has its own review. */
+export function yearHasRecords(overview: Overview, year: number): boolean {
+  return Number(overview.today.slice(0, 4)) !== year && yearRecord(overview, year) !== null
+}
+
+/** What a year's view is written from; when it changes, the view is out of date. */
+export function yearBasedOn(overview: Overview, year: number): string {
+  const record = yearRecord(overview, year)
+  return sha256(JSON.stringify([year, record?.entry, record?.snapshot, overview.about]))
+}
+
+/**
+ * What the review of one other year should know: its goals, what happened, where life stood, and how
+ * earlier years went. Written to a file for Claude to read. Throws when nothing is recorded.
+ */
+export function lifeYearFacts(paths: DataPaths, year: number, now = new Date()) {
+  const overview = lifeOverview(paths, now)
+  const { life, today } = overview
+  const nowYear = Number(today.slice(0, 4))
+  if (year === nowYear) throw new Error(`${year} is this year: its review is the one on the Goals tab.`)
+  const record = yearRecord(overview, year)
+  if (!record) throw new Error(`Nothing is recorded for ${year} yet: add its goals or what happened first.`)
+  const { entry, snapshot } = record
+  const planning = year > nowYear
+  const saved = planning ? quietly(() => savingsFacts(paths, now)) : null
+  const setup = planning && existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : null
+
+  const result = {
+    year,
+    /** A past year to look back on, or a coming year to plan. */
+    looking: planning ? 'ahead' : 'back',
+    today,
+    goals: entry.goals.map((goal) => ({
+      id: goal.id,
+      title: goal.title,
+      area: goal.area,
+      done: goal.done,
+      done_on: goal.done_on ?? null,
+      carried_from: goal.carried_from ?? null,
+      follows: goal.link ?? null,
+      progress: goal.progress,
+      // Only what is still to come can be planned by months left.
+      numbers: planning ? goalNumbers(goal, { today, plan: setup?.savings_plan ?? [], hajj: saved?.hajj ?? null }) : null,
+    })),
+    done: entry.done,
+    total: entry.total,
+    happened: entry.happened.map((h) => h.text),
+    that_year: snapshot,
+    learning_finished: life.learning.filter((l) => l.done_on?.startsWith(`${year}-`)).map((l) => ({ title: l.title, done_on: l.done_on })),
+    wins: life.wins.filter((w) => w.date.startsWith(`${year}-`)).map((w) => ({ date: w.date, text: w.text })),
+    weigh_ins: overview.weigh_ins.filter((w) => w.date.startsWith(`${year}-`)).map((w) => ({ date: w.date, kg: w.kg })).slice(-12),
+    earlier_years: overview.years.filter((y) => y.year < year).map((y) => ({ year: y.year, done: y.done, total: y.total })),
+    goal_patterns: goalPatterns(overview.years, nowYear),
+    time_ahead: planning ? timeAhead(year, today) : null,
+    about: overview.about,
+    based_on: yearBasedOn(overview, year),
+  }
+  writeJson(paths.lifeYearFacts(year), result)
+  return result
+}
