@@ -36,6 +36,8 @@ export interface Loan {
   progress: { paid: number; of: number; percent: number } | null
   /** From `price_rm`, `started` and `ends`: what it costs beyond the price. Null when not enough is said. */
   extra: { sen: number; pct_of_price: number } | null
+  /** Bought for someone else: who, and what they usually give back a month. Still owed in full, so it counts in full here. */
+  for_someone: { who: string; back_sen: number } | null
 }
 
 export interface LenderGroup {
@@ -97,6 +99,7 @@ function loanOf(c: Commitment, plan: Plan, month: string): Loan {
     status: info.status,
     progress,
     extra,
+    for_someone: c.for_someone ? { who: c.for_someone.who, back_sen: plan.commitments[c.id]!.back_sen } : null,
   }
 }
 

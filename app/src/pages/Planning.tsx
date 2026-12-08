@@ -5,8 +5,10 @@ import { AccountInput } from '../components/AccountInput.tsx'
 import { Fold } from '../components/Fold.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
+import { Commute } from '../components/planning/Commute.tsx'
 import { Everyday } from '../components/planning/Everyday.tsx'
 import { LoansRow } from '../components/planning/LoansRow.tsx'
+import { NeedsWants } from '../components/planning/NeedsWants.tsx'
 import { Payments } from '../components/planning/Payments.tsx'
 import { leftText, PlanSummary } from '../components/planning/PlanSummary.tsx'
 import { PlanHero } from '../components/planning/PlanHero.tsx'
@@ -21,6 +23,7 @@ import { useSetupForm } from '../useSetupForm.ts'
 function whereTo(code: string): Pick<Look, 'section' | 'href'> {
   if (code === 'savings') return { section: 'savings' }
   if (code === 'no_everyday' || code === 'card_without_everyday' || code.startsWith('under_')) return { section: 'everyday' }
+  if (code === 'needs_over' || code === 'wants_over') return { section: 'split' }
   if (code === 'ends') return { href: '#/loans' }
   return {}
 }
@@ -102,27 +105,11 @@ export function Planning({ month }: { month: string }) {
           </Card>
         </Fold>
 
+        <Commute money={money} change={change} plan={plan} open={isOpen('commute')} onToggle={() => toggle('commute')} />
+
         <Everyday money={money} change={change} plan={plan} open={isOpen('everyday')} onToggle={() => toggle('everyday')} />
 
-        <Fold
-          id="split"
-          title="How your pay is shared"
-          icon="budget"
-          open={isOpen('split')}
-          onToggle={() => toggle('split')}
-          summary={<span className="tabular-nums">{money.budget.needs} / {money.budget.wants} / {money.budget.savings}</span>}
-        >
-          <p className="mb-3 text-xs text-zinc-500">How you want your take-home pay to go.</p>
-          <Card className="grid grid-cols-3 gap-3">
-            {(['needs', 'wants', 'savings'] as const).map((bucket) => (
-              <label key={bucket} className="block text-xs capitalize text-zinc-500">
-                {bucket} (%)
-                <input inputMode="numeric" aria-label={`${bucket} percent`} className={`${field} mt-1 w-full`} value={money.budget[bucket]} onChange={(e) => change({ budget: { ...money.budget, [bucket]: e.target.value } })} />
-                {plan?.budget && <span className="mt-1 block tabular-nums normal-case">{rm(plan.budget[`${bucket}_sen`])}</span>}
-              </label>
-            ))}
-          </Card>
-        </Fold>
+        <NeedsWants money={money} change={change} plan={plan} open={isOpen('split')} onToggle={() => toggle('split')} />
       </fieldset>
     </WithAside>
   )

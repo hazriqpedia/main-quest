@@ -5,15 +5,15 @@
 import { sha256 } from '../../core/files.ts'
 import { isCurrent, payFor } from './assemble.ts'
 import type { AdviceFacts } from './insights.ts'
-import { planFor, type LastStatement } from './plan.ts'
+import { planFor, shareOfEveryday, shareOfPayment, type LastStatement } from './plan.ts'
 import type { ClosedMonth, DraftMonth, Setup } from './schemas.ts'
 
 const toSen = (rm: number) => Math.round(rm * 100)
 
 /** Changes only when the plan does, so the written view can be marked as older. */
 export function planBasis(setup: Setup, month: string): string {
-  const { savings_plan, cards, commitments, everyday, budget } = setup
-  return sha256(JSON.stringify([payFor(setup.pay, month)?.net_rm ?? null, savings_plan, cards, commitments, everyday, budget]))
+  const { savings_plan, cards, commitments, everyday, budget, commute } = setup
+  return sha256(JSON.stringify([payFor(setup.pay, month)?.net_rm ?? null, savings_plan, cards, commitments, everyday, budget, ...(commute ? [commute] : [])]))
 }
 
 /** One card statement that was paid, as far as it is known. */
@@ -55,6 +55,8 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
       totals: plan.totals,
       budget_target: plan.budget,
       budget_percent: setup.budget,
+      /** The plan as needs, wants and savings beside the split; only the plan is split this way. */
+      split: plan.split,
       where_it_goes: plan.spread,
       checks: plan.checks,
       ahead: plan.ahead,
@@ -73,8 +75,16 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
         paid_with: cardName(c.card_id),
         ends: c.ends ?? null,
         months_left: plan.commitments[c.id]!.left?.months ?? null,
+        share: shareOfPayment(c),
+        /** Paid for someone else: who, and what usually comes back a month. Only the rest is counted in what is left. */
+        for_someone: c.for_someone ? { who: c.for_someone.who, back_sen: plan.commitments[c.id]!.back_sen } : null,
       })),
-    everyday: setup.everyday.map((e) => ({ name: e.name, category: e.category, amount_sen: toSen(e.amount_rm), paid_with: cardName(e.card_id) })),
+    everyday: setup.everyday.map((e) => ({ name: e.name, category: e.category, amount_sen: toSen(e.amount_rm), paid_with: cardName(e.card_id), share: shareOfEveryday(e) })),
+    /** Ways to the office priced at the usual office days; the chosen one is already in the totals. */
+    commute: plan.commute && {
+      ...plan.commute,
+      options: plan.commute.options.map((o) => ({ ...o, paid_with: cardName(setup.commute!.options.find((c) => c.id === o.id)?.card_id) })),
+    },
     savings: setup.savings_plan.map((s) => ({ name: s.name, amount_sen: toSen(s.amount_rm) })),
     /** Purchases recorded in the export, bills left out, beside what was planned. */
     planned_against_recorded: [...categories].sort().map((category) => ({

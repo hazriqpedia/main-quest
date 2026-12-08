@@ -117,6 +117,7 @@ export function Setup({ month }: { month: string }) {
     ['known', 'What Claude knows', false],
     ['work', 'Work and pay', money.pay.length > 0 && about.jobs.length > 0],
     ['cards', 'Credit cards', money.cards.length > 0],
+    ['split', 'How your pay is shared', true],
   ]
 
   const aside = (
@@ -129,7 +130,7 @@ export function Setup({ month }: { month: string }) {
         ))}
       </Card>
       <p className="px-1 text-xs text-zinc-500">
-        Payments, savings and the budget split are on <a href="#/planning" className="text-zinc-300 underline">Planning</a>.
+        Payments, savings and getting to the office are on <a href="#/planning" className="text-zinc-300 underline">Planning</a>.
       </p>
       <SaveLine status={status} />
     </>
@@ -244,6 +245,25 @@ export function Setup({ month }: { month: string }) {
           </Section>
         </div>
 
+        <div id="split" className="scroll-mt-20">
+          <Section title="How your pay is shared" icon="budget" aside="Needs, wants and savings, in % of take-home. Adds up to 100">
+            <Card className="grid grid-cols-3 gap-3">
+              {(['needs', 'wants', 'savings'] as const).map((bucket) => (
+                <label key={bucket} className={`${labelled} capitalize`}>
+                  {bucket} (%)
+                  <input inputMode="numeric" aria-label={`${bucket} percent`} className={`${field} mt-1 w-full`} value={money.budget[bucket]} onChange={(e) => change({ budget: { ...money.budget, [bucket]: e.target.value } })} />
+                  {plan?.budget && <span className="mt-1 block tabular-nums normal-case">{rm(plan.budget[`${bucket}_sen`])}</span>}
+                </label>
+              ))}
+              {plan?.split && (
+                <p className="col-span-full text-xs text-zinc-500">
+                  Your plan now: <span className="tabular-nums text-zinc-300">{plan.split.parts.map((p) => p.pct).join(' / ')}</span> ·{' '}
+                  <a href="#/planning" className="text-zinc-300 underline">see it on Planning</a>
+                </p>
+              )}
+            </Card>
+          </Section>
+        </div>
       </fieldset>
     </WithAside>
   )

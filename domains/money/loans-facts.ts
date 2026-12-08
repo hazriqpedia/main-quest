@@ -62,6 +62,8 @@ export function loansFacts({ month, setup, worked, months, accounts }: {
         owed_sen: l.left?.sen ?? null,
         progress: l.progress,
         extra_cost: l.extra,
+        /** Bought for someone else: who, and what they usually give back a month. Still counted in full above. */
+        for_someone: l.for_someone,
       })),
     })),
     cleared: loans.finished,

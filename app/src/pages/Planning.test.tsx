@@ -95,7 +95,7 @@ describe('Planning', () => {
 
   it('opens with every section folded to one line, with what is inside it', async () => {
     await open()
-    for (const name of ['Bills', 'Subscriptions and insurance', 'Savings each month', 'Cards and everyday spending', 'How your pay is shared']) {
+    for (const name of ['Bills', 'Subscriptions and insurance', 'Savings each month', 'Getting to the office', 'Cards and everyday spending', 'Needs, wants and savings']) {
       const line = screen.getByRole('button', { name: new RegExp(`^${name}`) })
       expect(line.getAttribute('aria-expanded')).toBe('false')
     }
@@ -147,11 +147,42 @@ describe('Planning', () => {
     await waitFor(() => expect(file().everyday.map((e: { id: string }) => e.id)).toEqual(['food', 'groceries']), SAVED)
   })
 
-  it('keeps payments, savings and the budget split here', async () => {
-    await open()
-    for (const name of ['Savings each month', 'Bills', 'Subscriptions and insurance', 'How your pay is shared']) {
+  it('keeps payments and savings here, and leaves the split to Setup', async () => {
+    await open('Needs, wants and savings')
+    for (const name of ['Savings each month', 'Bills', 'Subscriptions and insurance', 'Getting to the office', 'Needs, wants and savings']) {
       expect(screen.getByRole('region', { name })).toBeTruthy()
     }
+    expect(screen.queryByRole('textbox', { name: 'needs percent' })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Needs, wants and savings' })).getByRole('link', { name: 'Setup' }).getAttribute('href')).toBe('#/setup')
+  })
+
+  it('prices ways to the office and counts only the one chosen at the top of the section', async () => {
+    await open('Getting to the office')
+    expect(screen.queryByRole('group', { name: 'Getting to work' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '+ Season parking' }))
+    type('Season parking each month', '120')
+    type('Season parking each office day', '10')
+    // Three days a week is 13 office days a month: 120 + 13 × 10.
+    const choice = await within(screen.getByRole('region', { name: 'Getting to the office' })).findByRole('group', { name: 'Getting to work' }, SAVED)
+    await waitFor(() => expect(choice.textContent).toContain('RM 250.00'), SAVED)
+    expect(left()).toContain('RM 1,235.00')
+    fireEvent.click(within(choice).getByRole('button', { name: /^Season parking/ }))
+    await waitFor(() => expect(left()).toContain('RM 985.00'), SAVED)
+    expect(file().commute).toMatchObject({ days_per_week: 3, chosen: 'season-parking', options: [{ id: 'season-parking', monthly_rm: 120, per_day_rm: 10 }] })
+    // Tapped again, none is counted.
+    fireEvent.click(within(choice).getByRole('button', { name: /^Season parking/ }))
+    await waitFor(() => expect(left()).toContain('RM 1,235.00'), SAVED)
+    expect(file().commute.chosen).toBeUndefined()
+  })
+
+  it('splits the plan into needs, wants and savings, and moves a line on a tap', async () => {
+    await open('Needs, wants and savings')
+    const wants = () => screen.getByRole('region', { name: 'Wants' })
+    expect(wants().textContent).toContain('Food')
+    expect(screen.getByRole('img', { name: /^Needs: \d+% of take-home, aim 50%$/ })).toBeTruthy()
+    fireEvent.click(within(wants()).getByRole('button', { name: 'Move Food to needs' }))
+    await waitFor(() => expect(file().everyday.find((e: { id: string }) => e.id === 'food').share).toBe('need'), SAVED)
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Needs' })).getByText('Food')).toBeTruthy(), SAVED)
   })
 
   it('leaves loans to the Loans screen, but still counts them and links there', async () => {

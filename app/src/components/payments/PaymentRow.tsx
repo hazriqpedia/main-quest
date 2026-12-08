@@ -16,7 +16,7 @@ const monthsText = (months: number[]) => [...months].sort((a, b) => a - b).map((
 /** A new, empty payment line. Subscriptions are usually linked to a card. */
 export function newRow(kind: Kind, money: MoneyForm): Row {
   const card = kind === 'subscription' ? (money.cards[0]?.key ?? '') : ''
-  return { key: crypto.randomUUID(), id: '', kind, name: '', amount: '', card, months: [], dueDay: '', ends: '', lender: '', started: '', price: '', variable: false, active: true, auto: undefined }
+  return { key: crypto.randomUUID(), id: '', kind, name: '', amount: '', card, months: [], dueDay: '', ends: '', lender: '', started: '', price: '', variable: false, active: true, auto: undefined, forWho: '', back: '' }
 }
 
 function PaymentSummary({ row, plan, cardName, loan, inLenderGroup }: { row: Row; plan: Plan | null; cardName: string | undefined; loan?: Loan; inLenderGroup?: boolean }) {
@@ -29,6 +29,10 @@ function PaymentSummary({ row, plan, cardName, loan, inLenderGroup }: { row: Row
   if (row.months.length) chips.push(monthsText(row.months))
   if (row.dueDay) chips.push(`due ${row.dueDay}`)
   if (row.kind === 'insurance') chips.push('insurance')
+  if (row.forWho.trim()) {
+    const back = amount(row.back.replaceAll(',', '') || '0', `${row.name} back`)
+    chips.push(`for ${row.forWho.trim()}${back ? ` · RM ${formatRm(back)} back` : ''}`)
+  }
   if (row.ends) {
     chips.push(info?.left ? `${info.left.months} left · ${rm(info.left.sen)} to go` : `ends ${monthLabel(row.ends)}`)
   }
@@ -194,6 +198,31 @@ export function PaymentRow({ row, money, plan, open, onToggle, onChange, onRemov
                   </label>
                 )}
               </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <label className={`${labelled} col-span-2`}>
+                  Paid for someone else
+                  <input aria-label={`${row.name || 'Payment'} paid for`} placeholder="optional, e.g. Aunt" className={`${field} mt-1 w-full`} value={row.forWho} onChange={(e) => onChange({ forWho: e.target.value })} />
+                </label>
+                {row.forWho.trim() && (
+                  <div className={`${labelled} col-span-2`}>
+                    <label htmlFor={`${row.key}-back`}>They give back, each payment</label>
+                    <span className="mt-1 flex items-center gap-2">
+                      <MoneyInput id={`${row.key}-back`} label={`${row.name || 'Payment'} given back`} placeholder="0 if nothing" className="w-full" value={row.back} onChange={(text) => onChange({ back: text })} />
+                      {(() => {
+                        const all = row.amount.trim() !== '' && row.back.replaceAll(',', '') === row.amount.replaceAll(',', '')
+                        return (
+                          <button type="button" aria-pressed={all} disabled={!row.amount.trim()} className={all ? toggleOn : toggleOff} onClick={() => onChange({ back: all ? '' : row.amount })}>
+                            All of it
+                          </button>
+                        )
+                      })()}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {row.forWho.trim() && (
+                <p>Each payment, not the whole price: “All of it” means they cover every payment. You still owe the full amount, so This month, Loans and the debt score keep it. Planning counts only your part. Record what they really give on This month, under Other income.</p>
+              )}
             </div>
           </details>
 

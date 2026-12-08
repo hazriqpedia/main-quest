@@ -40,7 +40,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 
 | Path | What | Written by |
 |---|---|---|
-| `money/setup.json` | Pay history and payday and cards (Setup); payments, savings plan, budget split and everyday lines (Planning); loans and installments, which are payments of kind `installment` (Loans) | Setup, Planning and Loans screens |
+| `money/setup.json` | Pay history, payday, cards and budget split (Setup); payments, savings plan, everyday lines, ways to the office and each line's need or want (Planning); loans and installments, which are payments of kind `installment` (Loans) | Setup, Planning and Loans screens |
 | `money/plan.facts.json`, `money/plan.view.json` | The plan beside what happened, and what Claude thinks of the plan | script, Claude |
 | `money/loans.facts.json`, `money/loans.view.json` | The loans and installments (worked out from `setup.json`), and what Claude thinks of them (`/loans-review`) | script, Claude |
 | `money/tax-YYYY.json` | A year's tax records: dated entries, each under a relief from that year's list, with receipt kept and where it came from | Tax screen |
@@ -105,6 +105,9 @@ The bank rule the user gave: left over = income − what is actually paid that m
 A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spread) − savings − everyday lines = **Left in this plan**.
 
 - **Everyday lines are a plan only.** They never enter This month, Review or spending money left; purchases come from Belanja. Closing a month keeps them in the snapshot.
+- **Getting to the office** (`setup.commute`, `plan.commute`): each way is a monthly part plus a per-office-day part, at days a week × 52 / 12. Only the one chosen at the top of that section counts, as an everyday transport line (a need) on its card. Plan only, and not kept in the snapshot. My50 and station parking: `docs/reference/commute.md`.
+- **Paid for someone else** (`for_someone` on a payment line: who, and what they usually give back). The lender is owed in full, so This month, card estimates, Loans and the debt score keep the full amount. Only the plan counts the user's part: `plan.totals.back_sen` is added back to what is left, and the split takes the line at the user's part. What really comes back is recorded on This month as Other income.
+- **Needs, wants and savings** (`plan.split`): every planned line is a need or a want (defaults in `plan.ts`, the user's `share` wins), beside the split set in Setup. The plan only; real spending is not split (see Budget split above).
 - **A card's usual bill** = its current payments + its everyday lines, shown beside what it last charged (the bank's statement once read, else what was typed). It is only a hint on This month.
 - **Instant checks** are scripts and show at most three. **Claude's view** (`/plan-review`) must test the plan against records and may disagree with the user (`.claude/skills/plan-review`).
 - **Loans have their own tab** (`domains/money/loans.ts`, `app/src/pages/Loans.tsx`). They are still payment lines of kind `installment` in `setup.json`, so Planning, This month, the debt score and readiness read them as before and an edit on either screen shows on the other. Nothing about loans is stored twice: Planning's Loans row, `plan.groups.installment` and the Loans screen are all worked out from the same lines. `lender` groups them (BNPL included); optional `started` and `price_rm` give progress and what a plan adds to the price. `/loans-review` writes Claude's view there; `/plan-review` leaves loan judgement to it.

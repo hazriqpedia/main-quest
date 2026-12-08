@@ -169,3 +169,15 @@ describe('Setup: what Claude knows', () => {
     await waitFor(() => expect(stored().notes).toEqual([]))
   })
 })
+
+describe('Setup: how pay is shared', () => {
+  it('sets the split here, and only saves one that adds up to 100', async () => {
+    await open()
+    expect(screen.getByRole('heading', { name: 'How your pay is shared' })).toBeTruthy()
+    type('needs percent', '60')
+    await waitFor(() => expect(screen.getAllByText(/adds up to 110%/).length).toBeGreaterThan(0), SAVED)
+    expect(setupFile().budget?.needs).not.toBe(60)
+    type('wants percent', '20')
+    await waitFor(() => expect(setupFile().budget).toEqual({ needs: 60, wants: 20, savings: 20 }), SAVED)
+  })
+})

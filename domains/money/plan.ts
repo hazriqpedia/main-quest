@@ -1,7 +1,8 @@
 /** A usual month as planned: what comes in, where it goes, and what looks off. Pure. */
 import { addMonths, monthIndex } from '../../core/month.ts'
 import { isCurrent, isUtility, payFor } from './assemble.ts'
-import { COMMITMENT_KINDS, type Commitment, type Setup } from './schemas.ts'
+import type { Category } from './categories.ts'
+import { COMMITMENT_KINDS, type Commitment, type Everyday, type Setup, type SHARES } from './schemas.ts'
 
 const toSen = (rm: number) => Math.round(rm * 100)
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
@@ -11,6 +12,12 @@ const AHEAD_MONTHS = 6
 /** A card planned this far under its last statement is worth a look. */
 const UNDER_BY_SEN = 5000
 const MAX_CHECKS = 3
+/** A need or want this many points of take-home over its target is worth a look. */
+const OVER_TARGET_POINTS = 5
+/** Weeks in a month on average, for office days. */
+const WEEKS_A_MONTH = 52 / 12
+/** The commute table runs from one office day a week to this many. */
+const MOST_DAYS = 5
 
 const money = new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const rm = (sen: number) => `RM ${money.format(Math.abs(sen) / 100)}`
@@ -34,6 +41,64 @@ const KIND_GROUP: Record<(typeof COMMITMENT_KINDS)[number], string> = {
   insurance: 'Insurance',
 }
 
+export type Share = (typeof SHARES)[number]
+
+/** What a payment is when the user has not said: only subscriptions are wants. */
+const KIND_SHARE: Record<(typeof COMMITMENT_KINDS)[number], Share> = {
+  bill: 'need',
+  installment: 'need',
+  subscription: 'want',
+  insurance: 'need',
+}
+/** Everyday categories that are needs when the user has not said; the rest are wants. */
+const NEED_CATEGORIES = new Set<Category>(['groceries', 'transport', 'bills', 'health', 'family'])
+
+export const shareOfPayment = (c: Commitment): Share => c.share ?? KIND_SHARE[c.kind]
+export const shareOfEveryday = (e: Everyday): Share => e.share ?? (NEED_CATEGORIES.has(e.category) ? 'need' : 'want')
+
+type Commute = NonNullable<Setup['commute']>
+
+/** What a way to the office costs in a month at so many office days a week. */
+const commuteSen = (option: Commute['options'][number], daysPerWeek: number) =>
+  toSen(option.monthly_rm) + Math.round(toSen(option.per_day_rm) * daysPerWeek * WEEKS_A_MONTH)
+
+/** The chosen way to the office, as one more everyday line, so cards and totals carry it. */
+export const COMMUTE_ID = 'commute'
+function everydayOf(setup: Setup): Everyday[] {
+  const commute = setup.commute
+  const chosen = commute?.options.find((o) => o.id === commute.chosen)
+  if (!commute || !chosen) return setup.everyday
+  const line: Everyday = {
+    id: COMMUTE_ID,
+    name: chosen.name,
+    amount_rm: commuteSen(chosen, commute.days_per_week) / 100,
+    category: 'transport',
+    share: 'need',
+    ...(chosen.card_id ? { card_id: chosen.card_id } : {}),
+  }
+  return [...setup.everyday, line]
+}
+
+function commuteOf(setup: Setup): Plan['commute'] {
+  const commute = setup.commute
+  if (!commute || commute.options.length === 0) return null
+  const options = commute.options.map((o) => ({
+    id: o.id,
+    name: o.name,
+    monthly_sen: commuteSen(o, commute.days_per_week),
+    by_days: Array.from({ length: MOST_DAYS }, (_, i) => commuteSen(o, i + 1)),
+  }))
+  const cheapest = options.reduce((best, o) => (o.monthly_sen < best.monthly_sen ? o : best))
+  return {
+    days_per_week: commute.days_per_week,
+    days_per_month: Math.round(commute.days_per_week * WEEKS_A_MONTH * 10) / 10,
+    chosen: options.some((o) => o.id === commute.chosen) ? commute.chosen! : null,
+    cheapest: cheapest.id,
+    cheapest_by_days: Array.from({ length: MOST_DAYS }, (_, i) => options.reduce((best, o) => (o.by_days[i]! < best.by_days[i]! ? o : best)).id),
+    options: options.map((o) => ({ ...o, more_than_cheapest_sen: o.monthly_sen - cheapest.monthly_sen })),
+  }
+}
+
 export interface Plan {
   month: string
   pay: {
@@ -52,6 +117,8 @@ export interface Plan {
       monthly_sen: number
       /** Installments with an end month: payments left including this month. */
       left: { months: number; sen: number } | null
+      /** What someone else usually gives back for it, spread like `monthly_sen`. Zero when it is all yours. */
+      back_sen: number
     }
   >
   groups: Record<(typeof COMMITMENT_KINDS)[number], number>
@@ -82,7 +149,9 @@ export interface Plan {
     /** What goes out: commitments and everyday spending. Savings are kept, so they are not in it. */
     spending_sen: number
     savings_sen: number
-    /** Take-home less payments and savings. */
+    /** What others usually give back for payments made for them. Already in `left_sen` and `balance_sen`. */
+    back_sen: number
+    /** Take-home less payments and savings, plus what others give back. */
     left_sen: number | null
     everyday_sen: number
     /** What is left in the plan once everyday spending is taken off too. */
@@ -112,6 +181,35 @@ export interface Plan {
     yearly: { names: string[]; sen: number } | null
     ends: { names: string[]; sen: number } | null
   }[]
+  /** Ways to the office priced at the usual office days, and the one counted. Null when none are listed. */
+  commute: {
+    days_per_week: number
+    /** Office days in an average month, one decimal. */
+    days_per_month: number
+    chosen: string | null
+    cheapest: string
+    /** The cheapest way at 1, 2 … 5 office days a week. */
+    cheapest_by_days: string[]
+    options: {
+      id: string
+      name: string
+      monthly_sen: number
+      more_than_cheapest_sen: number
+      /** What it would cost a month at 1, 2 … 5 office days a week. */
+      by_days: number[]
+    }[]
+  } | null
+  /**
+   * The plan as needs, wants and savings beside the budget split. Null without pay.
+   * Only the plan is split this way: real spending is not, because a card statement cannot be split.
+   */
+  split: {
+    parts: { share: Share | 'savings'; sen: number; pct: number; target_pct: number }[]
+    /** Take-home not given a job; below zero when the plan is over. */
+    left_sen: number
+    /** Every planned line but savings, largest first. `set` is true when the user chose its share. */
+    lines: { key: string; label: string; sen: number; share: Share; set: boolean }[]
+  } | null
   /** Things about this plan worth a second look, most important first. */
   checks: { code: string; message: string }[]
 }
@@ -144,7 +242,7 @@ const CARD_PARTS: [string, (c: Commitment) => boolean][] = [
 ]
 
 function forecastOf(setup: Setup, month: string): Plan['forecast'] {
-  const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm))) + sum(setup.everyday.map((e) => toSen(e.amount_rm)))
+  const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm))) + sum(everydayOf(setup).map((e) => toSen(e.amount_rm)))
   return Array.from({ length: AHEAD_MONTHS }, (_, i) => {
     const at = addMonths(month, i)
     const due = setup.commitments.filter((c) => isCurrent(c, at) && (!c.due_months || c.due_months.includes(Number(at.slice(5)))))
@@ -152,7 +250,7 @@ function forecastOf(setup: Setup, month: string): Plan['forecast'] {
     const pay = payFor(setup.pay, at)
     return {
       month: at,
-      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm))) - everyMonth : null,
+      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm) - Math.min(toSen(c.for_someone?.back_rm ?? 0), toSen(c.amount_rm)))) - everyMonth : null,
       due: due.filter((c) => c.due_months && c.due_months.length <= 2).map((c) => c.name),
       finished: finished.map((c) => c.name),
       freed_sen: sum(finished.map((c) => toSen(c.amount_rm))),
@@ -179,6 +277,13 @@ function checksOf(setup: Setup, plan: Omit<Plan, 'checks'>): Plan['checks'] {
   }
   const short = plan.budget ? plan.budget.savings_sen - savings_sen : 0
   if (short > 0) add('savings', `Savings are ${rm(short)} short of your ${setup.budget.savings}% target.`)
+  const pay = plan.totals.pay_sen
+  for (const part of plan.split?.parts ?? []) {
+    if (part.share === 'savings' || !pay) continue
+    if ((part.sen / pay) * 100 - part.target_pct > OVER_TARGET_POINTS) {
+      add(`${part.share}s_over`, `${part.share === 'need' ? 'Needs' : 'Wants'} are ${part.pct}% of take-home, above your ${part.target_pct}%.`)
+    }
+  }
   if (!nothingEveryday) {
     const bare = setup.cards.filter((c) => plan.cards[c.id]!.count > 0 && plan.cards[c.id]!.everyday_count === 0)
     if (bare.length) add('card_without_everyday', `No everyday spending planned on ${listed(bare.map((c) => c.name))}. Is that right?`)
@@ -188,6 +293,39 @@ function checksOf(setup: Setup, plan: Omit<Plan, 'checks'>): Plan['checks'] {
     add('ends', `${listed(ending.ends!.names)}: last payment ${monthName(ending.month)}, freeing ${rm(ending.ends!.sen)} a month. Decide where it goes.`)
   }
   return checks.slice(0, MAX_CHECKS)
+}
+
+function splitOf(
+  setup: Setup,
+  live: Commitment[],
+  everyday: Everyday[],
+  commitments: Plan['commitments'],
+  savingsSen: number,
+  leftSen: number,
+  paySen: number,
+): Plan['split'] {
+  const lines = [
+    // Only your part: what someone else gives back is not yours to split.
+    ...live.map((c) => ({ key: `payment:${c.id}`, label: c.name, sen: commitments[c.id]!.monthly_sen - commitments[c.id]!.back_sen, share: shareOfPayment(c), set: c.share !== undefined })),
+    ...everyday.map((e) =>
+      e.id === COMMUTE_ID
+        ? { key: COMMUTE_ID, label: e.name, sen: toSen(e.amount_rm), share: 'need' as const, set: false }
+        : { key: `everyday:${e.id}`, label: e.name, sen: toSen(e.amount_rm), share: shareOfEveryday(e), set: e.share !== undefined },
+    ),
+  ]
+    .filter((line) => line.sen > 0)
+    .sort((a, b) => b.sen - a.sen)
+  const pct = (sen: number) => Math.round((sen / paySen) * 100)
+  const part = (share: Share | 'savings', sen: number, target_pct: number) => ({ share, sen, pct: pct(sen), target_pct })
+  return {
+    parts: [
+      part('need', sum(lines.filter((l) => l.share === 'need').map((l) => l.sen)), setup.budget.needs),
+      part('want', sum(lines.filter((l) => l.share === 'want').map((l) => l.sen)), setup.budget.wants),
+      part('savings', savingsSen, setup.budget.savings),
+    ],
+    left_sen: leftSen,
+    lines,
+  }
 }
 
 export function planFor(setup: Setup, month: string, lastStatements: LastStatement[] = []): Plan {
@@ -211,14 +349,17 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     const finished = Boolean(c.ends && c.ends < month)
     const amount = toSen(c.amount_rm)
     const months = c.ends && !finished ? monthIndex(c.ends) - monthIndex(month) + 1 : null
+    const spread = (sen: number) => Math.round((sen * (c.due_months?.length ?? 12)) / 12)
     commitments[c.id] = {
       status: finished ? 'finished' : c.active ? 'current' : 'paused',
-      monthly_sen: Math.round((amount * (c.due_months?.length ?? 12)) / 12),
+      monthly_sen: spread(amount),
       left: months === null ? null : { months, sen: amount * months },
+      back_sen: spread(Math.min(toSen(c.for_someone?.back_rm ?? 0), amount)),
     }
   }
 
   const live = setup.commitments.filter((c) => isCurrent(c, month))
+  const lines = everydayOf(setup)
   const monthly = (list: Commitment[]) => sum(list.map((c) => commitments[c.id]!.monthly_sen))
   const everyday = (list: Setup['everyday']) => sum(list.map((e) => toSen(e.amount_rm)))
   const groups = Object.fromEntries(
@@ -228,15 +369,15 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
   const cards = Object.fromEntries(
     setup.cards.map((card) => {
       const on = live.filter((c) => c.card_id === card.id)
-      const lines = setup.everyday.filter((e) => e.card_id === card.id)
+      const onCard = lines.filter((e) => e.card_id === card.id)
       return [
         card.id,
         {
           count: on.length,
           monthly_sen: monthly(on),
-          everyday_count: lines.length,
-          everyday_sen: everyday(lines),
-          estimate_sen: monthly(on) + everyday(lines),
+          everyday_count: onCard.length,
+          everyday_sen: everyday(onCard),
+          estimate_sen: monthly(on) + everyday(onCard),
           last: lastStatements.find((s) => s.card_id === card.id) ?? null,
           parts: CARD_PARTS.flatMap(([label, fits]) => {
             const found = on.filter(fits)
@@ -250,15 +391,16 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
   const paySen = current ? toSen(current.net_rm) : null
   const commitmentsSen = sum(Object.values(groups))
   const savingsSen = sum(setup.savings_plan.map((s) => toSen(s.amount_rm)))
-  const everydaySen = everyday(setup.everyday)
-  const leftSen = paySen === null ? null : paySen - commitmentsSen - savingsSen
+  const everydaySen = everyday(lines)
+  const backSen = sum(live.map((c) => commitments[c.id]!.back_sen))
+  const leftSen = paySen === null ? null : paySen - commitmentsSen - savingsSen + backSen
   const balanceSen = leftSen === null ? null : leftSen - everydaySen
 
   // Everyday bills sit with the payments called bills.
   const totals = new Map<string, number>()
   const count = (label: string, sen: number) => totals.set(label, (totals.get(label) ?? 0) + sen)
   for (const kind of COMMITMENT_KINDS) count(KIND_GROUP[kind], groups[kind])
-  for (const e of setup.everyday) count(`${e.category[0]!.toUpperCase()}${e.category.slice(1)}`, toSen(e.amount_rm))
+  for (const e of lines) count(`${e.category[0]!.toUpperCase()}${e.category.slice(1)}`, toSen(e.amount_rm))
   count('Savings', savingsSen)
   const share = (sen: number) => (paySen ? Math.round((sen / paySen) * 100) : null)
   const spread = [...totals]
@@ -272,7 +414,7 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     ...setup.cards.map((card) => ({ key: `card-${card.id}`, label: card.name, sen: cards[card.id]!.estimate_sen })),
     ...fromBank.filter((c) => !c.due_months).map((c) => ({ key: c.id, label: c.name, sen: commitments[c.id]!.monthly_sen })),
     { key: 'yearly', label: 'Yearly ones, spread', sen: monthly(fromBank.filter((c) => c.due_months)) },
-    { key: 'cash', label: 'Bank or cash spending', sen: everyday(setup.everyday.filter((e) => !e.card_id)) },
+    { key: 'cash', label: 'Bank or cash spending', sen: everyday(lines.filter((e) => !e.card_id)) },
     { key: 'savings', label: 'Savings', sen: savingsSen },
   ].filter((row) => row.sen > 0)
 
@@ -284,7 +426,7 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     cards,
     bank: {
       payments_sen: monthly(live.filter((c) => !c.card_id)),
-      everyday_sen: everyday(setup.everyday.filter((e) => !e.card_id)),
+      everyday_sen: everyday(lines.filter((e) => !e.card_id)),
     },
     budget:
       paySen === null
@@ -301,6 +443,7 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
       loans_sen: groups.installment,
       spending_sen: commitmentsSen + everydaySen,
       savings_sen: savingsSen,
+      back_sen: backSen,
       left_sen: leftSen,
       everyday_sen: everydaySen,
       balance_sen: balanceSen,
@@ -315,6 +458,8 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     sheet,
     forecast: forecastOf(setup, month),
     ahead: aheadOf(setup.commitments, month),
+    commute: commuteOf(setup),
+    split: paySen === null ? null : splitOf(setup, live, lines, commitments, savingsSen, balanceSen!, paySen),
   }
   return { ...plan, checks: checksOf(setup, plan) }
 }

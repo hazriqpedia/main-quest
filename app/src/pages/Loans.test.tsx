@@ -156,4 +156,29 @@ describe('Planning reads the same loans, live', () => {
     expect(row()).toContain('RM 261.50 a month')
     expect(left()).not.toBe(before)
   })
+
+  it('marks a loan as paid for someone else, and still counts it in full here', async () => {
+    await open()
+    const owed = screen.getByRole('region', { name: 'What you owe' }).textContent
+    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    fireEvent.click(screen.getByText('More'))
+    type('Sofa plan paid for', 'Uncle')
+    type('Sofa plan given back', '40')
+    await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').for_someone).toEqual({ who: 'Uncle', back_rm: 40 }), SAVED)
+    expect(screen.getByRole('button', { name: /^Sofa plan/ }).textContent).toContain('for Uncle · RM 40.00 back')
+    expect(screen.getByRole('region', { name: 'What you owe' }).textContent).toBe(owed)
+  })
+
+  it('marks a loan as fully paid back in one tap, and a second tap undoes it', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    fireEvent.click(screen.getByText('More'))
+    type('Sofa plan paid for', 'Uncle')
+    const all = screen.getByRole('button', { name: 'All of it' })
+    fireEvent.click(all)
+    await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').for_someone).toEqual({ who: 'Uncle', back_rm: 61.25 }), SAVED)
+    expect(all.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(all)
+    await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').for_someone).toEqual({ who: 'Uncle', back_rm: 0 }), SAVED)
+  })
 })

@@ -31,7 +31,7 @@ describe('a usual month as planned', () => {
 
   it('takes payments, savings and everyday spending off the take-home', () => {
     // 1500 + 100 + 200 + 240 spread over 12 + 20.
-    expect(plan.totals).toEqual({ pay_sen: 500000, commitments_sen: 184000, payments_sen: 164000, loans_sen: 20000, spending_sen: 267000, savings_sen: 100000, left_sen: 216000, everyday_sen: 83000, balance_sen: 133000 })
+    expect(plan.totals).toEqual({ pay_sen: 500000, commitments_sen: 184000, payments_sen: 164000, loans_sen: 20000, spending_sen: 267000, savings_sen: 100000, back_sen: 0, left_sen: 216000, everyday_sen: 83000, balance_sen: 133000 })
   })
 
   it('estimates each card from what it carries and what is bought on it, without finished installments', () => {
@@ -137,5 +137,107 @@ describe('what is worth a second look', () => {
   it('marks the written view as older only when the plan changes', () => {
     expect(planBasis(setup({ payday: 28 }), MONTH)).toBe(planBasis(setup(), MONTH))
     expect(planBasis(setup({ everyday: [] }), MONTH)).not.toBe(planBasis(setup(), MONTH))
+  })
+})
+
+describe('getting to the office', () => {
+  // Invented prices, three office days a week: 13 days in an average month.
+  const commute = {
+    days_per_week: 3,
+    options: [
+      { id: 'train', name: 'Train', per_day_rm: 9.4 },
+      { id: 'season', name: 'Season parking', monthly_rm: 150, per_day_rm: 18, card_id: 'blue' },
+      { id: 'daily', name: 'Daily parking', per_day_rm: 30 },
+    ],
+  }
+
+  it('prices each way for a month, and marks the cheapest', () => {
+    const plan = planFor(setup({ commute }), MONTH)
+    expect(plan.commute).toMatchObject({ days_per_week: 3, days_per_month: 13, chosen: null, cheapest: 'train' })
+    expect(plan.commute!.options.map((o) => [o.id, o.monthly_sen, o.more_than_cheapest_sen])).toEqual([
+      ['train', 12220, 0],
+      ['season', 38400, 26180],
+      ['daily', 39000, 26780],
+    ])
+  })
+
+  it('shows each way at one to five office days a week', () => {
+    const season = planFor(setup({ commute }), MONTH).commute!.options[1]!
+    expect(season.by_days).toEqual([22800, 30600, 38400, 46200, 54000])
+    // Season parking's fixed part pays off once the days add up: daily parking is 39,000 at three.
+    const priced = planFor(setup({ commute: { ...commute, options: commute.options.slice(1) } }), MONTH).commute!
+    expect(priced.cheapest_by_days).toEqual(['daily', 'daily', 'season', 'season', 'season'])
+  })
+
+  it('counts nothing until one is chosen', () => {
+    expect(planFor(setup({ commute }), MONTH).totals.balance_sen).toBe(133000)
+    expect(planFor(setup(), MONTH).commute).toBeNull()
+  })
+
+  it('counts the chosen way on its card and in what is left', () => {
+    const plan = planFor(setup({ commute: { ...commute, chosen: 'season' } }), MONTH)
+    expect(plan.cards.blue).toMatchObject({ everyday_sen: 118400, estimate_sen: 148400 })
+    expect(plan.totals.balance_sen).toBe(94600)
+    expect(plan.forecast[0]!.left_sen).toBe(planFor(setup({ commute }), MONTH).forecast[0]!.left_sen! - 38400)
+    expect(plan.split!.lines.find((l) => l.key === 'commute')).toEqual({ key: 'commute', label: 'Season parking', sen: 38400, share: 'need', set: false })
+  })
+
+  it('refuses a chosen way that is not listed', () => {
+    expect(() => setup({ commute: { ...commute, chosen: 'bike' } })).toThrow()
+    expect(() => setup({ commute: { ...commute, options: [{ id: 'x', name: 'X', per_day_rm: 1, card_id: 'green' }] } })).toThrow()
+  })
+})
+
+describe('needs, wants and savings in the plan', () => {
+  it('splits the plan by what each line is, beside the target', () => {
+    const split = planFor(setup(), MONTH).split!
+    // Needs: rent, power, sofa, road tax spread, water. Wants: music and food.
+    expect(split.parts).toEqual([
+      { share: 'need', sen: 185000, pct: 37, target_pct: 50 },
+      { share: 'want', sen: 82000, pct: 16, target_pct: 30 },
+      { share: 'savings', sen: 100000, pct: 20, target_pct: 20 },
+    ])
+    expect(split.left_sen).toBe(133000)
+    expect(split.lines[0]).toEqual({ key: 'payment:rent', label: 'Rent', sen: 150000, share: 'need', set: false })
+    expect(planFor(setup({ pay: [] }), MONTH).split).toBeNull()
+  })
+
+  it('follows what the user says a line is', () => {
+    const changed = setup({
+      commitments: base.commitments.map((c) => (c.id === 'music' ? { ...c, share: 'need' } : c)),
+      everyday: base.everyday.map((e) => (e.id === 'food' ? { ...e, share: 'need' } : e)),
+    })
+    const split = planFor(changed, MONTH).split!
+    expect(split.parts[0]).toMatchObject({ share: 'need', sen: 267000 })
+    expect(split.parts[1]).toMatchObject({ share: 'want', sen: 0 })
+    expect(split.lines.find((l) => l.key === 'everyday:food')).toMatchObject({ share: 'need', set: true })
+  })
+
+  it('says when wants run well over their share', () => {
+    const more = setup({ everyday: base.everyday.map((e) => (e.id === 'food' ? { ...e, amount_rm: 1800 } : e)) })
+    expect(planFor(more, MONTH).checks[0]).toEqual({ code: 'wants_over', message: 'Wants are 36% of take-home, above your 30%.' })
+    expect(codes(setup())).not.toContain('wants_over')
+  })
+})
+
+describe('paid for someone else', () => {
+  // The sofa is bought for a relative, who usually gives back 150 of its 200.
+  const forRelative = setup({ commitments: base.commitments.map((c) => (c.id === 'sofa' ? { ...c, for_someone: { who: 'Cousin', back_rm: 150 } } : c)) })
+  const plan = planFor(forRelative, MONTH)
+
+  it('counts only your part in what is left and in the split', () => {
+    expect(plan.totals).toMatchObject({ back_sen: 15000, left_sen: 231000, balance_sen: 148000 })
+    expect(plan.split!.lines.find((l) => l.key === 'payment:sofa')!.sen).toBe(5000)
+    expect(plan.forecast[0]!.left_sen).toBe(planFor(setup(), MONTH).forecast[0]!.left_sen! + 15000)
+  })
+
+  it('keeps the full amount on the card, because the lender is owed all of it', () => {
+    expect(plan.cards.blue!.estimate_sen).toBe(planFor(setup(), MONTH).cards.blue!.estimate_sen)
+    expect(plan.commitments.sofa).toMatchObject({ monthly_sen: 20000, back_sen: 15000 })
+  })
+
+  it('never counts more coming back than is paid', () => {
+    const generous = setup({ commitments: base.commitments.map((c) => (c.id === 'sofa' ? { ...c, for_someone: { who: 'Cousin', back_rm: 500 } } : c)) })
+    expect(planFor(generous, MONTH).commitments.sofa!.back_sen).toBe(20000)
   })
 })

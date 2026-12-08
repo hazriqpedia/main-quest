@@ -138,3 +138,10 @@
 
 - **Backup and encryption of `data/`:** nothing set up on purpose yet. It is not in git; check what the folder syncs to. Health totals are now in it, so settle this soon.
 - **Goals not about money:** no screen yet.
+
+## 2026-12-06 (Planning: split and commute)
+
+- **The budget split is set in Setup again** (the user's idea). It is a target that rarely changes, which is what Setup holds. It sat on Planning only because there was nothing to compare it with. Planning now shows the plan against it ("Needs, wants and savings").
+- **The plan, not real spending, is split into needs and wants.** Every planned line is known, so each is a need or a want: subscriptions and everyday food, shopping, fun, travel and other start as wants, the rest as needs, and the user can move any line (`share`). Real spending is still not split, because a card statement cannot be split. Wants or needs more than 5 points over their target is an instant check.
+- **Ways to the office are priced on Planning** (the user goes in three days a week and was choosing between public transport, season parking and daily parking). Each way has a monthly part and a per-office-day part; office days a month are days a week × 52 / 12. One is chosen at the top of that section (the user found it odd at the top of the page) and joins the plan as an everyday transport line, so cards, totals and the months ahead carry it. It is a plan only, like everyday lines: never on This month or Review. A table shows each way at 1 to 5 days a week, so a change in office days shows when season parking stops paying off.
+- **A payment can be for someone else** (the user lives with relatives and sometimes buys for them on an installment, which they partly pay back). The line says who it is for and what usually comes back. It stays in full on This month, Loans and the debt score, because the lender is owed all of it and that is the honest risk. Only the plan counts the user's part. What really comes back is recorded as Other income on This month, which already counts, so no new tracking was added. Not excluded outright: when part comes back, leaving the line out would hide the rest.

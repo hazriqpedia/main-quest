@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { savingKey } from '../../domains/money/assemble.ts'
 import type { Category } from '../../domains/money/categories.ts'
 import { DEFAULT_BUDGET } from '../../domains/money/schemas.ts'
+import type { Share } from '../../domains/money/plan.ts'
 import type { Commitment, Loans, Plan, PlanViewData, Records, Setup as SetupData } from '../shared.ts'
 import { linkFor } from './components/AccountInput.tsx'
 import type { PayRow } from './components/WorkAndPay.tsx'
@@ -36,6 +37,12 @@ export interface Row {
   auto: boolean | undefined
   /** False for a bill that is not a utility. */
   utility?: boolean
+  /** Need or want when the user said so; undefined means the default for its kind. */
+  share?: Share
+  /** Who it is paid for, when it is for someone else. Empty means it is yours. */
+  forWho: string
+  /** What they usually give back each time. */
+  back: string
 }
 
 export interface EverydayRow {
@@ -45,6 +52,25 @@ export interface EverydayRow {
   amount: string
   category: Category
   card: string
+  /** Need or want when the user said so; undefined means the default for its category. */
+  share?: Share
+}
+
+export interface CommuteRow {
+  key: string
+  id: string
+  name: string
+  monthly: string
+  perDay: string
+  card: string
+}
+
+export interface CommuteForm {
+  days: string
+  /** Key of the chosen row; empty means none counted. */
+  chosen: string
+  chosenOn: string
+  options: CommuteRow[]
 }
 
 export interface MoneyForm {
@@ -55,6 +81,7 @@ export interface MoneyForm {
   rows: Row[]
   everyday: EverydayRow[]
   budget: { needs: string; wants: string; savings: string }
+  commute: CommuteForm
 }
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -88,9 +115,43 @@ const toMoney = (setup: SetupData | null, accounts: Records['accounts']): MoneyF
     active: c.active,
     auto: c.auto,
     utility: c.utility,
+    share: c.share,
+    forWho: c.for_someone?.who ?? '',
+    back: show(c.for_someone?.back_rm || undefined),
   })),
-  everyday: (setup?.everyday ?? []).map((e) => ({ key: `e-${e.id}`, id: e.id, name: e.name, amount: show(e.amount_rm), category: e.category, card: e.card_id ?? '' })),
+  everyday: (setup?.everyday ?? []).map((e) => ({ key: `e-${e.id}`, id: e.id, name: e.name, amount: show(e.amount_rm), category: e.category, card: e.card_id ?? '', share: e.share })),
+  commute: {
+    days: show(setup?.commute?.days_per_week ?? 3),
+    chosen: setup?.commute?.chosen ? `c-${setup.commute.chosen}` : '',
+    chosenOn: setup?.commute?.chosen_on ?? '',
+    options: (setup?.commute?.options ?? []).map((o) => ({ key: `c-${o.id}`, id: o.id, name: o.name, monthly: show(o.monthly_rm || undefined), perDay: show(o.per_day_rm || undefined), card: o.card_id ?? '' })),
+  },
 })
+
+/** Office days and the ways there. Nothing is written until a way has a name. */
+function toCommute(form: CommuteForm, cards: { key: string; id: string }[], idFor: (key: string, id: string, name: string) => string): SetupData['commute'] {
+  const named = form.options.filter((o) => o.name.trim())
+  if (named.length === 0) return undefined
+  const days = amount(form.days, 'Office days a week')
+  if (days === undefined || !Number.isInteger(days) || days > 7) throw new Error('Office days a week: a whole number from 0 to 7.')
+  const options = named.map((o) => {
+    const name = o.name.trim()
+    const card = cards.find((c) => c.key === o.card)?.id
+    return {
+      id: idFor(o.key, o.id, name),
+      name,
+      monthly_rm: amount(o.monthly, `${name} each month`) ?? 0,
+      per_day_rm: amount(o.perDay, `${name} each office day`) ?? 0,
+      ...(card ? { card_id: card } : {}),
+    }
+  })
+  const chosen = options[named.findIndex((o) => o.key === form.chosen)]
+  return {
+    days_per_week: days,
+    options,
+    ...(chosen ? { chosen: chosen.id, ...(form.chosenOn ? { chosen_on: form.chosenOn } : {}) } : {}),
+  }
+}
 
 function dayOfMonth(text: string, what: string): number | undefined {
   const day = amount(text, what)
@@ -112,7 +173,7 @@ function onePerAccount(rows: MoneyForm['savings']) {
 
 /** Blank rows are ignored. A new row keeps the id it gets here, even if renamed later. */
 function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
-  const taken = new Set([...form.rows.map((r) => r.id), ...form.cards.map((c) => c.id), ...form.everyday.map((e) => e.id), ...ids.values()].filter(Boolean))
+  const taken = new Set([...form.rows.map((r) => r.id), ...form.cards.map((c) => c.id), ...form.everyday.map((e) => e.id), ...form.commute.options.map((o) => o.id), ...ids.values()].filter(Boolean))
   const idFor = (rowKey: string, existing: string, name: string) => {
     const id = existing || ids.get(rowKey) || slug(name, taken)
     ids.set(rowKey, id)
@@ -143,6 +204,7 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
   }
   const total = budget.needs + budget.wants + budget.savings
   if (total !== 100) throw new Error(`The budget split adds up to ${total}%, not 100%.`)
+  const commute = toCommute(form.commute, cards, idFor)
 
   return {
     schema_version: 1,
@@ -182,6 +244,8 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
         const day = amount(row.dueDay, `${name} due day`)
         if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${name}: the due day is 1 to 31.`)
         const card = cards.find((c) => c.key === row.card)?.id
+        const back = row.forWho.trim() ? amount(row.back, `${name}: what comes back`) : undefined
+        if (back !== undefined && value !== undefined && back > value) throw new Error(`${name}: more comes back than is paid.`)
         return {
           id: idFor(row.key, row.id, name),
           name,
@@ -198,6 +262,8 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
           active: row.active,
           ...(card && row.auto !== undefined ? { auto: row.auto } : {}),
           ...(row.kind === 'bill' && row.utility === false ? { utility: false } : {}),
+          ...(row.share ? { share: row.share } : {}),
+          ...(row.forWho.trim() ? { for_someone: { who: row.forWho.trim(), back_rm: back ?? 0 } } : {}),
         }
       }),
     everyday: form.everyday
@@ -209,8 +275,9 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
         const value = amount(row.amount, name)
         if (value === undefined) throw new Error(`${name} still needs an amount.`)
         const card = cards.find((c) => c.key === row.card)?.id
-        return { id: idFor(row.key, row.id, name), name, amount_rm: value, category: row.category, ...(card ? { card_id: card } : {}) }
+        return { id: idFor(row.key, row.id, name), name, amount_rm: value, category: row.category, ...(card ? { card_id: card } : {}), ...(row.share ? { share: row.share } : {}) }
       }),
+    ...(commute ? { commute } : {}),
   }
 }
 
@@ -267,7 +334,7 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
     if (result.loansView) setLoansView(result.loansView)
     // New rows now have ids; keep them so their plan details show.
     const withId = <T extends { key: string; id: string }>(row: T) => (row.id ? row : { ...row, id: ids.current.get(row.key) ?? '' })
-    setMoney((now) => now && { ...now, rows: now.rows.map(withId), everyday: now.everyday.map(withId) })
+    setMoney((now) => now && { ...now, rows: now.rows.map(withId), everyday: now.everyday.map(withId), commute: { ...now.commute, options: now.commute.options.map(withId) } })
   })
 
   const change = (next: Partial<MoneyForm>) => {

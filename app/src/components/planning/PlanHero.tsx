@@ -21,7 +21,7 @@ const SHADES = ['bg-zinc-600', 'bg-zinc-500', 'bg-zinc-400', 'bg-zinc-300', 'bg-
 
 export function PlanHero({ plan }: { plan: Plan | null }) {
   if (!plan || plan.totals.pay_sen === null) return null
-  const { pay_sen, payments_sen, loans_sen, everyday_sen, savings_sen, spending_sen, balance_sen } = plan.totals
+  const { pay_sen, payments_sen, loans_sen, everyday_sen, savings_sen, spending_sen, balance_sen, back_sen } = plan.totals
   const { savings_target: target, over, forecast } = plan
   // The first month ahead is this one; the next is the one after.
   const next = forecast[1]
@@ -45,7 +45,7 @@ export function PlanHero({ plan }: { plan: Plan | null }) {
             value={rm(pay_sen)}
             note={current ? `since ${monthLabel(current.from)}${current.change_pct ? `, ${current.change_pct > 0 ? '+' : ''}${current.change_pct}%` : ''}` : undefined}
           />
-          <Figure name="Planned spending" value={rm(spending_sen)} note="payments, loans, everyday" />
+          <Figure name="Planned spending" value={rm(spending_sen)} note={back_sen > 0 ? `payments, loans, everyday; ${rm(back_sen)} comes back from others` : 'payments, loans, everyday'} />
           <Figure
             name="Saved"
             value={rm(savings_sen)}

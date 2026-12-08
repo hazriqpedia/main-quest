@@ -115,3 +115,12 @@ describe('nothing owed', () => {
     expect(none).toMatchObject({ count: 0, monthly_sen: 0, owed_sen: 0, debt_free: null, lenders: [], schedule: [], checks: [] })
   })
 })
+
+describe('a loan taken for someone else', () => {
+  it('still counts in full, because it is owed in full, and says who it is for', () => {
+    const one = setup({ pay: [{ from: '2026-01', net_rm: 4000 }], commitments: [loan('gift', 'Gift plan', 120, { ends: '2027-02', for_someone: { who: 'Uncle', back_rm: 70 } })] })
+    const loans = loansOf(one, MONTH)
+    expect(loans.monthly_sen).toBe(12000)
+    expect(loans.lenders[0]!.loans[0]!.for_someone).toEqual({ who: 'Uncle', back_sen: 7000 })
+  })
+})

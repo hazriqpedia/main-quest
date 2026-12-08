@@ -33,6 +33,8 @@ const calendarMonths = z
   .refine((months) => new Set(months).size === months.length, 'a month is listed twice')
 
 export const COMMITMENT_KINDS = ['bill', 'installment', 'subscription', 'insurance'] as const
+/** Where a planned line falls in the budget split. Savings are their own lines. */
+export const SHARES = ['need', 'want'] as const
 
 export const commitmentSchema = z.strictObject({
   id: idSchema,
@@ -60,6 +62,13 @@ export const commitmentSchema = z.strictObject({
   active: z.boolean(),
   /** The amount changes monthly: counted only once entered. `amount_rm` is just the usual figure. */
   variable: z.boolean().default(false),
+  /** Need or want in the plan's split, when the user says so. Absent means the default for its kind (`plan.ts`). */
+  share: z.enum(SHARES).optional(),
+  /**
+   * Paid for someone else (a relative's purchase, say): who, and how much of each payment they usually give back.
+   * The lender is still owed in full, so This month, Loans and the debt score keep the full amount; only the plan counts your part.
+   */
+  for_someone: z.strictObject({ who: z.string().trim().min(1), back_rm: rm.default(0) }).optional(),
 })
 
 /** A change in pay, effective from a month until the next change. */
@@ -293,6 +302,28 @@ export const everydaySchema = z.strictObject({
   category: z.enum(CATEGORIES),
   /** The card it is bought with. Absent means bank or cash. */
   card_id: idSchema.optional(),
+  /** Need or want in the plan's split, when the user says so. Absent means the default for its category (`plan.ts`). */
+  share: z.enum(SHARES).optional(),
+})
+
+/** Ways of getting to the office, priced for a usual month. A plan only: never counted as money spent. */
+export const commuteSchema = z.strictObject({
+  days_per_week: z.number().int().min(0).max(7),
+  options: z.array(
+    z.strictObject({
+      id: idSchema,
+      name: z.string().trim().min(1),
+      /** Paid once a month whatever the days, such as season parking or a travel pass. */
+      monthly_rm: rm.default(0),
+      /** Each office day: fares both ways, or parking, petrol and toll. */
+      per_day_rm: rm.default(0),
+      /** The card it is paid with. Absent means bank or cash. */
+      card_id: idSchema.optional(),
+    }),
+  ),
+  /** The option counted in the plan. Absent means none yet. */
+  chosen: idSchema.optional(),
+  chosen_on: z.iso.date().optional(),
 })
 
 /** What rarely changes. Edited on the Setup and Planning screens. */
@@ -310,6 +341,7 @@ export const setupSchema = z
     commitments: z.array(commitmentSchema),
     budget: budgetSchema.default(DEFAULT_BUDGET),
     everyday: z.array(everydaySchema).default([]),
+    commute: commuteSchema.optional(),
   })
   .refine((v) => unique(v.pay.map((p) => p.from)), { message: 'two pay changes start in the same month' })
   .refine((v) => unique(v.cards.map((c) => c.id)), { message: 'two cards share an id' })
@@ -320,6 +352,13 @@ export const setupSchema = z
   .refine((v) => unique(v.everyday.map((e) => e.id)), { message: 'two everyday lines share an id' })
   .refine((v) => v.everyday.every((e) => !e.card_id || v.cards.some((card) => card.id === e.card_id)), {
     message: 'an everyday line uses a card that is not listed',
+  })
+  .refine((v) => !v.commute || unique(v.commute.options.map((o) => o.id)), { message: 'two ways to the office share an id' })
+  .refine((v) => !v.commute?.chosen || v.commute.options.some((o) => o.id === v.commute!.chosen), {
+    message: 'the chosen way to the office is not listed',
+  })
+  .refine((v) => !v.commute || v.commute.options.every((o) => !o.card_id || v.cards.some((card) => card.id === o.card_id)), {
+    message: 'a way to the office uses a card that is not listed',
   })
 
 const incomeEntry = z.strictObject({
