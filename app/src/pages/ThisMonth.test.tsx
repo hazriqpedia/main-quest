@@ -11,16 +11,40 @@ import { loadMonths } from '../../server/dashboardData.ts'
 import { readRecords, saveLog, saveStatement, summarise } from '../../server/records.ts'
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
+import type { Runner } from '../../server/assist.ts'
+import { applySync, forgetPending, syncMonth } from '../../server/belanjaSync.ts'
+import { BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
 import { MonthForm } from './ThisMonth.tsx'
 
 let root: string
 let paths: DataPaths
+/** What the sync button's Claude run will say: invented entries from "Belanja". */
+let belanja: Runner
+const SYNC_NOW = new Date(2026, 10, 15)
+
+const pulled = (entries: object[], spending: number, entriesCount = entries.length, owed: object[] = []): Runner =>
+  async function* () {
+    const lines = [
+      { type: 'system', subtype: 'init', tools: ['ToolSearch'], mcp_servers: [] },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'f', name: BELANJA_FIND, input: {} }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'f', content: JSON.stringify({ transactions: entries, has_more: false }) }] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', id: 's', name: BELANJA_SUMMARY, input: {} }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 's', content: JSON.stringify({ start: '2026-11-01', end: '2026-11-15', spending, entries: entriesCount }) }] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'i', name: BELANJA_IOUS, input: {} }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'i', content: JSON.stringify({ people: owed.map((record) => ({ open_records: 1, oldest_open: [record] })) }) }] } },
+      { type: 'result', is_error: false, result: 'done' },
+    ]
+    for (const line of lines) yield JSON.stringify(line)
+  }
+const sold = (id: string, date: string, amount: number) => ({ id, date, time: '10:00', type: 'expense', amount, category_id: 'food', note: 'Kedai Contoh', payment_method: 'card' })
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'main-quest-screen-'))
   runDemo(root)
   paths = dataPaths(root)
   Element.prototype.scrollIntoView = vi.fn()
+  forgetPending()
+  belanja = pulled([], 0)
   vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
     const { pathname, searchParams } = new URL(url, 'http://localhost')
     const month = searchParams.get('month')!
@@ -38,6 +62,13 @@ beforeEach(() => {
         return { ok: false, status: 400, json: async () => ({ error: (error as Error).message }) }
       }
       body = { statements: statementsOf(paths, month) }
+    } else if (pathname === '/api/belanja-sync' || pathname === '/api/belanja-sync/apply') {
+      const sent = JSON.parse(options!.body!)
+      try {
+        body = pathname.endsWith('/apply') ? applySync(paths, sent, SYNC_NOW) : await syncMonth(paths, sent, new AbortController().signal, belanja, SYNC_NOW)
+      } catch (error) {
+        return { ok: false, status: (error as { status?: number }).status ?? 500, json: async () => ({ error: (error as Error).message }) }
+      }
     } else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
@@ -242,5 +273,93 @@ describe('This month: savings and accounts', () => {
     fireEvent.change(amounts[1]!, { target: { value: '10' } })
 
     expect((await screen.findAllByText(/is listed twice/, {}, SAVED)).length).toBeGreaterThan(0)
+  })
+})
+
+describe('This month: Sync from Belanja', () => {
+  const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('pulls the month, shows what it would add, and adds it once confirmed', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34), sold('x2', '2026-11-08', 45.67)], 58.01)
+    await open()
+
+    press('Sync from Belanja')
+    expect(await screen.findByText(/Belanja has 2 entries for November 2026, counted through 15 Nov/)).toBeTruthy()
+    expect(screen.getByText('The total matches Belanja’s own figure.')).toBeTruthy()
+    expect(screen.getByText('2 purchases to add.')).toBeTruthy()
+    // Nothing is saved until it is confirmed.
+    expect(() => readFileSync(paths.csv('2026-11'), 'utf8')).toThrow()
+
+    press('Add them')
+    expect(await screen.findByText('Added 2 purchases from Belanja.')).toBeTruthy()
+    expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain('Kedai Contoh')
+    expect(screen.getByText(/Belanja: 2 purchases added/)).toBeTruthy()
+  })
+
+  it('says so when nothing is new, and changes nothing', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34)
+    await open()
+    press('Sync from Belanja')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add them' }))
+    await screen.findByText('Added 1 purchases from Belanja.')
+
+    press('Sync from Belanja')
+    expect(await screen.findByText('Up to date with Belanja, counted through 15 Nov.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add them' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Replace my export' })).toBeNull()
+  })
+
+  it('offers to replace an export that differs, and says what differs', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34)
+    await open()
+    press('Sync from Belanja')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add them' }))
+    await screen.findByText('Added 1 purchases from Belanja.')
+
+    belanja = pulled([sold('x1', '2026-11-03', 12.34), sold('x2', '2026-11-09', 7.77)], 20.11)
+    press('Sync from Belanja')
+    expect(await screen.findByText('Against your export: 1 to add, 0 to drop, 1 the same.')).toBeTruthy()
+    press('Replace my export')
+    await screen.findByText(/Added 2 purchases/)
+  })
+
+  it('shows what went wrong and saves nothing when Belanja’s count and the entries disagree', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 99.99, 4)
+    await open()
+    press('Sync from Belanja')
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringMatching(/counts 4 entries.*only 1 came through/))
+    expect(() => readFileSync(paths.csv('2026-11'), 'utf8')).toThrow()
+  })
+
+  it('shows a shared bill as the user’s part, with what was paid beside it', async () => {
+    const bill = { ...sold('big', '2026-11-04', 120), note: 'Apple Pay - Warung Contoh' }
+    const back = { ...sold('back', '2026-11-06', 30), type: 'income', refund_of: 'big', note: 'Ali paid: Apple Pay - Warung Contoh' }
+    const owed = { direction: 'owed_to_me', left: 30, description: 'Apple Pay - Warung Contoh — their share', date: '2026-11-04', from_split_bill: true }
+    belanja = pulled([bill, back], 90, 2, [owed, owed])
+    await open()
+    press('Sync from Belanja')
+    expect(await screen.findByText(/1 bill is shared: RM 90.00 that others paid or still owe comes off/)).toBeTruthy()
+    expect(screen.getByText('Warung Contoh: you paid RM 120.00, your part is RM 30.00')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Add them' }))
+    await screen.findByText('Added 1 purchases from Belanja.')
+    expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain(',30.00,expense,')
+  })
+
+  it('says when who owes you could not be checked', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34)
+    // An empty list is a real answer; leaving the tool out is not.
+    belanja = async function* () {
+      for await (const line of pulled([sold('x1', '2026-11-03', 12.34)], 12.34)({ args: [], cwd: '', input: '', signal: new AbortController().signal })) {
+        if (!line.includes('"id":"i"') && !line.includes('"tool_use_id":"i"')) yield line
+      }
+    }
+    await open()
+    press('Sync from Belanja')
+    expect(await screen.findByText(/could not say who owes you/)).toBeTruthy()
+  })
+
+  it('is not offered on a closed month', async () => {
+    await open('2026-10')
+    expect((screen.getByRole('button', { name: 'Sync from Belanja' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

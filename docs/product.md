@@ -72,7 +72,7 @@ What would most help Claude review better, suggest better, cover more and score 
 | 2 | **Follow-through on advice:** for each suggestion, tried, skipped or worked, with one line on why (`assist/` only records whether a card was saved) | Claude stops repeating what did not work; without it, advice is a diary | One tap per suggestion at the next review |
 | 3 | **Money health parts measured, not asked:** | The health score reflects records, not a feeling | Mostly one-time |
 | | a. Bills on time: date ticked against the due date | `bills` from the logs | Code only, no typing |
-| | b. Credit score: a free CTOS or CCRIS report once a year | `credit` | Once a year |
+| | b. Credit score: a free CTOS or CCRIS report once a year | `credit` | Once a year. **Built as the Credit tab (2026-12-12), shown beside the asked answer, not replacing it** |
 | | c. Insurance: each policy's cover, who it covers, renewal date | `insurance`, plus renewal reminders | Once |
 | | d. Planning ahead: nominees on EPF, Tabung Haji and ASNB; a will or hibah | `plans` | Once |
 | 4 | **Life events with costs:** trips, Hajj, road tax, insurance renewals, car service; the estimate first, then what it cost in the end | Planning and "can I afford this?" see big costs coming; estimate versus actual shows how far off guesses run | Small, as they come |

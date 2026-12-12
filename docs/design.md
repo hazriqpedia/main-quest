@@ -51,6 +51,13 @@ Review and Savings answer a question, so they lead with the answer.
 - Claude's view opens on its summary and the titles under “Worth questioning”; each explanation and the rest are folded.
 - An everyday amount is typed in place; tap its name for category and what pays it.
 
+## Credit
+
+- Reached from the finance row, after Tax. Claude's view first (with **Worth a look** above it: a card above the comfortable level and what paying it down would take, a late payment, a lender on the report that is not in the records, a new report due), then **Look this over** for a report that is read and not yet confirmed (figures beside a button that says they match the report, **Read again**, **Remove**), then **Over the years** (three small graphs, spaced by the real time between reports: the score with the band edges as dashed lines, what is owed, and card use with the comfortable line; hover or arrow keys read one report), then **Report by report** (a table with the change since the report before beside each figure, and under each report Claude's one line for it plus what was added, gone or paid down), then **Each card and loan, report by report** (use of the limit or the balance across the reports, and a card that began again), then **What CTOS names, report after report** (each reason grouped by what it is about, with whether it is in every report, new, gone or on and off), then what the latest report lists, then **Add a report**.
+- Side, in order: the latest score on the 300 to 850 scale with its band, the points to the next band and the 2025 average; the change since the first report (score, owed, card use, instalments) with the best and lowest score; each card's use against the comfortable line and what paying it down takes; each loan's share paid off, what is left and when it ends; the record (late payments, legal cases, bankruptcy, special attention: ticked only if true on every report); when the next report is worth buying.
+- Adding: choose the PDF (its date is taken from a file name that carries one, otherwise typed), **Attach**, then **Read it**. A line says the PDF holds identity details, stays in the records folder and is opened once.
+- Your year has a Credit part with the score, what is owed and card use for the report of that year. The Dashboard has a line from Claude's view and, a year after the last report, a **Credit report** item under Needs you.
+
 ## Loans
 
 - A second tab in Finance, after Savings, with the Savings layout: main column and a sticky side column (a bar along the bottom on a phone).

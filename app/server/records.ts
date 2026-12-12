@@ -25,24 +25,24 @@ export class RequestError extends Error {
 /** Identifies the file as the screen last saw it, so one tab cannot overwrite another. */
 export const versionOf = (path: string) => (existsSync(path) ? sha256(readFileSync(path)) : null)
 
-function checkMonth(month: string) {
+export function checkMonth(month: string) {
   // Also what keeps a month from being used as a path.
   if (!isMonth(month)) throw new RequestError(400, 'Month must look like 2026-11.')
 }
 
 /** The month's totals so far. A problem is reported, not thrown: the entry is still saved. */
-export function summarise(paths: DataPaths, month: string): { summary: Summary | null; problem: string | null } {
+export function summarise(paths: DataPaths, month: string, now = new Date()): { summary: Summary | null; problem: string | null } {
   if (!existsSync(paths.setup)) return { summary: null, problem: null }
   try {
-    const record = preview(paths, month)
-    const { totals, cards, owed, shares, commitments, spending } = record
+    const record = preview(paths, month, now)
+    const { totals, cards, owed, shares, commitments, spending, belanja_sync } = record
     const setup = readJson(paths.setup, setupSchema)
     const entry = (m: string) => (existsSync(paths.log(m)) ? readJson(paths.log(m), logSchema) : null)
     let last = null
     try {
       const before = addMonths(month, -1)
       const log = entry(before)
-      if (log) last = { month: preview(paths, before), log }
+      if (log) last = { month: preview(paths, before, now), log }
     } catch {
       // A broken old entry only costs the comparison.
     }
@@ -56,7 +56,7 @@ export function summarise(paths: DataPaths, month: string): { summary: Summary |
       card.count += 1
       card.total_sen += paid
     }
-    return { summary: { ...totals, spending, cards, owed, shares, auto, checklist }, problem: null }
+    return { summary: { ...totals, spending, belanja_sync: belanja_sync ?? null, cards, owed, shares, auto, checklist }, problem: null }
   } catch (error) {
     return { summary: null, problem: (error as Error).message }
   }
@@ -143,7 +143,7 @@ function checkVersion(path: string, expected: unknown) {
   }
 }
 
-function checkOpen(paths: DataPaths, month: string, correcting: boolean) {
+export function checkOpen(paths: DataPaths, month: string, correcting: boolean) {
   if (existsSync(paths.monthFile(month)) && !correcting) {
     throw new RequestError(409, `${month} is closed. Choose to make a correction first.`)
   }

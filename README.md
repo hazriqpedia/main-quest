@@ -75,6 +75,10 @@ A usual month: take-home, payments, savings and everyday spending, and what is l
 
 Loans, installments and buy-now-pay-later (SPayLater and the like) have their own tab, next to Savings. Plans are grouped by lender, each with what is left to pay and its last month; the side shows what you pay each month, what is still owed, the month you are free, and what each last payment gives back. Add the **first payment** and the **price** of a plan (both optional) to see how far along it is and what it costs on top. The same lines are counted on Planning and This month, so a change here moves them at once. `/loans-review` (or its Refresh button) writes Claude's view.
 
+### Credit
+
+Buy a MyCTOS Score Report about once a year and attach the PDF on the **Credit** tab. Claude reads it once and copies out only the figures (score, what is owed, each card and loan, the reasons CTOS gives), never your name, IC number or address. You look the figures over against the report and confirm; nothing uses them before that. The tab then shows the score, what is owed and card use as graphs across your reports, what changed from one report to the next, how each card and loan moved, which reasons CTOS keeps naming and which went away, and the score by report, how much of each card's limit is used and what paying it down would take, when each loan ends, and whether a lender on the report is missing from your cards and loans. The PDF stays in your records folder (`money/raw/credit`) and nothing else opens it: Ask Claude, the reviews and the coach are blocked from that folder. CTOS shows beside your own answer about credit and never replaces it. `/credit-review` (or its Refresh button) writes Claude's view.
+
 ### Savings and goals
 
 Accounts are grouped by what they are for: emergency, hajj, growing, retirement, other. Tap one to see its graph and history. The side column shows when each saving can be used: what is ready now, what can be sold, what EPF could pay out and when (type in the three i-Akaun amounts on a balance check), and how much Tabung Haji money stays for the Hajj queue.
@@ -121,6 +125,8 @@ Attach the bank's PDF on This month, under the card, in the month you pay it. If
 ### Belanja or another expense app
 
 The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `Type`, `Category` and `Notes` (the shop).
+
+**Or skip the export.** On **This month**, **Sync from Belanja** pulls the month through Claude and the Belanja connector (the `claude` command must be signed in with it). Press it on any day, even daily: it shows what would change, checks the count and total against Belanja's own, and saves only when you confirm. A month still running is treated as "so far". A bill you paid and shared with others counts only your part: what they paid back, and what they still owe in Belanja's Who Owes Who, comes off, and the card shows each one. It uses your Claude plan (a few cents a time). Dropping a CSV still works.
 
 - Only `expense` rows count. `income` and `transfer` rows are left out, and so is the `savings` category, which you record on This month.
 - Using another app? Change the names in [domains/money/columns.ts](domains/money/columns.ts).

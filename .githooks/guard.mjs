@@ -57,6 +57,8 @@ function pathProblem(path) {
 
 const PATTERNS = [
   [/\b\d{6}-\d{2}-\d{4}\b/, 'looks like a Malaysian IC number'],
+  // Credit reports print it with no dashes: six digits that read as a date (YYMMDD), then six more.
+  [/\b\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{6}\b/, 'looks like a Malaysian IC number written without dashes'],
   [/notion\.(so|site|com)\/\S*[0-9a-f]{32}/i, 'link to a private Notion page'],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'private key'],
   [/\b(sk-ant-|ghp_|github_pat_|ntn_|secret_)[A-Za-z0-9_-]{16,}/, 'access token'],

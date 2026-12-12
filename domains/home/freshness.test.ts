@@ -42,4 +42,10 @@ describe('what is due for an update', () => {
     expect(by().balances).toMatchObject({ due: true, last: '2031-02-01' })
     expect(by({ balances: { stale: 0, checked: '2031-04-01' } }).balances!.due).toBe(false)
   })
+
+  it('asks for a new credit report only once a first one is in, and when it is due', () => {
+    expect(by().credit_report).toBeUndefined()
+    expect(by({ credit: { last: '2030-05-02', due: true } }).credit_report).toMatchObject({ due: true, last: '2030-05-02' })
+    expect(by({ credit: { last: '2031-01-02', due: false } }).credit_report!.due).toBe(false)
+  })
 })

@@ -258,6 +258,88 @@ export const taxFileSchema = z
   .refine((f) => new Set(f.entries.map((e) => e.id)).size === f.entries.length, { message: 'two entries share an id' })
   .refine((f) => f.entries.every((e) => e.date.startsWith(`${f.year}-`)), { message: 'an entry is dated outside the year' })
 
+/**
+ * What Claude thinks about the credit reports, read as one journey. The plan's shape, with room for what
+ * improved across the reports, and one line for each report that the Credit screen shows beside its row.
+ */
+export const creditViewSchema = planViewSchema.extend({
+  working: planPoints.max(4).default([]),
+  journey: z.array(z.strictObject({ date: z.iso.date(), point: z.string().min(1) })).max(6).default([]),
+})
+
+export const CREDIT_KINDS = ['card', 'car_loan', 'other'] as const
+
+/**
+ * Short words copied from a credit report (a lender, a reason). A run of twelve digits is an IC number,
+ * which is never kept: the identity block of a report has no place in the records.
+ */
+const reportText = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .refine((text) => !/\d{12}/.test(text.replace(/[\s-]/g, '')), 'that looks like an IC number, which is not kept')
+
+/** One credit facility as the report lists it. No account numbers. */
+export const creditFacilitySchema = z.strictObject({
+  id: idSchema,
+  lender: reportText,
+  kind: z.enum(CREDIT_KINDS),
+  secured: z.boolean(),
+  /** When the facility began, as the report dates it. */
+  opened: z.iso.date(),
+  limit_rm: rm,
+  outstanding_rm: rm,
+  /** The date the lender last gave the balance. */
+  balance_on: z.iso.date(),
+  /** What the report shows as paid back each month; 0 when it shows none. */
+  instalment_rm: rm,
+  /** Months of the last twelve in the repayment grid that show anything but 0. */
+  late_months: z.number().int().min(0).max(12),
+})
+
+/** What was read from one MyCTOS Score Report. Deliberately without name, IC, birth date, address or any report or account number. */
+export const creditReportSchema = z.strictObject({
+  id: idSchema,
+  report_date: z.iso.date(),
+  /** sha256 of the PDF it was read from, which is kept under `money/raw/credit`. */
+  source_sha: z.string().regex(/^[a-f0-9]{64}$/, 'expected a sha256 of the file'),
+  /** The user looked the figures over against the report. Facts and advice use only confirmed reports. */
+  confirmed: z.boolean(),
+  score: z.number().int().min(300).max(850),
+  /** The reasons the report gives for the score, in its words. */
+  factors: z.array(reportText).max(6),
+  bankruptcy: z.boolean(),
+  /** Legal records in the last 24 months, personal and otherwise. */
+  legal_cases: z.number().int().min(0),
+  special_attention: z.boolean(),
+  /** Any instalment in arrears in the last 12 months, as the snapshot says. */
+  arrears_12m: z.boolean(),
+  applications_12m: z.strictObject({ total: z.number().int().min(0), approved: z.number().int().min(0), pending: z.number().int().min(0) }),
+  trade_referee: z.boolean(),
+  /** As the report's summary gives them. They are checked against the facilities below. */
+  outstanding_rm: rm,
+  limit_rm: rm,
+  facilities: z.array(creditFacilitySchema),
+  secured_pct: z.number().min(0).max(1000).nullable(),
+  unsecured_pct: z.number().min(0).max(1000).nullable(),
+  /** Average card use over the last six months, as the report's derived figures say. */
+  card_use_6m_pct: z.number().min(0).max(1000).nullable(),
+  local_lenders: z.number().int().min(0),
+  foreign_lenders: z.number().int().min(0),
+  earliest_facility: z.iso.date().nullable(),
+})
+
+/** Every report the user has bought, oldest to newest. One file: the trend across years is the point. */
+export const creditFileSchema = z
+  .strictObject({
+    schema_version: version,
+    reports: z.array(creditReportSchema),
+  })
+  .refine((f) => new Set(f.reports.map((r) => r.id)).size === f.reports.length, { message: 'two reports share an id' })
+  .refine((f) => new Set(f.reports.map((r) => r.report_date)).size === f.reports.length, { message: 'two reports share a date' })
+  .refine((f) => f.reports.every((r) => new Set(r.facilities.map((x) => x.id)).size === r.facilities.length), { message: 'two facilities in a report share an id' })
+
 /** What the user has told us about themselves: answers, wishes, and the score questions. */
 export const aboutSchema = z.strictObject({
   schema_version: version,
@@ -445,9 +527,34 @@ const spending = z.strictObject({
   recorded_to: z.iso.date().nullable(),
 })
 
+/** What the sync button wrote the last time it pulled a month from Belanja (stored under money/belanja-sync/). */
+export const belanjaSyncFileSchema = z.strictObject({
+  schema_version: version,
+  month: monthSchema,
+  synced_on: z.iso.datetime(),
+  /** The last day Belanja counted: today for a month still running, else the month's last day. */
+  through: z.iso.date(),
+  entries: z.number().int().nonnegative(),
+  /** Belanja's own spending figure for the month, as it said it. */
+  belanja_spending_sen: sen,
+  /** How many bills were shared, and how much of them others paid or owe, so spending counts only the user's part. */
+  shared_bills: z.number().int().nonnegative().default(0),
+  others_sen: sen.default(0),
+  /** Per expense id: what others' part was, kept so it stays off after an IOU is closed. */
+  shared: z.record(z.string(), sen).default({}),
+})
+
+/** The same, read into a preview with what the scripts add: is the month over, and how many days are left. */
+export const belanjaSyncSchema = belanjaSyncFileSchema.omit({ schema_version: true, month: true, shared: true }).extend({
+  month_ended: z.boolean(),
+  days_left: z.number().int().nonnegative(),
+})
+
 const monthShape = {
   /** Take-home less bills, savings and purchases. Absent in months closed before it existed. */
   spending: spending.nullable().optional(),
+  /** When Belanja was last synced, if the sync button was used. Absent in closed months and without a sync. */
+  belanja_sync: belanjaSyncSchema.nullable().optional(),
   schema_version: version,
   kind: z.literal('money-month'),
   month: monthSchema,
@@ -596,6 +703,8 @@ export const stateSchema = z.strictObject({
   goals: closedMonthSchema.shape.goals,
 })
 
+export type BelanjaSyncFile = z.infer<typeof belanjaSyncFileSchema>
+export type BelanjaSync = z.infer<typeof belanjaSyncSchema>
 export type MerchantRule = z.infer<typeof merchantRuleSchema>
 export type Snapshot = z.infer<typeof snapshotSchema>
 export type Setup = z.infer<typeof setupSchema>
@@ -612,6 +721,10 @@ export type LoansView = z.infer<typeof loansViewSchema>
 export type TaxView = z.infer<typeof taxViewSchema>
 export type TaxEntry = z.infer<typeof taxEntrySchema>
 export type TaxFile = z.infer<typeof taxFileSchema>
+export type CreditFile = z.infer<typeof creditFileSchema>
+export type CreditReport = z.infer<typeof creditReportSchema>
+export type CreditFacility = z.infer<typeof creditFacilitySchema>
+export type CreditView = z.infer<typeof creditViewSchema>
 export type YearView = z.infer<typeof yearViewSchema>
 export type GoldKind = (typeof GOLD_KINDS)[number]
 export type AccountsFile = z.infer<typeof accountsFileSchema>

@@ -44,6 +44,8 @@ export interface HealthInput {
   debt_pct: number | null
   month_after_sen: number | null
   spread: { largest_pct: number; largest_name: string } | null
+  /** The latest confirmed CTOS report, shown beside the credit question. It never changes the score: the person's own answer does. */
+  credit_ctos?: { score: number; band: string; date: string } | null
   answers: Partial<Record<ScoreQuestion, number>>
 }
 
@@ -104,7 +106,7 @@ export function healthScore(input: HealthInput): Health {
     },
     asked('goals', 'Saving', 'On track for your goals'),
     asked('debt', 'Borrowing', 'Debts you can manage', input.debt_pct === null ? '' : `Instalments take ${input.debt_pct}% of take-home pay.`),
-    asked('credit', 'Borrowing', 'Credit score'),
+    asked('credit', 'Borrowing', 'Credit score', input.credit_ctos ? `Your CTOS report of ${input.credit_ctos.date}: ${input.credit_ctos.score}, ${input.credit_ctos.band}. It sees banks, not your habits or goals.` : ''),
     asked('insurance', 'Planning', 'Protection'),
     asked('plans', 'Planning', 'Planning ahead'),
     {

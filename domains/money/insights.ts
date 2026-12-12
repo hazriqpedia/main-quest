@@ -176,6 +176,8 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
     outgoings: usual,
     /** Take-home less bills, savings and purchases: the figure to lead with. */
     spending_money: current.spending ?? null,
+    /** When the month was last pulled from Belanja and up to which day. Null if never. While `month_ended` is false the figures are so far. */
+    belanja_sync: current.belanja_sync ?? null,
     everyday: {
       room_each_month_sen: plan.totals.left_sen,
       /** Everyday spending as planned on Planning, and what that leaves. Zero and unchanged without lines. */

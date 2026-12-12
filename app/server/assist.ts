@@ -74,6 +74,8 @@ Your working folder is their data. Start with:
 - savings.facts.json: savings, the money health score, Hajj figures, public figures with their sources.
 - money/habits.facts.json: how money is really spent over many months: each category against the usual, places visited most, new places, payments that come monthly but are not planned, small purchases, card fees, spending against pay. Use it for questions about spending habits.
 - about-me.json: their wishes, faith, worries and answers. Follow it and never ask again what it answers.
+- money/credit.facts.json, when it is there: their credit reports (CTOS score, what is owed, each card's use of its limit, the trend). Use it for questions about credit, CTOS, borrowing or card use.
+Never open anything under money/raw/: the original statements and credit reports hold names, IC numbers and addresses. Everything you need from them is already in the facts.
 Public reference notes are in ${REFERENCE}. Read other files only if the question needs them.
 
 How to answer:
@@ -90,7 +92,13 @@ Suggesting a change: when something is worth saving and they asked for it or wou
 \`\`\`
 Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-7), learning (title), win (date YYYY-MM-DD, text), happened (year, text), note (text: something about them to remember, in their own voice). They see a card and decide; never say it has been saved.`
 
-export function claudeArgs(system = SYSTEM): string[] {
+/**
+ * Statements and credit reports hold names, IC numbers and addresses. Chat, reviews and the coach never
+ * open them: one rule covers every file-reading tool. Only the steps that read an attached PDF lift it.
+ */
+export const RAW_FOLDER_RULE = 'Read(money/raw/**)'
+
+export function claudeArgs(system = SYSTEM, { allowRaw = false }: { allowRaw?: boolean } = {}): string[] {
   return [
     '-p',
     '--restricted',
@@ -100,6 +108,7 @@ export function claudeArgs(system = SYSTEM): string[] {
     '--permission-prompts', 'none',
     '--no-session-persistence',
     '--disable-slash-commands',
+    ...(allowRaw ? [] : ['--disallowed-tools', RAW_FOLDER_RULE]),
     '--add-dir', REFERENCE,
     '--model', MODEL,
     '--output-format', 'stream-json',

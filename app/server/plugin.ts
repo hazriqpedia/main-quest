@@ -24,8 +24,10 @@ import {
 } from './records.ts'
 import { readLife, saveLife } from './life.ts'
 import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
-import { closeMonth, readStatements, refresh } from './refresh.ts'
+import { closeMonth, readCreditReports, readStatements, refresh } from './refresh.ts'
+import { applySync, syncMonth } from './belanjaSync.ts'
 import { readTax, saveTax } from './tax.ts'
+import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from './credit.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -68,13 +70,16 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   GET  /api/savings, PUT /api/accounts
  *   GET  /api/life, PUT /api/life    goals by year, learning, wins
  *   GET  /api/tax?year=, PUT /api/tax?year=   one year's tax records, with what the records could add
+ *   GET  /api/credit, PUT /api/credit   the credit reports as figures; PUT /api/credit-pdf attaches one, POST /api/credit-pdf-remove, POST /api/read-credit reads it once
  *   GET  /api/about, PUT /api/about  what the user has told us
  *   PUT  /api/shops                categories the user agreed to
- *   POST /api/refresh              write Claude's view: {kind: money|plan|loans|tax|savings|life|year, month?}
+ *   POST /api/refresh              write Claude's view: {kind: money|plan|loans|tax|credit|savings|life|year, month?}
  *   POST /api/read-statement       read attached card statements into lines: {month, card?}
  *   POST /api/close-month          close an ended month, or correct a closed one with a reason
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
+ *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month}
+ *   POST /api/belanja-sync/apply   save what was pulled, once the person has seen it: {month}
  *
  * Registered inside configureServer, so it sits behind Vite's host check.
  */
@@ -121,12 +126,13 @@ export function localApi(): Plugin {
           if (route === 'GET /savings') return send(200, readSavings(paths))
           if (route === 'GET /about') return send(200, loadAbout(paths))
           if (route === 'GET /life') return send(200, readLife(paths))
+          if (route === 'GET /credit') return send(200, readCredit(paths))
           if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year'))))
 
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
           checkWrite(request.headers)
           if (demo) return send(403, { error: 'Invented data cannot be changed.' })
-          const body = await readBody(request, route === 'PUT /statement' ? MAX_STATEMENT : MAX_BODY)
+          const body = await readBody(request, route === 'PUT /statement' || route === 'PUT /credit-pdf' ? MAX_STATEMENT : MAX_BODY)
 
           if (route === 'POST /health-import') {
             // Takes no path from the browser: only the folder already used.
@@ -175,6 +181,19 @@ export function localApi(): Plugin {
               answering = false
             }
           }
+          if (route === 'POST /belanja-sync') {
+            // Claude fetches the month from Belanja; it shares the one-at-a-time rule with the chat and the refresh buttons.
+            if (answering) return send(409, { error: 'Claude is still working on something else.' })
+            answering = true
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            try {
+              return send(200, await syncMonth(paths, body, stop.signal))
+            } finally {
+              answering = false
+            }
+          }
+          if (route === 'POST /belanja-sync/apply') return send(200, applySync(paths, body))
           if (route === 'POST /read-statement') {
             if (answering) return send(409, { error: 'Claude is still working on something else.' })
             answering = true
@@ -185,6 +204,30 @@ export function localApi(): Plugin {
             } finally {
               answering = false
             }
+          }
+          if (route === 'POST /read-credit') {
+            if (answering) return send(409, { error: 'Claude is still working on something else.' })
+            answering = true
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            try {
+              await readCreditReports(paths, body, stop.signal)
+              return send(200, readCredit(paths))
+            } finally {
+              answering = false
+            }
+          }
+          if (route === 'PUT /credit') {
+            saveCredit(paths, body.value, body.version)
+            return send(200, readCredit(paths))
+          }
+          if (route === 'PUT /credit-pdf') {
+            saveCreditPdf(paths, body.date, body.pdf)
+            return send(200, readCredit(paths))
+          }
+          if (route === 'POST /credit-pdf-remove') {
+            removeCreditPdf(paths, body.date)
+            return send(200, readCredit(paths))
           }
           if (route === 'POST /close-month') return send(200, closeMonth(paths, body))
           if (route === 'POST /assist-proposal') return send(200, applyProposal(paths, body))

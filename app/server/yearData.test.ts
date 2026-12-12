@@ -57,4 +57,11 @@ describe('the year in review', () => {
     expect(year.money).toBeNull()
     expect(year.recap.months_closed).toBe(0)
   })
+
+  it('has the credit report bought that year beside the one before it, and nothing for another year', () => {
+    const { credit } = readYear(paths, 2026, now)
+    expect(credit).toMatchObject({ date: '2026-10-05', score: 712, band: 'Good', since: { date: '2025-09-14', score: 24 } })
+    expect(readYear(paths, 2025, now).credit).toMatchObject({ date: '2025-09-14', since: null })
+    expect(readYear(paths, 2024, now).credit).toBeNull()
+  })
 })

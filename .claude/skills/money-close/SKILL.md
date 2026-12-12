@@ -9,6 +9,8 @@ Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last cale
 
 **A month that has not ended is a preview:** do steps 1 to 5, skip 6. Advice is written for previews too.
 
+**A running month is only "so far".** When the facts' `belanja_sync` is present and `month_ended` is false, the month is still running and Belanja was pulled through `through` (with `days_left` to go). Say "so far", name that day, and never project a month-end total or a pace yourself: if one is wanted, it is added to the script. A purchase after `through` is simply not in yet, and a quiet last few days are not a sign that something is missing. Without `belanja_sync` there is only the export, and `recorded_to` is just its latest purchase.
+
 **Everything you produce goes into files the app shows.** The user reads it on **Review**, not in the terminal. Never leave advice, questions or category suggestions only in the chat.
 
 ## 1. Check inputs

@@ -52,6 +52,7 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
       life_review: '#/life',
       savings_review: '#/savings',
       plan_review: '#/planning',
+      credit_report: '#/credit',
       money_review: data.month ? `#/month/${data.month.month}` : undefined,
       balances: '#/savings/update',
     })[item.id]
