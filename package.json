@@ -16,6 +16,7 @@
     "money:draft": "node --disable-warning=ExperimentalWarning domains/money/cli.ts draft",
     "money:facts": "node --disable-warning=ExperimentalWarning domains/money/cli.ts facts",
     "money:statement": "node --disable-warning=ExperimentalWarning domains/money/statement-cli.ts",
+    "money:receipts": "node --disable-warning=ExperimentalWarning domains/money/receipts-cli.ts",
     "money:savings": "node --disable-warning=ExperimentalWarning domains/money/cli.ts savings",
     "money:year": "node --disable-warning=ExperimentalWarning domains/money/cli.ts year",
     "money:loans": "node --disable-warning=ExperimentalWarning domains/money/cli.ts loans",

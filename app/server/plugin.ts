@@ -26,6 +26,7 @@ import { readLife, saveLife } from './life.ts'
 import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
 import { closeMonth, readStatements, refresh } from './refresh.ts'
 import { readTax, saveTax } from './tax.ts'
+import { decideReceipt, readReceiptsFor } from './receipts.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -74,6 +75,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   POST /api/read-statement       read attached card statements into lines: {month, card?}
  *   POST /api/close-month          close an ended month, or correct a closed one with a reason
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
+ *   GET  /api/receipts?month=      bills found in email, waiting to be filed; PUT /api/receipt {id, decision, version}
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *
  * Registered inside configureServer, so it sits behind Vite's host check.
@@ -122,6 +124,7 @@ export function localApi(): Plugin {
           if (route === 'GET /about') return send(200, loadAbout(paths))
           if (route === 'GET /life') return send(200, readLife(paths))
           if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year'))))
+          if (route === 'GET /receipts') return send(200, readReceiptsFor(paths, month))
 
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
           checkWrite(request.headers)
@@ -231,6 +234,7 @@ export function localApi(): Plugin {
             saveStatement(paths, month, body.card, body.pdf)
             return send(200, { statements: statementsOf(paths, month) })
           }
+          if (route === 'PUT /receipt') return send(200, decideReceipt(paths, body))
           if (route === 'POST /statement-remove') {
             removeStatement(paths, month, body.card)
             return send(200, { statements: statementsOf(paths, month) })

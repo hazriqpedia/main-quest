@@ -596,6 +596,48 @@ export const stateSchema = z.strictObject({
   goals: closedMonthSchema.shape.goals,
 })
 
+/**
+ * A bill or receipt found in the user's email, waiting in the receipts inbox until the user files it on This month.
+ * The weekly scan only adds these (`npm run money:receipts -- add`); it never changes a log.
+ */
+export const receiptFoundSchema = z.strictObject({
+  /** Where it came from, such as `gmail:<message id>`, so the same mail is never added twice. */
+  from: z.string().trim().min(1),
+  /** The day on the bill, or the day it was paid. */
+  date: z.iso.date(),
+  merchant: z.string().trim().min(1),
+  amount_rm: z.number().positive(),
+  /** `bill`: still to pay. `paid`: a payment already made. */
+  kind: z.enum(['bill', 'paid']),
+  /** What it was for, in a few words. */
+  what: z.string().trim().min(1).optional(),
+  /** Bills: the day it must be paid by. */
+  due: z.iso.date().optional(),
+})
+
+export const receiptSchema = receiptFoundSchema.extend({
+  id: idSchema,
+  /** The day the scan added it. */
+  found: z.iso.date(),
+  status: z.enum(['new', 'filed', 'dismissed']),
+  /** Where the user filed it: the amount went to this bill in this month's log. */
+  filed: z.strictObject({ month: monthSchema, commitment_id: idSchema }).optional(),
+  /** When the user filed or dismissed it, set by the server. */
+  decided_at: z.iso.datetime().optional(),
+})
+
+export const receiptsFileSchema = z
+  .strictObject({
+    schema_version: version,
+    receipts: z.array(receiptSchema),
+  })
+  .refine((f) => new Set(f.receipts.map((r) => r.id)).size === f.receipts.length, { message: 'two receipts share an id' })
+  .refine((f) => new Set(f.receipts.map((r) => r.from)).size === f.receipts.length, { message: 'two receipts come from the same mail' })
+
+export type ReceiptFound = z.infer<typeof receiptFoundSchema>
+export type Receipt = z.infer<typeof receiptSchema>
+export type ReceiptsFile = z.infer<typeof receiptsFileSchema>
+
 export type MerchantRule = z.infer<typeof merchantRuleSchema>
 export type Snapshot = z.infer<typeof snapshotSchema>
 export type Setup = z.infer<typeof setupSchema>

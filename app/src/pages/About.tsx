@@ -19,6 +19,12 @@ export const SKILLS = [
     when: 'Any time for a preview; after the month ends to close it.',
   },
   {
+    name: 'receipts-scan',
+    what: 'Looks through your Gmail for bills and receipts from the past week and adds them to the receipts inbox. It never changes a month by itself.',
+    makes: 'New receipts under From your email on This month, for you to put into a bill or set aside.',
+    when: 'Weekly, on Fridays, or when you ask.',
+  },
+  {
     name: 'plan-review',
     what: 'Questions your monthly plan: what does not match what you really spend, what clashes with your goals, and what it is building toward. Meant to disagree when your records do.',
     makes: 'Claude’s view on Planning and the Dashboard, with things to try and questions to answer.',

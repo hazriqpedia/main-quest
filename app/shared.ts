@@ -25,6 +25,7 @@ import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry } from '../domains/money/schemas.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
+import type { Receipt } from '../domains/money/schemas.ts'
 import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
@@ -73,6 +74,16 @@ export interface TaxData {
   source: typeof TAX_SOURCES
 }
 export type { Found, TaxEntry, TaxSummary }
+
+/** What This month reads from the receipts inbox. */
+export interface ReceiptsData {
+  /** Waiting to be filed, dated in the month. */
+  waiting: Receipt[]
+  version: string | null
+  /** The inbox file could not be read. */
+  problem: string | null
+}
+export type { Receipt }
 
 export interface AboutData {
   about: About

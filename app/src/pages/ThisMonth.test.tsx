@@ -11,6 +11,8 @@ import { loadMonths } from '../../server/dashboardData.ts'
 import { readRecords, saveLog, saveStatement, summarise } from '../../server/records.ts'
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
+import { decideReceipt, readReceiptsFor } from '../../server/receipts.ts'
+import { addReceipts, EMPTY_RECEIPTS, writeReceipts } from '../../../domains/money/receipts.ts'
 import { MonthForm } from './ThisMonth.tsx'
 
 let root: string
@@ -38,7 +40,9 @@ beforeEach(() => {
         return { ok: false, status: 400, json: async () => ({ error: (error as Error).message }) }
       }
       body = { statements: statementsOf(paths, month) }
-    } else throw new Error(`Unexpected request ${pathname}`)
+    } else if (pathname === '/api/receipts') body = readReceiptsFor(paths, month)
+    else if (pathname === '/api/receipt' && options?.method === 'PUT') body = decideReceipt(paths, JSON.parse(options.body!))
+    else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
 })
@@ -242,5 +246,45 @@ describe('This month: savings and accounts', () => {
     fireEvent.change(amounts[1]!, { target: { value: '10' } })
 
     expect((await screen.findAllByText(/is listed twice/, {}, SAVED)).length).toBeGreaterThan(0)
+  })
+})
+
+describe('This month: receipts from email', () => {
+  // Invented, like the rest of the demo.
+  const found = [
+    { from: 'gmail:demo-1', date: '2026-11-06', merchant: 'Demo Power Co', amount_rm: 131.4, kind: 'bill' as const, what: 'Electricity bill' },
+    { from: 'gmail:demo-2', date: '2026-11-08', merchant: 'Somewhere Else', amount_rm: 12.6, kind: 'paid' as const },
+    { from: 'gmail:demo-3', date: '2026-12-02', merchant: 'Next Month', amount_rm: 50, kind: 'bill' as const },
+  ]
+  const inbox = () => JSON.parse(readFileSync(paths.receipts, 'utf8'))
+
+  it('puts a receipt into its bill only when the user chooses Use', async () => {
+    writeReceipts(paths, addReceipts(EMPTY_RECEIPTS, found, '2026-11-09').file)
+    await open()
+    expect(await screen.findByText('From your email · 2')).toBeTruthy()
+    expect(screen.queryByText('Next Month')).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Electricity amount' })).toHaveProperty('value', '')
+
+    // Suggested from the shared word, and changeable.
+    expect(screen.getByRole('combobox', { name: 'Bill for Demo Power Co' })).toHaveProperty('value', 'electricity')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Use' })[0]!)
+
+    await waitFor(() => expect(log().amounts.electricity).toBe(131.4), SAVED)
+    expect(inbox().receipts[0]).toMatchObject({ status: 'filed', filed: { month: '2026-11', commitment_id: 'electricity' } })
+    expect(screen.queryByText('Demo Power Co')).toBeNull()
+  })
+
+  it('dismisses one that is not a bill, and keeps it out of the month', async () => {
+    writeReceipts(paths, addReceipts(EMPTY_RECEIPTS, found, '2026-11-09').file)
+    await open()
+    await screen.findByText('From your email · 2')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Not a bill' })[1]!)
+    await waitFor(() => expect(screen.getByText('From your email · 1')).toBeTruthy())
+    expect(inbox().receipts[1].status).toBe('dismissed')
+  })
+
+  it('shows nothing when the inbox is empty', async () => {
+    await open()
+    await waitFor(() => expect(screen.queryByText(/From your email/)).toBeNull())
   })
 })

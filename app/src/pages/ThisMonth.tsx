@@ -7,6 +7,7 @@ import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
+import { ReceiptsInbox } from '../components/ReceiptsInbox.tsx'
 import { ReviewTeaser } from '../components/ReviewTeaser.tsx'
 import { StatementAttach } from '../components/StatementAttach.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
@@ -379,6 +380,18 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         </Section>
 
         <Section title="Bills" icon="bills" aside="Tick when you have paid it">
+          {!demo && (
+            <ReceiptsInbox
+              month={month}
+              bills={here}
+              locked={locked}
+              amounts={form.amounts}
+              onFile={(receipt, bill) => {
+                const settled = receipt.kind === 'paid' && !isAuto(bill) ? [...form.settled.filter((x) => x !== bill.id), bill.id] : form.settled
+                change({ amounts: { ...form.amounts, [bill.id]: String(receipt.amount_rm) }, settled })
+              }}
+            />
+          )}
           <Card className="py-2">
             {BANK_GROUPS.map(([kinds, title]) => {
               const rows = manual.filter((c) => kinds.includes(c.kind)).sort((a, b) => Number(b.variable) - Number(a.variable))

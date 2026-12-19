@@ -61,6 +61,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
 | `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
+| `money/receipts.json` | Receipts inbox: bills and receipts found in email, each waiting, filed into a bill on This month, or dismissed. The weekly scan only adds (`npm run money:receipts -- add`) | `/receipts-scan`, This month screen |
 | `money/months/YYYY-MM.draft.json` | Preview numbers | script |
 | `money/months/YYYY-MM.narrative.json` | Advice, questions and shop suggestions, for a preview or a close | Claude |
 | `money/months/YYYY-MM.facts.json` | Worked-out facts the advice is written from | script |
