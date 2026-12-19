@@ -1,6 +1,6 @@
 <img src="assets/logo/banner.svg" alt="main-quest" width="344">
 
-A private review of your own life (goals, career, health, money), run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** Money and savings work today; health and career come later.
+A private review of your own life (goals, career, health, money), run on your own computer. **You enter what happened, scripts do the math, Claude Code does the judgment, files are the memory.** It covers money (the month, the plan, savings, loans, tax and credit reports), goals, career and health.
 
 ```
 Setup + Planning + This month ┐
@@ -17,7 +17,7 @@ Nothing is hosted: no database, no accounts, no API keys.
 |---|---|
 | [Node.js 24](https://nodejs.org) or newer | Runs the app and scripts |
 | Git | Also powers the safety hooks |
-| [Claude Code](https://claude.com/claude-code) | For the analysis; the screens work without it |
+| [Claude Code](https://claude.com/claude-code) | For the analysis; the screens work without it. Sync from Belanja and the receipts scan also need its Belanja and Gmail connectors |
 
 Tested on macOS only.
 
@@ -71,6 +71,14 @@ Bills marked **varies** count once you type them. Only **ticked** items count in
 
 A usual month: take-home, payments, savings and everyday spending, and what is left. Each card shows what a usual bill comes to beside what it last charged. Everyday lines are a plan only and are never counted as spent. **Check this** lists what looks off as you type; `/plan-review` in Claude Code writes Claude's view, which is meant to question the plan, not agree with it.
 
+### Receipts from email
+
+`npm run money:scan` (or `/receipts-scan` in Claude Code) reads the last 8 days of Gmail for bills and payment receipts and puts them in an inbox. It needs `claude` signed in with the Gmail connector, and runs only when you ask.
+
+On **This month** they appear under Bills as **From your email**. **Use** puts the amount into the bill you choose (and ticks it, for a payment made); **Not a bill** sets it aside. Nothing counts until you choose. A receipt is marked filed only after the month has saved. One you have not dealt with stays in later months; a payment made in an earlier month is filed on that month.
+
+Email is written by strangers, so the run that reads it can do nothing else: it has Gmail's three read tools, works in an empty folder, cannot see your data or send anything, and the script checks its list entry by entry. What it reads is processed by Anthropic.
+
 ### Loans
 
 Loans, installments and buy-now-pay-later (SPayLater and the like) have their own tab, next to Savings. Plans are grouped by lender, each with what is left to pay and its last month; the side shows what you pay each month, what is still owed, the month you are free, and what each last payment gives back. Add the **first payment** and the **price** of a plan (both optional) to see how far along it is and what it costs on top. The same lines are counted on Planning and This month, so a change here moves them at once. `/loans-review` (or its Refresh button) writes Claude's view.
@@ -78,6 +86,10 @@ Loans, installments and buy-now-pay-later (SPayLater and the like) have their ow
 ### Credit
 
 Buy a MyCTOS Score Report about once a year and attach the PDF on the **Credit** tab. Claude reads it once and copies out only the figures (score, what is owed, each card and loan, the reasons CTOS gives), never your name, IC number or address. You look the figures over against the report and confirm; nothing uses them before that. The tab then shows the score, what is owed and card use as graphs across your reports, what changed from one report to the next, how each card and loan moved, which reasons CTOS keeps naming and which went away, and the score by report, how much of each card's limit is used and what paying it down would take, when each loan ends, and whether a lender on the report is missing from your cards and loans. The PDF stays in your records folder (`money/raw/credit`) and nothing else opens it: Ask Claude, the reviews and the coach are blocked from that folder. CTOS shows beside your own answer about credit and never replaces it. `/credit-review` (or its Refresh button) writes Claude's view.
+
+### Tax
+
+One ledger a year on the **Tax** tab: dated entries, each under a relief from that year's LHDN list, with whether you kept the receipt. It shows what counts up to each cap, keeps gifts and zakat apart, and offers what your records already hold (PRS, EPF, premiums, zakat) without adding it by itself. It never says what tax you owe. `/tax-review` (or its Refresh button) writes Claude's view.
 
 ### Savings and goals
 
@@ -139,13 +151,13 @@ The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `
 - Everything you enter is saved as files in the data folder: `data/` in the repo by default (git ignores it), or the folder named in a `.env` line at the top of the repo, `MAIN_QUEST_DATA=/full/path/to/folder` (`npm run setup` writes it). Wherever `data/` appears below, it means that folder. Git ignores `.env` and the guard blocks it, so each computer has its own copy. A `MAIN_QUEST_DATA` set in the terminal wins over the file.
 - **Back up `data/` yourself.** Nothing else keeps a copy. `data/history/` only holds earlier versions on the same disk.
 - The app runs on your machine only. Do not start it with `--host`, which would show your figures to your network. Other websites cannot write to it.
-- **Claude is not offline.** When Claude Code reads files in `data/`, that content is processed by Anthropic's service.
+- **Claude is not offline.** When Claude Code reads files in `data/`, mail in a receipts scan or entries in a Belanja sync, that content is processed by Anthropic's service.
 
 ### Guard against committing personal data
 
-Git hooks check every commit, commit message and push. They reject data folders, exports (CSV, PDF, spreadsheets, backups), screenshots, IC numbers, private Notion links, tokens, email addresses, distinctive figures found in your `data/` folder, and any word listed in `data/private-terms.txt` (employer, birthday, names).
+Git hooks check every commit, commit message and push. They reject data folders, exports (CSV, PDF, spreadsheets, backups), screenshots, IC numbers, private Notion links, tokens, email addresses, and what they learn from your `data/` folder: distinctive figures; bills, payments and balances with sen from RM 20, and any such figure from RM 100; the people you pay for or split with, employers, and shop names of more than one word; and any word listed in `data/private-terms.txt` (birthday, nicknames). A name that is public anyway goes in `.githooks/allowed-terms.txt`.
 
-Run `npm run guard` to audit every file and the whole history. It is a safety net, not a guarantee: round or unlisted values can get through, the hooks only work after `npm ci`, and `--no-verify` skips them.
+Run `npm run guard` to audit every file and the whole history, including branches you have fetched. A machine without your data folder (a cloud session, a fresh clone) can only check file types and patterns, and says so: after fetching a branch made there, run `npm run guard` on your own machine before merging it. It is a safety net, not a guarantee: round or unlisted values can get through, the hooks only work after `npm ci`, and `--no-verify` skips them.
 
 ## Commands
 
@@ -157,6 +169,12 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 | `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
 | `npm run money:savings` | Work out the savings figures |
 | `npm run money:plan` | Work out the facts for the plan review |
+| `npm run money:loans` | Work out the facts for the loans review |
+| `npm run money:tax -- YYYY` | Work out a year's tax ledger |
+| `npm run money:year -- YYYY` | Add up a year of closed months |
+| `npm run money:statement -- YYYY-MM` | Show the attached card statements and what the check found |
+| `npm run money:scan` | Read recent email for bills and receipts into the inbox (`-- --days 30` looks further back) |
+| `npm run money:receipts -- check` | Check the receipts inbox reads correctly |
 | `npm run life:health -- "<zip or folder>"` | Take daily totals from an Apple Health export; later runs need no path |
 | `npm run life:facts` | Work out the facts for the life review |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
@@ -186,7 +204,7 @@ Run `npm run guard` to audit every file and the whole history. It is a safety ne
 |---|---|
 | `app/` | The screens and the local save service |
 | `core/`, `domains/money/` | Scripts and schemas |
-| `.claude/skills/` | `money-close`, `plan-review`, `savings-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
+| `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
 | `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |

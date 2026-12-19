@@ -15,7 +15,7 @@ npm run money:savings
 
 - `data/savings.facts.json`: each account (balance, purpose, `holds`, `change_year`, `rate_pct`, `growth`, `monthly_sen`), `spread`, `net_worth`, and `public`: **`public.zakat`** (nisab, rates, ASNB Class B, Tabung Haji) and **`public.rates`** (past years by provider, with `basis`).
 - `docs/reference/zakat.md`: how it works, with dates and sources. **Read it first.** Update it, dated, when you learn something.
-- `data/about-me.json`: faith, wishes, what they said about Tabung Haji and ASNB, and answers already given. **Follow it; never ask again what is answered.** The user has said they see Tabung Haji's return as good "after zakat": test that against the sources, do not just repeat it.
+- `data/about-me.json`: faith, wishes, what they said about Tabung Haji and ASNB, and answers already given. **Follow it; never ask again what is answered.** Where they have said how good a return is (for example "after zakat"), test that against the sources, do not just repeat it.
 - The previous `data/savings.view.json` and `docs/reference/tax.md` (zakat is a tax *rebate*).
 
 ## 2. Check what is stale

@@ -707,7 +707,7 @@ export type BelanjaSyncFile = z.infer<typeof belanjaSyncFileSchema>
 export type BelanjaSync = z.infer<typeof belanjaSyncSchema>
 /**
  * A bill or receipt found in the user's email, waiting in the receipts inbox until the user files it on This month.
- * The weekly scan only adds these (`npm run money:receipts -- add`); it never changes a log.
+ * The receipts scan only adds these (`npm run money:scan`); it never changes a log.
  */
 export const receiptFoundSchema = z.strictObject({
   /** Where it came from, such as `gmail:<message id>`, so the same mail is never added twice. */
