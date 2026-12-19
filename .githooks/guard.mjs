@@ -105,17 +105,87 @@ function ownText(file, text) {
   }
 }
 
+// Names and smaller amounts are not found by the rule above, so they are read from the fields that hold them.
+
+/** Words for family and friends say nothing on their own. */
+const FAMILY = ['me', 'myself', 'mum', 'mom', 'dad', 'mak', 'abah', 'ayah', 'ibu', 'aunt', 'uncle', 'wife', 'husband', 'sister', 'brother', 'kakak', 'abang', 'adik', 'parents', 'family', 'friend', 'friends']
+
+const linesOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')) : [])
+
+/** Words that are in your data and are public anyway. It never waives private-terms.txt. */
+const PUBLIC_WORDS = new Set([...FAMILY, ...linesOf(join(ROOT, '.githooks', 'allowed-terms.txt'))].map((word) => word.toLowerCase()))
+
+/** Bills, payments and balances: figures that are yours, even when small. */
+const BILLED = /(^|\/)(money\/(setup|receipts|credit)\.json|money\/log\/[^/]+\.json|accounts\.json|profile\.json|money-splitter\/projects\/[^/]+\.json)$/
+/** From this many ringgit a billed figure is checked, and any figure from the second. Both need sen: round ones match ordinary code. */
+const BILLED_FROM_RM = 20
+const ANY_FROM_RM = 100
+
+function addSmall(small, rm, billed) {
+  const sen = Math.round(Math.abs(rm) * 100)
+  if (Number.isFinite(sen) && sen % 100 !== 0 && sen >= (billed ? BILLED_FROM_RM : ANY_FROM_RM) * 100) small.add(sen)
+}
+
+/** A shop is only looked for when its name is long enough not to be an ordinary word. */
+function addPlace(names, place) {
+  const text = place.trim()
+  if (text.length >= 10 && text.split(/\s+/).filter((word) => /[A-Za-z]{2}/.test(word)).length >= 2) names.add(text)
+}
+
+function fromJson(file, value, names, small) {
+  const billed = BILLED.test(file)
+  const splitter = /money-splitter\/projects\//.test(file)
+  const statement = /money\/statements\//.test(file)
+  const visit = (node, path) => {
+    if (Array.isArray(node)) return node.forEach((item) => visit(item, `${path}[]`))
+    if (node && typeof node === 'object') return Object.entries(node).forEach(([key, item]) => visit(item, `${path}.${key}`))
+    const key = path.split('.').pop()
+    if (typeof node === 'number') return addSmall(small, /_sen$/.test(key) ? node / 100 : node, billed)
+    if (typeof node !== 'string') return
+    if (path.endsWith('.for_someone.who') || (splitter && path === '.friends[].name')) names.add(node.trim())
+    else if (/^employer$/i.test(key)) names.add(node.trim().replace(/\s+(sdn\.?\s*bhd|bhd|berhad|plt|ltd|inc|llc)\.?$/i, ''))
+    else if (key === 'merchant' || (statement && key === 'description') || (splitter && path === '.receipts[].name')) addPlace(names, node)
+  }
+  visit(value, '')
+}
+
+/** One line of an export. Quoted fields may hold commas. */
+const fields = (line) => [...line.matchAll(/(?:^|,)("(?:[^"]|"")*"|[^,]*)/g)].map((m) => m[1].replace(/^"(.*)"$/, '$1').replaceAll('""', '"'))
+
+function fromCsv(text, names, small) {
+  const [head, ...rows] = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean).map(fields)
+  const column = (name) => head?.findIndex((h) => h.trim() === name) ?? -1
+  for (const row of rows) {
+    for (const name of ['Amount', 'Paid', 'Others']) addSmall(small, Number((row[column(name)] ?? '').replaceAll(',', '')), false)
+    let note = (row[column('Notes')] ?? '').replace(/^Apple Pay - /i, '')
+    // "<name> paid: <shop>" is how a repayment is written.
+    const repaid = /^(.+?) paid: (.*)$/.exec(note)
+    if (repaid) {
+      names.add(repaid[1].trim())
+      note = repaid[2].replace(/^Apple Pay - /i, '')
+    }
+    addPlace(names, note)
+  }
+}
+
 function privateValues() {
   const numbers = new Set()
+  const small = new Set()
+  const names = new Set()
   const terms = []
   for (const file of readTree(DATA)) {
     const text = ownText(file, readFileSync(file, 'utf8'))
     if (file === join(DATA, 'private-terms.txt')) {
-      for (const line of text.split('\n').map((l) => l.trim())) {
-        if (line && !line.startsWith('#')) terms.push(line)
-      }
+      terms.push(...linesOf(file))
       continue
     }
+    if (/\.json$/i.test(file)) {
+      try {
+        fromJson(file.replaceAll('\\', '/'), JSON.parse(text), names, small)
+      } catch {
+        // A broken or half-synced file is still read for its figures below.
+      }
+    } else if (/\.csv$/i.test(file)) fromCsv(text, names, small)
     // Hashes are long digit runs that mean nothing.
     for (const [match] of text.replace(/\b[0-9a-f]{32,}\b/gi, '').matchAll(NUMBER)) {
       const value = distinctive(match)
@@ -125,10 +195,25 @@ function privateValues() {
     }
   }
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return {
-    numbers,
-    terms: terms.map((term) => new RegExp(`(?<![A-Za-z0-9])${escape(term)}(?![A-Za-z0-9])`, 'i')),
-  }
+  const asWords = (list) => (list.length ? new RegExp(`(?<![A-Za-z0-9])(?:${list.map(escape).join('|')})(?![A-Za-z0-9])`, 'i') : null)
+  const found = [...names].filter((name) => name.length >= 3 && /[A-Za-z]/.test(name) && !PUBLIC_WORDS.has(name.toLowerCase()))
+  return { numbers, small, terms: asWords(terms), termCount: terms.length, names: asWords(found), nameCount: found.length }
+}
+
+/** Where a number reads as money: an amount field, after RM, or written with sen. Elsewhere a small one is just a number. */
+const AS_RINGGIT = [
+  /(?:_rm|amount|amounts\.\w+|balance|price|total)["'\]]?\s*[:=]\s*["']?(\d[\d_,]*(?:\.\d+)?)/gi,
+  /\bRM\s?(\d[\d,]*(?:\.\d+)?)/g,
+  /(?<![\w.])(\d[\d,]*\.\d{2})(?![\w]|\.\d)/g,
+]
+const AS_SEN = /_sen["'\]]?\s*[:=]\s*(\d[\d_]*)/gi
+
+function hasSmallFigure(line, small) {
+  const clean = (text) => Number(text.replace(/[,_]/g, ''))
+  return (
+    AS_RINGGIT.some((shape) => [...line.matchAll(shape)].some((m) => small.has(Math.round(clean(m[1]) * 100)))) ||
+    [...line.matchAll(AS_SEN)].some((m) => small.has(clean(m[1])))
+  )
 }
 
 const mine = privateValues()
@@ -136,7 +221,8 @@ const problems = []
 
 // Without the data there is nothing to compare against, so a named folder that is missing or empty
 // (a synced folder that has not arrived yet) must stop the commit, not quietly weaken the check.
-if (NAMED && mine.numbers.size === 0 && mine.terms.length === 0) {
+const NOTHING_OF_YOURS = mine.numbers.size === 0 && mine.small.size === 0 && mine.termCount === 0 && mine.nameCount === 0
+if (NAMED && NOTHING_OF_YOURS) {
   problems.push('data folder  is named by MAIN_QUEST_DATA but missing or empty, so personal figures cannot be checked (still syncing? run npm run doctor)')
 }
 
@@ -151,16 +237,19 @@ const reviewed = new Set(
     : [],
 )
 const FIGURE = 'a figure that also appears in your data folder'
+const NAME = 'a person, employer or shop from your data folder (if it is public anyway, list it in .githooks/allowed-terms.txt)'
 
 function scanText(label, text, { lockfile = false } = {}) {
   if (lockfile) return // generated from the registry: version numbers and hashes only
   text.split('\n').forEach((line, i) => {
     const at = `${label}:${i + 1}`
     for (const [pattern, what] of PATTERNS) if (pattern.test(line)) problems.push(`${at}  ${what}`)
-    if (mine.terms.some((term) => term.test(line))) problems.push(`${at}  a term from private-terms.txt`)
+    if (mine.terms?.test(line)) problems.push(`${at}  a term from private-terms.txt`)
+    if (mine.names?.test(line)) problems.push(`${at}  ${NAME}`)
     for (const [match] of line.matchAll(NUMBER)) {
       if (mine.numbers.has(Number(match.replaceAll(',', '')))) problems.push(`${at}  ${FIGURE}`)
     }
+    if (hasSmallFigure(line, mine.small)) problems.push(`${at}  ${FIGURE}`)
   })
 }
 
@@ -227,6 +316,8 @@ if (mode === 'all') {
   let hooks = ''
   try { hooks = git('config', 'core.hooksPath').trim() } catch { /* not set */ }
   if (hooks !== '.githooks') console.error('Warning: git is not using .githooks here, so commits and pushes are NOT checked. Run: npm run prepare')
-  if (mine.numbers.size === 0 && mine.terms.length === 0) console.error('Warning: no private figures or terms were found, so only file types and patterns were checked. Is the data folder where the guard looks (data/ or MAIN_QUEST_DATA)?')
-  console.log(`Clean. Checked against ${mine.numbers.size} private figures and ${mine.terms.length} private terms.`)
+  console.log(`Clean. Checked against ${mine.numbers.size + mine.small.size} private figures, ${mine.nameCount} names and ${mine.termCount} private terms.`)
 }
+
+// Said in every mode: a machine without your data (a cloud session, a fresh clone) must not look as if it checked.
+if (NOTHING_OF_YOURS) console.error('Warning: nothing of yours to compare against, so only file types and patterns were checked. Is the data folder where the guard looks (data/ or MAIN_QUEST_DATA)?')

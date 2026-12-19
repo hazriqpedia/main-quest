@@ -13,6 +13,16 @@ const IC = ['900101', '14', '5678'].join('-')
 const IC_BARE = ['900101', '145678'].join('')
 const EMAIL = ['someone', 'mail.com'].join('@')
 const NOTION = `https://app.notion.com/p/Page-${'a1'.repeat(16)}`
+const FRIEND = ['Zaph', 'od'].join('')
+const SPLIT_FRIEND = ['Triv', 'ian'].join('')
+const EMPLOYER = ['Initech', 'Holdings'].join(' ')
+const SHOP = ['Kedai', 'Rekaan', 'Besar'].join(' ')
+const RELATIVE_SHOP = ['Warung', 'Pak', 'Contoh'].join(' ')
+// Small figures with sen, below what counts as distinctive anywhere in a file.
+const BILL = ['1', '31.40'].join('')
+const PURCHASE = ['4', '7.30'].join('')
+const BIG_PURCHASE = ['2', '47.30'].join('')
+const ROUND_BILL = ['1', '50'].join('')
 
 let root: string
 let repo: string
@@ -123,5 +133,57 @@ describe('guard', () => {
     const result = git('push', 'origin', 'main')
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain('docs/note.md')
+  })
+
+  describe('what it learns from the data folder', () => {
+    beforeEach(() => {
+      write('data/money/setup.json', JSON.stringify({ commitments: [{ amount_rm: Number(BILL), for_someone: { who: FRIEND } }, { amount_rm: Number(ROUND_BILL) }] }))
+      write('data/money-splitter/projects/a.json', JSON.stringify({ friends: [{ name: SPLIT_FRIEND }, { name: 'Mum' }], receipts: [] }))
+      write('data/profile.json', JSON.stringify({ career: [{ employer: `${EMPLOYER} Sdn Bhd` }] }))
+      write(
+        'data/money/raw/belanja/2030-04.csv',
+        `Date,Amount,Notes\n2030-04-01,${PURCHASE},Apple Pay - ${SHOP}\n2030-04-02,${BIG_PURCHASE},"${RELATIVE_SHOP} paid: Lunch"\n2030-04-03,9.00,Zed\n`,
+      )
+    })
+
+    it.each([
+      ['a person you pay for', `Ask ${FRIEND} first.\n`],
+      ['a friend from a split', `${SPLIT_FRIEND} owes a share.\n`],
+      ['an employer, without its Sdn Bhd', `Worked at ${EMPLOYER}.\n`],
+      ['a shop of more than one word', `Lunch at ${SHOP}.\n`],
+      ['someone who paid you back', `From ${RELATIVE_SHOP}.\n`],
+      ['a small bill written as money', `Water RM ${BILL} due.\n`],
+      ['a small bill as an amount field', `const bill = { amount_rm: ${BILL} }\n`],
+      ['a small bill kept as sen', `const bill = { amount_sen: ${Math.round(Number(BILL) * 100)} }\n`],
+      ['a large purchase', `It cost RM${BIG_PURCHASE}.\n`],
+    ])('blocks %s', (_name, content) => {
+      const result = commit('docs/note.md', content)
+      expect(result.status).not.toBe(0)
+      expect(result.stderr).toContain('docs/note.md:1')
+      expect(result.stderr).not.toContain(content.trim())
+    })
+
+    it.each([
+      ['a family word', 'Call Mum.\n'],
+      ['a round amount', `Phone RM ${ROUND_BILL} a month.\n`],
+      ['a small one-off purchase', `Tea RM ${PURCHASE}.\n`],
+      ['a number that is not money', `width: ${BILL}px\n`],
+      ['a shop of one word', 'Zed is a letter.\n'],
+    ])('lets %s through', (_name, content) => {
+      expect(commit('docs/note.md', content).stderr).not.toContain('Blocked')
+    })
+
+    it('lets a public word through when it is listed, but never a private term', () => {
+      write('.githooks/allowed-terms.txt', `# public\n${SHOP}\n${TERM}\n`)
+      expect(commit('docs/note.md', `Lunch at ${SHOP}.\n`).status).toBe(0)
+      expect(commit('docs/other.md', `Works at ${TERM}.\n`).status).not.toBe(0)
+    })
+  })
+
+  it('says so when there is nothing of yours to compare against', () => {
+    rmSync(join(repo, 'data'), { recursive: true })
+    const result = commit('docs/note.md', 'fine\n')
+    expect(result.status).toBe(0)
+    expect(result.stderr).toContain('only file types and patterns were checked')
   })
 })

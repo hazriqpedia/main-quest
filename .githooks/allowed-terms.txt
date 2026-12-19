@@ -1,0 +1,5 @@
+# Words that are in the owner's data and are public anyway, so the guard lets them through.
+# Only words already public. Never a friend, employer or shop that is yours alone.
+Hazriq
+CTOS Report
+New Receipt

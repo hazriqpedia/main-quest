@@ -3,3 +3,7 @@
 # Only that one kind of finding can be waived here. Never add anything that was real.
 2e85da7 app/server/records.test.ts
 fdcc15f app/server/records.test.ts
+# A gold test's grams equal a goal in grams in the data. It was a balance in a made-up account, so
+# taken as chance; the number has since been changed.
+2c53af5 domains/money/accounts.test.ts
+2e85da7 domains/money/accounts.test.ts

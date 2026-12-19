@@ -60,8 +60,8 @@ describe('balance', () => {
   })
 
   it('never adds a ringgit transfer to an account held in grams', () => {
-    const gold = account([{ date: '2026-09-01', type: 'check', amount: 31.25 }, { date: '2026-10-01', type: 'in', amount: 1, kind: 'gap' } as Entry], { unit: 'g' })
-    expect(ledger(gold, [transfer('2026-10', 500)]).balance).toBe(3225)
+    const gold = account([{ date: '2026-09-01', type: 'check', amount: 27.45 }, { date: '2026-10-01', type: 'in', amount: 1, kind: 'gap' } as Entry], { unit: 'g' })
+    expect(ledger(gold, [transfer('2026-10', 500)]).balance).toBe(2845)
   })
 })
 
