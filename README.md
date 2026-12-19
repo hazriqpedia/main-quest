@@ -182,6 +182,7 @@ Run `npm run guard` to audit every file and the whole history, including branche
 | `npm run setup` / `npm run doctor` | Prepare a computer / check its data folder, hooks and guard |
 | `npm run guard` | Check for personal data |
 | `npm run test:run` / `lint` / `typecheck` | Checks |
+| `npm run check:screens` | Open every screen in headless Chrome on invented data; also runs on every push |
 | `npm run test:coverage` | What the tests do not reach |
 
 ## Troubleshooting

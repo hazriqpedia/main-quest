@@ -1,4 +1,10 @@
 #!/bin/sh
 # Personal-data guard. See .githooks/guard.mjs
 command -v node >/dev/null 2>&1 || { echo "pre-push: Node is not on PATH, so the personal-data check cannot run. Refusing." >&2; exit 1; }
-exec node "$(git rev-parse --show-toplevel)/.githooks/guard.mjs" push
+root="$(git rev-parse --show-toplevel)"
+node "$root/.githooks/guard.mjs" push || exit 1
+
+# Then every screen is opened in a browser (scripts/screens.mjs): tests in Node cannot see a blank page.
+[ -f "$root/scripts/screens.mjs" ] || exit 0
+[ -d "$root/node_modules/vite" ] || { echo "pre-push: screens not checked, run npm ci first." >&2; exit 0; }
+exec node --disable-warning=ExperimentalWarning "$root/scripts/screens.mjs" </dev/null

@@ -128,7 +128,7 @@ TypeScript run directly by Node 24, no build step: use `.ts` import extensions a
 
 The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
 
-**Screen code must load in a browser.** Nothing `app/src` imports, however far down, may use a Node module: the page stays blank while every other test passes. `app/src/browser.test.ts` checks this; keep what a screen needs from `domains/` in files with no disk code (as `receipts-match.ts`).
+**Screen code must load in a browser.** Nothing `app/src` imports, however far down, may use a Node module: the page stays blank while every other test passes. `app/src/browser.test.ts` checks this; keep what a screen needs from `domains/` in files with no disk code (as `receipts-match.ts`). `npm run check:screens` then opens every screen in headless Chrome on invented data and fails on a blank page or a console error. It also runs on every push; without Chrome (a cloud session) it says it was skipped, so run it on the Mac before merging.
 
 **Tests live in the repo.** A bug gets a failing test before the fix. Rules are tested in `domains/`, the save service in `app/server/`, and what the screen shows in `app/src/pages/*.test.tsx` (real screen, real save service, throwaway data). A throwaway browser script is fine for looking at layout, but is not a test. `npm run test:coverage` shows what is not covered.
 
@@ -141,13 +141,16 @@ The app is local only: no build or deploy. Every write goes through `app/server/
 - **Navigation**: a tab in the right row of `App.tsx`, with the App test's tab list; pages that choose a year use the header's `picker-slot`.
 - **About** (`SKILLS` in `About.tsx`, tested) for a new skill, and the related skills (for example `year-review`) told to read the new files.
 
-After any code change, all three must pass:
+After any code change, all four must pass:
 
 ```
 npm run test:run
 npm run lint
 npm run typecheck
+npm run check:screens
 ```
+
+**Start from the latest `main`.** `git fetch` before branching: a branch cut from an old `main` silently lacks what came after it. Before merging a branch made elsewhere, merge `origin/main` into it and run the four checks and `npm run guard` on the result.
 
 ## Ask Claude (`app/server/assist.ts`)
 

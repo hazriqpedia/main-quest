@@ -32,6 +32,7 @@
     "test:coverage": "vitest run --coverage",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p app --noEmit",
+    "check:screens": "node --disable-warning=ExperimentalWarning scripts/screens.mjs",
     "guard": "node .githooks/guard.mjs all"
   },
   "dependencies": {
