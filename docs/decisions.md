@@ -143,6 +143,14 @@
 - **A receipt is filed only after the month saved, and waiting ones carry forward** (2026-12-19). Marking first lost the amount when the save was refused, and showing only the receipt's own month hid late bills.
 - **The guard reads names and smaller figures from the data folder** (2026-12-19): people, employers, shop names of more than one word, and figures with sen (bills from RM 20, any from RM 100) where they read as money. Round figures stay unchecked, because they match ordinary code.
 
+## 2026-12-19 (goal setting in Start 2027)
+
+- **Each goal can carry a why and a first step, and a year a theme** (roadmap 2027, Life coach #1, and the Start 2027 row). Both lines are optional and one sentence or two (200 letters). A goal carried over keeps its why and first step and asks why it slipped (`slipped`, `product.md` data #7), so the coach reads the user's own reason instead of guessing.
+- **At most five open goals a year; the rest wait in Someday** (Life coach #2). Someday is a flag on the goal (`someday: true`) rather than a list of its own, so a goal keeps its id, history and lines when it moves in and out. It belongs to no year: Goals, Your year, the Dashboard and the reviews leave it out of the year's count. "Open" means not ticked and not parked. A sixth goal added on Life, from Claude's suggestions or from Ask Claude goes to Someday, and the form says so first; carrying over past five is refused with the number to park. A year already over five (from before this rule) is left as it is.
+- **Nothing is parked or ticked behind the user's back** (the Life guardrail): parking, bringing back and carrying into Someday happen only on a tap, and Start 2027 suggests Someday for goals past the fifth but lets them change it before Apply.
+- **No migration was needed.** The new fields are optional and `themes` defaults to empty, so every existing `life.json` reads as before. The one catch: an older copy of the app (a Mac not yet pulled) refuses a file with the new keys, because the schemas are strict. Pull on every Mac before using these screens. Migrations (roadmap section 10, #8) are still for renamed fields.
+- **Not built yet, from the same Start 2027 row:** the first check-in date (it waits for the quarterly check-in), the split for the year and the pay change with its reason (both live in Setup today), the look back (Your year already has it; a link would do), and Claude suggesting a first step on the screen (the life review now suggests one in `next`).
+
 ## Open
 
 - **Encryption of `money/raw/` at rest:** not done yet (roadmap section 10, item 3). Backups are encrypted since 2026-12-19; the live folder is not.

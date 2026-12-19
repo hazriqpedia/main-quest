@@ -103,6 +103,40 @@ describe('Life: goals', () => {
     await waitFor(() => expect(stored().goals).toHaveLength(2))
   })
 
+  it('adds a goal with why it matters and a first step, and gives a theme to the year', async () => {
+    await open()
+    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Goal' }))
+    type('Goal', 'Invented goal with lines')
+    type('Why it matters', 'Invented why')
+    type('First step', 'Invented step')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented goal with lines', why: 'Invented why', first_step: 'Invented step' }))
+    expect(stored().goals.at(-1)).not.toHaveProperty('someday')
+
+    fireEvent.click(within(thisYear()).getByRole('button', { name: `+ Theme for ${year}` }))
+    const box = within(thisYear()).getByRole('textbox', { name: `Theme for ${year}` })
+    fireEvent.change(box, { target: { value: 'Invented theme' } })
+    fireEvent.blur(box)
+    await waitFor(() => expect(stored().themes).toEqual([{ year, text: 'Invented theme' }]))
+  })
+
+  it('puts a sixth open goal in Someday, and parks one on a tap', async () => {
+    const five = ['v', 'w', 'x', 'y'].map((id) => ({ id, year, title: `Invented ${id}`, area: 'other', done: false }))
+    writeFileSync(paths.life, JSON.stringify({ ...stored(), goals: [...stored().goals, ...five] }))
+    await open()
+    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Goal' }))
+    expect(screen.getByText(/already has 5 open goals, so this one goes to Someday/)).toBeTruthy()
+    type('Goal', 'Invented sixth')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented sixth', someday: true }))
+    expect(within(thisYear()).queryByText('Invented sixth')).toBeNull()
+    expect(screen.getByText('Someday · 1')).toBeTruthy()
+
+    fireEvent.click(within(thisYear()).getAllByRole('button', { name: 'Put in Someday' })[0]!)
+    await waitFor(() => expect(stored().goals.filter((g: { someday?: boolean }) => g.someday)).toHaveLength(2))
+    expect(screen.getByText('Someday · 2')).toBeTruthy()
+  })
+
   it('carries an unfinished goal into this year', async () => {
     await open('life', year - 1)
     fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))

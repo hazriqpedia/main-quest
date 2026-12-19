@@ -56,7 +56,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `accounts.json` | Savings and investment accounts with their purpose and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
 | `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
 | `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
-| `life.json` | Goals by year, what happened, learning plan, wins, CV date, weight goal, weekly habits | Life screens |
+| `life.json` | Goals by year (each with an optional why, first step and, when carried, why it slipped; at most five open a year, the rest parked in Someday), each year's theme, what happened, learning plan, wins, CV date, weight goal, weekly habits | Life screens, Start 2027 |
 | `health.json` | Daily walking, strength, sleep and weigh-ins taken from an Apple Health export; the export itself is never copied in | `npm run life:health` |
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `life-YYYY.facts.json`, `life-YYYY.view.json` | Facts for one other year's goals, and Claude's look back on it (or at the plan, for next year); this year's is the Goals part of `life.view.json` | script, Claude |

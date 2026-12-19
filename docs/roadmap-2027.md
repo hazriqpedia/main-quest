@@ -34,7 +34,7 @@ Underneath all five: **protect the data** (a real backup) and **spend the Claude
 | Loans and buy now, pay later | Strong | Two spellings of instalment on screen |
 | Tax | Working | No filing-season flow; receipts are typed |
 | Credit (CTOS) | Working | Used about once a year, yet it has a tab of its own |
-| Goals by year | Working | No why, no first step, nothing between January and December |
+| Goals by year | Working | A why, a first step, a theme and five open goals with Someday since 2026-12-19; nothing between January and December yet |
 | Career | Thin | Wins and learning depend on remembering them at the Mac |
 | Health | Thin | A monthly manual export; four measures |
 | Dashboard | Working | Many reminders, each its own chore |

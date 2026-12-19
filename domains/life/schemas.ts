@@ -6,6 +6,8 @@ export const AREAS = ['career', 'money', 'health', 'travel', 'home', 'faith', 'o
 
 const year = z.number().int().min(1950).max(2100)
 const text = z.string().trim().min(1)
+/** One line the user types: a sentence or two at most. */
+const line = z.string().trim().min(1).max(200)
 const id = z.string().min(1)
 
 /** A goal that follows a figure the app already knows. */
@@ -24,6 +26,14 @@ export const lifeGoalSchema = z.strictObject({
   done_on: z.iso.date().optional(),
   link: linkSchema.optional(),
   carried_from: year.optional(),
+  /** Why it matters. Optional, one line. */
+  why: line.optional(),
+  /** The first thing to do towards it. Optional, one line. */
+  first_step: line.optional(),
+  /** Parked in Someday: kept, but not one of the year's open goals. */
+  someday: z.literal(true).optional(),
+  /** On a goal carried from an earlier year: why it slipped, in the user's words. */
+  slipped: line.optional(),
 })
 
 const kilograms = z.number().min(30).max(300)
@@ -73,6 +83,8 @@ export const lifeSchema = z.strictObject({
   wins: z.array(z.strictObject({ id, date: z.iso.date(), text })).default([]),
   cv_updated: z.iso.date().optional(),
   health: healthSchema.default({ habits: [] }),
+  /** A word or a line for each year, set when the year starts. */
+  themes: z.array(z.strictObject({ year, text: line })).default([]),
 })
 
 const point = z.strictObject({ title: text, detail: text })

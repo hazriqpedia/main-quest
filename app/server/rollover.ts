@@ -4,7 +4,8 @@ import { readJson } from '../../core/files.ts'
 import { lookBackYear } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema } from '../../core/schemas.ts'
-import { applyRollover, planRollover, type RolloverInput } from '../../domains/home/rollover.ts'
+import { applyRollover, planRollover, type CarryChoices, type RolloverInput } from '../../domains/home/rollover.ts'
+import { MAX_OPEN_GOALS, openGoals } from '../../domains/life/goals.ts'
 import { lifeOverview, readLifeFile } from '../../domains/life/pipeline.ts'
 import { PUBLIC } from '../../domains/money/benchmarks.ts'
 import { savings } from '../../domains/money/pipeline.ts'
@@ -38,13 +39,36 @@ export function readRollover(paths: DataPaths, year?: number, now = new Date()):
   return { ...planRollover(input), today: input.today }
 }
 
+/** How each carried goal goes over: to Someday or not, and why it slipped. Anything else is refused. */
+function carryChoices(value: unknown): CarryChoices {
+  if (value === undefined) return {}
+  const bad = () => new RequestError(400, 'Say how each goal is carried (goals): someday yes or no, and why it slipped in at most 200 letters.')
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw bad()
+  const choices: CarryChoices = {}
+  for (const [id, choice] of Object.entries(value)) {
+    if (typeof choice !== 'object' || choice === null || Array.isArray(choice)) throw bad()
+    const { someday, slipped, ...rest } = choice as Record<string, unknown>
+    if (Object.keys(rest).length > 0) throw bad()
+    if (someday !== undefined && typeof someday !== 'boolean') throw bad()
+    if (slipped !== undefined && (typeof slipped !== 'string' || slipped.trim().length > 200)) throw bad()
+    choices[id] = { ...(someday ? { someday: true } : {}), ...(typeof slipped === 'string' && slipped.trim() ? { slipped: slipped.trim() } : {}) }
+  }
+  return choices
+}
+
 /** Applies the chosen items, working them out again from the records as they are now. */
-export function applyRolloverFiles(paths: DataPaths, body: { year?: unknown; ids?: unknown }, now = new Date()) {
+export function applyRolloverFiles(paths: DataPaths, body: { year?: unknown; ids?: unknown; goals?: unknown }, now = new Date()) {
   if (typeof body.year !== 'number' || !Number.isInteger(body.year)) throw new RequestError(400, 'Say which year is ending (year).')
   if (!Array.isArray(body.ids) || !body.ids.every((id) => typeof id === 'string')) throw new RequestError(400, 'Say which items to apply (ids).')
+  const choices = carryChoices(body.goals)
 
   const input = gather(paths, body.year, now)
-  const next = applyRollover(input, body.ids)
+  const next = applyRollover(input, body.ids, undefined, choices)
+  const before = openGoals(input.life.goals, input.year + 1).length
+  // A year holds at most five open goals. One already over is left alone, but carrying never adds to it.
+  if (next.open_next > MAX_OPEN_GOALS && next.open_next > before) {
+    throw new RequestError(400, `${input.year + 1} can hold ${MAX_OPEN_GOALS} open goals and would have ${next.open_next}. Put ${next.open_next - Math.max(before, MAX_OPEN_GOALS)} in Someday.`)
+  }
   if (next.applied.length > 0) {
     // `save` keeps a copy of the file it replaces, and writes nothing when a file is unchanged.
     if (next.life !== input.life) save(paths, paths.life, next.life, versionOf(paths.life))
