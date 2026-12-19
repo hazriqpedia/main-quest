@@ -16,6 +16,7 @@ node_modules/
 *.xlsx
 moneyPersonal_appData*
 *.backup.json
+*.mqbackup
 life-hub*.md
 .env*
 /coverage

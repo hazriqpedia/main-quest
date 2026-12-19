@@ -145,7 +145,7 @@
 
 ## Open
 
-- **Backup and encryption of `data/`:** not something the app does yet. The folder is not in git, and syncing is not a backup. Health totals are in it too.
+- **Encryption of `money/raw/` at rest:** not done yet (roadmap section 10, item 3). Backups are encrypted since 2026-12-19; the live folder is not.
 - **Goals not about money:** no screen yet.
 
 ## 2026-12-06 (Planning: split and commute)
@@ -170,3 +170,14 @@
 - **A blank page reached `main` with every check green.** A screen imported one rule from a file that also reads the disk. Tests, lint and typecheck all run in Node, where that works.
 - **Two checks, for two causes.** `app/src/browser.test.ts` fails on a Node module reachable from the screens. `npm run check:screens` catches any other reason a screen stays blank or logs an error, by opening each one in Chrome.
 - **On push, not only in the rules.** A written rule can be skipped; the hook cannot, short of `--no-verify`. It needs no new package, uses invented data and its own port, and is skipped with a message where there is no Chrome.
+
+## 2026-12-19 (backup and restore)
+
+- **Sync is not backup.** iCloud copies a bad write or a deletion to every Mac in seconds, and `history/` is in the same folder. `npm run backup` writes the whole folder into one file somewhere sync cannot reach: `~/Backups/main-quest` by default, which Time Machine also takes to its disk; `--to` or `MAIN_QUEST_BACKUP` for a disk or another service. The data folder, the repo, iCloud Drive, Documents and Desktop are refused.
+- **One encrypted file, made with Node alone.** AES-256-GCM, key by scrypt (cost 2^17) from a passphrase; the plain header is authenticated too, so a changed byte anywhere refuses to open. Chosen over `tar` plus `openssl` (no authenticated mode there) and over a disk image (Mac only, nothing to test in the cloud), and it adds no package. The archive shows no file names or figures outside the encryption.
+- **The passphrase is in Keychain, typed into Keychain's own prompt** (`--set-key`), so it never passes through the app, a command line or a chat. A copy belongs in a password manager, because the backups must open on another Mac. On a Mac without it in Keychain, restore asks at the terminal without showing it.
+- **Each backup is read back from disk and every file checked** against its SHA-256 before old ones are dropped. It refuses while iCloud is still downloading, and refuses a folder with no `setup.json` or `state.json`, so an undelivered folder never replaces real backups. Old archives are not dropped when a backup holds under half the files of the last one.
+- **Kept:** the newest four, everything from the last eight weeks, and the newest of each month for two years.
+- **Restore only fills a new or empty folder,** never the data folder. Paths are checked before anything is written. Swapping a restored copy in stays a choice made by hand.
+- **The drill** (`npm run restore -- --drill`) restores the newest backup into a temp folder, compares it with the data, checks every JSON file reads, runs the doctor on it (`--drill` leaves out the guard and the backup checks, which are about the repo and this Mac), deletes it and logs the result. `log.json` beside the archives holds dates and counts only. The doctor warns after 8 days without a backup and 6 months without a passed drill.
+- **Left for later:** a weekly run by itself (a launchd job, or the Friday routine), a Setup line with the last backup, and an off-Mac copy by default.
