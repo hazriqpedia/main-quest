@@ -6,7 +6,8 @@ import { gzipSync } from 'node:zlib'
 import { createCipheriv, randomBytes, scryptSync } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { backup, backupName, collect, compareFolders, dateOf, destinationProblem, listBackups, open, readLog, recordDrill, restore, seal, toPrune } from './backup.ts'
-import { configuredBackupFolder } from './env.ts'
+import { backupDays } from './backup-place.ts'
+import { configuredBackupEvery, configuredBackupFolder } from './env.ts'
 import { keychainPassphrase, saveKeychainPassphrase, SERVICE } from './keychain.ts'
 
 // Everything here is invented. A low scrypt cost keeps the tests quick; real backups use the default.
@@ -143,11 +144,13 @@ describe('where backups may go', () => {
     expect(at(join(home, 'Library', 'CloudStorage', 'GoogleDrive-x', 'My Drive', 'mq'))).toBeNull()
   })
 
-  it('can be named in .env, and a test switches it off', () => {
+  it('can be named in .env, with how often, and a test switches it off', () => {
     const r = mkdtempSync(join(tmpdir(), 'main-quest-env-'))
-    writeFileSync(join(r, '.env'), 'MAIN_QUEST_DATA=/a\nMAIN_QUEST_BACKUP=/Volumes/Spare/mq\n')
+    writeFileSync(join(r, '.env'), 'MAIN_QUEST_DATA=/a\nMAIN_QUEST_BACKUP=/Volumes/Spare/mq\nMAIN_QUEST_BACKUP_EVERY_MONTHS=3 # quarterly\n')
     expect(configuredBackupFolder({}, r)).toBe('/Volumes/Spare/mq')
     expect(configuredBackupFolder({ MAIN_QUEST_BACKUP: '' }, r)).toBeUndefined()
+    expect(configuredBackupEvery({}, r)).toBe('3')
+    expect(configuredBackupEvery({ MAIN_QUEST_BACKUP_EVERY_MONTHS: '' }, r)).toBeUndefined()
     rmSync(r, { recursive: true })
   })
 })
@@ -293,6 +296,17 @@ describe('the drill log and the comparison', () => {
     rmSync(join(data, 'state.json'))
     put(target, 'money/log/2030-04.json', '{broken')
     expect(compareFolders(target, data)).toEqual({ same: 3, changed: 1, only_backup: 1, only_live: 1, unreadable: ['money/log/2030-04.json'] })
+  })
+
+  it('tells the Dashboard the newest backup and the last drill that passed, from names and the log alone', () => {
+    expect(backupDays(to)).toEqual({ last: null, drill: null })
+    fillData()
+    run({ now: new Date('2030-02-01T03:00:00Z') })
+    run()
+    recordDrill(to, { at: '2030-04-01T03:00:00Z', name: backupName(now), files: 5, ok: true })
+    recordDrill(to, { at: '2030-04-11T03:00:00Z', name: backupName(now), files: 5, ok: false })
+    const local = (iso: string) => new Date(iso).toLocaleDateString('en-CA')
+    expect(backupDays(to)).toEqual({ last: local(now.toISOString()), drill: local('2030-04-01T03:00:00Z') })
   })
 
   it('keeps drills beside the backups', () => {

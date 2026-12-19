@@ -30,6 +30,16 @@ export function listBackups(folder: string): { name: string; at: Date; bytes: nu
 
 export const defaultBackupFolder = (home = homedir()) => join(home, 'Backups', 'main-quest')
 
+/** A local `YYYY-MM-DD`, as the Dashboard counts days. */
+const localDay = (at: Date) => at.toLocaleDateString('en-CA')
+
+/** When the newest backup was made and the last drill passed, as local days. Reads names and the log only, never an archive. */
+export function backupDays(folder: string): { last: string | null; drill: string | null } {
+  const newest = listBackups(folder)[0]
+  const drill = readLog(folder).drills.filter((d) => d.ok).map((d) => d.at).sort().at(-1)
+  return { last: newest ? localDay(newest.at) : null, drill: drill ? localDay(new Date(drill)) : null }
+}
+
 export type BackupLog = {
   backups: { at: string; name: string; files: number; bytes: number }[]
   drills: { at: string; name: string; files: number; ok: boolean }[]

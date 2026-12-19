@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The Dashboard against the real data service, on a throwaway copy of invented data. */
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -43,6 +43,36 @@ describe('Dashboard', () => {
     await screen.findByText('Apple Health', { selector: 'span' })
     expect(screen.getByRole('link', { name: 'Open Life review' }).getAttribute('href')).toBe('#/life')
     expect(screen.getByRole('link', { name: 'Open Apple Health' }).getAttribute('href')).toBe('#/health')
+  })
+
+  it('shows the last and next backup, and warns once the next one is late', async () => {
+    const backups = join(root, 'backups-elsewhere')
+    mkdirSync(backups)
+    const made = new Date(Date.now() - 70 * 86_400_000)
+    writeFileSync(join(backups, `main-quest-${made.toISOString().slice(0, 19).replace(/:/g, '')}Z.mqbackup`), 'invented')
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), backups, 2) }))
+    render(<Dashboard />)
+    const late = (await screen.findByText('Backup', { selector: 'span' })).closest('li')!
+    expect(late.textContent).toContain('Last:')
+    expect(late.textContent).toContain('Was due:')
+    expect(late.textContent).toContain('npm run backup')
+    cleanup()
+
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), backups, 3) }))
+    render(<Dashboard />)
+    await screen.findByText('Apple Health', { selector: 'span' })
+    expect(screen.queryByText('Backup', { selector: 'span' })).toBeNull()
+    const listed = screen.getByText('When each was last updated').closest('details')!
+    expect(listed.textContent).toContain('Backup')
+    expect(listed.textContent).toContain('· next')
+  })
+
+  it('asks for a first backup when there is none', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), join(root, 'no-backups-here')) }))
+    render(<Dashboard />)
+    const first = (await screen.findByText('Backup', { selector: 'span' })).closest('li')!
+    expect(first.textContent).toContain('Not run yet')
+    expect(first.textContent).toContain('--set-key')
   })
 
   it('has one light fact for the day, to give a reason to look again', async () => {

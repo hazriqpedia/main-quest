@@ -1,5 +1,8 @@
 /** The Dashboard: one look across money and life. Read-only; each part fails on its own. */
 import { existsSync, statSync } from 'node:fs'
+import { backupDays, defaultBackupFolder } from '../../core/backup-place.ts'
+import { backupEvery } from '../../core/backup-due.ts'
+import { configuredBackupEvery, configuredBackupFolder } from '../../core/env.ts'
 import { addMonths, lookBackYear, startYear } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
@@ -32,7 +35,8 @@ export function yearGonePct(today: string): number {
   return Math.round(((Date.parse(today) - start) / (end - start)) * 100)
 }
 
-export function readHome(paths: DataPaths, now = new Date()): HomeData {
+/** Backups live outside the data folder, so their place is passed in; by default where `npm run backup` puts them. */
+export function readHome(paths: DataPaths, now = new Date(), backups = configuredBackupFolder() ?? defaultBackupFolder(), everyMonths = backupEvery(configuredBackupEvery()).months): HomeData {
   const today = day(now)
   const month = today.slice(0, 7)
   const last = addMonths(month, -1)
@@ -174,6 +178,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
           }
         : null,
       balances: savings?.accounts.length ? { stale: stale.length, checked: (stale.length ? checked(stale)[0] : checked(savings.accounts).at(-1)) ?? null } : null,
+      ...((found) => (found ? { backup: { ...found, every_months: everyMonths } } : {}))(attempt(() => backupDays(backups))),
     }),
     month: thisMonth ? { month, story: storyOf(thisMonth), owed: thisMonth.owed.length } : null,
     savings: savings && {

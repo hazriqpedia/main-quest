@@ -49,3 +49,36 @@ describe('what is due for an update', () => {
     expect(by({ credit: { last: '2031-01-02', due: false } }).credit_report!.due).toBe(false)
   })
 })
+
+describe('backups', () => {
+  const backup = (last: string | null, drill: string | null = null, every_months = 2) => by({ backup: { last, drill, every_months } })
+
+  it('asks for a first backup, with how to set it up, and no drill until there is one', () => {
+    const none = backup(null)
+    expect(none.backup).toMatchObject({ due: true, last: null, next: null })
+    expect(none.backup!.how).toContain('--set-key')
+    expect(none.restore_drill).toBeUndefined()
+  })
+
+  it('gives the last and next backup, two months apart, and warns from the next date', () => {
+    expect(backup('2031-03-01').backup).toMatchObject({ due: false, last: '2031-03-01', next: '2031-05-01' })
+    expect(backup('2031-03-01').backup!.how).toContain('Every 2 months')
+    expect(backup('2031-02-10').backup).toMatchObject({ due: true, next: '2031-04-10' })
+  })
+
+  it('follows the setting for how often', () => {
+    expect(backup('2031-03-01', null, 1).backup).toMatchObject({ due: true, next: '2031-04-01' })
+    expect(backup('2031-03-01', null, 1).backup!.how).toContain('Every month')
+    expect(backup('2031-02-10', null, 3).backup).toMatchObject({ due: false, next: '2031-05-10' })
+  })
+
+  it('asks for a restore drill twice a year once there is a backup', () => {
+    expect(backup('2031-03-01').restore_drill).toMatchObject({ due: true, last: null })
+    expect(backup('2031-03-01', '2030-11-01').restore_drill).toMatchObject({ due: false, next: '2031-05-01' })
+    expect(backup('2031-03-01', '2030-10-01').restore_drill).toMatchObject({ due: true, next: '2031-04-01' })
+  })
+
+  it('says nothing about backups when their folder could not be read', () => {
+    expect(by().backup).toBeUndefined()
+  })
+})

@@ -1,4 +1,5 @@
 /** What has not been updated for a while, and when it last was. Pure. */
+import { DRILL_EVERY_MONTHS, dueAfter } from '../../core/backup-due.ts'
 
 /** A month between health exports and reviews. */
 export const DUE_DAYS = 30
@@ -16,13 +17,17 @@ export interface UpkeepInput {
   /** Last month: whether it was entered and closed, and when any money review last ran. */
   money: { month: string; entered: boolean; closed: boolean; reviewed: string | null } | null
   balances: { stale: number; checked: string | null } | null
+  /** The newest backup and the last passed restore drill, as days (`core/backup-place.ts`), and the months between backups (`backupEvery`). Absent when the folder could not be read. */
+  backup?: { last: string | null; drill: string | null; every_months: number }
 }
 
 export interface Upkeep {
-  id: 'health_export' | 'life_review' | 'plan_review' | 'credit_report' | 'savings_review' | 'money_review' | 'balances'
+  id: 'health_export' | 'life_review' | 'plan_review' | 'credit_report' | 'savings_review' | 'money_review' | 'balances' | 'backup' | 'restore_drill'
   title: string
   /** The date it last happened, if ever. */
   last: string | null
+  /** When it is next due, for what runs on a schedule (backups). */
+  next?: string | null
   due: boolean
   /** Something is waiting that the app can do by itself. */
   ready?: boolean
@@ -32,7 +37,7 @@ export interface Upkeep {
 const since = (date: string, today: string) => (Date.parse(today) - Date.parse(date)) / 86_400_000
 const old = (date: string | null, today: string) => date === null || since(date, today) >= DUE_DAYS
 
-export function upkeep({ today, health, lifeReview, savingsReview, planReview, credit, money, balances }: UpkeepInput): Upkeep[] {
+export function upkeep({ today, health, lifeReview, savingsReview, planReview, credit, money, balances, backup }: UpkeepInput): Upkeep[] {
   const list: Upkeep[] = []
   if (health) {
     list.push({
@@ -73,6 +78,23 @@ export function upkeep({ today, health, lifeReview, savingsReview, planReview, c
       due: balances.stale > 0,
       how: `${balances.stale === 1 ? '1 balance is' : `${balances.stale} balances are`} over a month old. Open Savings and tap Update all balances.`,
     })
+  }
+  if (backup) {
+    // Every two months by default (the user's choice, a setting), and asked for from the start: there is nothing to go back to until there is one.
+    const made = dueAfter(backup.last, backup.every_months, today)
+    list.push({
+      id: 'backup',
+      title: 'Backup',
+      ...made,
+      how: made.last
+        ? `Every ${backup.every_months === 1 ? 'month' : `${backup.every_months} months`}. In Terminal, in the main-quest folder: npm run backup`
+        : 'Not backed up yet. In Terminal, in the main-quest folder: npm run backup -- --set-key once, then npm run backup',
+    })
+    // A drill only means something once there is a backup to open.
+    if (made.last) {
+      const drilled = dueAfter(backup.drill, DRILL_EVERY_MONTHS, today)
+      list.push({ id: 'restore_drill', title: 'Restore drill', ...drilled, how: 'Twice a year. In Terminal: npm run restore -- --drill (it opens the newest backup in a temp folder, checks it, then deletes the copy)' })
+    }
   }
   return list
 }

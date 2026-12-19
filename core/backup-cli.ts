@@ -16,7 +16,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { backup, compareFolders, defaultBackupFolder, listBackups, readLog, recordDrill, restore } from './backup.ts'
-import { configuredBackupFolder } from './env.ts'
+import { addMonthsTo, backupEvery } from './backup-due.ts'
+import { configuredBackupEvery, configuredBackupFolder } from './env.ts'
 import { askHidden, keychainPassphrase, saveKeychainPassphrase } from './keychain.ts'
 import { dataPaths } from './paths.ts'
 
@@ -55,6 +56,9 @@ async function main() {
     const result = backup({ data, to: folder, passphrase, repo: REPO })
     console.log(`Backed up ${result.files} files (${size(result.bytes)}) to ${result.path}`)
     console.log('Read back and checked: every file matches.')
+    const every = backupEvery(configuredBackupEvery())
+    if (every.problem) console.log(`Note: ${every.problem}.`)
+    console.log(`Next one by ${addMonthsTo(new Date().toLocaleDateString('en-CA'), every.months)} (every ${every.months} month${every.months === 1 ? '' : 's'}; the Dashboard reminds you).`)
     if (result.skipped.length) console.log(`Left out ${result.skipped.length} link(s) or special file(s), which are not data.`)
     if (result.clashes.length) console.log(`Note: ${result.clashes.length} sync clash copy(ies) were backed up as they are. npm run doctor says which.`)
     if (result.prune_held) console.log('Old backups were kept: this one has far fewer files than the last. Check the data folder.')
