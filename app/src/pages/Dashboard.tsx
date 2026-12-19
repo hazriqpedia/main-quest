@@ -23,6 +23,8 @@ const link = 'cursor-pointer text-zinc-300 underline decoration-zinc-700 underli
 const when = (value: string) => (value.length === 7 ? monthLabel(value) : shortDate(value))
 const lastRun = (item: Upkeep) =>
   item.last ? `${item.id === 'balances' ? 'Oldest' : 'Last'}: ${shortDate(item.last)}` : item.id === 'balances' ? 'Never checked' : 'Not run yet'
+/** For what runs on a schedule (backups): when the next one is due, or was. */
+const nextRun = (item: Upkeep) => (item.next ? `${item.due ? 'Was due' : 'Next'}: ${shortDate(item.next)}` : null)
 
 function Panel({ title, href, open, children }: { title: string; href: string; open: string; children: ReactNode }) {
   return (
@@ -55,6 +57,9 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
       credit_report: '#/credit',
       money_review: data.month ? `#/month/${data.month.month}` : undefined,
       balances: '#/savings/update',
+      // Run in Terminal, so no screen to open.
+      backup: undefined,
+      restore_drill: undefined,
     })[item.id]
 
   const read = async () => {
@@ -82,7 +87,7 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-zinc-200">
-                  {item.title} <span className="text-xs text-zinc-500">· {lastRun(item)}</span>
+                  {item.title} <span className="text-xs text-zinc-500">· {lastRun(item)}{nextRun(item) && ` · ${nextRun(item)}`}</span>
                 </span>
                 <span className="block text-xs text-zinc-500">{item.how}</span>
               </span>
@@ -123,7 +128,10 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
                   item.title
                 )}
               </dt>
-              <dd className="tabular-nums text-zinc-500">{item.last ? shortDate(item.last) : 'Not yet'}</dd>
+              <dd className="tabular-nums text-zinc-500">
+                {item.last ? shortDate(item.last) : 'Not yet'}
+                {item.next && <span> · next {shortDate(item.next)}</span>}
+              </dd>
             </div>
           ))}
         </dl>

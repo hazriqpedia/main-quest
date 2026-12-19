@@ -7,7 +7,7 @@
  *   (--drill, from npm run restore -- --drill: checking a restored copy, so the backup and guard
  *   checks, which are about this Mac and the repo rather than the copy, are left out)
  *
- * Runs before `npm ci`, so it uses nothing but Node itself and the three small files in core/.
+ * Runs before `npm ci`, so it uses nothing but Node itself and a few small files in core/ that need no packages.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
@@ -114,17 +114,21 @@ if (protectedFolders.some((p) => (REPO + sep).startsWith(p))) {
 
 // ---- 5. Backup (sync is not backup) ----
 if (!drill) {
-  const { configuredBackupFolder } = await import('../core/env.ts')
-  const { defaultBackupFolder, listBackups, readLog } = await import('../core/backup-place.ts')
+  const { configuredBackupEvery, configuredBackupFolder } = await import('../core/env.ts')
+  const { defaultBackupFolder, backupDays } = await import('../core/backup-place.ts')
+  const { backupEvery, DRILL_EVERY_MONTHS, dueAfter } = await import('../core/backup-due.ts')
+  const every = backupEvery(configuredBackupEvery())
+  if (every.problem) warn(every.problem)
   const place = configuredBackupFolder() ?? defaultBackupFolder()
-  const newest = listBackups(place)[0]
-  const days = (at) => Math.floor((Date.now() - at.getTime()) / 86_400_000)
-  if (!newest) warn(`no backup yet in ${place}: run npm run backup -- --set-key once, then npm run backup`)
-  else if (days(newest.at) > 8) warn(`the last backup is ${days(newest.at)} days old: run npm run backup`)
-  else ok(`last backup ${days(newest.at) === 0 ? 'today' : `${days(newest.at)} day(s) ago`}, in ${place}`)
-  const lastDrill = readLog(place).drills.findLast((d) => d.ok)
-  if (newest && (!lastDrill || days(new Date(lastDrill.at)) > 190)) warn('no restore drill in the last six months: run npm run restore -- --drill')
-  else if (lastDrill) ok(`last restore drill passed ${lastDrill.at.slice(0, 10)}`)
+  const today = new Date().toLocaleDateString('en-CA')
+  const days = backupDays(place)
+  const backup = dueAfter(days.last, every.months, today)
+  if (!backup.last) warn(`no backup yet in ${place}: run npm run backup -- --set-key once, then npm run backup`)
+  else if (backup.due) warn(`the last backup was ${backup.last} and the next was due ${backup.next}: run npm run backup`)
+  else ok(`last backup ${backup.last}, next by ${backup.next} (every ${every.months} month${every.months === 1 ? '' : 's'}), in ${place}`)
+  const drilled = dueAfter(days.drill, DRILL_EVERY_MONTHS, today)
+  if (backup.last && drilled.due) warn(drilled.last ? `the last restore drill was ${drilled.last}; one was due ${drilled.next}: run npm run restore -- --drill` : 'no restore drill yet: run npm run restore -- --drill')
+  else if (drilled.last) ok(`last restore drill passed ${drilled.last}, next by ${drilled.next}`)
 }
 
 // ---- 6. The guard ----
