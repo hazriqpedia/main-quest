@@ -4,8 +4,10 @@
  *   npm run setup              install, switch the safety hooks on, point at the data folder, check
  *   npm run setup -- --data ~/some/folder   the same, naming the data folder
  *   npm run doctor             only check; changes nothing
+ *   (--drill, from npm run restore -- --drill: checking a restored copy, so the backup and guard
+ *   checks, which are about this Mac and the repo rather than the copy, are left out)
  *
- * Runs before `npm ci`, so it uses nothing but Node itself and the two small files in core/.
+ * Runs before `npm ci`, so it uses nothing but Node itself and the three small files in core/.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
@@ -14,7 +16,8 @@ import { join, relative, resolve, sep } from 'node:path'
 
 const REPO = resolve(import.meta.dirname, '..')
 const args = process.argv.slice(2)
-const checkOnly = args.includes('--check')
+const checkOnly = args.includes('--check') || args.includes('--drill')
+const drill = args.includes('--drill')
 const named = args.includes('--data') ? args[args.indexOf('--data') + 1] : undefined
 const DEFAULT_FOLDER = '~/Documents/Private/main-quest'
 
@@ -28,7 +31,7 @@ const quiet = (command, commandArgs) => execFileSync(command, commandArgs, { cwd
 const expand = (path) => (path === '~' ? homedir() : path.startsWith('~/') ? join(homedir(), path.slice(2)) : resolve(path))
 
 // ---- 1. Tools ----
-console.log(checkOnly ? 'main-quest doctor' : 'main-quest setup')
+console.log(drill ? 'main-quest doctor, on the restored copy' : checkOnly ? 'main-quest doctor' : 'main-quest setup')
 const wanted = Number(readFileSync(join(REPO, '.nvmrc'), 'utf8').trim().split('.')[0])
 const have = Number(process.versions.node.split('.')[0])
 if (have >= wanted) ok(`Node ${process.versions.node}`)
@@ -109,13 +112,30 @@ if (protectedFolders.some((p) => (REPO + sep).startsWith(p))) {
   warn('the repo itself is in an iCloud-synced folder (Documents/Desktop): iCloud also syncs node_modules and .git, and branch switches leave "name 2" copies. A folder like ~/Developer avoids that')
 }
 
-// ---- 5. The guard ----
-if (!existsSync(join(REPO, 'node_modules'))) warn('skipping guard (no dependencies yet)')
+// ---- 5. Backup (sync is not backup) ----
+if (!drill) {
+  const { configuredBackupFolder } = await import('../core/env.ts')
+  const { defaultBackupFolder, listBackups, readLog } = await import('../core/backup-place.ts')
+  const place = configuredBackupFolder() ?? defaultBackupFolder()
+  const newest = listBackups(place)[0]
+  const days = (at) => Math.floor((Date.now() - at.getTime()) / 86_400_000)
+  if (!newest) warn(`no backup yet in ${place}: run npm run backup -- --set-key once, then npm run backup`)
+  else if (days(newest.at) > 8) warn(`the last backup is ${days(newest.at)} days old: run npm run backup`)
+  else ok(`last backup ${days(newest.at) === 0 ? 'today' : `${days(newest.at)} day(s) ago`}, in ${place}`)
+  const lastDrill = readLog(place).drills.findLast((d) => d.ok)
+  if (newest && (!lastDrill || days(new Date(lastDrill.at)) > 190)) warn('no restore drill in the last six months: run npm run restore -- --drill')
+  else if (lastDrill) ok(`last restore drill passed ${lastDrill.at.slice(0, 10)}`)
+}
+
+// ---- 6. The guard ----
+if (drill) { /* the guard checks the repo, not the restored copy */ }
+else if (!existsSync(join(REPO, 'node_modules'))) warn('skipping guard (no dependencies yet)')
 else {
   const guard = spawnSync('node', [join(REPO, '.githooks', 'guard.mjs'), 'all'], { cwd: REPO, encoding: 'utf8' })
   if (guard.status === 0) ok((guard.stdout.trim().split('\n').pop() ?? '').trim() || 'guard clean')
   else fail(`guard: ${(guard.stderr || guard.stdout).trim().split('\n').slice(0, 3).join(' | ')}`)
 }
 
-console.log(failures ? `\n${failures} problem(s) to fix.` : `\nReady${warnings ? ` (${warnings} warning(s))` : ''}. Start the app with: npm run dev  (http://localhost:5175)`)
+if (drill) console.log(failures ? `\n${failures} problem(s) in the restored copy.` : '\nThe restored copy reads as a sound data folder.')
+else console.log(failures ? `\n${failures} problem(s) to fix.` : `\nReady${warnings ? ` (${warnings} warning(s))` : ''}. Start the app with: npm run dev  (http://localhost:5175)`)
 process.exit(failures ? 1 : 0)

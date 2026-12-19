@@ -45,6 +45,16 @@ Your data lives outside the repo, in `~/Documents/Private/main-quest`, which iCl
 
 `npm run doctor` re-checks at any time: sync clashes ("name 2.json"), files still downloading, hooks, and the guard.
 
+### Backups
+
+iCloud is sync, not a backup: a bad write or a deletion reaches every Mac in seconds. So keep copies sync cannot touch.
+
+1. **Once:** `npm run backup -- --set-key`. Keychain asks for a passphrase (at least 12 characters). Save it in your password manager too: without it no backup opens on another Mac.
+2. **Weekly:** `npm run backup`. It copies the whole data folder into one encrypted file in `~/Backups/main-quest`, reads it back and checks every file, and drops old copies (it keeps the last 8 weeks and one a month for two years). Time Machine then takes that folder to its disk too. For a copy away from this Mac, run it with `-- --to /Volumes/YourDisk/main-quest`, or name the place in `.env` as `MAIN_QUEST_BACKUP=...`.
+3. **Twice a year:** `npm run restore -- --drill`. It opens the newest backup into a temp folder, compares it with your data, runs the doctor on it, and deletes it. `npm run doctor` reminds you when a backup or drill is overdue.
+
+To get files back: `npm run restore -- ~/Backups/main-quest/<file>.mqbackup --to ~/Restored/main-quest`, look it over, then point `MAIN_QUEST_DATA` at it or swap the folders by hand. Restore never writes into the data folder itself. Backups cannot be put in the data folder, the repo, iCloud Drive, Documents or Desktop.
+
 **One Mac at a time.** iCloud keeps the newest file, it does not merge. Close the app on one Mac before using the other, and let iCloud finish (no cloud arrows) before switching. A page left open on the other Mac says `This changed somewhere else` rather than overwriting.
 
 ## Your first month
@@ -179,7 +189,10 @@ Run `npm run guard` to audit every file and the whole history, including branche
 | `npm run life:facts` | Work out the facts for the life review |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |
-| `npm run setup` / `npm run doctor` | Prepare a computer / check its data folder, hooks and guard |
+| `npm run setup` / `npm run doctor` | Prepare a computer / check its data folder, hooks, guard and backups |
+| `npm run backup` | Copy the data folder into an encrypted archive (`-- --set-key` once first; `-- --list`; `-- --to <folder>`) |
+| `npm run restore -- --drill` | Open the newest backup in a temp folder, compare and check it, then delete it |
+| `npm run restore -- <file> --to <new folder>` | Restore one backup into a new or empty folder |
 | `npm run guard` | Check for personal data |
 | `npm run test:run` / `lint` / `typecheck` | Checks |
 | `npm run check:screens` | Open every screen in headless Chrome on invented data; also runs on every push |
@@ -198,6 +211,9 @@ Run `npm run guard` to audit every file and the whole history, including branche
 | `Port 5175 is already in use` | The app is already running |
 | `Unknown file extension ".ts"` | Your Node is too old; use 24 or newer |
 | `npm install` fails with `edgesOut` | An npm bug; add `--legacy-peer-deps` |
+| `No backup passphrase in Keychain yet` | Run `npm run backup -- --set-key` |
+| `The backup would not open` | The passphrase is wrong, or the file is damaged; try an older backup |
+| `still downloading from iCloud` (backup) | Wait until Finder shows no cloud icons, then back up again |
 
 ## Where things are
 

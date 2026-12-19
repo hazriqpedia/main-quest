@@ -42,6 +42,7 @@ const ALLOWED_FOLDERS = /^fixtures\//
 const BLOCKED_PATHS = [
   [/(^|\/)(data|\.demo)(\/|$)/i, 'data folder'],
   [/\.(csv|tsv|pdf|numbers|xlsx?|zip)$/i, 'export or document'],
+  [/\.mqbackup(\.tmp)?$/i, 'backup archive'],
   [/(^|\/)(life-hub[^/]*|moneyPersonal_appData[^/]*|[^/]*\.backup\.json)$/i, 'personal export'],
   [/(^|\/)\.env(\.[^/]*)?$/i, 'environment file'],
 ]
