@@ -38,7 +38,7 @@ import {
   type Diff,
 } from '../../domains/money/belanja-sync.ts'
 import type { BelanjaSyncResult } from '../shared.ts'
-import { runClaude, type Runner } from './assist.ts'
+import { CONNECTOR_HIDDEN, extraBuiltIns, runClaude, type Runner } from './assist.ts'
 import { RequestError, checkMonth, checkOpen, saveBelanja, summarise } from './records.ts'
 
 const MODEL = 'sonnet'
@@ -48,13 +48,8 @@ const PENDING_MS = 10 * 60_000
 
 /** The only things the run may start. ToolSearch is how a connector's tools are loaded. */
 const ALLOWED_USES = new Set(['ToolSearch', BELANJA_FIND, BELANJA_SUMMARY, BELANJA_IOUS])
-/** Tools that must not be there at all: if the run starts with one, something is wrong with the flags. */
-const MUST_BE_ABSENT = ['Bash', 'PowerShell', 'Write', 'Edit', 'NotebookEdit', 'Read', 'Grep', 'Glob', 'WebFetch']
 /** Hidden from the run so it cannot even see them. Everything else is still refused by the allow list and the check above. */
-const HIDDEN = [
-  'Read', 'Grep', 'Glob', 'Write', 'Edit', 'NotebookEdit', 'Agent', 'WebSearch', 'WebFetch',
-  'mcp__claude_ai_Gmail', 'mcp__claude_ai_Notion', 'mcp__claude_ai_Google_Calendar', 'mcp__claude_ai_Claude_Docs',
-]
+const HIDDEN = [...CONNECTOR_HIDDEN, 'mcp__claude_ai_Gmail', 'mcp__claude_ai_Notion', 'mcp__claude_ai_Google_Calendar', 'mcp__claude_ai_Claude_Docs']
 
 /**
  * No --safe-mode and no --strict-mcp-config: both would hide the connector. The lock is the allow list
@@ -147,8 +142,8 @@ async function fetchFrom(run: Runner, month: string, through: string, after: { s
       if (!line.startsWith('{')) continue
       const event = JSON.parse(line)
       if (event.type === 'system' && event.subtype === 'init') {
-        const present = MUST_BE_ABSENT.filter((tool) => (event.tools ?? []).includes(tool))
-        if (present.length) throw new Error('Claude started with more tools than it should have, so it was stopped.')
+        const extra = extraBuiltIns(event.tools)
+        if (extra.length) throw new Error(`Claude started with more tools than it should have (${extra.join(', ')}), so it was stopped.`)
       } else if (event.type === 'assistant') {
         for (const block of event.message?.content ?? []) {
           if (block?.type !== 'tool_use') continue

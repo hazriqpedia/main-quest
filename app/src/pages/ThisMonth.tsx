@@ -150,7 +150,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
       .catch((reason: Error) => setError(reason.message))
   }, [month])
 
-  const { status, queue } = useAutosave<Form>(async (value) => {
+  const { status, queue, flush } = useAutosave<Form>(async (value) => {
     const first = version.current === null
     const result = await api<{ version: string; summary: Summary | null; problem: string | null }>('log', {
       method: 'PUT',
@@ -390,6 +390,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               onFile={(receipt, bill) => {
                 const settled = receipt.kind === 'paid' && !isAuto(bill) ? [...form.settled.filter((x) => x !== bill.id), bill.id] : form.settled
                 change({ amounts: { ...form.amounts, [bill.id]: String(receipt.amount_rm) }, settled })
+                return flush()
               }}
             />
           )}

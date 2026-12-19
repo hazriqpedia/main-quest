@@ -124,6 +124,23 @@ export function assertReadOnly(event: { tools?: string[]; mcp_servers?: unknown[
   if (extra.length || event.mcp_servers?.length) throw new Error('Claude started with more than reading tools, so it was stopped.')
 }
 
+/**
+ * Claude Code's built-in tools, hidden by name from the two runs that use a connected service (Belanja,
+ * Gmail): files, commands, web, and the ones that message, notify or schedule. `--tools` cannot do
+ * this, as it takes the connector away too. ToolSearch loads the connector's tools. ReportFindings
+ * stays because it only lists findings, and with ToolSearch alone the connector's tools never arrive.
+ */
+export const CONNECTOR_HIDDEN = [
+  'Bash', 'PowerShell', 'Read', 'Grep', 'Glob', 'Write', 'Edit', 'NotebookEdit', 'Agent', 'WebSearch', 'WebFetch',
+  'Artifact', 'ArtifactData', 'ArtifactComments', 'ArtifactCheck', 'AskUserQuestion', 'CronCreate', 'CronDelete', 'CronList',
+  'DesignSync', 'EnterPlanMode', 'ExitPlanMode', 'EnterWorktree', 'ExitWorktree', 'ListAgents', 'ListMcpResourcesTool',
+  'ReadMcpResourceTool', 'ReadMcpResourceDirTool', 'McpTaskCheck', 'Monitor', 'PushNotification', 'RemoteTrigger',
+  'ScheduleWakeup', 'SendMessage', 'SendUserFile', 'Skill', 'TaskStop', 'TodoWrite', 'Workflow',
+]
+
+/** Built-in tools such a run started with and should not have. A new one in a Claude Code update stops the run. */
+export const extraBuiltIns = (tools: string[] = []) => tools.filter((tool) => !tool.startsWith('mcp__') && tool !== 'ToolSearch' && tool !== 'ReportFindings')
+
 export const runClaude: Runner = async function* ({ args, cwd, input, signal }) {
   const env = { ...process.env }
   delete env.CLAUDECODE

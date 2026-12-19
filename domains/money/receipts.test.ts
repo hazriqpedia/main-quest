@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addReceipts, decide, EMPTY_RECEIPTS, receiptsInputSchema, suggestBill, waitingIn } from './receipts.ts'
+import { addReceipts, decide, EMPTY_RECEIPTS, scannedSchema, suggestBill, waitingIn } from './receipts.ts'
 import { receiptsFileSchema, type ReceiptFound } from './schemas.ts'
 
 // Invented, not taken from anyone's mail.
@@ -34,20 +34,23 @@ describe('addReceipts', () => {
   })
 })
 
-describe('receiptsInputSchema', () => {
+describe('scannedSchema', () => {
+  const sound = { ...water, from: 'gmail:aaa11111' }
   it('refuses a found receipt with no amount or a made-up field', () => {
-    expect(receiptsInputSchema.safeParse([{ ...water, amount_rm: 0 }]).success).toBe(false)
-    expect(receiptsInputSchema.safeParse([{ ...water, status: 'filed' }]).success).toBe(false)
-    expect(receiptsInputSchema.safeParse([{ ...water, date: '3 April' }]).success).toBe(false)
-    expect(receiptsInputSchema.safeParse([water, phone]).success).toBe(true)
+    expect(scannedSchema.safeParse(sound).success).toBe(true)
+    expect(scannedSchema.safeParse({ ...sound, amount_rm: 0 }).success).toBe(false)
+    expect(scannedSchema.safeParse({ ...sound, status: 'filed' }).success).toBe(false)
+    expect(scannedSchema.safeParse({ ...sound, date: '3 April' }).success).toBe(false)
   })
 })
 
 describe('waitingIn and decide', () => {
   const file = addReceipts(EMPTY_RECEIPTS, [phone, water, { ...water, from: 'gmail:ccc333', date: '2030-05-02' }], '2030-04-12').file
 
-  it('lists only waiting receipts of the month, oldest first', () => {
+  it('lists waiting receipts up to the month, oldest first, so none drops out of sight', () => {
     expect(waitingIn(file, '2030-04').map((r) => r.from)).toEqual(['gmail:aaa111', 'gmail:bbb222'])
+    expect(waitingIn(file, '2030-05').map((r) => r.from)).toEqual(['gmail:aaa111', 'gmail:bbb222', 'gmail:ccc333'])
+    expect(waitingIn(file, '2030-03')).toEqual([])
   })
 
   it('files a receipt to a bill, and can put it back', () => {
@@ -72,5 +75,14 @@ describe('suggestBill', () => {
   })
   it('suggests nothing when no word matches', () => {
     expect(suggestBill(phone, bills)).toBeUndefined()
+  })
+  it('does not count words every bill has', () => {
+    expect(suggestBill(water, [{ id: 'net', name: 'Internet bill' }, ...bills])).toBe('water')
+    expect(suggestBill({ merchant: 'Salt and Pepper' }, [{ id: 'mum', name: 'Phone for Mum and Dad' }])).toBeUndefined()
+  })
+  it('takes the closest match, and none when two are as close', () => {
+    const two = [{ id: 'home', name: 'Water home' }, { id: 'shop', name: 'Water shop' }]
+    expect(suggestBill(water, two)).toBeUndefined()
+    expect(suggestBill({ merchant: 'Air Kita', what: 'Water for the shop' }, two)).toBe('shop')
   })
 })

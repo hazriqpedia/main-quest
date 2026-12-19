@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** The real screen against the real save service, on a throwaway copy of the invented data. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
@@ -400,6 +400,37 @@ describe('This month: receipts from email', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Not a bill' })[1]!)
     await waitFor(() => expect(screen.getByText('From your email · 1')).toBeTruthy())
     expect(inbox().receipts[1].status).toBe('dismissed')
+  })
+
+  it('keeps a receipt waiting when the month could not be saved', async () => {
+    writeReceipts(paths, addReceipts(EMPTY_RECEIPTS, [found[0]!], '2026-11-09').file)
+    await open()
+    await screen.findByText('From your email · 1')
+    // Changed somewhere else (another tab, iCloud), so the month's save is refused.
+    mkdirSync(dirname(paths.log('2026-11')), { recursive: true })
+    writeFileSync(paths.log('2026-11'), JSON.stringify({ schema_version: 1, month: '2026-11' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }))
+    expect(await screen.findByText(/Not filed: the month was not saved/, {}, SAVED)).toBeTruthy()
+    expect(inbox().receipts[0].status).toBe('new')
+    expect(screen.getByText('From your email · 1')).toBeTruthy()
+  })
+
+  it('carries an unpaid bill from an earlier month forward', async () => {
+    writeReceipts(paths, addReceipts(EMPTY_RECEIPTS, [{ ...found[0]!, date: '2026-10-29' }], '2026-11-02').file)
+    await open()
+    await screen.findByText('From your email · 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }))
+    await waitFor(() => expect(inbox().receipts[0].filed).toEqual({ month: '2026-11', commitment_id: 'electricity' }), SAVED)
+    expect(log().amounts.electricity).toBe(131.4)
+  })
+
+  it('sends an earlier payment back to the month it was paid in', async () => {
+    writeReceipts(paths, addReceipts(EMPTY_RECEIPTS, [{ ...found[1]!, date: '2026-10-28' }], '2026-11-02').file)
+    await open()
+    await screen.findByText('From your email · 1')
+    expect(screen.queryByRole('button', { name: 'Use' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'File it on October 2026' }).getAttribute('href')).toBe('#/month/2026-10')
+    expect(screen.getByRole('button', { name: 'Not a bill' })).toBeTruthy()
   })
 
   it('shows nothing when the inbox is empty', async () => {

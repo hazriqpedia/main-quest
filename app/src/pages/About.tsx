@@ -20,9 +20,9 @@ export const SKILLS = [
   },
   {
     name: 'receipts-scan',
-    what: 'Looks through your Gmail for bills and receipts from the past week and adds them to the receipts inbox. It never changes a month by itself.',
+    what: 'Looks through your Gmail for bills and receipts from the past week and adds them to the receipts inbox. The part that reads mail can do nothing else, and it never changes a month.',
     makes: 'New receipts under From your email on This month, for you to put into a bill or set aside.',
-    when: 'Weekly, on Fridays, or when you ask.',
+    when: 'Whenever you ask; once a week suits. Nothing runs it by itself.',
   },
   {
     name: 'plan-review',

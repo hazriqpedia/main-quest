@@ -1,5 +1,6 @@
 /** The receipts inbox: bills and receipts found in email, waiting for the user to file them on This month. */
-import { existsSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { readJson, writeJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { receiptFoundSchema, receiptsFileSchema, type Commitment, type Receipt, type ReceiptFound, type ReceiptsFile } from './schemas.ts'
@@ -42,12 +43,59 @@ export function addReceipts(file: ReceiptsFile, found: ReceiptFound[], today: st
   return { file: next, added: receipts.length - file.receipts.length, already }
 }
 
-/** What a scan hands over: a list of found receipts, checked against the same schema the app reads. */
-export const receiptsInputSchema = z.array(receiptFoundSchema)
+/** Eight or more digits in a row (spaces and dashes aside) is an account or card number. */
+const LONG_NUMBER = /\d(?:[ -]?\d){7,}/
+const shortLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .refine((text) => !/\p{Cc}/u.test(text) && !LONG_NUMBER.test(text))
 
-/** Waiting to be filed, dated in this month. */
+/** What a scan may hand over. Tighter than the stored shape, because a stranger wrote the mail it came from. */
+export const scannedSchema = receiptFoundSchema.extend({
+  from: z.string().regex(/^gmail:[A-Za-z0-9_-]{8,64}$/),
+  merchant: shortLine(80),
+  what: shortLine(120).optional(),
+  amount_rm: z.number().positive().max(1_000_000).multipleOf(0.01),
+})
+
+/**
+ * The scan's answer, entry by entry. `seen` is everything Gmail sent: an entry must name a mail that
+ * is really in it, so the list cannot hold mail that was never read.
+ */
+export function fromScan(answer: string, seen: string): { found: ReceiptFound[]; refused: number } {
+  let list: unknown
+  try {
+    list = JSON.parse(answer.slice(answer.indexOf('['), answer.lastIndexOf(']') + 1))
+  } catch {
+    list = undefined
+  }
+  if (!Array.isArray(list)) throw new Error('The answer from the scan could not be read, so nothing was saved.')
+  const found = list.flatMap((item) => {
+    const parsed = scannedSchema.safeParse(item)
+    return parsed.success && seen.includes(parsed.data.from.slice('gmail:'.length)) ? [parsed.data] : []
+  })
+  return { found, refused: list.length - found.length }
+}
+
+/** Adds to the inbox file, keeping the earlier copy, and reads it back the way the app does. */
+export function addToInbox(paths: DataPaths, found: ReceiptFound[], today: string, now = new Date()) {
+  const { file, added, already } = addReceipts(readReceipts(paths), found, today)
+  if (added > 0) {
+    if (existsSync(paths.receipts)) {
+      mkdirSync(paths.history, { recursive: true })
+      copyFileSync(paths.receipts, join(paths.history, `money-receipts.${now.toISOString().replace(/[:.]/g, '-')}.json`))
+    }
+    writeReceipts(paths, file)
+  }
+  return { added, already, waiting: readReceipts(paths).receipts.filter((r) => r.status === 'new').length }
+}
+
+/** Waiting to be filed, dated in this month or before it: nothing drops out of sight when a month ends. */
 export const waitingIn = (file: ReceiptsFile, month: string): Receipt[] =>
-  file.receipts.filter((r) => r.status === 'new' && r.date.startsWith(`${month}-`)).sort((a, b) => a.date.localeCompare(b.date))
+  file.receipts.filter((r) => r.status === 'new' && r.date.slice(0, 7) <= month).sort((a, b) => a.date.localeCompare(b.date))
 
 export type Decision = { status: 'filed'; month: string; commitment_id: string } | { status: 'dismissed' } | { status: 'new' }
 
@@ -67,12 +115,19 @@ export function decide(file: ReceiptsFile, id: string, decision: Decision, now: 
   return receiptsFileSchema.parse({ ...file, receipts })
 }
 
-const words = (text: string) => new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3))
+/** Words most bills share, which say nothing about which one a mail is for. */
+const COMMON = new Set(['and', 'for', 'the', 'bill', 'bills', 'bil', 'payment', 'invoice', 'receipt', 'monthly', 'plan', 'fee', 'fees', 'your', 'sdn', 'bhd'])
 
-/** The bill whose name shares a word with the merchant, as a starting choice the user can change. */
+const words = (text: string) => new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !COMMON.has(w)))
+
+/** The bill whose name shares the most words with the mail, as a starting choice. None when two tie. */
 export function suggestBill(receipt: Pick<Receipt, 'merchant' | 'what'>, bills: Pick<Commitment, 'id' | 'name'>[]): string | undefined {
   const wanted = words(`${receipt.merchant} ${receipt.what ?? ''}`)
-  return bills.find((bill) => [...words(bill.name)].some((w) => wanted.has(w)))?.id
+  const scored = bills
+    .map((bill) => ({ id: bill.id, shared: [...words(bill.name)].filter((w) => wanted.has(w)).length }))
+    .filter((bill) => bill.shared > 0)
+    .sort((a, b) => b.shared - a.shared)
+  return scored[0] && scored[0].shared !== scored[1]?.shared ? scored[0].id : undefined
 }
 
 export function writeReceipts(paths: DataPaths, file: ReceiptsFile) {

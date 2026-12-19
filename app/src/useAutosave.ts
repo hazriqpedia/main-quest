@@ -10,26 +10,29 @@ export function useAutosave<T>(save: (value: T) => Promise<void>) {
   const [status, setStatus] = useState('')
   const pending = useRef<{ value: T }>(undefined)
   const timer = useRef<number>(undefined)
-  const chain = useRef(Promise.resolve())
+  const chain = useRef(Promise.resolve(true))
   const latestSave = useRef(save)
 
   useEffect(() => {
     latestSave.current = save
   })
 
+  /** Saves what is waiting now. False when that save was refused. */
   const flush = useCallback(() => {
     window.clearTimeout(timer.current)
     chain.current = chain.current.then(async () => {
       const next = pending.current
-      if (!next) return
+      if (!next) return true
       pending.current = undefined
       setStatus('Saving…')
       try {
         await latestSave.current(next.value)
         setStatus('Saved')
+        return true
       } catch (error) {
         pending.current ??= next
         setStatus(`Not saved: ${(error as Error).message}`)
+        return false
       }
     })
     return chain.current
@@ -56,5 +59,5 @@ export function useAutosave<T>(save: (value: T) => Promise<void>) {
     }
   }, [flush])
 
-  return { status, queue }
+  return { status, queue, flush }
 }
