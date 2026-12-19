@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { addReceipts, decide, EMPTY_RECEIPTS, scannedSchema, suggestBill, waitingIn } from './receipts.ts'
+import { addReceipts, decide, EMPTY_RECEIPTS, scannedSchema, waitingIn } from './receipts.ts'
+import { suggestBill } from './receipts-match.ts'
 import { receiptsFileSchema, type ReceiptFound } from './schemas.ts'
 
 // Invented, not taken from anyone's mail.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { suggestBill } from '../../../domains/money/receipts.ts'
+import { suggestBill } from '../../../domains/money/receipts-match.ts'
 import type { Commitment, Receipt, ReceiptsData } from '../../shared.ts'
 import { api } from '../api.ts'
 import { field, quiet, secondary } from '../form.ts'

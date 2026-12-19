@@ -128,6 +128,8 @@ TypeScript run directly by Node 24, no build step: use `.ts` import extensions a
 
 The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
 
+**Screen code must load in a browser.** Nothing `app/src` imports, however far down, may use a Node module: the page stays blank while every other test passes. `app/src/browser.test.ts` checks this; keep what a screen needs from `domains/` in files with no disk code (as `receipts-match.ts`).
+
 **Tests live in the repo.** A bug gets a failing test before the fix. Rules are tested in `domains/`, the save service in `app/server/`, and what the screen shows in `app/src/pages/*.test.tsx` (real screen, real save service, throwaway data). A throwaway browser script is fine for looking at layout, but is not a test. `npm run test:coverage` shows what is not covered.
 
 **Check cheaply.** The user runs this only on their own Mac, in Safari: do not test or screenshot phone widths. Tests are the proof; take a screenshot only when a layout really changed, one laptop width, one page. Keep command output short.
