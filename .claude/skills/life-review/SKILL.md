@@ -22,7 +22,8 @@ The first picks up a newer Apple Health export from the folder used last time. I
 
 | Part | What it tells you |
 |---|---|
-| `goals_to_check` | This year's and next year's goals: what each follows, how far, what is left, the planned and needed monthly amount, months at plan, months left |
+| `goals_to_check` | This year's and next year's goals: what each follows, how far, what is left, the planned and needed monthly amount, months at plan, months left; the user's own `why` and `first_step` lines, and on a carried goal why it `slipped` |
+| `themes`, `someday` | The theme the user set for this year and next, and goals parked in Someday (not open in any year, so never "behind") |
 | `habit_record` | Each habit over the last 8 finished weeks |
 | `time_ahead` | Weeks, months and study hours left in this year and next |
 | `recently` | What changed lately: weight, finished goals, steps and wins. The savings change is in **recorded** balances: it includes balances being brought up to date, so never call it money saved or earned |
@@ -48,6 +49,7 @@ For each, answer four things:
 1. **Where it stands** (`now`): figures, and since when.
 2. **Does it make sense?** Does it serve something they said they want (`about`)? Does the title match what it follows (a title saying one amount while it follows another is worth catching)? Is it already met, or too small or vague to mean anything?
 3. **Can it be done?** Money: `numbers` (monthly plan against what is needed and months left; what instalments free; buy now, pay later plans count as installments, so a missing one makes the freed money look larger than it is). Time: `time_ahead` against their hours and the course lengths in `docs/reference/learning.md`. Health: `weight.needed_per_week_kg` against `docs/reference/weight.md`, and what they managed before (`weight_by_year`). Habits: `habit_record` (few `weeks_recorded` means too early to say).
+   A goal with no `why` is the one most likely to be repeated: say so once, kindly. A goal with no `first_step` gets one suggested in `next`, small enough for the coming week. A carried goal's `slipped` is the user's own reason: answer it rather than repeat it.
 4. **Is it healthy?** For the body (pace, safe floor, a doctor first where needed), for money (not at the cost of the cushion or a locked-away sum they may need), and for their life (rest, work-life balance, not too many things at once).
 
 Verdicts: `done`, `on_track` (moving fast enough), `doable` (not moving yet, fits), `stretch` (possible with change), `at_risk` (falling behind), `rethink` (change the goal itself), `unclear` (say what is missing). Be honest: praise a goal only for what is true, and say plainly when one is not realistic, with a better version.
@@ -128,7 +130,7 @@ Each year but this one has its own view of its goals on the Goals tab (a past ye
 ```
 
 - `looking: "back"`: what they set, what got done and what slipped, what that year says about what they finish, and what to carry into this year. Verdicts describe how it ended (`done`, or `at_risk`/`rethink` for one that did not happen). `next` is what to take forward, not what to do in that year.
-- `looking: "ahead"`: whether the plan fits the time and money (`time_ahead`, `numbers`) and what a good first step is.
+- `looking: "ahead"`: whether the plan fits the time and money (`time_ahead`, `numbers`), whether it fits the year's `theme`, and what a good first step is for a goal with no `first_step`. A year holds at most five open goals; if one could wait, say which could go to Someday.
 - Use `goal_patterns`, `earlier_years` and `about`. Nothing about career, health or the overall picture: those are only for this year. Same limits and tone as above.
 
 ## Reply

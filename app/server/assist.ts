@@ -12,6 +12,7 @@ import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { readJson, writeJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
+import { addGoal } from '../../domains/life/goals.ts'
 import { lifeFacts, readLifeFile } from '../../domains/life/pipeline.ts'
 import { AREAS } from '../../domains/life/schemas.ts'
 import { readAbout, savingsFacts } from '../../domains/money/pipeline.ts'
@@ -310,7 +311,8 @@ function write(paths: DataPaths, proposal: Proposal, today: string) {
   const id = randomUUID()
   if (proposal.kind === 'goal') {
     if (life.goals.some((g) => g.year === proposal.year && same(g.title, proposal.title))) throw there()
-    life.goals.push({ id, year: proposal.year, title: proposal.title, area: proposal.area, done: false })
+    // A sixth open goal of a year waits in Someday (`addGoal`).
+    life.goals = addGoal(life, { id, year: proposal.year, title: proposal.title, area: proposal.area, done: false }).life.goals
   } else if (proposal.kind === 'habit') {
     if (life.health.habits.some((h) => same(h.title, proposal.title))) throw there()
     life.health.habits.push({ id, title: proposal.title, per_week: proposal.per_week, done: [] })

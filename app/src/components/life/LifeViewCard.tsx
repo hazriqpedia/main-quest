@@ -3,6 +3,7 @@
  * and what to do next. Extras are folded. Suggestions are added only when you tap them.
  */
 import type { ReactNode } from 'react'
+import { addGoal } from '../../../../domains/life/goals.ts'
 import type { Life, LifeData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { quiet } from '../../form.ts'
@@ -133,7 +134,7 @@ export function LifeViewCard({ tab, data, write, onSaved, year }: { tab: LifeTab
                     title={<>{s.title} <Tag>{AREA[s.area]}</Tag></>}
                     why={s.why}
                     action={`+ Add to ${s.year}: ${s.title}`}
-                    onAdd={() => add((l) => ({ ...l, goals: [...l.goals, { id: crypto.randomUUID(), year: s.year, title: s.title, area: s.area, done: false }] }))}
+                    onAdd={() => add((l) => addGoal(l, { id: crypto.randomUUID(), year: s.year, title: s.title, area: s.area, done: false }).life)}
                   />
                 ))}
               </Fold>

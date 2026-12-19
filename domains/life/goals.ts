@@ -48,12 +48,14 @@ function view(goal: LifeGoal, { today, held, hajj }: GoalFacts): GoalView {
   return { ...goal, progress: found, done: goal.done || (goal.year <= now && found?.percent === 100) }
 }
 
+/** Goals by year. Goals parked in Someday belong to no year, so they are left out (see `somedayGoals`). */
 export function goalYears(life: Life, facts: GoalFacts): YearGoals[] {
-  const years = new Set([Number(facts.today.slice(0, 4)), ...life.goals.map((g) => g.year), ...life.happened.map((h) => h.year)])
+  const kept = life.goals.filter((g) => !g.someday)
+  const years = new Set([Number(facts.today.slice(0, 4)), ...kept.map((g) => g.year), ...life.happened.map((h) => h.year)])
   return [...years]
     .sort((a, b) => b - a)
     .map((year) => {
-      const goals = life.goals.filter((g) => g.year === year).map((g) => view(g, facts))
+      const goals = kept.filter((g) => g.year === year).map((g) => view(g, facts))
       return { year, goals, done: goals.filter((g) => g.done).length, total: goals.length, happened: life.happened.filter((h) => h.year === year) }
     })
 }
@@ -91,4 +93,62 @@ export function yearSnapshot(year: number, input: {
     saved_sen: saved?.total_sen ?? null,
     weight_kg: weight?.kg ?? null,
   }
+}
+
+/** A year holds at most this many open goals; the rest wait in Someday (roadmap 2027, Life coach #2). */
+export const MAX_OPEN_GOALS = 5
+
+/** Goals parked in Someday, the most recently parked year first. */
+export function somedayGoals(life: Life, facts: GoalFacts): GoalView[] {
+  return life.goals.filter((g) => g.someday).map((g) => view(g, facts)).sort((a, b) => b.year - a.year)
+}
+
+/** The open goals of a year: not done and not parked. Works on records or on judged goals. */
+export const openGoals = <G extends Pick<LifeGoal, 'year' | 'done' | 'someday'>>(goals: G[], year: number) =>
+  goals.filter((g) => g.year === year && !g.done && !g.someday)
+
+/** Whether a year already has as many open goals as it may hold. */
+export const yearIsFull = (goals: Pick<LifeGoal, 'year' | 'done' | 'someday'>[], year: number) => openGoals(goals, year).length >= MAX_OPEN_GOALS
+
+/** Adds a goal. One that would be a sixth open goal of its year goes to Someday, and `parked` says so. */
+export function addGoal(life: Life, goal: LifeGoal): { life: Life; parked: boolean } {
+  const parked = !goal.done && !goal.someday && yearIsFull(life.goals, goal.year)
+  return { life: { ...life, goals: [...life.goals, parked ? { ...goal, someday: true } : goal] }, parked }
+}
+
+/** Parks a goal in Someday. Only on the user's tap. */
+export const park = (life: Life, id: string): Life => ({ ...life, goals: life.goals.map((g) => (g.id === id ? { ...g, someday: true } : g)) })
+
+/** Moves a goal out of Someday into a year, unless that year is full. */
+export function bringBack(life: Life, id: string, year: number): Life {
+  if (yearIsFull(life.goals, year)) throw new Error(`${year} already has ${MAX_OPEN_GOALS} open goals. Finish one or put one in Someday first.`)
+  return {
+    ...life,
+    goals: life.goals.map((g) => {
+      if (g.id !== id) return g
+      const rest = { ...g, year }
+      delete rest.someday
+      return rest
+    }),
+  }
+}
+
+/** The theme set for a year, if any. */
+export const themeOf = (life: Pick<Life, 'themes'>, year: number) => life.themes.find((t) => t.year === year)?.text
+
+/** Sets, changes or (with an empty line) removes a year's theme. */
+export function withTheme(life: Life, year: number, text: string): Life {
+  const others = life.themes.filter((t) => t.year !== year)
+  const line = text.trim()
+  return { ...life, themes: line ? [...others, { year, text: line }].sort((a, b) => a.year - b.year) : others }
+}
+
+type GoalLine = 'why' | 'first_step' | 'slipped'
+
+/** Sets or (with an empty line) removes one of a goal's own lines. */
+export function withGoalLine(goal: LifeGoal, key: GoalLine, text: string): LifeGoal {
+  const rest = { ...goal }
+  delete rest[key]
+  const line = text.trim()
+  return line ? { ...rest, [key]: line } : rest
 }

@@ -121,3 +121,28 @@ describe('applying only what was chosen', () => {
     expect(again.items).toEqual([])
   })
 })
+
+describe('carrying goals into a year of at most five', () => {
+  const newId = (() => { let n = 0; return () => `new-${++n}` })()
+
+  it('says how many open goals the next year has, and how many it may hold', () => {
+    expect(planRollover(input).goals_next).toEqual({ open: 2, limit: 5 })
+  })
+
+  it('keeps why it slipped, and the goal’s own why and first step', () => {
+    const lines = { why: 'Stay safe near water', first_step: 'Find a class' }
+    const withLines = { ...input, yearGoals: yearGoals.map((g) => (g.id === 'open' ? { ...g, ...lines } : g)) }
+    const next = applyRollover(withLines, ['goal:open'], newId, { 'goal:open': { slipped: '  Classes were full  ' } })
+    expect(next.life.goals.at(-1)).toMatchObject({ year: 2027, why: 'Stay safe near water', first_step: 'Find a class', slipped: 'Classes were full', carried_from: 2026 })
+    expect(next.life.goals.at(-1)).not.toHaveProperty('someday')
+    expect(next.open_next).toBe(3)
+  })
+
+  it('can carry a goal into Someday instead, where it is not one of the year’s open goals and is not offered again', () => {
+    const next = applyRollover(input, ['goal:open'], newId, { 'goal:open': { someday: true } })
+    expect(next.life.goals.at(-1)).toMatchObject({ year: 2027, someday: true, carried_from: 2026 })
+    expect(next.open_next).toBe(2)
+    expect(planRollover({ ...input, life: next.life }).items.filter((i) => i.kind === 'goal')).toEqual([])
+  })
+})
+

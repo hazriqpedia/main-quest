@@ -1,5 +1,6 @@
 /** Goals with a tick. A goal that follows a figure shows how far it is. */
 import { useId, useState } from 'react'
+import { MAX_OPEN_GOALS, addGoal, park } from '../../../../domains/life/goals.ts'
 import { AREAS } from '../../../../domains/life/schemas.ts'
 import type { Area, GoalView, LifeData, LifeGoal } from '../../../shared.ts'
 import { demo } from '../../api.ts'
@@ -8,14 +9,19 @@ import { Check, TrashButton } from '../rows.tsx'
 import { Choices, Form } from '../savings/forms.tsx'
 import { held } from '../savings/words.ts'
 import { Tag, XpBar } from '../ui.tsx'
+import { GoalLines, onHover } from './GoalLines.tsx'
 import type { Write } from './useLife.ts'
 import { AREA } from './words.ts'
 
-export function GoalList({ goals, write, carryTo }: {
+export function GoalList({ goals, write, carryTo, parkable = false, prompt = false }: {
   goals: GoalView[]
   write: Write
   /** Offered on unfinished goals of a year gone by. */
   carryTo?: number
+  /** Offer Someday on open goals: this year and the years ahead. */
+  parkable?: boolean
+  /** Show "+ Why" and "+ First step" without hovering, where setting them is the point. */
+  prompt?: boolean
 }) {
   const change = (id: string, next: (goal: LifeGoal) => LifeGoal) =>
     void write((life) => ({ ...life, goals: life.goals.map((g) => (g.id === id ? next(g) : g)) })).catch(() => undefined)
@@ -45,6 +51,7 @@ export function GoalList({ goals, write, carryTo }: {
               <Tag>{AREA[goal.area]}</Tag>
               {goal.carried_from && <span className="text-xs text-zinc-600">since {goal.carried_from}</span>}
             </span>
+            <GoalLines goal={goal} write={write} editable={!demo} always={prompt} />
             {goal.progress && (
               <span className="mt-1 block max-w-sm">
                 <XpBar percent={goal.progress.percent} label={`${goal.title} progress`} />
@@ -67,6 +74,11 @@ export function GoalList({ goals, write, carryTo }: {
                 Carry to {carryTo}
               </button>
             )}
+            {parkable && !goal.done && !demo && (
+              <button type="button" className={`${quiet} ${onHover}`} onClick={() => void write((life) => park(life, goal.id)).catch(() => undefined)}>
+                Put in Someday
+              </button>
+            )}
           </span>
           {!demo && (
             <TrashButton
@@ -84,15 +96,19 @@ export function GoalList({ goals, write, carryTo }: {
 
 type Follow = 'none' | 'account' | 'hajj'
 
-export function NewGoal({ year, accounts, write, area: fixed }: {
+export function NewGoal({ year, accounts, write, area: fixed, full = false }: {
   year: number
   accounts: LifeData['accounts']
   write: Write
   /** Set on the Health page, where the area is already chosen. */
   area?: Area
+  /** The year already has five open goals, so a new one goes to Someday. */
+  full?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [title, setTitle] = useState('')
+  const [why, setWhy] = useState('')
+  const [step, setStep] = useState('')
   const [area, setArea] = useState<Area>(fixed ?? 'career')
   const [follow, setFollow] = useState<Follow>('none')
   const [name, setName] = useState('')
@@ -103,6 +119,8 @@ export function NewGoal({ year, accounts, write, area: fixed }: {
   const reset = () => {
     setOpen(false)
     setTitle('')
+    setWhy('')
+    setStep('')
     setName('')
     setTarget('')
     setFollow('none')
@@ -120,10 +138,23 @@ export function NewGoal({ year, accounts, write, area: fixed }: {
           amount(target, 'Target')
           link = { kind: 'account', account: account.id, target: required(target, 'Target') }
         }
-        await write((life) => ({ ...life, goals: [...life.goals, { id: crypto.randomUUID(), year, title: title.trim(), area, done: false, ...(link ? { link } : {}) }] }))
+        const goal: LifeGoal = {
+          id: crypto.randomUUID(),
+          year,
+          title: title.trim(),
+          area,
+          done: false,
+          ...(link ? { link } : {}),
+          ...(why.trim() ? { why: why.trim() } : {}),
+          ...(step.trim() ? { first_step: step.trim() } : {}),
+        }
+        await write((life) => addGoal(life, goal).life)
       }}
     >
+      {full && <p className="text-xs text-zinc-400">{year} already has {MAX_OPEN_GOALS} open goals, so this one goes to Someday.</p>}
       <input autoFocus aria-label="Goal" placeholder="What do you want to do?" className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input aria-label="Why it matters" placeholder="Why it matters (optional)" maxLength={200} className={`${field} w-full`} value={why} onChange={(e) => setWhy(e.target.value)} />
+      <input aria-label="First step" placeholder="The first step (optional)" maxLength={200} className={`${field} w-full`} value={step} onChange={(e) => setStep(e.target.value)} />
       {!fixed && <Choices label="Area" options={AREAS.map((a) => [a, AREA[a]] as const)} value={area} onChange={setArea} />}
       {!fixed && (
         <Choices
