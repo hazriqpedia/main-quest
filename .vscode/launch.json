@@ -11,6 +11,7 @@
     },
     {
       "name": "Dashboard (invented data)",
+      "presentation": { "hidden": true },
       "type": "chrome",
       "request": "launch",
       "url": "http://localhost:5175/?data=fixtures",
@@ -19,6 +20,7 @@
     },
     {
       "name": "Debug: demo",
+      "presentation": { "hidden": true },
       "type": "node",
       "request": "launch",
       "program": "${workspaceFolder}/domains/money/cli.ts",
@@ -30,6 +32,7 @@
     },
     {
       "name": "Debug: draft a month",
+      "presentation": { "hidden": true },
       "type": "node",
       "request": "launch",
       "program": "${workspaceFolder}/domains/money/cli.ts",
@@ -42,6 +45,7 @@
     },
     {
       "name": "Debug: current test file",
+      "presentation": { "hidden": true },
       "type": "node",
       "request": "launch",
       "program": "${workspaceFolder}/node_modules/vitest/vitest.mjs",
