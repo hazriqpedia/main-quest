@@ -16,12 +16,13 @@ export const KIND_OF: Record<Said['from'], RefreshKind> = {
   Plan: 'plan',
   Loans: 'loans',
   Tax: 'tax',
+  Credit: 'credit',
   Savings: 'savings',
   Goals: 'life',
   Career: 'life',
   Health: 'life',
 }
-const NAMES: Partial<Record<RefreshKind, string>> = { money: 'Money advice', plan: 'Plan', loans: 'Loans', tax: 'Tax', savings: 'Savings', life: 'Goals, career and health' }
+const NAMES: Partial<Record<RefreshKind, string>> = { money: 'Money advice', plan: 'Plan', loans: 'Loans', tax: 'Tax', credit: 'Credit', savings: 'Savings', life: 'Goals, career and health' }
 
 /** Goals, Career and Health come from one run, so they count once. */
 export function olderJobs(says: Said[]): Job[] {

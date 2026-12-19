@@ -18,6 +18,7 @@ This writes `data/savings.facts.json`: the score and its parts (`health`), age, 
 - `data/about-me.json` (also `about` in the facts): wishes, faith, goals, answers to earlier questions, Hajj registration. **Follow it, and never ask again what is answered there.**
 - `docs/reference/tax.md` and `public.tax` in the facts: the yearly relief caps as one guide states them, and what is not known (filing dates). For zakat (Tabung Haji, ASB and ASNB, EPF, gold) and past rates by provider, use `/zakat-review` and `docs/reference/zakat.md`; do not rule on it here. `net_worth` in the facts is what is put by less instalments left and card bills not yet paid.
 - `docs/reference/hajj.md` and `docs/reference/epf.md`: how those work. Public figures may be quoted from them or from `public`; update them (with the date) when you learn something new. Nothing personal goes into them.
+- `data/money/credit.facts.json`, if there: the credit report's total owed and card use, when weighing paying debt down against saving more. Quote it from the facts only, and never open `data/money/raw/`.
 - `data/profile.json`: age, work, pay history.
 - `data/money/setup.json`: what goes in each month, instalments and when they end, insurance or takaful.
 - `data/goals.json`, `data/money/log/*.json` notes, and the previous `data/savings.view.json`: what was said before and whether it happened.

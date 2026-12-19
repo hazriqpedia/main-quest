@@ -8,6 +8,7 @@ import { yearForReview } from '../../domains/money/year.ts'
 import type { Snapshot, YearData } from '../shared.ts'
 import { loadMonths, yearCard } from './dashboardData.ts'
 import { taxGlance } from './tax.ts'
+import { creditOfYear } from './credit.ts'
 
 export function readYear(paths: DataPaths, year: number, now = new Date()): YearData {
   const facts = yearForReview(year, closedMonths(paths))
@@ -19,6 +20,12 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
   try {
     const glance = taxGlance(paths, year, now)
     tax = glance && { totals: glance.summary.totals, days_left: glance.summary.days_left, summary: glance.view.view?.summary ?? null }
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
+  let credit: YearData['credit'] = null
+  try {
+    credit = creditOfYear(paths, year, now)
   } catch (error) {
     problems.push((error as Error).message)
   }
@@ -47,6 +54,7 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
     }),
     snapshot,
     tax,
+    credit,
     problems,
   }
 }

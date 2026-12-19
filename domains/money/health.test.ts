@@ -62,3 +62,19 @@ describe('the words for how healthy the money is', () => {
     expect([label(70, 8, 100), label(100, 2, 60), label(120, 0, 0)]).toEqual(['Doing well', 'Getting by', 'Needs care'])
   })
 })
+
+describe('a CTOS report beside the credit question', () => {
+  const ctos = { score: 701, band: 'Good', date: '3 Mar 2026' }
+  const base = { spending_pct: 70, liquid_months: 8, debt_pct: 5, month_after_sen: 1, spread: null, answers: { bills: 100, goals: 100, debt: 100, credit: 40, insurance: 100, plans: 100 } }
+  const credit = (result: ReturnType<typeof healthScore>) => result.factors.find((f) => f.id === 'credit')!
+
+  it('says what it is in the detail, and changes nothing else about the part', () => {
+    const without = healthScore(base)
+    const withReport = healthScore({ ...base, credit_ctos: ctos })
+    expect(credit(withReport).detail).toContain('701, Good')
+    expect(credit(withReport).detail).toContain('3 Mar 2026')
+    expect(credit(without).detail).toBe('')
+    expect(credit(withReport)).toMatchObject({ value: 40, from: 'you' })
+    expect(withReport.score).toBe(without.score)
+  })
+})

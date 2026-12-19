@@ -11,7 +11,7 @@ import { YearScoreCard } from '../components/ScoreCard.tsx'
 import { Card, Section, Tag, XpBar } from '../components/ui.tsx'
 import { YearReview } from '../components/YearReview.tsx'
 import { quiet } from '../form.ts'
-import { monthLabel, rm } from '../format.ts'
+import { monthLabel, rm, shortDate } from '../format.ts'
 
 const months = (n: number) => `${n} ${n === 1 ? 'month' : 'months'}`
 
@@ -76,6 +76,24 @@ function Tax({ data }: { data: YearData }) {
   )
 }
 
+function CreditSection({ data }: { data: YearData }) {
+  const { credit, year } = data
+  const open = <a href="#/credit" className="text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100">Open Credit</a>
+  if (!credit) return <p className="text-sm text-zinc-500">No credit report from {year}. {open} to keep one; about once a year is enough.</p>
+  return (
+    <Card className="space-y-4 p-5">
+      {credit.summary && <p className="text-sm leading-relaxed text-zinc-200">{credit.summary}</p>}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <Figure label="CTOS score" value={String(credit.score)} note={credit.since ? `${credit.band} · ${credit.since.score >= 0 ? '+' : '−'}${Math.abs(credit.since.score)} since ${shortDate(credit.since.date)}` : credit.band} />
+        <Figure label="Owed to lenders" value={rm(credit.outstanding_sen)} note={credit.since ? `${credit.since.outstanding_sen <= 0 ? '' : '+'}${rm(credit.since.outstanding_sen)} since` : undefined} />
+        <Figure label="Card use" value={credit.card_use_pct === null ? '—' : `${credit.card_use_pct}%`} />
+        <Figure label="Report" value={shortDate(credit.date)} />
+      </div>
+      <p className="border-t border-zinc-800/50 pt-3 text-sm">{open}</p>
+    </Card>
+  )
+}
+
 export function YearInReview({ year }: { year: number }) {
   const [data, setData] = useState<YearData>()
   const [error, setError] = useState<string>()
@@ -114,6 +132,9 @@ export function YearInReview({ year }: { year: number }) {
 
       <Section title="Tax" icon="income">
         <Tax data={data} />
+      </Section>
+      <Section title="Credit" icon="income">
+        <CreditSection data={data} />
       </Section>
 
       {data.score && (

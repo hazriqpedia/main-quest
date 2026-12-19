@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "reports": [
+    {
+      "id": "ctos-2025-09-14",
+      "report_date": "2025-09-14",
+      "source_sha": "1111111111111111111111111111111111111111111111111111111111111111",
+      "confirmed": true,
+      "score": 688,
+      "factors": [
+        "Card use against limit is high.",
+        "Accounts are fairly new."
+      ],
+      "bankruptcy": false,
+      "legal_cases": 0,
+      "special_attention": false,
+      "arrears_12m": false,
+      "applications_12m": {
+        "total": 1,
+        "approved": 1,
+        "pending": 0
+      },
+      "trade_referee": false,
+      "outstanding_rm": 17140.3,
+      "limit_rm": 27000,
+      "facilities": [
+        {
+          "id": "f1",
+          "lender": "Demo Bank",
+          "kind": "card",
+          "secured": false,
+          "opened": "2021-05-10",
+          "limit_rm": 5000,
+          "outstanding_rm": 2140.3,
+          "balance_on": "2025-08-31",
+          "instalment_rm": 0,
+          "late_months": 0
+        },
+        {
+          "id": "f2",
+          "lender": "Sample Finance",
+          "kind": "car_loan",
+          "secured": true,
+          "opened": "2023-03-01",
+          "limit_rm": 22000,
+          "outstanding_rm": 15000,
+          "balance_on": "2025-08-31",
+          "instalment_rm": 512,
+          "late_months": 0
+        }
+      ],
+      "secured_pct": 68,
+      "unsecured_pct": 43,
+      "card_use_6m_pct": 41.5,
+      "local_lenders": 2,
+      "foreign_lenders": 0,
+      "earliest_facility": "2016-06-06"
+    },
+    {
+      "id": "ctos-2026-10-05",
+      "report_date": "2026-10-05",
+      "source_sha": "2222222222222222222222222222222222222222222222222222222222222222",
+      "confirmed": true,
+      "score": 712,
+      "factors": [
+        "Card use against limit is still high.",
+        "Few recent enquiries."
+      ],
+      "bankruptcy": false,
+      "legal_cases": 0,
+      "special_attention": false,
+      "arrears_12m": false,
+      "applications_12m": {
+        "total": 0,
+        "approved": 0,
+        "pending": 0
+      },
+      "trade_referee": false,
+      "outstanding_rm": 8815.2,
+      "limit_rm": 27000,
+      "facilities": [
+        {
+          "id": "f1",
+          "lender": "Demo Bank",
+          "kind": "card",
+          "secured": false,
+          "opened": "2021-05-10",
+          "limit_rm": 5000,
+          "outstanding_rm": 1815.2,
+          "balance_on": "2026-09-30",
+          "instalment_rm": 0,
+          "late_months": 0
+        },
+        {
+          "id": "f2",
+          "lender": "Sample Finance",
+          "kind": "car_loan",
+          "secured": true,
+          "opened": "2023-03-01",
+          "limit_rm": 22000,
+          "outstanding_rm": 7000,
+          "balance_on": "2026-09-30",
+          "instalment_rm": 512,
+          "late_months": 0
+        }
+      ],
+      "secured_pct": 32,
+      "unsecured_pct": 36,
+      "card_use_6m_pct": 33.1,
+      "local_lenders": 2,
+      "foreign_lenders": 0,
+      "earliest_facility": "2016-06-06"
+    }
+  ]
+}

@@ -25,8 +25,9 @@ import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry } from '../domains/money/schemas.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
+import type { creditFacts } from '../domains/money/credit.ts'
+import type { CreditReport, CreditView, About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 import type { Receipt } from '../domains/money/schemas.ts'
-import type { About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
 export type { ScoreView, YearScoreView }
@@ -74,6 +75,36 @@ export interface TaxData {
   source: typeof TAX_SOURCES
 }
 export type { Found, TaxEntry, TaxSummary }
+
+/** What the Credit screen reads: every report as figures, the ones waiting to be read, and what is worked out from them. */
+export interface CreditData {
+  version: string | null
+  reports: (CreditReport & { problems: string[]; pdf: boolean })[]
+  /** Dates of PDFs attached and not read yet. */
+  waiting: string[]
+  facts: ReturnType<typeof creditFacts>
+  view: CreditViewData
+}
+
+export interface CreditViewData {
+  view: CreditView | null
+  outdated: boolean
+  problem: string | null
+}
+export type { CreditReport }
+
+/** The credit report of one year, for Your year. */
+export interface CreditYear {
+  date: string
+  score: number
+  band: string
+  outstanding_sen: number
+  card_use_pct: number | null
+  /** The report before it, and what changed. */
+  since: { date: string; score: number; outstanding_sen: number } | null
+  /** Claude's summary, when this is the latest report. */
+  summary: string | null
+}
 
 /** What This month reads from the receipts inbox. */
 export interface ReceiptsData {
@@ -156,6 +187,8 @@ export interface YearData {
   snapshot: Snapshot
   /** The year's tax records: what counts, and Claude's summary of them if written. */
   tax: { totals: TaxSummary['totals']; days_left: number | null; summary: string | null } | null
+  /** The credit report bought that year, if any. */
+  credit: CreditYear | null
   /** Files that could not be read, so one bad file does not blank the page. */
   problems: string[]
 }
@@ -184,6 +217,8 @@ export interface DashboardData {
 /** The month's totals so far, worked out by the scripts. */
 export type Summary = ClosedMonth['totals'] & {
   spending: ClosedMonth['spending']
+  /** When the month was last pulled from Belanja, if it was. */
+  belanja_sync: DraftMonth['belanja_sync']
   cards: ClosedMonth['cards']
   owed: ClosedMonth['owed']
   shares: ClosedMonth['shares']
@@ -191,6 +226,45 @@ export type Summary = ClosedMonth['totals'] & {
   auto: Record<string, { count: number; total_sen: number }>
   /** Totals for This month's side column. */
   checklist: Checklist
+}
+
+/** What pulling a month from Belanja found. `changed` and `new` wait for the person to confirm; the others are already recorded. */
+export interface BelanjaSyncResult {
+  state: 'new' | 'changed' | 'unchanged' | 'empty'
+  month: string
+  /** The last day Belanja counted. */
+  through: string
+  /** How many entries Belanja says the month holds. */
+  entries: number
+  /** Purchases the app would count from them. */
+  purchases: number
+  /** Against the export already added: purchases to add, to drop, and to leave as they are. */
+  diff: { added: number; removed: number; unchanged: number }
+  /** The entries add up to Belanja's own total for the month. */
+  total_matches: boolean
+  spending_sen: number
+  belanja_spending_sen: number
+  refunds_sen: number
+  had_export: boolean
+  /** Bills shared with others: their part comes off, so spending is the user's own. */
+  shared: {
+    count: number
+    others_sen: number
+    /** The biggest few, each as paid and as the user's part. */
+    bills: { note: string; date: string; paid_sen: number; mine_sen: number }[]
+    /** Repayments that name no bill and could not be matched to one with certainty. */
+    unmatched_repayments: number
+    /** Shared bills where more than one expense fit, so nothing was taken off. */
+    ambiguous: number
+    over: number
+    /** Belanja was asked who owes the user; false if it could not say. */
+    ious_checked: boolean
+    /** Some open IOUs were not listed. */
+    ious_incomplete: boolean
+  }
+  /** Present once recorded (state `unchanged` or `empty`). */
+  summary?: Summary | null
+  problem?: string | null
 }
 
 /** Closed, or entered and still open. Months not listed have nothing yet. */
@@ -229,7 +303,7 @@ export type { Upkeep, Coming }
 
 /** The one thing each of Claude's reviews puts first. */
 export interface Said {
-  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Savings' | 'Goals' | 'Career' | 'Health'
+  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Credit' | 'Savings' | 'Goals' | 'Career' | 'Health'
   href: string
   title: string
   detail: string

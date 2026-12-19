@@ -15,6 +15,7 @@ import { Review } from './pages/Review.tsx'
 import { Rollover } from './pages/Rollover.tsx'
 import { Savings } from './pages/Savings.tsx'
 import { Tax } from './pages/Tax.tsx'
+import { Credit } from './pages/Credit.tsx'
 import { Setup } from './pages/Setup.tsx'
 import { MonthForm } from './pages/ThisMonth.tsx'
 import { YearInReview } from './pages/YearInReview.tsx'
@@ -32,9 +33,10 @@ const FINANCE = [
   ['savings', 'Savings'],
   ['loans', 'Loans'],
   ['tax', 'Tax'],
+  ['credit', 'Credit'],
 ] as const
 type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'year' | 'rollover' | 'ask' | 'setup' | 'about'
-const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'year', 'rollover', 'savings', 'loans', 'tax', 'ask', 'setup', 'about']
+const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'year', 'rollover', 'savings', 'loans', 'tax', 'credit', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -44,7 +46,7 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/ (Dashboard), #/life, #/life/2026, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/year/2026, #/rollover, #/savings, #/loans, #/tax, #/tax/2026, #/ask, #/setup, #/about */
+/** #/ (Dashboard), #/life, #/life/2026, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/year/2026, #/rollover, #/savings, #/loans, #/tax, #/tax/2026, #/credit, #/ask, #/setup, #/about */
 function readHash(): { page: Page; month: string | undefined; year: number | undefined } {
   const [page, rest] = window.location.hash.replace(/^#\/?/, '').split('/')
   return {
@@ -85,7 +87,7 @@ export function App() {
   const monthly = route.page === 'month' || route.page === 'review'
   // Review has no tab of its own: it is opened from This month.
   const tab = route.page === 'review' ? 'month' : route.page
-  const finance = monthly || route.page === 'savings' || route.page === 'planning' || route.page === 'loans' || route.page === 'tax'
+  const finance = monthly || route.page === 'savings' || route.page === 'planning' || route.page === 'loans' || route.page === 'tax' || route.page === 'credit'
   const lifePage = route.page === 'life' || route.page === 'career' || route.page === 'health' ? route.page : null
   // Your year looks across money and life; it sits with Life, where the year's goals are.
   const lifeArea = Boolean(lifePage) || route.page === 'year'
@@ -155,6 +157,7 @@ export function App() {
         {route.page === 'year' && <YearInReview key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
         {route.page === 'savings' && <Savings />}
         {route.page === 'loans' && <Loans month={THIS_MONTH} />}
+        {route.page === 'credit' && <Credit />}
         {route.page === 'tax' && <Tax key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
         {route.page === 'planning' && <Planning month={THIS_MONTH} />}
         {lifePage && <Life key={lifePage} page={lifePage} year={route.year} />}

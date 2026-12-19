@@ -49,6 +49,11 @@ export function dataPaths(root = configuredDataFolder()) {
     tax: (year: number | string) => join(money, `tax-${year}.json`),
     taxFacts: (year: number | string) => join(money, `tax-${year}.facts.json`),
     taxView: (year: number | string) => join(money, `tax-${year}.view.json`),
+    /** The credit reports bought (figures only), what is worked out from them, Claude's view of them, and each report as received. */
+    credit: join(money, 'credit.json'),
+    creditFacts: join(money, 'credit.facts.json'),
+    creditView: join(money, 'credit.view.json'),
+    creditPdf: (date: string) => join(money, 'raw', 'credit', `ctos-${date}.pdf`),
     /** How money is really spent over many months, worked out for the advice and the fun facts. */
     habitsFacts: join(money, 'habits.facts.json'),
     /** A year looked back on: its worked-out figures, and what Claude thinks of it. */
@@ -61,6 +66,8 @@ export function dataPaths(root = configuredDataFolder()) {
     state: join(base, 'state.json'),
     log: (month: string) => join(logs, `${month}.json`),
     csv: (month: string) => join(money, 'raw', 'belanja', `${month}.csv`),
+    /** When the month was last pulled from Belanja, and up to which day. Written by the sync button; the export itself stays in raw/. */
+    belanjaSync: (month: string) => join(money, 'belanja-sync', `${month}.json`),
     /** A card statement as attached, and the lines copied out of it. By the month it is paid. */
     statementPdf: (month: string, card: string) => join(money, 'raw', 'statements', `${month}-${card}.pdf`),
     statementLines: (month: string, card: string) => join(money, 'statements', `${month}-${card}.json`),

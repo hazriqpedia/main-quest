@@ -19,12 +19,14 @@ import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
 import { loansFacts } from './loans-facts.ts'
 import { taxFacts } from './tax-facts.ts'
+import { bandOf, creditFacts } from './credit.ts'
 import { planFor } from './plan.ts'
 import { assemble, isCurrent } from './assemble.ts'
 import { holdsOf } from './reach.ts'
 import { savingsOverview } from './savings.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
+import { syncState } from './belanja-sync.ts'
 import { loadHabits } from './habits-file.ts'
 import { funFacts } from './funfacts.ts'
 import { scoreFacts, scoreMonths, yearScoreFacts, yearScoreView } from './score.ts'
@@ -33,6 +35,7 @@ import {
   aboutSchema,
   accountsFileSchema,
   closedMonthSchema,
+  creditFileSchema,
   draftMonthSchema,
   logSchema,
   merchantRulesSchema,
@@ -122,6 +125,9 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
     }),
   }
 
+  // How far the figures reach. Only the day counted to changes the advice's fingerprint, so advice
+  // written "through the 12th" shows as out of date after a sync through the 14th, but not as days pass.
+  const sync = syncState(paths, month, now)
   const record = parseWith(
     draftMonthSchema,
     {
@@ -129,8 +135,9 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
       kind: 'money-month',
       status: 'draft',
       generated_at: now.toISOString(),
-      fingerprint: sha256(JSON.stringify(content)),
+      fingerprint: sha256(JSON.stringify(sync ? { ...content, belanja_through: sync.through } : content)),
       ...content,
+      ...(sync ? { belanja_sync: sync } : {}),
     },
     'Draft month',
   )
@@ -207,6 +214,7 @@ export function savings(paths: DataPaths, now = new Date()) {
     debt_pct: pay ? Math.round((plan.groups.installment / pay) * 100) : null,
     month_after_sen: open?.totals.left_after_sen ?? closed.at(-1)?.totals.left_after_sen ?? null,
     spread: spread.outside_retirement,
+    credit_ctos: latestCtos(paths),
     answers: about.score,
   })
 
@@ -395,6 +403,25 @@ export function writeTaxFacts(paths: DataPaths, year: number, now = new Date()) 
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
   const result = taxFacts({ year, today: date, entries: read(year) ?? [], previous: read(year - 1), setup, accounts, logs: monthLogs(paths) })
   writeJson(paths.taxFacts(year), result)
+  return result
+}
+
+/** The latest confirmed CTOS report, in the words shown beside the credit question. Null when there is none. */
+function latestCtos(paths: DataPaths): { score: number; band: string; date: string } | null {
+  if (!existsSync(paths.credit)) return null
+  const latest = readJson(paths.credit, creditFileSchema).reports.filter((r) => r.confirmed).at(-1)
+  if (!latest) return null
+  const [year, month, day] = latest.report_date.split('-').map(Number)
+  const date = new Date(year!, month! - 1, day!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  return { score: latest.score, band: bandOf(latest.score), date }
+}
+
+/** The credit reports and how they match the rest of the records, for the credit review. */
+export function writeCreditFacts(paths: DataPaths, now = new Date()) {
+  const reports = existsSync(paths.credit) ? readJson(paths.credit, creditFileSchema).reports : []
+  const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : null
+  const result = creditFacts({ today: today(now), reports, setup })
+  writeJson(paths.creditFacts, result)
   return result
 }
 

@@ -10,6 +10,7 @@ const HOOKS = join(import.meta.dirname, '..', '.githooks')
 const SALARY = ['43', '21.75'].join('')
 const TERM = ['Acme', 'Widgets'].join('')
 const IC = ['900101', '14', '5678'].join('-')
+const IC_BARE = ['900101', '145678'].join('')
 const EMAIL = ['someone', 'mail.com'].join('@')
 const NOTION = `https://app.notion.com/p/Page-${'a1'.repeat(16)}`
 
@@ -87,6 +88,7 @@ describe('guard', () => {
     ['the same figure as sen', `const pay = ${Math.round(Number(SALARY) * 100)}\n`],
     ['a private term', `I work at ${TERM}.\n`],
     ['an IC number', `${IC}\n`],
+    ['an IC number written without dashes', `id ${IC_BARE}\n`],
     ['an email address', `${EMAIL}\n`],
     ['a Notion link', `${NOTION}\n`],
   ])('blocks %s inside an ordinary file', (_name, content) => {
@@ -94,6 +96,10 @@ describe('guard', () => {
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain('docs/note.md:1')
     expect(result.stderr).not.toContain(content.trim())
+  })
+
+  it('lets a long number that does not read as a date through', () => {
+    expect(commit('docs/note.md', `order ${['123456', '789012'].join('')}\n`).status).toBe(0)
   })
 
   it('also checks fixtures for real figures', () => {

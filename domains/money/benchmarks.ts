@@ -26,6 +26,9 @@ export const SOURCES = {
   bnpl_spaylater_fees: 'https://help.shopee.com.my/portal/4/article/169159-[SPayLater]-What-fees-are-charged-when-I-use-SPayLater',
   bnpl_spaylater_late: 'https://help.shopee.com.my/portal/4/article/78605-[SPayLater]-What-are-SPayLater-late-charges',
   bnpl_bnm_policy: 'https://www.bnm.gov.my/documents/20124/938039/pd-pf-sep25.pdf',
+  ctos_score: 'https://ctoscredit.com.my/learn/the-average-ctos-score-in-malaysia-is-622-heres-what-your-credit-report-really-says-about-you/',
+  ctos_vs_ccris: 'https://ctoscredit.com.my/?p=14473',
+  bnm_eccris: 'https://www.bnm.gov.my/en/financial-consumers/ccris-report/',
 } as const
 
 export type SourceName = keyof typeof SOURCES
@@ -143,6 +146,32 @@ export const PUBLIC = {
     spaylater_12_month_yearly_cost_approx_pct: 33,
     bnm_policy: 'Bank Negara personal financing policy document, 30 September 2025: BNPL from banks and licensed lenders is reported to CCRIS',
     non_bank_rules: 'Consumer Credit Act 2025; start date and regulator name unconfirmed',
+  },
+  /**
+   * The CTOS Score and CCRIS, as published. Public information only; details and caveats:
+   * docs/reference/credit.md. The bands are the ones printed on a MyCTOS Score Report (the
+   * Good and Very Good cut-offs could not be confirmed from CTOS's public pages).
+   */
+  credit: {
+    as_of: '2026-12-12',
+    score_range: { min: 300, max: 850 },
+    /** Lowest score of each band, lowest band first. */
+    bands: [
+      { name: 'Poor', from: 300 },
+      { name: 'Low', from: 529 },
+      { name: 'Fair', from: 651 },
+      { name: 'Good', from: 697 },
+      { name: 'Very good', from: 718 },
+      { name: 'Excellent', from: 744 },
+    ],
+    /** CTOS says the average score in 2025 was 622. */
+    average_score_2025: 622,
+    /** CCRIS holds the last 12 months of what each lender reports; it gives no score. Free through eCCRIS. */
+    ccris_months: 12,
+    ccris_free: true,
+    /** A rule of thumb that lenders and guides repeat; not a CTOS-published limit. */
+    utilisation_comfortable_pct: 30,
+    sources: ['ctos_score', 'ctos_vs_ccris', 'bnm_eccris'],
   },
   /**
    * Yearly rates by provider, to compare past years. Not like for like, so read `basis`:

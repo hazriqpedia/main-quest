@@ -17,6 +17,7 @@ import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
 import { readLoansView, readPlanView } from './plan.ts'
 import { taxGlance } from './tax.ts'
+import { creditGlance } from './credit.ts'
 import { readLife } from './life.ts'
 import { readRollover } from './rollover.ts'
 import { readSavings } from './savings.ts'
@@ -52,6 +53,7 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   const loans = readLoansView(paths, month)
   const thisYear = Number(today.slice(0, 4))
   const tax = attempt(() => taxGlance(paths, thisYear, now))
+  const credit = attempt(() => creditGlance(paths, now))
   const months = attempt(() => loadMonths(paths, now))
   const thisMonth = existsSync(paths.log(month)) ? attempt(() => preview(paths, month, now)) : null
   const setup = existsSync(paths.setup) ? attempt(() => readJson(paths.setup, setupSchema)) : null
@@ -79,6 +81,8 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
   say('Loans', '#/loans', loansAsked && { title: loansAsked.title, detail: 'detail' in loansAsked ? loansAsked.detail : loansAsked.gives }, loans.outdated)
   const taxAsked = tax?.view.view?.questioning[0] ?? tax?.view.view?.tries[0]
   say('Tax', `#/tax/${thisYear}`, taxAsked && { title: taxAsked.title, detail: 'detail' in taxAsked ? taxAsked.detail : taxAsked.gives }, tax?.view.outdated ?? false)
+  const creditAsked = credit?.view.view?.questioning[0] ?? credit?.view.view?.tries[0]
+  say('Credit', '#/credit', creditAsked && { title: creditAsked.title, detail: 'detail' in creditAsked ? creditAsked.detail : creditAsked.gives }, credit?.view.outdated ?? false)
   say('Savings', '#/savings', savings?.view?.points[0], savings?.view_outdated ?? false)
   say('Goals', '#/life', life?.view?.goals.points[0], life?.view_outdated ?? false)
   say('Career', '#/career', life?.view?.career.points[0], life?.view_outdated ?? false)
@@ -159,6 +163,8 @@ export function readHome(paths: DataPaths, now = new Date()): HomeData {
       lifeReview: life?.view?.written_on ?? null,
       savingsReview: savings?.view?.written_on ?? null,
       ...(setup ? { planReview: plan.view?.written_on ?? null } : {}),
+      // Only once a first report is in: a person who never bought one is not nagged.
+      ...(credit ? { credit: { last: credit.latest.date, due: credit.new_report_due } } : {}),
       money: setup
         ? {
             month: last,

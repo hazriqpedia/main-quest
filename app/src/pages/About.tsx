@@ -37,6 +37,12 @@ export const SKILLS = [
     when: 'After adding or changing a loan, and monthly.',
   },
   {
+    name: 'credit-review',
+    what: 'Looks over the credit reports you bought: the score and what is moving it, how much of each card’s limit is used, what each loan says, whether the report matches your records, and whether a new report is due.',
+    makes: 'Claude’s view on Credit, with things to try and questions to answer. The original PDF is never reopened.',
+    when: 'After attaching a new report, about once a year.',
+  },
+  {
     name: 'tax-review',
     what: 'Looks over a year’s tax records: what is recorded against each relief and the room left, what your records hold that is not in yet, receipts missing, and what is worth doing before the year ends.',
     makes: 'Claude’s view on Tax, for that year, with things to try and questions to answer.',

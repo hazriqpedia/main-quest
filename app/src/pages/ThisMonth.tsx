@@ -10,6 +10,7 @@ import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { ReceiptsInbox } from '../components/ReceiptsInbox.tsx'
 import { ReviewTeaser } from '../components/ReviewTeaser.tsx'
 import { StatementAttach } from '../components/StatementAttach.tsx'
+import { SyncBelanja } from '../components/SyncBelanja.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { MonthTotals } from '../components/MonthTotals.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
@@ -493,6 +494,19 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         </Section>
 
         <Section title="Transactions" icon="transactions" aside="What the review counts">
+            <div className="mb-3">
+              <SyncBelanja
+                month={month}
+                correcting={correcting}
+                locked={locked}
+                synced={s?.belanja_sync ?? null}
+                onDone={(result) => {
+                  setRecords({ ...records, belanjaRows: result.rows ?? records.belanjaRows })
+                  setTotals(result)
+                  setError(undefined)
+                }}
+              />
+            </div>
             <label
               className={`flex cursor-pointer items-center justify-center rounded-xl border border-dashed p-3 text-sm ${dragging ? 'border-zinc-400 text-zinc-200' : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'}`}
               onDragOver={(e) => { e.preventDefault(); setDragging(true) }}

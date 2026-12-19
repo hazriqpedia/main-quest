@@ -18,6 +18,7 @@ This writes `data/money/loans.facts.json`: what loans take each month and what i
 - `data/about-me.json`: wishes, faith, work worries, home, travel, answers to earlier questions. **Follow it, and never ask again what is answered there.**
 - `docs/reference/bnpl.md`: how buy now, pay later works and what it costs. Quote figures from `bnpl` in the facts, with their `as_of` date.
 - `data/savings.facts.json`, `data/life.view.json`, `data/goals.json`: what freed money could go to.
+- `data/money/credit.facts.json`, if there: what the latest credit report lists (each card's use of its limit, the car loan's balance and last payment) beside what the Loans screen holds. Quote it as a check on the loans, from the facts only, and never open `data/money/raw/`. `docs/reference/credit.md` says what the report is.
 - `data/money/plan.view.json`: it leaves loan judgement to you and mentions only the total load; do not repeat its other points.
 - The previous `data/money/loans.view.json`: what was suggested, and whether it happened.
 

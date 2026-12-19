@@ -44,12 +44,13 @@ const WORDS = {
   plan: { subject: 'a view of the plan', ask: 'Ask about this plan' },
   loans: { subject: 'a view of the loans', ask: 'Ask about these loans' },
   tax: { subject: 'a view of the tax records', ask: 'Ask about tax' },
+  credit: { subject: 'a view of the credit reports', ask: 'Ask about credit' },
 } as const
 
 export function PlanViewCard({ data, onRefreshed, kind = 'plan', month, looks = [], onLook }: {
   data: PlanViewData
   onRefreshed: () => void
-  kind?: Extract<RefreshKind, 'plan' | 'loans' | 'tax'>
+  kind?: Extract<RefreshKind, 'plan' | 'loans' | 'tax' | 'credit'>
   /** Tax only: any month of the year the view is about. */
   month?: string
   /** The instant checks, shown first. */

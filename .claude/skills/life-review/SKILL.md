@@ -35,7 +35,7 @@ The first picks up a newer Apple Health export from the folder used last time. I
 | `about` | Their wishes, faith, worries and answers |
 | `said_before` | What the money and savings reviews told them: agree with it, or say why not |
 
-Also read `data/about-me.json` (**follow it; never ask again what is answered there**), the previous `data/life.view.json`, and `docs/reference/`.
+Also read `data/about-me.json` (**follow it; never ask again what is answered there**), the previous `data/life.view.json`, and `docs/reference/`. For readiness and borrowing, `data/money/credit.facts.json` (the credit report's figures: debt owed, card use, score), if there; never open `data/money/raw/`.
 
 For the job market, training or travel you may search the web **in general words only**, never with the user's employer, age, pay or name. Put anything durable into `docs/reference/` with its source.
 
