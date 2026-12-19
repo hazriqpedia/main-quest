@@ -5,7 +5,7 @@
  */
 import { addMonths } from '../../core/month.ts'
 import type { PlannedEvent } from '../../core/schemas.ts'
-import type { GoalView } from '../life/goals.ts'
+import { MAX_OPEN_GOALS, openGoals, type GoalView } from '../life/goals.ts'
 import type { Life } from '../life/schemas.ts'
 import type { Account, Setup } from '../money/schemas.ts'
 import { rolledForward } from './upcoming.ts'
@@ -33,6 +33,9 @@ export interface RolloverItem {
   title: string
   detail: string
 }
+
+/** How each carried goal goes over, by item id (`goal:<id>`). Nothing set means: carry it as an open goal. */
+export type CarryChoices = Record<string, { someday?: boolean; slipped?: string }>
 
 interface Note {
   title: string
@@ -104,13 +107,26 @@ export function planRollover(input: RolloverInput) {
   if (input.public.tax_year <= input.year) check.push({ title: 'Tax reliefs', detail: `The caps in the app are for ${input.public.tax_year}. Check the ones for ${next} before you rely on them.` })
   if (Number(input.public.as_of.slice(0, 4)) <= input.year) check.push({ title: 'Public figures', detail: `The Hajj cost, EPF, ASB and Tabung Haji figures were last checked on ${input.public.as_of}. Rates are announced each year.` })
 
-  return { year: input.year, next, items, reached: targets.reached.map((a) => a.name), ahead, check }
+  return {
+    year: input.year,
+    next,
+    items,
+    reached: targets.reached.map((a) => a.name),
+    ahead,
+    check,
+    /** Open goals the next year already has, and how many it may hold; carried goals past that go to Someday. */
+    goals_next: { open: openGoals(input.life.goals, next).length, limit: MAX_OPEN_GOALS },
+  }
 }
 
 export type RolloverPlan = ReturnType<typeof planRollover>
 
-/** The records after applying the chosen items. Anything not on offer is ignored. */
-export function applyRollover(input: RolloverInput, chosen: string[], newId: () => string = () => crypto.randomUUID()) {
+/**
+ * The records after applying the chosen items. Anything not on offer is ignored. A carried goal can
+ * go to Someday instead, and keeps why it slipped. `open_next` is how many open goals the next year
+ * then has, so the caller can refuse more than `MAX_OPEN_GOALS`.
+ */
+export function applyRollover(input: RolloverInput, chosen: string[], newId: () => string = () => crypto.randomUUID(), choices: CarryChoices = {}) {
   const plan = planRollover(input)
   const applied = plan.items.map((i) => i.id).filter((id) => chosen.includes(id))
   const has = (id: string) => applied.includes(id)
@@ -122,15 +138,24 @@ export function applyRollover(input: RolloverInput, chosen: string[], newId: () 
         ...input.life,
         goals: [
           ...input.life.goals,
-          ...carried.map((goal): Life['goals'][number] => ({
-            id: newId(),
-            year: next,
-            title: goal.title,
-            area: goal.area,
-            done: false,
-            ...(goal.link ? { link: goal.link } : {}),
-            carried_from: goal.carried_from ?? goal.year,
-          })),
+          ...carried.map((goal): Life['goals'][number] => {
+            const choice = choices[`goal:${goal.id}`] ?? {}
+            const slipped = choice.slipped?.trim()
+            return {
+              id: newId(),
+              year: next,
+              title: goal.title,
+              area: goal.area,
+              done: false,
+              ...(goal.link ? { link: goal.link } : {}),
+              carried_from: goal.carried_from ?? goal.year,
+              // Why it matters still holds; the first step may not, but it is theirs to change.
+              ...(goal.why ? { why: goal.why } : {}),
+              ...(goal.first_step ? { first_step: goal.first_step } : {}),
+              ...(slipped ? { slipped: slipped.slice(0, 200) } : {}),
+              ...(choice.someday ? { someday: true as const } : {}),
+            }
+          }),
         ],
       }
     : input.life
@@ -145,5 +170,5 @@ export function applyRollover(input: RolloverInput, chosen: string[], newId: () 
     return moved
   })
 
-  return { life, accounts, events, applied }
+  return { life, accounts, events, applied, open_next: openGoals(life.goals, next).length }
 }

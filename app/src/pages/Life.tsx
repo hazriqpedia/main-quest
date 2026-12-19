@@ -3,7 +3,9 @@ import type { ReactNode } from 'react'
 import type { LifeData, Snapshot } from '../../shared.ts'
 import { demo } from '../api.ts'
 import { Figure, WithAside } from '../components/Layout.tsx'
+import { yearIsFull } from '../../../domains/life/goals.ts'
 import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
+import { SomedayList, ThemeLine } from '../components/life/GoalLines.tsx'
 import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
 import { TextList } from '../components/life/TextList.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
@@ -81,6 +83,7 @@ function Goals({ year: asked }: { year: number | undefined }) {
         <h2 className="mb-2 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">
           {year}{y.total ? ` · ${y.done} of ${y.total} done` : ''}
         </h2>
+        <div className="mb-2"><ThemeLine year={year} life={data.life} write={write} editable={year >= now} /></div>
         {behindCount > 0 && (
           <p className="mb-2 text-xs text-zinc-500">
             {behindCount} unfinished from earlier years.{' '}
@@ -90,8 +93,8 @@ function Goals({ year: asked }: { year: number | undefined }) {
           </p>
         )}
         <Card className="py-3">
-          <GoalList goals={y.goals} write={write} carryTo={year < now ? now : undefined} />
-          <div className="mt-1"><NewGoal year={year} accounts={data.accounts} write={write} /></div>
+          <GoalList goals={y.goals} write={write} carryTo={year < now ? now : undefined} parkable={year >= now} />
+          <div className="mt-1"><NewGoal year={year} accounts={data.accounts} write={write} full={yearIsFull(data.life.goals, year)} /></div>
           {year <= now && (
             <div className="mt-3 border-t border-zinc-800/50 pt-2">
               <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">What happened</p>
@@ -106,6 +109,12 @@ function Goals({ year: asked }: { year: number | undefined }) {
           )}
         </Card>
       </section>
+      <details className="mb-6" open={data.someday.length > 0 && year > now}>
+        <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Someday · {data.someday.length}</summary>
+        <Card className="mt-2 py-3">
+          <SomedayList goals={data.someday} life={data.life} write={write} bringTo={Math.max(year, now)} />
+        </Card>
+      </details>
     </Shell>
   )
 }

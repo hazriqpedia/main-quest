@@ -63,3 +63,31 @@ describe('starting the next year', () => {
     expect(() => applyRolloverFiles(paths, { year: 2026, ids: 'all' }, now)).toThrow(/ids/)
   })
 })
+
+describe('five open goals', () => {
+  const lifeWith = (goals: object[]) => writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals, happened: [] }))
+  const open = (id: string, year: number) => ({ id, year, title: `Invented ${id}`, area: 'other', done: false })
+
+  it('refuses to carry a goal into a year that already has five, and writes nothing', () => {
+    lifeWith([open('g1', 2026), ...['a', 'b', 'c', 'd', 'e'].map((id) => open(id, 2027))])
+    const before = readFileSync(paths.life, 'utf8')
+    expect(readRollover(paths, undefined, now).goals_next).toEqual({ open: 5, limit: 5 })
+    expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'] }, now)).toThrow(/can hold 5 open goals.*Put 1 in Someday/)
+    expect(readFileSync(paths.life, 'utf8')).toBe(before)
+  })
+
+  it('carries it into Someday instead, with why it slipped', () => {
+    lifeWith([open('g1', 2026), ...['a', 'b', 'c', 'd', 'e'].map((id) => open(id, 2027))])
+    const result = applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { someday: true, slipped: 'Invented reason' } } }, now)
+    expect(result.applied).toEqual(['goal:g1'])
+    expect(read(paths.life).goals.at(-1)).toMatchObject({ year: 2027, someday: true, slipped: 'Invented reason' })
+  })
+
+  it('refuses choices it does not understand', () => {
+    expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { someday: 'yes' } } }, now)).toThrow(/goals/)
+    expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { delete: true } } }, now)).toThrow(/goals/)
+    expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { slipped: 'x'.repeat(201) } } }, now)).toThrow(/goals/)
+    expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: [] }, now)).toThrow(/goals/)
+  })
+})
+

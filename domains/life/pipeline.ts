@@ -11,7 +11,7 @@ import { planFor } from '../money/plan.ts'
 import { savingsViewSchema, setupSchema } from '../money/schemas.ts'
 import { activitySummary, follows, healthTicks, weighInsOf } from './activity.ts'
 import { readActivity } from './activity-file.ts'
-import { goalYears, yearSnapshot } from './goals.ts'
+import { goalYears, somedayGoals, yearSnapshot, type GoalFacts } from './goals.ts'
 import { goalPatterns } from './patterns.ts'
 import { goalNumbers, habitRecord, recently, timeAhead } from './progress.ts'
 import { readiness } from './readiness.ts'
@@ -33,7 +33,7 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
   const weighIns = weighInsOf(profile?.weight ?? [], activity?.weigh_ins ?? [])
   const accounts = new Map(money.overview.accounts.map((a) => [a.id, a]))
 
-  const years = goalYears(life, {
+  const goalFacts: GoalFacts = {
     today,
     held: (id, at) => {
       const account = accounts.get(id)
@@ -41,12 +41,15 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
       return account && point ? { value: point.balance, unit: account.unit } : null
     },
     hajj: money.overview.hajj,
-  })
+  }
+  const years = goalYears(life, goalFacts)
 
   return {
     life,
     today,
     years,
+    /** Goals parked for later, in no year. */
+    someday: somedayGoals(life, goalFacts),
     snapshots: years.map((y) =>
       yearSnapshot(y.year, {
         birthday: profile?.about.birthday,
@@ -141,11 +144,20 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
       title: goal.title,
       area: goal.area,
       done: goal.done,
+      why: goal.why ?? null,
+      first_step: goal.first_step ?? null,
+      carried_from: goal.carried_from ?? null,
+      /** Why it slipped last time, in the user's words, on a carried goal. */
+      slipped: goal.slipped ?? null,
       /** What it follows, if anything; the title may say something else. */
       follows: goal.link ?? null,
       progress: goal.progress,
       numbers: goalNumbers(goal, { today, plan: setup?.savings_plan ?? [], hajj: saved?.hajj ?? null }),
     })),
+    /** The theme the user set for this year and the next, if any. */
+    themes: life.themes.filter((t) => t.year === year || t.year === year + 1),
+    /** Goals parked for later: not open in any year, so not to be judged as behind. */
+    someday: overview.someday.map((g) => ({ id: g.id, title: g.title, area: g.area, why: g.why ?? null })),
     habit_record: life.health.habits.map((h) => ({
       id: h.id,
       title: h.title,
@@ -229,7 +241,7 @@ export function yearHasRecords(overview: Overview, year: number): boolean {
 /** What a year's view is written from; when it changes, the view is out of date. */
 export function yearBasedOn(overview: Overview, year: number): string {
   const record = yearRecord(overview, year)
-  return sha256(JSON.stringify([year, record?.entry, record?.snapshot, overview.about]))
+  return sha256(JSON.stringify([year, record?.entry, record?.snapshot, overview.about, overview.life.themes.find((t) => t.year === year) ?? null]))
 }
 
 /**
@@ -260,6 +272,9 @@ export function lifeYearFacts(paths: DataPaths, year: number, now = new Date()) 
       done: goal.done,
       done_on: goal.done_on ?? null,
       carried_from: goal.carried_from ?? null,
+      why: goal.why ?? null,
+      first_step: goal.first_step ?? null,
+      slipped: goal.slipped ?? null,
       follows: goal.link ?? null,
       progress: goal.progress,
       // Only what is still to come can be planned by months left.
@@ -268,6 +283,7 @@ export function lifeYearFacts(paths: DataPaths, year: number, now = new Date()) 
     done: entry.done,
     total: entry.total,
     happened: entry.happened.map((h) => h.text),
+    theme: life.themes.find((t) => t.year === year)?.text ?? null,
     that_year: snapshot,
     learning_finished: life.learning.filter((l) => l.done_on?.startsWith(`${year}-`)).map((l) => ({ title: l.title, done_on: l.done_on })),
     wins: life.wins.filter((w) => w.date.startsWith(`${year}-`)).map((w) => ({ date: w.date, text: w.text })),

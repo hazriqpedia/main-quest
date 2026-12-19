@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goalYears, yearSnapshot } from './goals.ts'
+import { MAX_OPEN_GOALS, addGoal, bringBack, goalYears, openGoals, park, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot } from './goals.ts'
 import { lifeSchema } from './schemas.ts'
 
 // All invented.
@@ -72,5 +72,62 @@ describe('a year in figures', () => {
   it('uses what is known now for this year, and says nothing it does not know', () => {
     expect(yearSnapshot(2026, input)).toMatchObject({ pay_sen: 550000, saved_sen: 300, weight_kg: null })
     expect(yearSnapshot(2019, input)).toMatchObject({ job: null, pay_sen: null, saved_sen: null })
+  })
+})
+
+describe('a why, a first step, five open goals and Someday', () => {
+  const plain = (id: string, year: number, extra: object = {}) => lifeSchema.shape.goals.element.parse({ ...goal(id, year), ...extra })
+  const facts = { today: '2026-12-19', held: () => null, hajj: null }
+  const five = lifeSchema.parse({ schema_version: 1, goals: ['a', 'b', 'c', 'd', 'e'].map((id) => goal(id, 2027)), happened: [] })
+
+  it('reads a file written before these lines existed', () => {
+    const old = lifeSchema.parse({ schema_version: 1, goals: [goal('x', 2026)], happened: [] })
+    expect(old.themes).toEqual([])
+    expect(old.goals[0]).not.toHaveProperty('why')
+  })
+
+  it('refuses a line longer than a sentence or two, and keys it does not know', () => {
+    expect(() => plain('x', 2027, { why: 'a'.repeat(201) })).toThrow()
+    expect(() => plain('x', 2027, { reason: 'unknown key' })).toThrow()
+  })
+
+  it('counts only open goals of the year: not done and not in Someday', () => {
+    const goals = [...five.goals, plain('done', 2027, { done: true }), plain('parked', 2027, { someday: true }), plain('other', 2026)]
+    expect(openGoals(goals, 2027).map((g) => g.id)).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(MAX_OPEN_GOALS).toBe(5)
+    expect(yearIsFull(goals, 2027)).toBe(true)
+    expect(yearIsFull(goals, 2026)).toBe(false)
+  })
+
+  it('puts a sixth open goal in Someday, and says so', () => {
+    const added = addGoal(five, plain('sixth', 2027))
+    expect(added.parked).toBe(true)
+    expect(added.life.goals.at(-1)).toMatchObject({ id: 'sixth', someday: true })
+    expect(addGoal(five, plain('next year', 2028))).toMatchObject({ parked: false })
+  })
+
+  it('parks a goal and brings it back only while the year has room', () => {
+    const parked = park(five, 'a')
+    expect(openGoals(parked.goals, 2027)).toHaveLength(4)
+    const back = bringBack(parked, 'a', 2027)
+    expect(back.goals.find((g) => g.id === 'a')).not.toHaveProperty('someday')
+    const crowded = addGoal(parked, plain('f', 2027)).life
+    expect(() => bringBack(crowded, 'a', 2027)).toThrow(/already has 5 open goals/)
+  })
+
+  it('leaves Someday goals out of their year and lists them on their own', () => {
+    const parked = park(five, 'a')
+    expect(goalYears(parked, facts).find((y) => y.year === 2027)!.total).toBe(4)
+    expect(somedayGoals(parked, facts).map((g) => g.id)).toEqual(['a'])
+  })
+
+  it('sets, changes and removes a theme and a goal’s own lines', () => {
+    const themed = withTheme(withTheme(five, 2028, ' Later '), 2027, 'Steady')
+    expect(themed.themes).toEqual([{ year: 2027, text: 'Steady' }, { year: 2028, text: 'Later' }])
+    expect(themeOf(themed, 2027)).toBe('Steady')
+    expect(withTheme(themed, 2027, '  ').themes).toEqual([{ year: 2028, text: 'Later' }])
+    const g = withGoalLine(plain('x', 2027), 'why', ' So it lasts ')
+    expect(g.why).toBe('So it lasts')
+    expect(withGoalLine(g, 'why', '')).not.toHaveProperty('why')
   })
 })
