@@ -46,6 +46,15 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
   const due = data.upkeep.filter((u) => u.due)
   const owed = data.month?.owed ?? 0
   const yearEnd = data.year_end.filter((y) => !y.done)
+  // Starting the year has a deadline and happens once, so it goes above the everyday upkeep.
+  const start = yearEnd.filter((y) => y.id === 'start')
+  const otherYearEnd = yearEnd.filter((y) => y.id !== 'start')
+  const task = (item: HomeData['year_end'][number]) => (
+    <li key={item.id} className="py-2.5 text-sm">
+      <a href={item.href} className={link}>{item.title}</a>
+      <span className="block text-xs text-zinc-500">{item.detail}</span>
+    </li>
+  )
   const groundwork = data.readiness?.checks.filter((c) => !c.done && TO_DO_CHECKS.has(c.id)) ?? []
   /** Where each can be brought up to date. */
   const opens = (item: Upkeep) =>
@@ -83,6 +92,7 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
               <a href={`#/month/${data.month!.month}`} className={link}>{owed} thing{owed === 1 ? '' : 's'} still to pay or move in {monthLabel(data.month!.month)}</a>
             </li>
           )}
+          {start.map(task)}
           {due.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
               <span className="min-w-0 flex-1">
@@ -98,12 +108,7 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
               )}
             </li>
           ))}
-          {yearEnd.map((item) => (
-            <li key={item.id} className="py-2.5 text-sm">
-              <a href={item.href} className={link}>{item.title}</a>
-              <span className="block text-xs text-zinc-500">{item.detail}</span>
-            </li>
-          ))}
+          {otherYearEnd.map(task)}
           {groundwork.map((check) => (
             <li key={check.id} className="py-2.5 text-sm">
               <a href="#/career" className={link}>{check.label}</a>
@@ -211,10 +216,12 @@ export function Dashboard() {
         </Section>
 
         {data.goals.map((goals) => {
+          const goalsPage = (year: number) => (year === thisYear ? '#/life' : `#/life/${year}`)
           const percent = goals.total > 0 ? Math.round((goals.done / goals.total) * 100) : 0
           return (
             <Section key={goals.year} title={`Goals for ${goals.year}`} icon="analysis" aside={`${goals.done} of ${goals.total} done`}>
               <Card className="space-y-3 py-3">
+                {goals.theme && <p className="text-sm text-zinc-300"><span className="text-zinc-600">Theme:</span> {goals.theme}</p>}
                 <div>
                   <XpBar percent={percent} label={`Goals for ${goals.year}`} />
                   {goals.year === thisYear && (
@@ -222,14 +229,17 @@ export function Dashboard() {
                   )}
                 </div>
                 {goals.open.length === 0 ? (
-                  <p className="text-sm text-zinc-300">All done. <a href="#/life" className={link}>Set the next ones</a></p>
+                  <p className="text-sm text-zinc-300">All done. <a href={goalsPage(goals.year)} className={link}>Set the next ones</a></p>
                 ) : (
                   <ul className="space-y-2">
                     {goals.open.map((g) => (
-                      <li key={g.id} className="flex items-center gap-2 text-sm text-zinc-300">
-                        <span aria-hidden className="text-zinc-600">○</span>
-                        <a href="#/life" className="min-w-0 hover:text-zinc-100">{g.title}</a>
-                        <Tag>{AREA[g.area]}</Tag>
+                      <li key={g.id} className="text-sm text-zinc-300">
+                        <span className="flex items-center gap-2">
+                          <span aria-hidden className="text-zinc-600">○</span>
+                          <a href={goalsPage(goals.year)} className="min-w-0 hover:text-zinc-100">{g.title}</a>
+                          <Tag>{AREA[g.area]}</Tag>
+                        </span>
+                        {g.first_step && <span className="block pl-5 text-xs text-zinc-500">First step: {g.first_step}</span>}
                       </li>
                     ))}
                   </ul>

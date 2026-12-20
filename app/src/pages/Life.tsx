@@ -3,16 +3,19 @@ import type { ReactNode } from 'react'
 import type { LifeData, Snapshot } from '../../shared.ts'
 import { demo } from '../api.ts'
 import { Figure, WithAside } from '../components/Layout.tsx'
-import { yearIsFull } from '../../../domains/life/goals.ts'
+import { startYear } from '../../../core/month.ts'
+import { unfinished, yearIsFull } from '../../../domains/life/goals.ts'
 import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
 import { SomedayList, ThemeLine } from '../components/life/GoalLines.tsx'
 import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
+import { Runway } from '../components/life/Runway.tsx'
+import { YearDraft } from '../components/life/YearDraft.tsx'
 import { TextList } from '../components/life/TextList.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
 import { YearPicker } from '../components/YearPicker.tsx'
 import { Health } from './Health.tsx'
 import { Card, Section, XpBar } from '../components/ui.tsx'
-import { quiet, shortMonth, today } from '../form.ts'
+import { primary, quiet, shortMonth, today } from '../form.ts'
 import { rm, shortDate } from '../format.ts'
 
 export type LifePage = 'life' | 'career' | 'health'
@@ -57,7 +60,7 @@ function Goals({ year: asked }: { year: number | undefined }) {
 
   const now = Number(data.today.slice(0, 4))
   // Next year is always there to plan; the rest are the years that have something in them.
-  const years = (data.years.some((y) => y.year === now + 1) ? data.years : [{ year: now + 1, goals: [], done: 0, total: 0, happened: [] }, ...data.years])
+  const years = (data.years.some((y) => y.year === now + 1) ? data.years : [{ year: now + 1, goals: [], done: 0, total: 0, set_aside: 0, happened: [] }, ...data.years])
     .toSorted((a, b) => a.year - b.year)
   const year = asked !== undefined && asked >= years[0]!.year && asked <= now + 1 ? asked : now
   const at = data.years.findIndex((y) => y.year === year)
@@ -67,8 +70,8 @@ function Goals({ year: asked }: { year: number | undefined }) {
     window.location.hash = next === now ? '#/life' : `#/life/${next}`
   }
   // Unfinished goals from before are one tap away, not a pile on this page.
-  const behind = year >= now ? years.filter((o) => o.year < now && o.goals.some((g) => !g.done)) : []
-  const behindCount = behind.reduce((total, o) => total + o.goals.filter((g) => !g.done).length, 0)
+  const behind = year >= now ? years.filter((o) => o.year < now && unfinished(o.goals, data.life.goals).length > 0) : []
+  const behindCount = behind.reduce((total, o) => total + unfinished(o.goals, data.life.goals).length, 0)
 
   return (
     <Shell
@@ -77,13 +80,30 @@ function Goals({ year: asked }: { year: number | undefined }) {
       bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">{year}</span><span>{y.done} of {y.total} goals done</span></div>}
     >
       <YearPicker year={year} now={now} choices={years.map((o) => ({ year: o.year, done: o.done, total: o.total }))} onChange={go} />
-      <LifeViewCard tab="goals" data={data} write={write} onSaved={load} year={year} />
+      {year <= now && <LifeViewCard tab="goals" data={data} write={write} onSaved={load} year={year} />}
+      {year > now || startYear(data.today) === year ? (
+        <YearDraft year={year} data={data} write={write} onDone={load} />
+      ) : year === now && data.year_views[year]?.view ? (
+        <details className="mb-6">
+          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Your {year} draft from Claude</summary>
+          <div className="mt-2"><YearDraft year={year} data={data} write={write} onDone={load} /></div>
+        </details>
+      ) : null}
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
       <section aria-label={String(year)} className="mb-6">
         <h2 className="mb-2 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">
-          {year}{y.total ? ` · ${y.done} of ${y.total} done` : ''}
+          {year}{y.total ? ` · ${y.done} of ${y.total} done` : ''}{y.set_aside ? ` · ${y.set_aside} in Someday` : ''}
         </h2>
         <div className="mb-2"><ThemeLine year={year} life={data.life} write={write} editable={year >= now} /></div>
+        {startYear(data.today) === year &&
+          (y.total === 0 ? (
+            <Card className="mb-3 flex flex-wrap items-center justify-between gap-3 py-3">
+              <span className="text-sm text-zinc-300">Close {year - 1} and choose your goals for {year}.</span>
+              <a href="#/rollover" className={primary}>Start {year}</a>
+            </Card>
+          ) : (
+            <p className="mb-2 text-xs"><a href="#/rollover" className={`${quiet} underline underline-offset-4`}>Start {year}</a></p>
+          ))}
         {behindCount > 0 && (
           <p className="mb-2 text-xs text-zinc-500">
             {behindCount} unfinished from earlier years.{' '}
@@ -93,7 +113,7 @@ function Goals({ year: asked }: { year: number | undefined }) {
           </p>
         )}
         <Card className="py-3">
-          <GoalList goals={y.goals} write={write} carryTo={year < now ? now : undefined} parkable={year >= now} />
+          <GoalList goals={y.goals} all={data.life.goals} write={write} carryTo={year < now ? now : undefined} parkable={year >= now} />
           <div className="mt-1"><NewGoal year={year} accounts={data.accounts} write={write} full={yearIsFull(data.life.goals, year)} /></div>
           {year <= now && (
             <div className="mt-3 border-t border-zinc-800/50 pt-2">
@@ -174,7 +194,10 @@ function Career() {
       aside={
         <Card className="space-y-4 p-5">
           {job ? <Figure label="Now" value={job.role ?? job.employer} note={`${job.employer} · since ${shortMonth(job.from)}`} /> : <p className="text-sm text-zinc-500">Add your job in Setup.</p>}
-          <Figure label="Money would last" value={data.readiness.months_usual === null ? '–' : `${data.readiness.months_usual} months`} />
+          <div>
+            <Figure label="Money would last" value={data.readiness.months_usual === null ? '–' : `${data.readiness.months_usual} months`} />
+            <Runway data={data} />
+          </div>
           <Figure label="Learning steps done" value={`${done} of ${life.learning.length}`} />
           <Figure label="Wins written down" value={String(life.wins.length)} />
         </Card>

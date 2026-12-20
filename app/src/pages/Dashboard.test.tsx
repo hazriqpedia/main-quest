@@ -193,6 +193,30 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('link', { name: /Start 20/ })).toBeNull()
   })
 
+  it('keeps offering to start the year, above the upkeep, until it has a goal of its own', async () => {
+    writeFileSync(paths.goals, JSON.stringify({ schema_version: 1, goals: [], events: [] }))
+    writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [], happened: [] }))
+    at('2026-12-05')
+    const empty = render(<Dashboard />)
+    const start = (await screen.findByRole('link', { name: 'Start 2027' })).closest('li')!
+    expect(start.textContent).toContain('Choose your goals for 2027')
+    expect(start.parentElement!.firstElementChild).toBe(start)
+    empty.unmount()
+    writeFileSync(paths.life, JSON.stringify({
+      schema_version: 1,
+      goals: [{ id: 'n', year: 2027, title: 'Invented next goal', area: 'other', done: false, first_step: 'Invented step' }],
+      happened: [],
+      themes: [{ year: 2027, text: 'Invented theme' }],
+    }))
+    at('2026-12-05')
+    render(<Dashboard />)
+    const link = await screen.findByRole('link', { name: 'Invented next goal' })
+    expect(link.getAttribute('href')).toBe('#/life/2027')
+    expect(document.body.textContent).toContain('First step: Invented step')
+    expect(document.body.textContent).toContain('Invented theme')
+    expect(screen.queryByRole('link', { name: 'Start 2027' })).toBeNull()
+  })
+
   it('asks to check the year’s tax reliefs in November and December, and to gather last year’s in January', async () => {
     at('2026-12-06')
     const december = render(<Dashboard />)

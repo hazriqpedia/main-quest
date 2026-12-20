@@ -38,8 +38,8 @@ export function age(birthday: string | undefined, month: string): number | null 
 export function usualSpending(closed: ClosedMonth[], current: DraftMonth | ClosedMonth) {
   const recent = [...closed].sort((a, b) => a.month.localeCompare(b.month)).slice(-3)
   return recent.length
-    ? { usual_monthly_sen: Math.round(sum(recent.map((m) => m.totals.spend_sen)) / recent.length), basis: `average of ${recent.length} closed month(s)` }
-    : { usual_monthly_sen: current.totals.spend_sen, basis: current.status === 'draft' ? 'this month so far' : 'this month' }
+    ? { usual_monthly_sen: Math.round(sum(recent.map((m) => m.totals.spend_sen)) / recent.length), basis: `average of ${recent.length} closed month(s)`, months: recent.map((m) => ({ month: m.month, spend_sen: m.totals.spend_sen })) }
+    : { usual_monthly_sen: current.totals.spend_sen, basis: current.status === 'draft' ? 'this month so far' : 'this month', months: [{ month: current.month, spend_sen: current.totals.spend_sen }] }
 }
 
 export function adviceFacts({ month, setup, profile, accounts, transfers, current, history }: FactsInput) {

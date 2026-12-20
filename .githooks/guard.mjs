@@ -127,25 +127,33 @@ function addSmall(small, rm, billed) {
   if (Number.isFinite(sen) && sen % 100 !== 0 && sen >= (billed ? BILLED_FROM_RM : ANY_FROM_RM) * 100) small.add(sen)
 }
 
+// `names` maps each name to what it is and where the data has it. A finding says that, never the name,
+// so it can be judged without printing anything private.
+
 /** A shop is only looked for when its name is long enough not to be an ordinary word. */
-function addPlace(names, place) {
+function addPlace(names, place, kind) {
   const text = place.trim()
-  if (text.length >= 10 && text.split(/\s+/).filter((word) => /[A-Za-z]{2}/.test(word)).length >= 2) names.add(text)
+  if (text.length >= 10 && text.split(/\s+/).filter((word) => /[A-Za-z]{2}/.test(word)).length >= 2) names.set(text, kind)
 }
 
 function fromJson(file, value, names, small) {
   const billed = BILLED.test(file)
   const splitter = /money-splitter\/projects\//.test(file)
   const statement = /money\/statements\//.test(file)
+  // Earlier copies in history/ are named after the file they replaced.
+  const inbox = /money[/-]receipts\b/.test(file)
   const visit = (node, path) => {
     if (Array.isArray(node)) return node.forEach((item) => visit(item, `${path}[]`))
     if (node && typeof node === 'object') return Object.entries(node).forEach(([key, item]) => visit(item, `${path}.${key}`))
     const key = path.split('.').pop()
     if (typeof node === 'number') return addSmall(small, /_sen$/.test(key) ? node / 100 : node, billed)
     if (typeof node !== 'string') return
-    if (path.endsWith('.for_someone.who') || (splitter && path === '.friends[].name')) names.add(node.trim())
-    else if (/^employer$/i.test(key)) names.add(node.trim().replace(/\s+(sdn\.?\s*bhd|bhd|berhad|plt|ltd|inc|llc)\.?$/i, ''))
-    else if (key === 'merchant' || (statement && key === 'description') || (splitter && path === '.receipts[].name')) addPlace(names, node)
+    if (path.endsWith('.for_someone.who')) names.set(node.trim(), 'a person you pay for (Setup)')
+    else if (splitter && path === '.friends[].name') names.set(node.trim(), 'a friend in money_splitter')
+    else if (/^employer$/i.test(key)) names.set(node.trim().replace(/\s+(sdn\.?\s*bhd|bhd|berhad|plt|ltd|inc|llc)\.?$/i, ''), 'your employer')
+    else if (key === 'merchant') addPlace(names, node, inbox ? 'a shop in your receipts inbox' : 'a shop in your records')
+    else if (statement && key === 'description') addPlace(names, node, 'a line on a card statement')
+    else if (splitter && path === '.receipts[].name') addPlace(names, node, 'a receipt in money_splitter')
   }
   visit(value, '')
 }
@@ -162,17 +170,17 @@ function fromCsv(text, names, small) {
     // "<name> paid: <shop>" is how a repayment is written.
     const repaid = /^(.+?) paid: (.*)$/.exec(note)
     if (repaid) {
-      names.add(repaid[1].trim())
+      names.set(repaid[1].trim(), 'a person in a Belanja export')
       note = repaid[2].replace(/^Apple Pay - /i, '')
     }
-    addPlace(names, note)
+    addPlace(names, note, 'a shop in a Belanja export')
   }
 }
 
 function privateValues() {
   const numbers = new Set()
   const small = new Set()
-  const names = new Set()
+  const names = new Map()
   const terms = []
   for (const file of readTree(DATA)) {
     const text = ownText(file, readFileSync(file, 'utf8'))
@@ -197,8 +205,9 @@ function privateValues() {
   }
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const asWords = (list) => (list.length ? new RegExp(`(?<![A-Za-z0-9])(?:${list.map(escape).join('|')})(?![A-Za-z0-9])`, 'i') : null)
-  const found = [...names].filter((name) => name.length >= 3 && /[A-Za-z]/.test(name) && !PUBLIC_WORDS.has(name.toLowerCase()))
-  return { numbers, small, terms: asWords(terms), termCount: terms.length, names: asWords(found), nameCount: found.length }
+  const found = [...names.keys()].filter((name) => name.length >= 3 && /[A-Za-z]/.test(name) && !PUBLIC_WORDS.has(name.toLowerCase()))
+  const kinds = new Map(found.map((name) => [name.toLowerCase(), names.get(name)]))
+  return { numbers, small, terms: asWords(terms), termCount: terms.length, names: asWords(found), kinds, nameCount: found.length }
 }
 
 /** Where a number reads as money: an amount field, after RM, or written with sen. Elsewhere a small one is just a number. */
@@ -238,7 +247,7 @@ const reviewed = new Set(
     : [],
 )
 const FIGURE = 'a figure that also appears in your data folder'
-const NAME = 'a person, employer or shop from your data folder (if it is public anyway, list it in .githooks/allowed-terms.txt)'
+const nameProblem = (kind) => `${kind ?? 'a name from your data folder'} (a public brand goes in .githooks/allowed-terms.txt; anything else comes out of the text)`
 
 function scanText(label, text, { lockfile = false } = {}) {
   if (lockfile) return // generated from the registry: version numbers and hashes only
@@ -246,7 +255,8 @@ function scanText(label, text, { lockfile = false } = {}) {
     const at = `${label}:${i + 1}`
     for (const [pattern, what] of PATTERNS) if (pattern.test(line)) problems.push(`${at}  ${what}`)
     if (mine.terms?.test(line)) problems.push(`${at}  a term from private-terms.txt`)
-    if (mine.names?.test(line)) problems.push(`${at}  ${NAME}`)
+    const named = mine.names?.exec(line)
+    if (named) problems.push(`${at}  ${nameProblem(mine.kinds.get(named[0].toLowerCase()))}`)
     for (const [match] of line.matchAll(NUMBER)) {
       if (mine.numbers.has(Number(match.replaceAll(',', '')))) problems.push(`${at}  ${FIGURE}`)
     }

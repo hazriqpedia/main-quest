@@ -32,6 +32,10 @@ export const lifeGoalSchema = z.strictObject({
   first_step: line.optional(),
   /** Parked in Someday: kept, but not one of the year's open goals. */
   someday: z.literal(true).optional(),
+  /** The name it first had, kept when it is reworded so it is still known as the same goal. */
+  renamed_from: text.optional(),
+  /** Given up on purpose when the year was closed. Stays in its year's record, no longer open. */
+  let_go: z.literal(true).optional(),
   /** On a goal carried from an earlier year: why it slipped, in the user's words. */
   slipped: line.optional(),
 })
@@ -142,7 +146,7 @@ const goalsPart = z.strictObject({
   summary: headline,
   ...depth,
   points,
-  suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text })).max(4).default([]),
+  suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text, first_step: text.optional() })).max(4).default([]),
 })
 
 /**
@@ -155,6 +159,18 @@ export const goalsYearViewSchema = z.strictObject({
   based_on: z.string(),
   year,
   ...goalsPart.shape,
+  // The rest is for a year being planned. Every part is shown only; nothing changes without a tap.
+  /** What the earlier years say, taken together. */
+  history: z.array(point).max(4).default([]),
+  /** Themes the year could carry. */
+  themes: z.array(z.strictObject({ title: text, why: text })).max(3).default([]),
+  /** What to do with each goal the year already has. */
+  advice: z
+    .array(z.strictObject({ ref: text, call: z.enum(['keep', 'sharpen', 'shrink', 'someday']), why: text, title: text.optional(), first_step: text.optional() }))
+    .max(8)
+    .default([]),
+  /** Asked when the answer would change the draft. Answers are kept under Setup and read next time. */
+  questions: z.array(text).max(3).default([]),
 })
 
 /**

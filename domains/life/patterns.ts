@@ -5,6 +5,7 @@ interface Goal {
   title: string
   area: Area
   done: boolean
+  let_go?: true
 }
 
 export function goalPatterns(years: { year: number; goals: Goal[] }[], now: number) {
@@ -22,7 +23,7 @@ export function goalPatterns(years: { year: number; goals: Goal[] }[], now: numb
     this_year: {
       done: current.filter((g) => g.done).length,
       total: current.length,
-      open: current.filter((g) => !g.done).map(({ title, area }) => ({ title, area })),
+      open: current.filter((g) => !g.done && !g.let_go).map(({ title, area }) => ({ title, area })),
     },
     unfinished: past
       .filter((g) => !g.done)

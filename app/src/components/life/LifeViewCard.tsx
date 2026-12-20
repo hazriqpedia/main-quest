@@ -3,15 +3,15 @@
  * and what to do next. Extras are folded. Suggestions are added only when you tap them.
  */
 import type { ReactNode } from 'react'
-import { addGoal } from '../../../../domains/life/goals.ts'
+import { addSuggested } from '../../../../domains/life/goals.ts'
 import type { Life, LifeData } from '../../../shared.ts'
-import { demo } from '../../api.ts'
 import { quiet } from '../../form.ts'
 import { Questions } from '../about/Questions.tsx'
 import { RefreshLine } from '../RefreshLine.tsx'
 import { Card, Tag } from '../ui.tsx'
 import { Checks, known } from './Checks.tsx'
 import { Cheer, Next, Part, Points, hasNext } from './ViewParts.tsx'
+import { Suggestion } from './Suggestion.tsx'
 import type { Write } from './useLife.ts'
 import { AREA } from './words.ts'
 
@@ -31,25 +31,13 @@ function skipPast(section: Element) {
   window.scrollTo({ top: section.getBoundingClientRect().bottom + window.scrollY - header, behavior: 'smooth' })
 }
 
-function Fold({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+function Fold({ title, count, open, children }: { title: string; count: number; open?: boolean; children: ReactNode }) {
   if (!count) return null
   return (
-    <details className="border-t border-zinc-800/50 pt-3">
+    <details className="border-t border-zinc-800/50 pt-3" open={open}>
       <summary className="cursor-pointer text-sm text-zinc-300 hover:text-zinc-100">{title} · {count}</summary>
       <ul className="mt-3 space-y-3">{children}</ul>
     </details>
-  )
-}
-
-function Suggestion({ title, why, action, onAdd }: { title: ReactNode; why: string; action: string; onAdd: () => void }) {
-  return (
-    <li className="text-sm leading-relaxed">
-      <span className="text-zinc-200">{title}</span>{' '}
-      <button type="button" aria-label={action} disabled={demo} className={`${quiet} underline underline-offset-4`} onClick={onAdd}>
-        {action.split(':')[0]}
-      </button>
-      <span className="block text-zinc-500">{why}</span>
-    </li>
   )
 }
 
@@ -65,6 +53,8 @@ export function LifeViewCard({ tab, data, write, onSaved, year }: { tab: LifeTab
   const add = (change: (before: Life) => Life) => void write(change).catch(() => undefined)
   const has = (list: { title: string }[], title: string) => list.some((x) => x.title.toLowerCase() === title.toLowerCase())
 
+  // A year with no goals yet is where the suggestions matter most, so they show open.
+  const empty = year !== undefined && !life.goals.some((g) => g.year === year && !g.someday)
   const goals = (other ? other.view : view?.goals)?.suggested.filter((s) => !has(life.goals.filter((g) => g.year === s.year), s.title)) ?? []
   const steps = view?.career.learning.filter((s) => !has(life.learning, s.title)) ?? []
   const habits = view?.health.habits.filter((s) => !has(life.health.habits, s.title)) ?? []
@@ -127,14 +117,15 @@ export function LifeViewCard({ tab, data, write, onSaved, year }: { tab: LifeTab
             </Fold>
 
             {tab === 'goals' && (
-              <Fold title="Goals you could add" count={goals.length}>
+              <Fold title="Goals you could add" count={goals.length} open={empty}>
                 {goals.map((s) => (
                   <Suggestion
                     key={`${s.year}-${s.title}`}
                     title={<>{s.title} <Tag>{AREA[s.area]}</Tag></>}
                     why={s.why}
+                    firstStep={s.first_step}
                     action={`+ Add to ${s.year}: ${s.title}`}
-                    onAdd={() => add((l) => addGoal(l, { id: crypto.randomUUID(), year: s.year, title: s.title, area: s.area, done: false }).life)}
+                    onAdd={() => add((l) => addSuggested(l, s, crypto.randomUUID()).life)}
                   />
                 ))}
               </Fold>

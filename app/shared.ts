@@ -185,6 +185,10 @@ export interface YearData {
   score: YearScoreView | null
   recap: YearRecap
   snapshot: Snapshot
+  /** The year's theme, and how many of its goals went to Someday. What was not finished is not listed. */
+  goal_notes: { theme: string | null; set_aside: number }
+  /** Set in December and January on the year that is ending: the year to start next. */
+  start_next: number | null
   /** The year's tax records: what counts, and Claude's summary of them if written. */
   tax: { totals: TaxSummary['totals']; days_left: number | null; summary: string | null } | null
   /** The credit report bought that year, if any. */
@@ -333,7 +337,7 @@ export interface HomeData {
     | null
   readiness: Readiness | null
   hajj_turn: LifeData['hajj_turn']
-  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; open: Pick<LifeGoal, 'id' | 'title' | 'area'>[] }[]
+  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; /** The year's theme, if one was set. */ theme: string | null; open: Pick<LifeGoal, 'id' | 'title' | 'area' | 'first_step'>[] }[]
   health: {
     weight_kg: number | null
     goal_kg: number | null

@@ -176,8 +176,12 @@ export function savings(paths: DataPaths, now = new Date()) {
   const date = today(now)
   const closed = closedMonths(paths)
   let usual: number | null = null
+  // Which months that figure came from, for the screens that show their working.
+  let usualFrom: { closed: boolean; months: { month: string; spend_sen: number }[] } | null = null
   try {
-    usual = usualSpending(closed, preview(paths, date.slice(0, 7), now)).usual_monthly_sen || null
+    const found = usualSpending(closed, preview(paths, date.slice(0, 7), now))
+    usual = found.usual_monthly_sen || null
+    if (usual) usualFrom = { closed: closed.length > 0, months: found.months }
   } catch {
     // A month that cannot be worked out only hides how long the cushion lasts.
   }
@@ -241,6 +245,7 @@ export function savings(paths: DataPaths, now = new Date()) {
     /** Money you could reach (reach.ts), and usual money out in a month. */
     reachable_sen: reachable,
     usual_sen: usual,
+    usual_from: usualFrom,
     age: age(born, month),
     /** The user's place in the Hajj queue, in Western years, and health figures that matter to it. */
     hajj_turn: turn

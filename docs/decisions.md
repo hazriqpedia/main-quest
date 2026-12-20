@@ -190,3 +190,27 @@
 - **The drill** (`npm run restore -- --drill`) restores the newest backup into a temp folder, compares it with the data, checks every JSON file reads, runs the doctor on it (`--drill` leaves out the guard and the backup checks, which are about the repo and this Mac), deletes it and logs the result. `log.json` beside the archives holds dates and counts only. The doctor warns after 8 days without a backup and 6 months without a passed drill.
 - **Every two months, and the Dashboard reminds** (the user's choice: weekly felt like too much). The interval is a setting, `MAIN_QUEST_BACKUP_EVERY_MONTHS` in `.env` (1 to 12; anything else falls back to 2 and the doctor says so), because it is about this Mac's habit, not the data. The next date is the last backup plus that many calendar months; from that day the backup is under Needs you, with when it was due. A drill is asked for every six months once a backup exists. The Dashboard and the doctor read only the archive names and `log.json` beside them, never an archive or the passphrase; the backup itself stays a Terminal command because the passphrase is in Keychain.
 - **Left for later:** a run by itself (a launchd job, or a routine), and an off-Mac copy by default.
+
+## 2026-12-19 (Start 2027 as two steps)
+
+A review of Start 2027 from the user's, product and screen side. It was a carry-over list that could be finished without choosing anything, and its Dashboard link vanished once the list was empty.
+
+- **Two steps: close the year, then choose the next.** Each unfinished goal is answered **Done, Carry, Someday or Let go**. **Nothing is chosen beforehand**: this replaces suggesting Someday for goals past the fifth, because list order was picking the year's goals. A goal left blank stays in its year and is asked again. Targets and yearly dates stay ticked beforehand.
+- **Let go** is a flag (`let_go: true`) on the old goal, with why it slipped. It stays in the year's count, is not open and is never carried. An older copy of the app refuses the new field, so update every computer before using it.
+- **A year keeps its record.** Someday goals are counted beside the year ("2 in Someday"). One brought to a later year goes as a copy, and the earlier year keeps the original.
+- **The year counts as started** once nothing waits to be carried and it has a goal. Until then the Dashboard offers Start, above the upkeep; an empty year on Goals and the end of Your year offer it too.
+- **Claude suggests goals for an empty year** (`goals_year` no longer needs next year to have records). It runs only on the button, a goal is added only on its own tap, and Claude's reason is not saved as the user's why. Grew into the draft below on 20 December.
+- **Your year still lists only goals reached.** It gained the theme and the Someday count, not a list of what was missed.
+- **Left for later:** ticking off a first step and the quarterly check-in (roadmap 2027, from the end of March).
+
+
+## 2026-12-20 (Claude drafts the year from every year)
+
+Choosing a year's theme and goals from a blank list is the hard part, and last year alone hides what keeps coming back.
+
+- **The draft reads the whole record, not last year.** Every earlier year (theme, goals and how they ended, why they slipped, money, weight, wins, learning, what was said then), goals that returned year after year, and the worked-out money, savings, loans, credit, tax and habit files (`domains/life/history.ts`). Card statements and bank exports stay closed.
+- **It offers themes, advice on the goals already there, new goals and up to three questions.** Each is saved only on its own tap; nothing is added or changed by Claude. Answers go to the about file and shape the next draft.
+- **A goal renamed on advice keeps its first name** (`renamed_from`), so a carried goal is not offered for carrying again.
+- **The draft stays readable after 1 January** (it used to disappear with the year it was for), folded away once January has passed.
+- **Older copies of the app refuse the new fields**, so update every computer before using it.
+- **Left out:** Claude changing records itself, and the quarterly check-in (from the end of March).

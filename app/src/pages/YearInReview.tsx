@@ -110,6 +110,7 @@ export function YearInReview({ year }: { year: number }) {
   const { recap, snapshot, card } = data
   const thisYear = Number(data.today.slice(0, 4))
   const goals = recap.goals
+  const notes = data.goal_notes
   const nothingElse = goals.total === 0 && recap.wins.length === 0 && recap.learning_done.length === 0 && goals.happened.length === 0 && !recap.weight
 
   return (
@@ -145,19 +146,23 @@ export function YearInReview({ year }: { year: number }) {
         </Section>
       )}
 
-      {goals.total > 0 && (
-        <Section title="Goals" icon="goals" aside={`${goals.done} of ${goals.total} done`}>
+      {(goals.total > 0 || notes.theme || notes.set_aside > 0) && (
+        <Section title="Goals" icon="goals" aside={goals.total > 0 ? `${goals.done} of ${goals.total} done` : undefined}>
           <Card className="space-y-3 p-5">
-            <div>
-              <p className="text-sm text-zinc-300">{goals.done} of {goals.total} goals done</p>
-              <XpBar percent={Math.floor((goals.done / goals.total) * 100)} label="Goals done" />
-            </div>
+            {notes.theme && <p className="text-sm text-zinc-300"><span className="text-zinc-600">Theme:</span> {notes.theme}</p>}
+            {goals.total > 0 && (
+              <div>
+                <p className="text-sm text-zinc-300">{goals.done} of {goals.total} goals done</p>
+                <XpBar percent={Math.floor((goals.done / goals.total) * 100)} label="Goals done" />
+              </div>
+            )}
             {goals.reached.length > 0 && (
               <div className="border-t border-zinc-800/50 pt-3">
                 <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Reached</p>
                 <List items={goals.reached} />
               </div>
             )}
+            {notes.set_aside > 0 && <p className="text-sm text-zinc-500">{notes.set_aside} put in Someday.</p>}
           </Card>
         </Section>
       )}
@@ -183,6 +188,11 @@ export function YearInReview({ year }: { year: number }) {
       <FunFacts facts={recap.fun} />
 
       {card && <YearReview card={card} onRefreshed={load} />}
+      {data.start_next !== null && (
+        <p className="mt-8 text-sm text-zinc-400">
+          Looked back? <a href="#/rollover" className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-zinc-100">Start {data.start_next}</a>
+        </p>
+      )}
       {data.problems.length > 0 && <p className="mt-6 text-xs text-zinc-500">{data.problems.join(' ')}</p>}
     </div>
   )

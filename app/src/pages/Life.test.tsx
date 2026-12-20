@@ -6,9 +6,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { lifeOverview } from '../../../domains/life/pipeline.ts'
 import { readLife, saveLife } from '../../server/life.ts'
 import { saveProfile } from '../../server/records.ts'
 import { loadAbout, saveAbout } from '../../server/savings.ts'
+import { rm } from '../format.ts'
+import { Runway } from '../components/life/Runway.tsx'
 import { Life, type LifePage } from './Life.tsx'
 
 let root: string
@@ -143,6 +146,33 @@ describe('Life: goals', () => {
     await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, carried_from: year - 1, done: false }))
   })
 
+  it('offers no second copy of a goal already carried', async () => {
+    const life = stored()
+    life.goals.push({ id: 'c', year, title: 'See the sea', area: 'travel', done: false, carried_from: year - 1, someday: true })
+    writeFileSync(paths.life, JSON.stringify(life))
+    await open('life', year - 1)
+    await screen.findByRole('checkbox', { name: 'See the sea done' })
+    expect(screen.queryByRole('button', { name: `Carry to ${year}` })).toBeNull()
+  })
+
+  it('carries into a full year as a Someday goal, without the old reason it slipped', async () => {
+    const life = stored()
+    life.goals.find((g: { id: string }) => g.id === 'b').slipped = 'Invented old reason'
+    for (const n of [1, 2, 3, 4]) life.goals.push({ id: `f${n}`, year, title: `Invented ${n}`, area: 'other', done: false })
+    writeFileSync(paths.life, JSON.stringify(life))
+    await open('life', year - 1)
+    fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, someday: true }))
+    expect(stored().goals.at(-1)).not.toHaveProperty('slipped')
+  })
+
+  it('puts the keyboard back where a line was opened from', async () => {
+    await open()
+    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Why' }))
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Why' }), { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(within(thisYear()).getByRole('button', { name: '+ Why' })))
+  })
+
   it('keeps what happened', async () => {
     await open()
     fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Add' }))
@@ -161,6 +191,35 @@ describe('Life: career', () => {
     fireEvent.click(screen.getByRole('button', { name: 'I updated it today' }))
     await waitFor(() => expect(stored().cv_updated).toBeDefined())
     await waitFor(() => expect(screen.getByText('CV up to date').parentElement!.textContent).toContain('done'))
+  })
+
+  it('keeps where the money figure comes from folded away until asked', async () => {
+    await open('career')
+    const summary = await screen.findByText('Where this comes from')
+    const fold = summary.closest('details')!
+    expect(fold.open).toBe(false)
+    const { runway, readiness } = lifeOverview(paths)
+    expect(fold.textContent).toContain(rm(readiness.reachable_sen))
+    for (const item of runway.groups.flatMap((g) => g.items)) {
+      expect(fold.textContent).toContain(item.name)
+      expect(fold.textContent).toContain(rm(item.amount_sen))
+    }
+    expect(runway.groups.length).toBeGreaterThan(0)
+    expect(fold.textContent).toContain('Usual spending is not known yet')
+  })
+
+  it('shows the months usual spending was taken from, and says when there is only one', () => {
+    const shown = (months: { month: string; spend_sen: number }[], closed: boolean) => {
+      cleanup()
+      const data = { readiness: { reachable_sen: 700_000 }, runway: { groups: [], usual_sen: 123_400, spending: { closed, months } } }
+      render(<Runway data={data as unknown as Parameters<typeof Runway>[0]['data']} />)
+      return screen.getByText('Where this comes from').closest('details')!.textContent
+    }
+    const one = [{ month: '2026-03', spend_sen: 123_400 }]
+    expect(shown(one, true)).toContain('Only one month is closed')
+    expect(shown(one, true)).toContain('RM 1,234.00')
+    expect(shown(one, false)).toContain('No month is closed yet')
+    expect(shown([{ month: '2026-02', spend_sen: 120_000 }, ...one], true)).toContain('average of your last 2 closed months')
   })
 
   it('adds a learning step, finishes it, and writes down a win', async () => {
@@ -219,11 +278,11 @@ describe('Life: each year has its own view', () => {
     expect(view.getByText(/Things have changed since/)).toBeTruthy()
   })
 
-  it('says there is not enough when nothing is recorded for the year', async () => {
+  it('offers a draft of next year before anything is recorded for it', async () => {
     await open('life', year + 1)
-    const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
-    expect(view.getByText(new RegExp(`Not enough recorded for ${year + 1}`))).toBeTruthy()
-    expect(view.queryByRole('button', { name: /Write a view/ })).toBeNull()
+    const view = within(screen.getByRole('region', { name: `Claude’s view of ${year + 1}` }))
+    expect(view.getByRole('button', { name: `Draft my ${year + 1} with Claude` })).toBeTruthy()
+    expect(screen.queryByText(/Not enough recorded/)).toBeNull()
   })
 })
 

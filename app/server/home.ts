@@ -96,7 +96,14 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const goalsOf = (wanted: number) => {
     const found = life?.years.find((y) => y.year === wanted)
     return found && found.total > 0
-      ? { year: wanted, done: found.done, total: found.total, year_gone_pct: wanted < year ? 100 : wanted > year ? 0 : yearGonePct(today), open: found.goals.filter((g) => !g.done).map(({ id, title, area }) => ({ id, title, area })) }
+      ? {
+          year: wanted,
+          done: found.done,
+          total: found.total,
+          year_gone_pct: wanted < year ? 100 : wanted > year ? 0 : yearGonePct(today),
+          theme: life?.life.themes.find((t) => t.year === wanted)?.text ?? null,
+          open: found.goals.filter((g) => !g.done && !g.let_go).map(({ id, title, area, first_step }) => ({ id, title, area, ...(first_step ? { first_step } : {}) })),
+        }
       : null
   }
 
@@ -148,12 +155,21 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   if (starting !== null) {
     const rollover = attempt(() => readRollover(paths, starting - 1, now))
     const left = rollover ? rollover.items.length : null
+    // The year is started once nothing waits to be carried over and it has a goal of its own.
+    const chosen = life?.life.goals.some((g) => g.year === starting && !g.someday && !g.let_go) ?? false
     yearEnd.push({
       id: 'start',
       title: `Start ${starting}`,
-      detail: left === null ? 'Carry over goals, savings targets and yearly dates.' : left === 0 ? 'Nothing left to carry over.' : `${left} thing${left === 1 ? '' : 's'} to carry over: goals, targets or yearly dates.`,
+      detail:
+        left === null
+          ? 'Carry over goals, savings targets and yearly dates.'
+          : left > 0
+            ? `${left} thing${left === 1 ? '' : 's'} to carry over: goals, targets or yearly dates.`
+            : chosen
+              ? 'Nothing left to carry over.'
+              : `Choose your goals for ${starting}: a theme and up to five.`,
       href: '#/rollover',
-      ...(left === 0 ? { done: true } : {}),
+      ...(left === 0 && chosen ? { done: true } : {}),
     })
   }
 

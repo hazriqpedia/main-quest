@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_OPEN_GOALS, addGoal, bringBack, goalYears, openGoals, park, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot } from './goals.ts'
+import { MAX_OPEN_GOALS, addGoal, addSuggested, bringBack, carryGoal, goalYears, openGoals, park, renameGoal, unfinished, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot } from './goals.ts'
 import { lifeSchema } from './schemas.ts'
 
 // All invented.
@@ -119,6 +119,44 @@ describe('a why, a first step, five open goals and Someday', () => {
     const parked = park(five, 'a')
     expect(goalYears(parked, facts).find((y) => y.year === 2027)!.total).toBe(4)
     expect(somedayGoals(parked, facts).map((g) => g.id)).toEqual(['a'])
+  })
+
+  it('keeps a year’s record when a parked goal is brought to a later year', () => {
+    const parked = park(five, 'a')
+    expect(goalYears(parked, facts).find((y) => y.year === 2027)).toMatchObject({ total: 4, set_aside: 1 })
+    const moved = bringBack(parked, 'a', 2028, () => 'copy')
+    expect(moved.goals.find((g) => g.id === 'a')).toMatchObject({ year: 2027, someday: true })
+    expect(moved.goals.find((g) => g.id === 'copy')).toMatchObject({ year: 2028, carried_from: 2027 })
+    expect(goalYears(moved, facts).find((y) => y.year === 2027)).toMatchObject({ set_aside: 1 })
+    expect(somedayGoals(moved, facts)).toEqual([])
+  })
+
+  it('carries a goal once, leaving the old marks behind', () => {
+    const old = { ...five, goals: [plain('x', 2026, { why: 'Invented why', slipped: 'Invented reason', let_go: true })] }
+    const once = carryGoal(old, 'x', 2027, () => 'y')
+    expect(once.goals[1]).toEqual({ id: 'y', year: 2027, title: 'x', area: 'other', done: false, why: 'Invented why', carried_from: 2026 })
+    expect(carryGoal(once, 'x', 2027, () => 'z')).toBe(once)
+  })
+
+  it('still knows a reworded goal as the one carried from before', () => {
+    const goals = [plain('old', 2026), plain('copy', 2027, { title: 'old', carried_from: 2026 })]
+    const reworded = renameGoal({ ...five, goals }, 'copy', ' Smaller thing ')
+    expect(reworded.goals[1]).toMatchObject({ title: 'Smaller thing', renamed_from: 'old' })
+    expect(unfinished([reworded.goals[0]!], reworded.goals)).toEqual([])
+    expect(renameGoal(reworded, 'copy', 'Smaller still').goals[1]).toMatchObject({ renamed_from: 'old' })
+    expect(renameGoal(reworded, 'copy', '  ')).toBe(reworded)
+  })
+
+  it('does not count a goal that was let go as open, but keeps it in its year', () => {
+    const goals = [plain('gone', 2027, { let_go: true })]
+    expect(openGoals(goals, 2027)).toEqual([])
+    expect(goalYears({ ...five, goals }, facts).find((y) => y.year === 2027)).toMatchObject({ total: 1, done: 0 })
+  })
+
+  it('adds a suggested goal with its first step, and never Claude’s reason as the user’s why', () => {
+    const added = addSuggested({ ...five, goals: [] }, { title: 'Invented idea', area: 'health', year: 2027, first_step: ` ${'a'.repeat(300)} ` }, 'n')
+    expect(added.life.goals[0]!.first_step).toHaveLength(200)
+    expect(added.life.goals[0]).not.toHaveProperty('why')
   })
 
   it('sets, changes and removes a theme and a goal’s own lines', () => {

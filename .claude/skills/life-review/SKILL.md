@@ -23,7 +23,7 @@ The first picks up a newer Apple Health export from the folder used last time. I
 | Part | What it tells you |
 |---|---|
 | `goals_to_check` | This year's and next year's goals: what each follows, how far, what is left, the planned and needed monthly amount, months at plan, months left; the user's own `why` and `first_step` lines, and on a carried goal why it `slipped` |
-| `themes`, `someday` | The theme the user set for this year and next, and goals parked in Someday (not open in any year, so never "behind") |
+| `themes`, `someday` | The theme the user set for this year and next, and goals parked in Someday (not open in any year, so never "behind"). A goal with `let_go` was given up on purpose: not behind either, and not to be suggested again unchanged |
 | `habit_record` | Each habit over the last 8 finished weeks |
 | `time_ahead` | Weeks, months and study hours left in this year and next |
 | `recently` | What changed lately: weight, finished goals, steps and wins. The savings change is in **recorded** balances: it includes balances being brought up to date, so never call it money saved or earned |
@@ -102,8 +102,8 @@ Per tab: **Goals** also notices what they want but have no goal for, balance acr
     "moved": [{ "title": "...", "detail": "..." }],
     "checks": [{ "ref": "<goal id>", "verdict": "doable", "now": "...", "judgement": "...", "next": "..." }],
     "next": { "week": [], "month": [], "later": [] },
-    "points": [], "watch": [],
-    "suggested": [{ "title": "...", "area": "travel", "year": 2027, "why": "..." }]
+    "points": [{ "title": "...", "detail": "..." }], "watch": [{ "title": "...", "detail": "..." }],
+    "suggested": [{ "title": "...", "area": "travel", "year": 2027, "why": "...", "first_step": "..." }]
   },
   "career": { "summary": "...", "checks": [], "doing_well": [], "learning": [{ "title": "A step that can be ticked", "why": "..." }] },
   "health": { "summary": "...", "checks": [{ "ref": "weight_goal", "verdict": "stretch", "now": "...", "judgement": "..." }], "habits": [{ "title": "...", "per_week": 3, "why": "..." }] },
@@ -117,21 +117,53 @@ Per tab: **Goals** also notices what they want but have no goal for, balance acr
 - Specific to this person: if it would be true for anyone, cut it. Everyday words, "you", warm and plain, no guilt. Respect their faith without preaching; no religious rulings.
 - Quote only figures from the facts or references (sen shown as RM); never add, subtract or estimate your own. If you need a figure, add it to `domains/life/progress.ts` with a test.
 - Suggestions are added only when they tap them; never edit `life.json` unless asked.
+- **Suggest goals even when none are set.** Each year's `suggested` is how a blank page gets filled: ground every one in their own records (what they said they want, what slipped, health, savings, work) and say which in `why`. Give a `first_step` small enough for one week (under 200 letters). `area` is one of career, money, health, travel, home, faith, other.
 - Not professional career, medical or financial advice.
 
 ## One other year
 
-Each year but this one has its own view of its goals on the Goals tab (a past year looked back on, or next year looked at as a plan). It is written from `data/life-YYYY.facts.json` (`npm run life:facts` does not write it; the Refresh button on that year does), and goes to `data/life-YYYY.view.json`. Write **only** the `goals` object, flat, with the year added:
+Each year but this one has its own view of its goals on the Goals tab: a past year looked back on, or a year being planned (next year, and this one while it is being started in January). It is written from `data/life-YYYY.facts.json` (`npm run life:facts` does not write it; the button on that year does), and goes to `data/life-YYYY.view.json`. Write **only** this one object, flat, with the year added:
 
 ```json
 { "schema_version": 1, "written_on": "YYYY-MM-DD", "based_on": "<based_on from the facts>", "year": 2025,
-  "summary": "...", "cheer": "...", "moved": [], "checks": [{ "ref": "<goal id>", "verdict": "done", "now": "...", "judgement": "..." }],
-  "next": { "week": [], "month": [], "later": [] }, "points": [], "watch": [], "suggested": [] }
+  "summary": "...", "cheer": "...",
+  "history": [{ "title": "...", "detail": "..." }],
+  "themes": [{ "title": "A few words", "why": "..." }],
+  "advice": [{ "ref": "<goal id>", "call": "shrink", "why": "...", "title": "...", "first_step": "..." }],
+  "suggested": [{ "title": "...", "area": "travel", "year": 2025, "why": "...", "first_step": "..." }],
+  "questions": ["..."],
+  "moved": [{ "title": "...", "detail": "..." }],
+  "checks": [{ "ref": "<goal id>", "verdict": "done", "now": "...", "judgement": "..." }],
+  "next": { "week": ["..."], "month": ["..."], "later": ["..."] },
+  "points": [{ "title": "...", "detail": "..." }],
+  "watch": [{ "title": "...", "detail": "..." }] }
 ```
 
-- `looking: "back"`: what they set, what got done and what slipped, what that year says about what they finish, and what to carry into this year. Verdicts describe how it ended (`done`, or `at_risk`/`rethink` for one that did not happen). `next` is what to take forward, not what to do in that year.
-- `looking: "ahead"`: whether the plan fits the time and money (`time_ahead`, `numbers`), whether it fits the year's `theme`, and what a good first step is for a goal with no `first_step`. A year holds at most five open goals; if one could wait, say which could go to Someday.
-- Use `goal_patterns`, `earlier_years` and `about`. Nothing about career, health or the overall picture: those are only for this year. Same limits and tone as above.
+Any list may be empty. Nothing about career, health or the overall picture as sections of their own: those are only for this year. Same tone as above.
+
+### `looking: "back"`, a past year
+
+What they set, what got done and what slipped, what that year says about what they finish, and what to carry into this year. Verdicts in `checks` describe how it ended (`done`, or `at_risk`/`rethink` for one that did not happen). `next` is what to take forward, not what to do in that year. Leave `history`, `themes`, `advice`, `suggested` and `questions` empty.
+
+### `looking: "ahead"`, a year being planned
+
+You are their guide for the year, working from everything on record, not from last year alone. The screen shows your draft and they tap what they want; nothing you write changes their records.
+
+**Read first, all of it:** `record.every_year` (each earlier year: theme, goals and how they ended, why they slipped, money totals and score, weight, wins, learning, and what was said then), `record.goal_threads` (goals that came back year after year), **every file in `record.read_too`** and in `record.advice_so_far`, `record.someday`, and `about`. Compare across years: what they finish and what they drop, how money, savings, debt, health and work have moved. With only one year on record, say so rather than calling it a pattern.
+
+Then write:
+
+- `summary`: where they stand going into the year, in two or three sentences. `cheer`: what they did well that is worth building on.
+- `history` (at most 4): what the years say together, each with its figures: what gets finished, what keeps slipping and why, what money and health have done.
+- `themes` (2 or 3): a few words each, grounded in the record, with why. Offer them even when a theme is already set.
+- `advice`: one for **each** goal the year already has (`goals`), by its id. `call` is `keep`, `sharpen` (say what done looks like), `shrink`, or `someday` (it can wait). Give `title` only for a better wording of the same goal, and `first_step` for a step small enough for one week; leave them out when what is there is good.
+- `suggested` (at most 4): goals for what is missing, no more than `free_places` unless something matters more than a goal already there, and then say which could wait. Each has a `first_step` and a `why` naming the record it comes from. Spread them across what matters to them: money, work, health, people, faith, rest. Never repeat one already there; offer one they let go only in a smaller or different form.
+- `questions` (at most 3): only what would change the draft, each worded to stand alone. Never ask what `about` already answers. Their answers come back to you in `about`.
+- `next` (`week`, `month`, `later`): how to begin. `watch` (at most 2): what has got in the way before.
+- `points` (at most 3): anything else they should know before choosing, such as something the records disagree on or two costs that fall close together.
+- Leave `moved` and `checks` empty: the screen does not show them for a year that has not happened.
+
+Money targets in goals must come from the files; a figure you would have to work out is a question instead.
 
 ## Reply
 
