@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs'
 import { parseWith, readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { lifeOverview, yearBasedOn, yearHasRecords } from '../../domains/life/pipeline.ts'
+import { lifeOverview, yearBasedOn, yearCanBeReviewed } from '../../domains/life/pipeline.ts'
 import { upkeep } from '../../domains/home/freshness.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
@@ -19,18 +19,19 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
   } catch (error) {
     problem = (error as Error).message
   }
-  // The view of each other year, and whether it can be written at all (is anything recorded for it).
+  // The view of each other year, and whether it can be written at all.
   const yearViews: LifeData['year_views'] = {}
   const thisYear = Number(overview.today.slice(0, 4))
   for (const { year } of [...overview.years, ...(overview.years.some((y) => y.year === thisYear + 1) ? [] : [{ year: thisYear + 1 }])]) {
-    if (year === thisYear) continue
+    // This year has one only if it was drafted before it began, or is being started now.
+    if (year === thisYear && !existsSync(paths.lifeYearView(year)) && !yearCanBeReviewed(overview, year)) continue
     let written: LifeData['year_views'][string]['view'] = null
     try {
       if (existsSync(paths.lifeYearView(year))) written = readJson(paths.lifeYearView(year), goalsYearViewSchema)
     } catch (error) {
       problem = [problem, (error as Error).message].filter(Boolean).join('\n')
     }
-    yearViews[year] = { view: written, can_write: yearHasRecords(overview, year), outdated: written !== null && written.based_on !== yearBasedOn(overview, year) }
+    yearViews[year] = { view: written, can_write: yearCanBeReviewed(overview, year), outdated: written !== null && written.based_on !== yearBasedOn(overview, year) }
   }
   const activity = readActivity(paths)
   const exportUpkeep = activity

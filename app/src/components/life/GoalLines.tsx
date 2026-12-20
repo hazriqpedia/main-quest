@@ -3,7 +3,7 @@
  * last year, and the year's theme. Each reads as text and becomes a field on a tap; Enter or leaving
  * the field saves it, Escape keeps what was there, and an empty line removes it.
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { MAX_OPEN_GOALS, bringBack, themeOf, withGoalLine, withTheme, yearIsFull } from '../../../../domains/life/goals.ts'
 import type { GoalView, Life, LifeGoal } from '../../../shared.ts'
 import { demo } from '../../api.ts'
@@ -29,8 +29,18 @@ function Line({ label, add, value, onSave, editable, always }: {
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(value ?? '')
+  // After Enter or Escape the field goes away; put the keyboard back where it was opened from.
+  const trigger = useRef<HTMLButtonElement>(null)
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (!editing && refocus.current) {
+      refocus.current = false
+      trigger.current?.focus()
+    }
+  }, [editing])
   if (editing) {
-    const done = (save: boolean) => {
+    const done = (save: boolean, keyboard = false) => {
+      refocus.current = keyboard
       setEditing(false)
       if (save && text.trim() !== (value ?? '')) onSave(text)
     }
@@ -39,15 +49,15 @@ function Line({ label, add, value, onSave, editable, always }: {
         autoFocus
         aria-label={label}
         maxLength={200}
-        className={`${field} mt-1 block w-full max-w-md py-1 text-xs`}
+        className={`${field} order-last mt-1 block w-full max-w-md basis-full py-1 text-xs`}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => done(true)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') done(true)
+          if (e.key === 'Enter') done(true, true)
           if (e.key === 'Escape') {
             setText(value ?? '')
-            done(false)
+            done(false, true)
           }
         }}
       />
@@ -56,28 +66,32 @@ function Line({ label, add, value, onSave, editable, always }: {
   if (value) {
     const words = <><span className="text-zinc-600">{label}:</span> {value}</>
     return editable ? (
-      <button type="button" className="block cursor-pointer text-left text-xs text-zinc-400 hover:text-zinc-200" onClick={() => { setText(value); setEditing(true) }}>
+      <button ref={trigger} type="button" className="order-last block basis-full cursor-pointer text-left text-xs text-zinc-400 hover:text-zinc-200" onClick={() => { setText(value); setEditing(true) }}>
         {words}
       </button>
     ) : (
-      <span className="block text-xs text-zinc-400">{words}</span>
+      <span className="order-last block basis-full text-xs text-zinc-400">{words}</span>
     )
   }
   if (!editable) return null
   return (
-    <button type="button" className={`${quiet} mr-3 ${always ? '' : onHover}`} onClick={() => { setText(''); setEditing(true) }}>
+    <button ref={trigger} type="button" className={`${quiet} ${always ? '' : onHover}`} onClick={() => { setText(''); setEditing(true) }}>
       {add}
     </button>
   )
 }
 
-/** Why, first step and (on a carried goal) why it slipped, under a goal's name. */
+/**
+ * Why, first step and (on a carried goal) why it slipped. Place it in the goal's title row, which
+ * wraps: what is written goes underneath, and the "+" links sit beside the title, so a goal with
+ * nothing written takes no extra height.
+ */
 export function GoalLines({ goal, write, editable, always }: { goal: GoalView | LifeGoal; write: Write; editable: boolean; always?: boolean }) {
   const set = (key: 'why' | 'first_step' | 'slipped') => (text: string) =>
     void write((life) => ({ ...life, goals: life.goals.map((g) => (g.id === goal.id ? withGoalLine(g, key, text) : g)) })).catch(() => undefined)
   const open = editable && !goal.done
   return (
-    <span className="block">
+    <span className="contents">
       <Line label="Why" add="+ Why" value={goal.why} onSave={set('why')} editable={editable} always={always && open} />
       <Line label="First step" add="+ First step" value={goal.first_step} onSave={set('first_step')} editable={open} always={always && open} />
       {(goal.slipped || goal.carried_from) && (
@@ -110,11 +124,11 @@ export function SomedayList({ goals, life, write, bringTo }: { goals: GoalView[]
       {goals.map((goal) => (
         <li key={goal.id} className="group flex items-start gap-3 py-2">
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="flex flex-wrap items-center gap-x-2 text-sm">
               <span className="text-zinc-300">{goal.title}</span>
               <Tag>{AREA[goal.area]}</Tag>
+              <GoalLines goal={goal} write={write} editable={!demo} />
             </span>
-            <GoalLines goal={goal} write={write} editable={!demo} />
             {!demo && (
               <button
                 type="button"

@@ -42,16 +42,22 @@ export function readRollover(paths: DataPaths, year?: number, now = new Date()):
 /** How each carried goal goes over: to Someday or not, and why it slipped. Anything else is refused. */
 function carryChoices(value: unknown): CarryChoices {
   if (value === undefined) return {}
-  const bad = () => new RequestError(400, 'Say how each goal is carried (goals): someday yes or no, and why it slipped in at most 200 letters.')
+  const bad = () => new RequestError(400, 'Say what happens to each goal (goals): at most one of someday, done or let_go, and why it slipped in at most 200 letters.')
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw bad()
   const choices: CarryChoices = {}
   for (const [id, choice] of Object.entries(value)) {
     if (typeof choice !== 'object' || choice === null || Array.isArray(choice)) throw bad()
-    const { someday, slipped, ...rest } = choice as Record<string, unknown>
+    const { someday, done, let_go, slipped, ...rest } = choice as Record<string, unknown>
     if (Object.keys(rest).length > 0) throw bad()
-    if (someday !== undefined && typeof someday !== 'boolean') throw bad()
+    if ([someday, done, let_go].some((flag) => flag !== undefined && typeof flag !== 'boolean')) throw bad()
+    if ([someday, done, let_go].filter(Boolean).length > 1) throw bad()
     if (slipped !== undefined && (typeof slipped !== 'string' || slipped.trim().length > 200)) throw bad()
-    choices[id] = { ...(someday ? { someday: true } : {}), ...(typeof slipped === 'string' && slipped.trim() ? { slipped: slipped.trim() } : {}) }
+    choices[id] = {
+      ...(someday ? { someday: true } : {}),
+      ...(done ? { done: true } : {}),
+      ...(let_go ? { let_go: true } : {}),
+      ...(typeof slipped === 'string' && slipped.trim() ? { slipped: slipped.trim() } : {}),
+    }
   }
   return choices
 }

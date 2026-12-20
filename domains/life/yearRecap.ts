@@ -16,7 +16,7 @@ const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times
 export interface YearRecapInput {
   facts: YearFacts
   /** The goals set for the year, if any were. */
-  goals?: YearGoals
+  goals?: Omit<YearGoals, 'set_aside'>
   learning: Life['learning']
   wins: Life['wins']
   weight: { date: string; kg: number }[]

@@ -1,6 +1,6 @@
 /** Goals with a tick. A goal that follows a figure shows how far it is. */
 import { useId, useState } from 'react'
-import { MAX_OPEN_GOALS, addGoal, park } from '../../../../domains/life/goals.ts'
+import { MAX_OPEN_GOALS, addGoal, carryGoal, hasCopy, park, takeBack, yearIsFull } from '../../../../domains/life/goals.ts'
 import { AREAS } from '../../../../domains/life/schemas.ts'
 import type { Area, GoalView, LifeData, LifeGoal } from '../../../shared.ts'
 import { demo } from '../../api.ts'
@@ -13,8 +13,10 @@ import { GoalLines, onHover } from './GoalLines.tsx'
 import type { Write } from './useLife.ts'
 import { AREA } from './words.ts'
 
-export function GoalList({ goals, write, carryTo, parkable = false, prompt = false }: {
+export function GoalList({ goals, all, write, carryTo, parkable = false, prompt = false }: {
   goals: GoalView[]
+  /** Every goal on record, to know what was carried on already and how full a year is. */
+  all: LifeGoal[]
   write: Write
   /** Offered on unfinished goals of a year gone by. */
   carryTo?: number
@@ -40,18 +42,25 @@ export function GoalList({ goals, write, carryTo, parkable = false, prompt = fal
                 change(goal.id, (g) => {
                   const rest = { ...g }
                   delete rest.done_on
+                  if (done) delete rest.let_go
                   return { ...rest, done, ...(done ? { done_on: today() } : {}) }
                 })
               }
             />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-center gap-2 text-sm">
-              <span className={goal.done ? 'text-zinc-500' : 'text-zinc-200'}>{goal.title}</span>
+            <span className="flex flex-wrap items-center gap-x-2 text-sm">
+              <span className={goal.done || goal.let_go ? 'text-zinc-500' : 'text-zinc-200'}>{goal.title}</span>
               <Tag>{AREA[goal.area]}</Tag>
               {goal.carried_from && <span className="text-xs text-zinc-600">since {goal.carried_from}</span>}
+              {goal.let_go && <span className="text-xs text-zinc-600">let go</span>}
+              <GoalLines goal={goal} write={write} editable={!demo} always={prompt} />
+              {parkable && !goal.done && !goal.let_go && !demo && (
+                <button type="button" className={`${quiet} ${onHover}`} onClick={() => void write((life) => park(life, goal.id)).catch(() => undefined)}>
+                  Put in Someday
+                </button>
+              )}
             </span>
-            <GoalLines goal={goal} write={write} editable={!demo} always={prompt} />
             {goal.progress && (
               <span className="mt-1 block max-w-sm">
                 <XpBar percent={goal.progress.percent} label={`${goal.title} progress`} />
@@ -60,23 +69,24 @@ export function GoalList({ goals, write, carryTo, parkable = false, prompt = fal
                 </span>
               </span>
             )}
-            {carryTo && !goal.done && !demo && (
+            {carryTo && !goal.done && !goal.let_go && !demo && !hasCopy(all, goal) && (
               <button
                 type="button"
                 className={`${quiet} underline underline-offset-4`}
-                onClick={() =>
-                  void write((life) => {
-                    const source = life.goals.find((g) => g.id === goal.id)!
-                    return { ...life, goals: [...life.goals, { ...source, id: crypto.randomUUID(), year: carryTo, done: false, carried_from: source.carried_from ?? source.year }] }
-                  }).catch(() => undefined)
-                }
+                onClick={() => void write((life) => carryGoal(life, goal.id, carryTo)).catch(() => undefined)}
               >
                 Carry to {carryTo}
               </button>
             )}
-            {parkable && !goal.done && !demo && (
-              <button type="button" className={`${quiet} ${onHover}`} onClick={() => void write((life) => park(life, goal.id)).catch(() => undefined)}>
-                Put in Someday
+            {goal.let_go && !demo && (
+              <button
+                type="button"
+                disabled={yearIsFull(all, goal.year)}
+                title={yearIsFull(all, goal.year) ? `${goal.year} already has ${MAX_OPEN_GOALS} open goals` : undefined}
+                className={`${quiet} underline underline-offset-4`}
+                onClick={() => void write((life) => takeBack(life, goal.id)).catch(() => undefined)}
+              >
+                Take it back
               </button>
             )}
           </span>

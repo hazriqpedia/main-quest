@@ -99,7 +99,7 @@ describe('facts for advice', () => {
   })
 
   it('says how long each account would cover usual spending', () => {
-    expect(facts().outgoings).toEqual({ usual_monthly_sen: 200000, basis: 'this month so far' })
+    expect(facts().outgoings).toEqual({ usual_monthly_sen: 200000, basis: 'this month so far', months: [{ month: expect.any(String), spend_sen: 200000 }] })
     const { total_sen, list } = facts([month('2026-10', 'closed', 100000)]).accounts
     expect(total_sen).toBe(300000)
     expect(list[0]).toMatchObject({ name: 'Rainy day', balance: 3000, months_of_spending: 3, goal: { percent: 60, remaining: 2000 } })

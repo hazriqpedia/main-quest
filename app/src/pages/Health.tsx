@@ -268,7 +268,7 @@ export function Health() {
 
       <Section title={`Health goals for ${now}`} icon="flags">
         <Card className="py-3">
-          <GoalList goals={goals} write={write} />
+          <GoalList goals={goals} all={data.life.goals} write={write} />
           <div className="mt-1"><NewGoal year={now} accounts={data.accounts} write={write} area="health" /></div>
         </Card>
       </Section>

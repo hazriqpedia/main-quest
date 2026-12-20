@@ -88,6 +88,7 @@ describe('five open goals', () => {
     expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { delete: true } } }, now)).toThrow(/goals/)
     expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { slipped: 'x'.repeat(201) } } }, now)).toThrow(/goals/)
     expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: [] }, now)).toThrow(/goals/)
+    expect(() => applyRolloverFiles(paths, { year: 2026, ids: ['goal:g1'], goals: { 'goal:g1': { done: true, let_go: true } } }, now)).toThrow(/at most one/)
   })
 })
 

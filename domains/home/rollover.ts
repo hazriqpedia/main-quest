@@ -5,7 +5,7 @@
  */
 import { addMonths } from '../../core/month.ts'
 import type { PlannedEvent } from '../../core/schemas.ts'
-import { MAX_OPEN_GOALS, openGoals, type GoalView } from '../life/goals.ts'
+import { MAX_OPEN_GOALS, openGoals, unfinished, type GoalView } from '../life/goals.ts'
 import type { Life } from '../life/schemas.ts'
 import type { Account, Setup } from '../money/schemas.ts'
 import { rolledForward } from './upcoming.ts'
@@ -34,8 +34,11 @@ export interface RolloverItem {
   detail: string
 }
 
-/** How each carried goal goes over, by item id (`goal:<id>`). Nothing set means: carry it as an open goal. */
-export type CarryChoices = Record<string, { someday?: boolean; slipped?: string }>
+/**
+ * What happens to each unfinished goal, by item id (`goal:<id>`): carried as an open goal (nothing
+ * set), carried into Someday, ticked as done after all, or let go. At most one of the three.
+ */
+export type CarryChoices = Record<string, { someday?: boolean; done?: boolean; let_go?: boolean; slipped?: string }>
 
 interface Note {
   title: string
@@ -45,13 +48,8 @@ interface Note {
 const rm = (value: number) => `RM ${new Intl.NumberFormat('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)}`
 const units = (account: Account, hundredths: number) => (account.unit === 'g' ? `${hundredths / 100} g` : rm(hundredths / 100))
 
-/** The unfinished goals of the year that have no copy in the next year yet. */
-function toCarry({ year, life, yearGoals }: RolloverInput) {
-  const origin = (g: { year: number; carried_from?: number }) => g.carried_from ?? g.year
-  return yearGoals.filter(
-    (goal) => !goal.done && !life.goals.some((g) => g.year === year + 1 && g.title === goal.title && origin(g) === origin(goal)),
-  )
-}
+/** The unfinished goals of the year still waiting for an answer. */
+const toCarry = ({ life, yearGoals }: RolloverInput) => unfinished(yearGoals, life.goals)
 
 /** Targets whose month has passed and that were not reached. */
 function endedTargets({ year, accounts, held }: RolloverInput) {
@@ -71,7 +69,7 @@ export function planRollover(input: RolloverInput) {
   const items: RolloverItem[] = []
 
   for (const goal of toCarry(input)) {
-    items.push({ id: `goal:${goal.id}`, kind: 'goal', title: goal.title, detail: `Not done in ${input.year}. Carry it to ${next}.` })
+    items.push({ id: `goal:${goal.id}`, kind: 'goal', title: goal.title, detail: `Not done in ${input.year}.` })
   }
   const targets = endedTargets(input)
   for (const account of targets.open) {
@@ -123,8 +121,9 @@ export type RolloverPlan = ReturnType<typeof planRollover>
 
 /**
  * The records after applying the chosen items. Anything not on offer is ignored. A carried goal can
- * go to Someday instead, and keeps why it slipped. `open_next` is how many open goals the next year
- * then has, so the caller can refuse more than `MAX_OPEN_GOALS`.
+ * go to Someday instead, and keeps why it slipped; one done after all or let go stays in its own
+ * year. `open_next` is how many open goals the next year then has, so the caller can refuse more
+ * than `MAX_OPEN_GOALS`.
  */
 export function applyRollover(input: RolloverInput, chosen: string[], newId: () => string = () => crypto.randomUUID(), choices: CarryChoices = {}) {
   const plan = planRollover(input)
@@ -132,33 +131,42 @@ export function applyRollover(input: RolloverInput, chosen: string[], newId: () 
   const has = (id: string) => applied.includes(id)
   const next = plan.next
 
-  const carried = toCarry(input).filter((g) => has(`goal:${g.id}`))
-  const life: Life = carried.length
-    ? {
-        ...input.life,
-        goals: [
-          ...input.life.goals,
-          ...carried.map((goal): Life['goals'][number] => {
-            const choice = choices[`goal:${goal.id}`] ?? {}
-            const slipped = choice.slipped?.trim()
-            return {
-              id: newId(),
-              year: next,
-              title: goal.title,
-              area: goal.area,
-              done: false,
-              ...(goal.link ? { link: goal.link } : {}),
-              carried_from: goal.carried_from ?? goal.year,
-              // Why it matters still holds; the first step may not, but it is theirs to change.
-              ...(goal.why ? { why: goal.why } : {}),
-              ...(goal.first_step ? { first_step: goal.first_step } : {}),
-              ...(slipped ? { slipped: slipped.slice(0, 200) } : {}),
-              ...(choice.someday ? { someday: true as const } : {}),
-            }
-          }),
-        ],
+  const answered = toCarry(input).filter((g) => has(`goal:${g.id}`))
+  const choiceFor = (id: string) => choices[`goal:${id}`] ?? {}
+  const slippedOf = (id: string) => choiceFor(id).slipped?.trim().slice(0, 200)
+
+  /** The goal as its own year keeps it. */
+  const closed = (goal: Life['goals'][number]): Life['goals'][number] => {
+    if (!answered.some((g) => g.id === goal.id)) return goal
+    const choice = choiceFor(goal.id)
+    if (choice.done) return { ...goal, done: true, done_on: input.today }
+    if (!choice.let_go) return goal
+    const slipped = slippedOf(goal.id)
+    return { ...goal, let_go: true, ...(slipped ? { slipped } : {}) }
+  }
+
+  const copies = answered
+    .filter((g) => !choiceFor(g.id).done && !choiceFor(g.id).let_go)
+    .map((goal): Life['goals'][number] => {
+      const slipped = slippedOf(goal.id)
+      return {
+        id: newId(),
+        year: next,
+        title: goal.title,
+        ...(goal.renamed_from ? { renamed_from: goal.renamed_from } : {}),
+        area: goal.area,
+        done: false,
+        ...(goal.link ? { link: goal.link } : {}),
+        carried_from: goal.carried_from ?? goal.year,
+        // Why it matters still holds; the first step may not, but it is theirs to change.
+        ...(goal.why ? { why: goal.why } : {}),
+        ...(goal.first_step ? { first_step: goal.first_step } : {}),
+        ...(slipped ? { slipped } : {}),
+        ...(choiceFor(goal.id).someday ? { someday: true as const } : {}),
       }
-    : input.life
+    })
+
+  const life: Life = answered.length ? { ...input.life, goals: [...input.life.goals.map(closed), ...copies] } : input.life
 
   const accounts = input.accounts.map((a) => (has(`target:${a.id}`) ? { ...a, goal: { ...a.goal!, by: addMonths(`${input.year}-12`, 12) } } : a))
 

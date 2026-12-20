@@ -3,3 +3,11 @@
 Hazriq
 CTOS Report
 New Receipt
+
+# Buy now, pay later providers, which the app's own text names. Listed as a group, whether or not
+# any of them is in the data, so the list says nothing about the owner.
+SPayLater
+Shopee PayLater
+Grab PayLater
+TikTok PayLater
+Atome

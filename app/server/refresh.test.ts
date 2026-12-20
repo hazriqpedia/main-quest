@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { claudeArgs, type Runner } from './assist.ts'
+import { readLife } from './life.ts'
+import { goalsYearViewSchema } from '../../domains/life/schemas.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { yearViewSchema } from '../../domains/money/schemas.ts'
 import { yearForReview } from '../../domains/money/year.ts'
@@ -121,6 +123,58 @@ describe('Claude’s answer', () => {
     await expect(go({ kind: 'goals_year', month: '2024-01' }, saying({ summary: 'x' }))).rejects.toThrow(/Nothing is recorded for 2024/)
     await expect(go({ kind: 'goals_year', month: '2026-01' }, saying({ summary: 'x' }))).rejects.toThrow(/this year/)
     expect(existsSync(paths.lifeYearView(2024))).toBe(false)
+  })
+
+  it('drafts next year from every earlier year and every worked-out record', async () => {
+    runDemo(root) // the invented months
+    writeFileSync(paths.life, JSON.stringify({
+      schema_version: 1,
+      goals: [
+        { id: 'a', year: 2024, title: 'Invented repeat', area: 'travel', done: false },
+        { id: 'b', year: 2025, title: 'Invented repeat', area: 'travel', done: false, carried_from: 2024, slipped: 'Invented reason' },
+        { id: 'c', year: 2026, title: 'Invented open goal', area: 'other', done: false },
+      ],
+      happened: [{ id: 'h', year: 2023, text: 'Invented thing' }],
+      themes: [{ year: 2025, text: 'Invented old theme' }],
+    }))
+    const answer = {
+      summary: 'Invented plan.',
+      history: [{ title: 'Invented pattern', detail: 'Invented detail.' }],
+      themes: [{ title: 'Invented theme', why: 'Invented reason.' }],
+      suggested: [{ title: 'Invented idea', area: 'health', year: 2027, why: 'Invented reason.', first_step: 'Invented step.' }],
+      questions: ['Invented question?'],
+    }
+    await go({ kind: 'goals_year', month: '2027-01' }, saying(answer))
+    expect(JSON.parse(readFileSync(paths.lifeYearView(2027), 'utf8'))).toMatchObject({ year: 2027, themes: [{ title: 'Invented theme' }], questions: ['Invented question?'] })
+    const facts = JSON.parse(readFileSync(paths.lifeYearFacts(2027), 'utf8'))
+    expect(facts).toMatchObject({ year: 2027, looking: 'ahead', total: 0, free_places: 5 })
+    const years = facts.record.every_year.map((y: { year: number }) => y.year)
+    expect(years).toEqual(expect.arrayContaining([2023, 2024, 2025, 2026]))
+    expect(years).not.toContain(2027)
+    expect(facts.record.every_year.find((y: { year: number }) => y.year === 2025).theme).toBe('Invented old theme')
+    expect(facts.record.every_year.find((y: { year: number }) => y.year === 2026).money.months_closed).toBeGreaterThan(0)
+    expect(facts.record.goal_threads.find((t: { title: string }) => t.title === 'Invented repeat')).toMatchObject({ years_unfinished: 2, finished_in: null })
+    const files = facts.record.read_too.map((f: { file: string }) => f.file)
+    expect(files).toEqual(expect.arrayContaining(['life.facts.json', 'savings.facts.json', 'money/plan.facts.json', 'money/loans.facts.json']))
+    for (const file of files) expect(existsSync(join(paths.base, file))).toBe(true)
+    expect(files.join()).not.toContain('raw/')
+  })
+
+  it('still shows the draft of a year once that year has begun', async () => {
+    writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [], happened: [] }))
+    await go({ kind: 'goals_year', month: '2027-01' }, saying({ summary: 'Invented draft.' }))
+    expect(readLife(paths, new Date('2027-01-10T10:00:00')).year_views['2027']?.view?.summary).toBe('Invented draft.')
+    expect(readLife(paths, new Date('2027-05-10T10:00:00')).year_views['2027']?.view?.summary).toBe('Invented draft.')
+  })
+
+  it('shows Claude the shape of every list in the other year’s answer', () => {
+    // Claude answers from the skill's example alone: a list shown empty there comes back in any shape.
+    const skill = readFileSync(join(import.meta.dirname, '..', '..', '.claude', 'skills', 'life-review', 'SKILL.md'), 'utf8')
+    const block = skill.split('## One other year')[1]!.split('```json')[1]!.split('```')[0]!
+    const example = JSON.parse(block.replace('YYYY-MM-DD', '2026-11-15'))
+    expect(() => goalsYearViewSchema.parse(example)).not.toThrow()
+    const lists = [example.moved, example.checks, example.points, example.watch, example.suggested, example.next.week, example.history, example.themes, example.advice, example.questions]
+    for (const list of lists) expect(list?.length).toBeGreaterThan(0)
   })
 
   it('is saved as advice for an open month, tied to that month’s numbers', async () => {

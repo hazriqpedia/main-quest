@@ -91,10 +91,24 @@ describe('Your year', () => {
     expect(screen.queryByText(/Based on/)).toBeNull()
   })
 
+  it('shows the theme and what went to Someday, and leads on to starting the next year', async () => {
+    writeFileSync(paths.life, JSON.stringify({
+      schema_version: 1,
+      goals: [{ id: 'p', year: 2026, title: 'Invented parked goal', area: 'other', done: false, someday: true }],
+      happened: [],
+      themes: [{ year: 2026, text: 'Invented theme' }],
+    }))
+    render(<YearInReview year={2026} />)
+    await screen.findByRole('heading', { name: 'Your 2026' })
+    expect(document.body.textContent).toContain('Invented theme')
+    expect(document.body.textContent).toContain('1 put in Someday.')
+    expect(screen.getByRole('link', { name: 'Start 2027' }).getAttribute('href')).toBe('#/rollover')
+  })
+
   it('links to the year before, and not to a year that has not started', async () => {
     render(<YearInReview year={2026} />)
     await screen.findByRole('heading', { name: 'Your 2026' })
     expect(screen.getByRole('link', { name: /2025/ }).getAttribute('href')).toBe('#/year/2025')
-    expect(screen.queryByRole('link', { name: /2027/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: '2027 ›' })).toBeNull()
   })
 })

@@ -1,4 +1,5 @@
 /** Read-only: everything the "Your year" page shows, for one year. Never writes to the data folder. */
+import { startYear } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { lifeOverview } from '../../domains/life/pipeline.ts'
 import { yearRecap } from '../../domains/life/yearRecap.ts'
@@ -31,9 +32,16 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
   }
   const snapshot: Snapshot = overview.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
 
+  const goal_notes: YearData['goal_notes'] = {
+    theme: overview.life.themes.find((t) => t.year === year)?.text ?? null,
+    set_aside: overview.years[at]?.set_aside ?? 0,
+  }
+
   return {
     year,
     today: overview.today,
+    goal_notes,
+    start_next: startYear(overview.today) === year + 1 ? year + 1 : null,
     card: facts.enough ? yearCard(paths, facts, problems) : null,
     money: facts.enough
       ? {

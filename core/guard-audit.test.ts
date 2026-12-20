@@ -1,6 +1,6 @@
 /** The audit (`npm run guard`) and its list of reviewed old findings, in throwaway repos with invented data. The hooks themselves are in guard.test.ts. */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -125,5 +125,35 @@ describe('public figures copied into worked-out facts', () => {
     writeFileSync(join(data, 'accounts.json'), JSON.stringify({ public: { price: Number(PUBLIC_FIGURE) } }))
     commit(`export const price = ${PUBLIC_FIGURE}\n`)
     expect(guard('all').status).toBe(1)
+  })
+})
+
+describe('a name from the data', () => {
+  const SHOP = 'Invented Corner Shop'
+  const receipts = (merchant: string) => {
+    mkdirSync(join(data, 'money'), { recursive: true })
+    writeFileSync(join(data, 'money', 'receipts.json'), JSON.stringify({ receipts: [{ merchant }] }))
+  }
+  const commit = (text: string) => {
+    write('notes.md', text)
+    git('add', 'notes.md')
+    git('-c', 'core.hooksPath=/dev/null', 'commit', '-q', '-m', 'invented')
+  }
+  // The list as it is committed, so a provider dropped from it is noticed.
+  beforeEach(() => write('.githooks/allowed-terms.txt', readFileSync(join(GUARD, '..', 'allowed-terms.txt'), 'utf8')))
+
+  it('is reported with what it is and where the data has it, and never the name', () => {
+    receipts(SHOP)
+    commit(`Bought at ${SHOP}.\n`)
+    const result = guard('all')
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('a shop in your receipts inbox')
+    expect(result.stderr).not.toContain('Invented')
+  })
+
+  it('lets a public pay-later provider through, even once the data has it', () => {
+    receipts('Grab PayLater')
+    commit('A rule for SPayLater, Atome and GRAB PAYLATER repayment lines.\n')
+    expect(guard('all').status).toBe(0)
   })
 })

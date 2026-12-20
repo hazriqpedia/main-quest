@@ -4,12 +4,12 @@
  */
 import { useRef, useState } from 'react'
 import { api, demo } from '../api.ts'
-import { quiet, secondary } from '../form.ts'
+import { primary, quiet, secondary } from '../form.ts'
 import { shortDate } from '../format.ts'
 
 export type RefreshKind = 'money' | 'plan' | 'loans' | 'tax' | 'credit' | 'savings' | 'life' | 'year' | 'goals_year'
 
-export function RefreshLine({ kind, month, exists, written, changed, subject, onDone }: {
+export function RefreshLine({ kind, month, exists, written, changed, subject, action, strong = false, onDone }: {
   kind: RefreshKind
   /** For a month's advice; for the tax view, any month of its year. */
   month?: string
@@ -21,6 +21,10 @@ export function RefreshLine({ kind, month, exists, written, changed, subject, on
   changed: boolean
   /** What the button writes, in a few words: "the plan". */
   subject: string
+  /** The button's words before anything is written, when "Write <subject>" would read oddly. */
+  action?: string
+  /** Make the first write the main button of the page. */
+  strong?: boolean
   onDone: () => void
 }) {
   const [running, setRunning] = useState(false)
@@ -40,7 +44,7 @@ export function RefreshLine({ kind, month, exists, written, changed, subject, on
     setRunning(false)
   }
 
-  const label = exists ? 'Refresh' : `Write ${subject}`
+  const label = exists ? 'Refresh' : (action ?? `Write ${subject}`)
   return (
     <div className="text-xs text-zinc-500">
       {running ? (
@@ -58,7 +62,7 @@ export function RefreshLine({ kind, month, exists, written, changed, subject, on
           ) : (
             <span>Nothing written yet.</span>
           )}
-          <button type="button" className={changed || !exists ? secondary : quiet} disabled={demo} title={demo ? 'Invented data cannot be changed.' : 'Uses your Claude plan'} onClick={() => void run()}>
+          <button type="button" className={strong && !exists ? primary : changed || !exists ? secondary : quiet} disabled={demo} title={demo ? 'Invented data cannot be changed.' : 'Uses your Claude plan'} onClick={() => void run()}>
             {label}
           </button>
         </p>
