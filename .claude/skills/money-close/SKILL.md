@@ -68,7 +68,7 @@ For each name in the draft's `unmatched_merchants`, decide a category from `docs
 
 | Read | For |
 |---|---|
-| `months/YYYY-MM.facts.json` | **`score`: the month's score out of 100**, each part with its reason, what changed since the month before and which parts drove it, and what would raise it (see below). Spending money left (`spending_money`), the statement check (`statement_check`), pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
+| `months/YYYY-MM.facts.json` | **`score`: the month's score out of 100**, each part with its reason, what changed since the month before and which parts drove it, and what would raise it (see below). Spending money left (`spending_money`), the statement check (`statement_check`), regular payments against the statements (`regular_payments`), pay history, what is committed monthly, when installments end and what that frees, yearly costs, accounts and how long they would cover spending, months side by side |
 | `months/YYYY-MM.draft.json` | This month: where the money went, flags, shops |
 | `money/habits.facts.json` | **How money is really spent over many months** (written with the facts): each category against its usual and the highest or lowest on record, same month last year, places visited most, new places, payments that come monthly but are not in Planning, small purchases, the biggest buy, quiet stretches, card fees over the year, spending against pay, months in a row the saving goal was met, `opportunities` (each with its size per year) and `fun_candidates` |
 | `money/log/*.json` | The user's notes and answers to earlier questions |
@@ -97,6 +97,7 @@ Work through each of these. Keep only what is true and useful for **this** perso
 
 - **Lead with spending money left** (`spending_money`): take-home less bills, savings and what was bought. It reflects this month; purchases counted only up to `recorded_to`, and anything missing from Belanja makes it look better than it is. The bank figures (what is paid and owed, card statement included) are a second, separate question: will the account cover it?
 - **Statement check** (`statement_check`): what is not in Belanja (name the biggest), fees or interest, charges that look doubled or unfamiliar (ask), subscriptions whose price differs from the payment on Planning. A line paid for more than was recorded is usually other people's share: never count it against the user, and suggest keeping their money aside until the bill.
+- **Regular payments** (`regular_payments`, null until a statement is read): the app already lists all of it above your advice, so say what matters and why, never the whole list. `missing` is in the plan but was not charged: cover (insurance, takaful) comes first, because it may have lapsed; when `last` is null it was never seen, so it may be paid another way. `same_company` means it may have been changed, not stopped. `changed` is a new price. `repeats` is not in the plan: with `times` of 2 it may be chance, so ask. With `compared_with` empty, say repeats cannot be seen yet. Only card statements are read, so never say a payment made from the bank is missing. Suggest updating Planning; never change it.
 - **Buy now, pay later** (`docs/reference/bnpl.md`): find the provider's repayment line in `statement_check` (it may sit in `not_recorded` or `before_records`). Compare it with the installments in Planning for that provider (`lender`, or by name) due that month: say if they add up, and name the gap if not. Never count both the repayment and its plans. A late charge on the statement is a fee: say so once, with the figure. If the repayment is dated before records start, say it could not be checked. Quote fees from `docs/reference/bnpl.md`; do not recall them.
 - **This month:** why did it end up like this? Separate the one-off from what repeats.
 - **Over time** (`money/habits.facts.json`): is a category above its usual because of one month or a pattern (`highest_ever`, `usual_months`, `same_month_last_year_sen`)? Did spending grow faster than pay (`spending_vs_pay`)? Is there a payment that comes monthly but is not in Planning (`quiet_payments`) or fees on the card (`fees_last_12_months_sen`)? Say how much of this you can see: months of purchases is `months_of_purchases`, and cash or unrecorded buys are not in it.
@@ -136,12 +137,12 @@ Work through each of these. Keep only what is true and useful for **this** perso
 | `improve` | Things to change, biggest effect first, each with a step small enough for next month | up to 2 |
 | `consider` | Decisions and opportunities, with the trade-off, so the user can choose | up to 2 |
 | `top` | The one thing that matters most this month, and why now | exactly one, or none |
-| `fun` | Up to 3 light facts picked by id from `fun_candidates`, each with a quip | up to 3 |
+| `fun` | Six light facts picked by id from `fun_candidates`, each with a quip. They show two to a page | 6, or as many as there are |
 | `watch` | Risks that are not a problem yet | up to 2 |
 | `coming_up` | Dated costs and events | up to 3 |
 | `questions` | What you need to know to advise better | up to 3 |
 
-Rules for the light facts: pick ones that are true to this person's month and keep at least one nice one. The app prints the sentence and its figures from the facts, so your quip adds a smile and never repeats or changes a number. At most one short sentence, warm and a little cheeky, never about money being wasted, never guilt; leave the quip out when nothing fits. Skip anything that touches faith or health.
+Rules for the light facts: pick ones that are true to this person's month. They show in pairs, in your order: put the two best first, keep facts on the same thing (two about the card, coffee and bakery) off the same page, and end on a nice one. At most one may be `more` (a gentle nudge); the rest are there to make the person smile and feel human, not managed. The app prints the sentence and its figures from the facts, so your quip adds a smile and never repeats or changes a number. At most one short sentence, warm and a little cheeky, never about money being wasted, never guilt; leave the quip out when nothing fits. Skip anything that touches faith or health.
 
 Rules for every point:
 

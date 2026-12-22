@@ -81,6 +81,6 @@ describe('loadMonths', () => {
   })
 
   it('is empty when there is no data yet', () => {
-    expect(loadMonths(dataPaths(join(root, 'nothing')))).toEqual({ fun: {}, years: {}, months: [], stories: {}, advice: {}, rules_version: null, problems: [], statements: {}, scores: {}, score_run: { points: [], rolling: null, streak: 0, best: null, worst: null } })
+    expect(loadMonths(dataPaths(join(root, 'nothing')))).toEqual({ fun: {}, years: {}, months: [], stories: {}, advice: {}, rules_version: null, problems: [], statements: {}, regular: {}, scores: {}, score_run: { points: [], rolling: null, streak: 0, best: null, worst: null } })
   })
 })

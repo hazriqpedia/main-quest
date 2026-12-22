@@ -93,6 +93,10 @@ Email is written by strangers, so the run that reads it can do nothing else: it 
 
 Loans, installments and buy-now-pay-later (SPayLater and the like) have their own tab, next to Savings. Plans are grouped by lender, each with what is left to pay and its last month; the side shows what you pay each month, what is still owed, the month you are free, and what each last payment gives back. Add the **first payment** and the **price** of a plan (both optional) to see how far along it is and what it costs on top. The same lines are counted on Planning and This month, so a change here moves them at once. `/loans-review` (or its Refresh button) writes Claude's view.
 
+**Find missing loans**, above the list, checks your read card statements, Belanja and latest credit report for plans you have not listed, and for months that differ from the bank's own count ("2 of 6"). **Add** or **Update** saves one, with Undo. It runs on your Mac and does not use Claude.
+
+**Ask Claude to look deeper**, in the results, joins clues the script cannot: your own answers, receipts from email, odd shop names. It uses your Claude plan and sends those records to Anthropic. Its ideas are marked as guesses, show the records they rest on, and are never added without your tap.
+
 ### Credit
 
 Buy a MyCTOS Score Report about once a year and attach the PDF on the **Credit** tab. Claude reads it once and copies out only the figures (score, what is owed, each card and loan, the reasons CTOS gives), never your name, IC number or address. You look the figures over against the report and confirm; nothing uses them before that. The tab then shows the score, what is owed and card use as graphs across your reports, what changed from one report to the next, how each card and loan moved, which reasons CTOS keeps naming and which went away, and the score by report, how much of each card's limit is used and what paying it down would take, when each loan ends, and whether a lender on the report is missing from your cards and loans. The PDF stays in your records folder (`money/raw/credit`) and nothing else opens it: Ask Claude, the reviews and the coach are blocked from that folder. CTOS shows beside your own answer about credit and never replaces it. `/credit-review` (or its Refresh button) writes Claude's view.
@@ -143,6 +147,8 @@ A Belanja export gives what you bought and its categories.
 ### Card statements
 
 Attach the bank's PDF on This month, under the card, in the month you pay it. If it has a password, export a copy without one first. Then press **Read it and fill in the amount** (about a minute, on your Claude plan), or run `/money-close`: Claude copies the transaction lines (never your name or card number), a script checks they add up to the statement's total and matches them with Belanja, and Review shows what is missing, what looks like other people's share, and any fees. If the lines add up, the button also fills in the amount when the box is empty; ticking it as paid stays yours. The PDF stays in `data/money/raw/statements/`; reading it sends it to Anthropic.
+
+Once statements from two months in a row are read, Review also shows **Regular payments**: what is in your plan but was not charged, what changed price, and what repeats every month but is not in your plan. It reads card statements only, not your bank account.
 
 ### Belanja or another expense app
 

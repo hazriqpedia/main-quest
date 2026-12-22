@@ -1,17 +1,21 @@
 import { parse } from 'csv-parse/sync'
-import { BELANJA_COLUMNS, METHOD_COLUMN, NOTE_PREFIX, TIME_COLUMN, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE } from './columns.ts'
+import { BELANJA_COLUMNS, METHOD_COLUMN, NOTE_PREFIX, OTHERS_COLUMN, TIME_COLUMN, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE, SUBCATEGORY_COLUMN } from './columns.ts'
 
 export interface Transaction {
   /** YYYY-MM-DD */
   date: string
   merchant: string
   rawCategory: string
+  /** Belanja's finer category, when the export says. */
+  subcategory?: string
   /** Positive is spending, negative is a refund. */
   amountSen: number
   /** card, cash, transfer… when the export says. */
   method?: string
   /** HH:MM, when the export says. */
   time?: string
+  /** Part of the bill was for other people. */
+  shared?: true
 }
 
 /** "RM 1,234.50" -> 123450, without float arithmetic. */
@@ -64,6 +68,8 @@ export function parseBelanja(csv: string): Transaction[] {
   }
 
   const method = header.indexOf(METHOD_COLUMN.toLowerCase())
+  const subcategory = header.indexOf(SUBCATEGORY_COLUMN.toLowerCase())
+  const others = header.indexOf(OTHERS_COLUMN.toLowerCase())
   const time = header.indexOf(TIME_COLUMN.toLowerCase())
 
   return rows.slice(1).flatMap((row, i) => {
@@ -78,7 +84,9 @@ export function parseBelanja(csv: string): Transaction[] {
         merchant: cell('merchant').replace(NOTE_PREFIX, '') || '(no note)',
         rawCategory: cell('category'),
         amountSen: parseAmount(cell('amount')),
+        ...(subcategory >= 0 && row[subcategory] ? { subcategory: row[subcategory] } : {}),
         ...(method >= 0 && row[method] ? { method: row[method].toLowerCase() } : {}),
+        ...(others >= 0 && Number(row[others]) > 0 ? { shared: true as const } : {}),
         ...(time >= 0 && /^\d{1,2}:\d{2}/.test(row[time] ?? '') ? { time: row[time]!.slice(0, 5).padStart(5, '0') } : {}),
       }
     } catch (error) {

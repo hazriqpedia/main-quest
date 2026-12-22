@@ -155,6 +155,33 @@ export function habitsFor(input: HabitsInput) {
   const paid = bought.filter((p) => p.method)
   const cash = paid.filter((p) => p.method === 'cash')
 
+  // Small human things, for the light facts only.
+  const timed24 = [...timed].sort((a, b) => a.time!.localeCompare(b.time!))
+  const early = timed24.find((p) => p.time! >= '05:00')
+  const amounts = new Map<number, number>()
+  for (const p of bought) amounts.set(p.amountSen, (amounts.get(p.amountSen) ?? 0) + 1)
+  const twin = [...amounts.entries()].sort(([a, n], [b, m]) => m - n || b - a)[0]
+  const meals = timed.filter((p) => p.category === 'food')
+  const mealTimes = ([['breakfast', '05:00', '11:00'], ['lunch', '11:00', '15:00'], ['tea time', '15:00', '18:00'], ['dinner', '18:00', '22:00']] as const)
+    .map(([name, from, to]) => ({ name, count: meals.filter((p) => p.time! >= from && p.time! < to).length }))
+    .sort((a, b) => b.count - a.count)
+  const called = (words: RegExp) => bought.filter((p) => words.test(p.merchant))
+  const steady = withData.length >= 2
+    ? [...places.entries()].filter(([key, p]) => ['food', 'shopping', 'entertainment'].includes(p.rows[0]!.category) && key !== '(no note)' && before.every((m) => inMonth(m).some((x) => norm(x.merchant) === key))).sort(([, a], [, b]) => b.rows.length - a.rows.length)[0]?.[1]
+    : undefined
+  const moments = {
+    coffee_stops: called(/coffee|kopi|espresso|\bcafe\b|\bkafe\b|latte/i).length,
+    bakery_stops: called(/baker|pastry|donut|\bcakes?\b|\broti\b/i).length,
+    shared_bills: now.filter((p) => p.shared).length,
+    pets_sen: total(bought.filter((p) => /^pets?$/i.test(p.rawCategory))),
+    learning_sen: total(bought.filter((p) => /^education$/i.test(p.rawCategory))),
+    earliest: early && early.time! < '08:00' ? { time: early.time!, date: early.date, merchant: early.merchant } : null,
+    same_amount: twin && twin[1] >= 4 ? { sen: twin[0], count: twin[1] } : null,
+    exact_ringgit: { count: bought.filter((p) => p.amountSen % 100 === 0).length, of: bought.length },
+    meal: meals.length >= 8 && mealTimes[0]!.count > mealTimes[1]!.count ? { ...mealTimes[0]!, of: meals.length } : null,
+    regular_place: steady ? { merchant: steady.merchant, months: withData.length } : null,
+  }
+
   // The card statement paid this month.
   const lines = statements.filter((s) => s.month === month).flatMap((s) => s.lines)
   const charges = lines.filter((l) => l.kind === 'purchase')
@@ -240,6 +267,7 @@ export function habitsFor(input: HabitsInput) {
     spending_vs_pay: growth,
     saved_goal_months_in_row: savedRun,
     opportunities,
+    moments,
   }
 }
 

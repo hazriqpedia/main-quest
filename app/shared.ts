@@ -17,7 +17,11 @@ import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Plan } from '../domains/money/plan.ts'
+import type { LoanFix, NewLoan } from '../domains/money/loan-scan.ts'
+import type { LoanLook } from './server/loanLook.ts'
+import type { LoanScanResult } from '../domains/money/loan-scan-file.ts'
 import type { LenderGroup, Loan, Loans } from '../domains/money/loans.ts'
+import type { RegularPayments } from '../domains/money/regular.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
 import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
@@ -30,7 +34,7 @@ import type { CreditReport, CreditView, About, Account, AccountEntry, AccountsFi
 import type { Receipt } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
-export type { ScoreView, YearScoreView }
+export type { LoanFix, LoanLook, LoanScanResult, NewLoan, RegularPayments, ScoreView, YearScoreView }
 export type Commitment = Setup['commitments'][number]
 export type { Everyday, LenderGroup, Loan, Loans, LoansView, MonthLog, PayChange, Plan, PlanView, Setup }
 
@@ -212,6 +216,8 @@ export interface DashboardData {
   problems: string[]
   /** By month: the attached card statements. */
   statements: Record<string, CardStatement[]>
+  /** By month: regular payments against the statements. Absent for a month with none read. */
+  regular: Record<string, RegularPayments>
   /** By month: how it went out of 100, what changed since the month before, and what would raise it. */
   scores: Record<string, ScoreView>
   /** The scores over time: rolling average, streak, best and worst month. Null if they could not be worked out. */

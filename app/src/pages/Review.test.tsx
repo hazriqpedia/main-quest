@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 /** The real screen on the invented months: the answer first, the detail folded. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
@@ -55,6 +56,49 @@ const reopen = () => {
   writeFileSync(paths.log('2026-10'), JSON.stringify({ ...log, settled: [] }))
 }
 
+/** A read statement on the demo card. `total` is what the bank says; leave it out and the lines add up. */
+const statement = (month: string, lines: [date: string, description: string, amount_rm: number][], total?: number) => {
+  const pdf = paths.statementPdf(month, 'demo-card')
+  const read = paths.statementLines(month, 'demo-card')
+  for (const file of [pdf, read]) mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(pdf, `%PDF-1.7 invented ${month}`)
+  writeFileSync(read, JSON.stringify({
+    schema_version: 1,
+    source_sha: createHash('sha256').update(readFileSync(pdf)).digest('hex'),
+    previous_balance_rm: 0,
+    total_due_rm: total ?? lines.reduce((sum, [, , rm]) => sum + rm, 0),
+    lines: lines.map(([date, description, amount_rm]) => ({ date, description, amount_rm, kind: 'purchase' })),
+  }))
+}
+
+describe('Review: regular payments', () => {
+  const regular = () => within(screen.getByRole('region', { name: 'Regular payments' }))
+
+  it('lists what repeats outside the plan and what was not charged', async () => {
+    statement('2026-09', [['2026-08-20', 'DEMOCLOUD.COM', 17.25], ['2026-08-22', 'STREAMING CONTOH', 35]])
+    statement('2026-10', [['2026-09-20', 'DEMOCLOUD.COM', 17.25], ['2026-09-28', 'CONTOH MART', 8.25]])
+    await open('2026-10')
+    const missing = within(regular().getByRole('region', { name: 'Not charged this time' }))
+    expect(missing.getByText('Streaming')).toBeTruthy()
+    expect(missing.getByText(/Last charged 22 Aug 2026/)).toBeTruthy()
+    expect(within(regular().getByRole('region', { name: 'Repeats, not in your plan' })).getByText(/2 months in a row/)).toBeTruthy()
+    expect(regular().getByRole('link', { name: 'Update your plan' }).getAttribute('href')).toBe('#/planning')
+  })
+
+  it('says when there is nothing earlier to compare with', async () => {
+    statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35]])
+    await open('2026-10')
+    expect(regular().getByText('Nothing stands out on the statements read.')).toBeTruthy()
+    expect(regular().getByText(/statement of the month before/)).toBeTruthy()
+  })
+
+  it('stays away with no statement, or one that does not add up', async () => {
+    statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35]], 99)
+    await open('2026-10')
+    expect(screen.queryByRole('region', { name: 'Regular payments' })).toBeNull()
+  })
+})
+
 describe('Review', () => {
   it('answers first, with the detail closed', async () => {
     const page = await open('2026-10')
@@ -63,6 +107,23 @@ describe('Review', () => {
     expect(screen.getByText('You paid out RM 250.00 more than usual (your last 3 months).')).toBeTruthy()
     expect(screen.getByText('See the details').closest('details')!.open).toBe(false)
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
+  })
+
+  it('shows two insights at a time, and turns the page both ways', async () => {
+    await open('2026-10')
+    const card = within(screen.getByRole('region', { name: 'Insights' }))
+    const shown = () => card.getAllByRole('listitem').map((li) => li.textContent)
+    const first = shown()
+    expect(first).toHaveLength(2)
+    expect(card.getByRole('status').textContent).toBe('1 of 2')
+    fireEvent.click(card.getByRole('button', { name: 'More insights' }))
+    expect(card.getByRole('status').textContent).toBe('2 of 2')
+    expect(shown()).not.toEqual(first)
+    fireEvent.click(card.getByRole('button', { name: 'Previous insights' }))
+    expect(shown()).toEqual(first)
+    // Past the first page is the last one.
+    fireEvent.click(card.getByRole('button', { name: 'Previous insights' }))
+    expect(card.getByRole('status').textContent).toBe('2 of 2')
   })
 
   it('ends with a few light facts, ending on a nice one when there is one', async () => {
@@ -80,7 +141,7 @@ describe('Review', () => {
     await open('2026-10')
     expect(screen.getByText('Worth every sen, we hope.')).toBeTruthy()
     expect(screen.queryByText('No such fact.')).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Insights' })).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(screen.getByRole('region', { name: 'Insights' })).getAllByRole('listitem')).toHaveLength(2)
   })
 
   it('colours only the saved percentage', async () => {
