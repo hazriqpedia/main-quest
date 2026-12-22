@@ -286,6 +286,8 @@ export interface Records {
   goals: z.infer<typeof goalsFileSchema> | null
   /** Null when no export has been added for the month. */
   belanjaRows: number | null
+  /** The day that export was added or last replaced. */
+  belanjaAddedOn: string | null
   closed: boolean
   /** Card statements attached for this month and what checking them found. */
   statements: CardStatement[]

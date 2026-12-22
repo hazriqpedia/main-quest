@@ -142,7 +142,7 @@ A Belanja export gives what you bought and its categories.
 
 ### Card statements
 
-Attach the bank's PDF on This month, under the card, in the month you pay it. If it has a password, export a copy without one first. Then run `/money-close`: Claude copies the transaction lines (never your name or card number), a script checks they add up to the statement's total and matches them with Belanja, and Review shows what is missing, what looks like other people's share, and any fees. The PDF stays in `data/money/raw/statements/`; reading it sends it to Anthropic.
+Attach the bank's PDF on This month, under the card, in the month you pay it. If it has a password, export a copy without one first. Then press **Read it and fill in the amount** (about a minute, on your Claude plan), or run `/money-close`: Claude copies the transaction lines (never your name or card number), a script checks they add up to the statement's total and matches them with Belanja, and Review shows what is missing, what looks like other people's share, and any fees. If the lines add up, the button also fills in the amount when the box is empty; ticking it as paid stays yours. The PDF stays in `data/money/raw/statements/`; reading it sends it to Anthropic.
 
 ### Belanja or another expense app
 
@@ -224,7 +224,7 @@ Run `npm run guard` to audit every file and the whole history, including branche
 | `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
-| `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |
+| `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Data science](docs/data-science.md) |
 | `scripts/` | `setup.mjs`: first-time setup and `npm run doctor` |
 | `data/` | Your data, usually elsewhere (see above). Never committed |
 

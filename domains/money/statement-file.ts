@@ -1,5 +1,5 @@
 /** The statements attached to a month, whether each has been read, and what the check found. */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { addMonths } from '../../core/month.ts'
 import { readJson, sha256 } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
@@ -14,6 +14,8 @@ export interface CardStatement {
   card_id: string
   card: string
   attached: boolean
+  /** The day the file was added. Null when none is attached. */
+  attached_on: string | null
   /** Null until the attached file has been read in a money review. */
   check: StatementCheck | null
   problem: string | null
@@ -40,7 +42,15 @@ export function statementsOf(paths: DataPaths, month: string): CardStatement[] {
 
   return setup.cards.map(({ id, name }) => {
     const pdf = paths.statementPdf(month, id)
-    const result: CardStatement = { card_id: id, card: name, attached: existsSync(pdf), check: null, problem: null }
+    const attached = existsSync(pdf)
+    const result: CardStatement = {
+      card_id: id,
+      card: name,
+      attached,
+      attached_on: attached ? statSync(pdf).mtime.toLocaleDateString('en-CA') : null,
+      check: null,
+      problem: null,
+    }
     const read = paths.statementLines(month, id)
     if (!result.attached || !existsSync(read)) return result
     try {

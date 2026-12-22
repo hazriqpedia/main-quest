@@ -13,6 +13,7 @@ import {
   RequestError,
   monthStates,
   readRecords,
+  belanjaAddedOn,
   saveBelanja,
   saveStatement,
   removeStatement,
@@ -284,7 +285,7 @@ export function localApi(): Plugin {
           }
           if (route === 'PUT /belanja') {
             const rows = saveBelanja(paths, month, body.csv, body.correcting === true)
-            return send(200, { rows, ...summarise(paths, month) })
+            return send(200, { rows, added_on: belanjaAddedOn(paths, month), ...summarise(paths, month) })
           }
           return send(404, { error: 'No such address.' })
         } catch (error) {

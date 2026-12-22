@@ -10,7 +10,7 @@ import { primary, quiet, secondary } from '../form.ts'
 import { dayLabel, monthLabel, rm } from '../format.ts'
 import { Card } from './ui.tsx'
 
-type Applied = { rows?: number; summary: Summary | null; problem: string | null }
+type Applied = { rows?: number; added_on?: string | null; summary: Summary | null; problem: string | null }
 
 /** A date as the person's own calendar has it, from a stored time. */
 const localDay = (iso: string) => {

@@ -214,3 +214,9 @@ Choosing a year's theme and goals from a blank list is the hard part, and last y
 - **The draft stays readable after 1 January** (it used to disappear with the year it was for), folded away once January has passed.
 - **Older copies of the app refuse the new fields**, so update every computer before using it.
 - **Left out:** Claude changing records itself, and the quarterly check-in (from the end of March).
+
+## 2026-12-22 (A read statement fills in its amount)
+
+- **Reading a statement on This month puts its total in the card's amount box.** Only when the box is empty and the lines add up. A typed amount is never replaced without a tap on **Use this amount**, and the paid tick stays the user's.
+- **Attaching still does not start a read.** It uses the Claude plan and sends the PDF to Anthropic, so it stays one click.
+- **The day a statement or a Belanja export was added is shown.** It is the file's own date, which a backup restores, so nothing new is stored.

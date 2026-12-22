@@ -92,6 +92,10 @@ const accountNames = (paths: DataPaths) =>
     ? readJson(paths.accounts, accountsFileSchema).accounts.map(({ id, name, unit }) => ({ id, name, unit }))
     : []
 
+/** The day the month's Belanja purchases were added or last replaced. */
+export const belanjaAddedOn = (paths: DataPaths, month: string) =>
+  existsSync(paths.csv(month)) ? statSync(paths.csv(month)).mtime.toLocaleDateString('en-CA') : null
+
 export function readRecords(paths: DataPaths, month: string): Records {
   checkMonth(month)
   const read = <T>(path: string, load: () => T) => (existsSync(path) ? load() : null)
@@ -110,6 +114,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     logVersion: versionOf(paths.log(month)),
     goals: read(paths.goals, () => readJson(paths.goals, goalsFileSchema)),
     belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
+    belanjaAddedOn: belanjaAddedOn(paths, month),
     closed: existsSync(paths.monthFile(month)),
     statements: statementsOf(paths, month),
     recent: recentAmounts(paths, month),

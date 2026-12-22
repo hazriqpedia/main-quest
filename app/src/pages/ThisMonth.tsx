@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addMonths } from '../../../core/month.ts'
 import { cardDueDate, dayIn, isAuto, isCurrent, isDue, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
-import type { Commitment, MonthLog, Records, Summary } from '../../shared.ts'
+import type { CardStatement, Commitment, MonthLog, Records, Summary } from '../../shared.ts'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
 import { AllPaid } from '../components/AllPaid.tsx'
@@ -15,8 +15,8 @@ import { MoneyInput } from '../components/MoneyInput.tsx'
 import { MonthTotals } from '../components/MonthTotals.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
 import { Card, Section, Tag } from '../components/ui.tsx'
-import { amount, field, quiet, secondary, show } from '../form.ts'
-import { daysUntil, dayLabel, formatRm, monthLabel, rm } from '../format.ts'
+import { amount, field, quiet, secondary, show, statementAmount } from '../form.ts'
+import { daysUntil, dayLabel, formatRm, monthLabel, rm, shortDate } from '../format.ts'
 import { useAutosave } from '../useAutosave.ts'
 
 interface Form {
@@ -162,6 +162,16 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     if (first) onSaved()
   })
 
+  // Reading a statement takes a minute, so its amount goes into the form as it is by then, not as it
+  // was at the click. Empty once the screen is left: a late answer then saves nothing.
+  const latest = useRef<{ form: Form; locked: boolean }>(undefined)
+  useEffect(() => {
+    latest.current = form && records ? { form, locked: demo || (records.closed && !correcting) } : undefined
+    return () => {
+      latest.current = undefined
+    }
+  })
+
   if (!records || !form) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
 
   const { setup } = records
@@ -181,6 +191,15 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   }
   const toggle = (list: 'skipped' | 'settled', id: string, on: boolean) =>
     change({ [list]: on ? [...form[list].filter((x) => x !== id), id] : form[list].filter((x) => x !== id) })
+  /** Puts the statement's total in the card's box. What was typed is replaced only when asked. */
+  const fillStatement = (card: string, statements: CardStatement[], replace: boolean) => {
+    const now = latest.current
+    const total = statementAmount(statements.find((found) => found.card_id === card))
+    if (!now || now.locked || total === null || (!replace && now.form.statements[card]?.trim())) return
+    const updated = { ...now.form, statements: { ...now.form.statements, [card]: total } }
+    setForm(updated)
+    queue(updated)
+  }
   const setAmount = (id: string, text: string) => change({ amounts: { ...form.amounts, [id]: text } })
 
   const current = setup.commitments.filter((c) => isCurrent(c, month))
@@ -252,8 +271,8 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     if (records!.belanjaRows !== null && !window.confirm('Replace the export already added for this month?')) return
     try {
       const csv = await file.text()
-      const result = await api<{ rows: number; summary: Summary | null; problem: string | null }>('belanja', { method: 'PUT', month, body: { csv, correcting } })
-      setRecords({ ...records!, belanjaRows: result.rows })
+      const result = await api<{ rows: number; added_on: string | null; summary: Summary | null; problem: string | null }>('belanja', { method: 'PUT', month, body: { csv, correcting } })
+      setRecords({ ...records!, belanjaRows: result.rows, belanjaAddedOn: result.added_on })
       setTotals(result)
       setError(undefined)
     } catch (reason) {
@@ -452,7 +471,17 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                     )}
                     {removedLine(removed.filter((c) => c.card_id === card.id && isAuto(c)))}
                     {records.statements?.filter((found) => found.card_id === card.id).map((found) => (
-                      <StatementAttach key={card.id} found={found} month={month} onChange={(statements) => setRecords({ ...records, statements })} />
+                      <StatementAttach
+                        key={card.id}
+                        found={found}
+                        month={month}
+                        typed={form.statements[card.id] ?? ''}
+                        onChange={(statements) => {
+                          setRecords((now) => now && { ...now, statements })
+                          fillStatement(card.id, statements, false)
+                        }}
+                        onUse={() => fillStatement(card.id, records.statements, true)}
+                      />
                     ))}
                   </Card>
                 )
@@ -502,7 +531,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                 locked={locked}
                 synced={s?.belanja_sync ?? null}
                 onDone={(result) => {
-                  setRecords({ ...records, belanjaRows: result.rows ?? records.belanjaRows })
+                  setRecords({ ...records, belanjaRows: result.rows ?? records.belanjaRows, belanjaAddedOn: result.added_on ?? records.belanjaAddedOn })
                   setTotals(result)
                   setError(undefined)
                 }}
@@ -514,7 +543,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               onDragLeave={() => setDragging(false)}
               onDrop={(e) => { e.preventDefault(); setDragging(false); if (!locked) void addExport(e.dataTransfer.files[0]) }}
             >
-              {records.belanjaRows === null ? 'Drop your Belanja CSV here, or click to choose' : `Belanja: ${records.belanjaRows} purchases added. Drop a new file to replace.`}
+              {records.belanjaRows === null ? 'Drop your Belanja CSV here, or click to choose' : `Belanja: ${records.belanjaRows} purchases added${records.belanjaAddedOn ? ` ${shortDate(records.belanjaAddedOn)}` : ''}. Drop a new file to replace.`}
               <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { void addExport(e.target.files?.[0]); e.target.value = '' }} />
             </label>
             {error && <p className="mt-2 text-sm text-zinc-300">{error}</p>}
