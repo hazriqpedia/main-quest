@@ -224,7 +224,7 @@ Run `npm run guard` to audit every file and the whole history, including branche
 | `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
-| `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) |
+| `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Data science](docs/data-science.md) |
 | `scripts/` | `setup.mjs`: first-time setup and `npm run doctor` |
 | `data/` | Your data, usually elsewhere (see above). Never committed |
 
