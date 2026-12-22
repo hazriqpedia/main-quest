@@ -1,4 +1,6 @@
 /** Shared input styles and small helpers for the editing screens. */
+import type { CardStatement } from '../shared.ts'
+
 export const field =
   'min-w-0 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-600 focus:outline-none disabled:opacity-60'
 export const primary =
@@ -23,6 +25,10 @@ export function required(text: string, what: string): number {
 }
 
 export const show = (value: number | undefined) => (value === undefined ? '' : String(value))
+
+/** What to put in a card's amount box from its statement: only a reading that adds up, with something to pay. */
+export const statementAmount = (found: CardStatement | undefined) =>
+  found?.check?.read_ok && found.check.total_sen > 0 ? show(found.check.total_sen / 100) : null
 
 /** A readable id from a name, so nobody has to type one. */
 export function slug(name: string, taken: Set<string>): string {

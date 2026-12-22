@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The real screen against the real save service, on a throwaway copy of the invented data. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,16 +12,20 @@ import { readRecords, saveLog, saveStatement, summarise } from '../../server/rec
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
 import type { Runner } from '../../server/assist.ts'
+import { readStatements } from '../../server/refresh.ts'
 import { applySync, forgetPending, syncMonth } from '../../server/belanjaSync.ts'
 import { BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
 import { decideReceipt, readReceiptsFor } from '../../server/receipts.ts'
 import { addReceipts, EMPTY_RECEIPTS, writeReceipts } from '../../../domains/money/receipts.ts'
+import { shortDate } from '../format.ts'
 import { MonthForm } from './ThisMonth.tsx'
 
 let root: string
 let paths: DataPaths
 /** What the sync button's Claude run will say: invented entries from "Belanja". */
 let belanja: Runner
+/** What reading a statement will say. */
+let reader: Runner
 const SYNC_NOW = new Date(2026, 10, 15)
 
 const pulled = (entries: object[], spending: number, entriesCount = entries.length, owed: object[] = []): Runner =>
@@ -64,6 +68,8 @@ beforeEach(() => {
         return { ok: false, status: 400, json: async () => ({ error: (error as Error).message }) }
       }
       body = { statements: statementsOf(paths, month) }
+    } else if (pathname === '/api/read-statement') {
+      body = await readStatements(paths, JSON.parse(options!.body!), new AbortController().signal, reader)
     } else if (pathname === '/api/belanja-sync' || pathname === '/api/belanja-sync/apply') {
       const sent = JSON.parse(options!.body!)
       try {
@@ -211,8 +217,9 @@ describe('This month: card statement', () => {
   it('attaches the bank’s PDF to the card, and offers to have it read', async () => {
     await open()
     fireEvent.change(await screen.findByLabelText('Demo card statement file'), { target: { files: [pdf('invented')] } })
-    expect(await screen.findByText('Statement attached ✓')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Read it' })).toBeTruthy()
+    // With the day it was added, which is today.
+    expect(await screen.findByText(`Statement attached ✓ ${shortDate(new Date().toLocaleDateString('en-CA'))}`)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Read it and fill in the amount' })).toBeTruthy()
     expect(screen.queryByText(/Claude Code/)).toBeNull()
   })
 
@@ -220,6 +227,86 @@ describe('This month: card statement', () => {
     await open()
     fireEvent.change(await screen.findByLabelText('Demo card statement file'), { target: { files: [pdf('/Encrypt 4 0 R')] } })
     expect((await screen.findByRole('alert')).textContent).toContain('password')
+  })
+
+  /** A reading of one invented purchase, which waits until it is let go. */
+  const reading = (total: number, wait: Promise<void> = Promise.resolve()): Runner =>
+    async function* () {
+      yield JSON.stringify({ type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] })
+      await wait
+      yield JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify({
+        previous_balance_rm: 0,
+        total_due_rm: total,
+        lines: [{ date: '2026-10-20', description: 'CONTOH MART', amount_rm: 267.5, kind: 'purchase' }],
+      }) })
+    }
+  const box = (label = 'Demo card statement') => screen.getByRole<HTMLInputElement>('textbox', { name: label })
+  const attachAndRead = async () => {
+    saveStatement(paths, '2026-11', 'demo-card', Buffer.from('%PDF-1.7\ninvented').toString('base64'))
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /^Read it/ }))
+  }
+
+  it('fills in the amount once read, saves it, and leaves the paid tick to the user', async () => {
+    reader = reading(267.5)
+    await attachAndRead()
+    await waitFor(() => expect(box().value).toBe('267.50'))
+    expect(screen.getByText(/Statement total RM 267.50, as entered/)).toBeTruthy()
+    await waitFor(() => expect(log().card_statements).toEqual([{ card_id: 'demo-card', amount_rm: 267.5 }]), SAVED)
+    expect(log().settled).not.toContain('demo-card')
+  })
+
+  it('keeps what was typed elsewhere while it was being read', async () => {
+    let letGo = () => {}
+    reader = reading(267.5, new Promise((resolve) => { letGo = resolve }))
+    await attachAndRead()
+    type('Electricity amount', '120')
+    letGo()
+    await waitFor(() => expect(box().value).toBe('267.50'))
+    expect(box('Electricity amount').value).toBe('120')
+    await waitFor(() => expect(log().card_statements).toHaveLength(1), SAVED)
+    expect(Object.values(log().amounts)).toContain(120)
+  })
+
+  it('never replaces a typed amount by itself, but offers the statement’s', async () => {
+    let letGo = () => {}
+    reader = reading(267.5, new Promise((resolve) => { letGo = resolve }))
+    await attachAndRead()
+    type('Demo card statement', '700')
+    letGo()
+    const use = await screen.findByRole('button', { name: 'Use this amount' })
+    expect(box().value).toBe('700')
+    fireEvent.click(use)
+    expect(box().value).toBe('267.5')
+  })
+
+  it('fills in nothing when the lines do not add up', async () => {
+    reader = reading(300)
+    await attachAndRead()
+    expect(await screen.findByText(/the amount is left to you/)).toBeTruthy()
+    expect(box().value).toBe('')
+    expect(screen.queryByRole('button', { name: 'Use this amount' })).toBeNull()
+  })
+
+  it('saves nothing when the screen was left before the answer came', async () => {
+    let letGo = () => {}
+    reader = reading(267.5, new Promise((resolve) => { letGo = resolve }))
+    await attachAndRead()
+    cleanup()
+    letGo()
+    await waitFor(() => expect(statementsOf(paths, '2026-11')[0]!.check).not.toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(() => log()).toThrow()
+  })
+
+  it('shows the day the statement and the Belanja export were added', async () => {
+    saveStatement(paths, '2026-10', 'demo-card', Buffer.from('%PDF-1.7\ninvented').toString('base64'))
+    const added = new Date(2026, 10, 3, 9)
+    utimesSync(paths.statementPdf('2026-10', 'demo-card'), added, added)
+    utimesSync(paths.csv('2026-10'), added, added)
+    await open('2026-10')
+    expect(await screen.findByText('Statement attached ✓ 3 Nov 2026')).toBeTruthy()
+    expect(screen.getByText(/purchases added 3 Nov 2026/)).toBeTruthy()
   })
 })
 

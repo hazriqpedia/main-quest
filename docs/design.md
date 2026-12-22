@@ -67,7 +67,7 @@ Review and Savings answer a question, so they lead with the answer.
 ## Money figures
 
 - **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Still to pay, then money in and out, cards, utility bills, savings against the target, each higher or lower than last month with an arrow and no colour, then the Review link; Review has a “← This month” link), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
-- A card statement is attached under its card; one line says what the check found. The full check is on Review, each list folded with a sentence on why it matters.
+- A card statement is attached under its card; one line says when it was attached and what the check found. **Read it and fill in the amount** puts the statement's total in an empty amount box; a typed amount is only replaced with **Use this amount**. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 
 ## Claude's views: buttons, not commands

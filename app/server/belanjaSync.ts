@@ -39,7 +39,7 @@ import {
 } from '../../domains/money/belanja-sync.ts'
 import type { BelanjaSyncResult } from '../shared.ts'
 import { CONNECTOR_HIDDEN, extraBuiltIns, runClaude, type Runner } from './assist.ts'
-import { RequestError, checkMonth, checkOpen, saveBelanja, summarise } from './records.ts'
+import { RequestError, belanjaAddedOn, checkMonth, checkOpen, saveBelanja, summarise } from './records.ts'
 
 const MODEL = 'sonnet'
 const TIME_LIMIT_MS = 3 * 60_000
@@ -297,7 +297,7 @@ export async function syncMonth(
 }
 
 /** Saves what was pulled, after the person has seen the difference. The browser says which month, never what to write. */
-export function applySync(paths: DataPaths, request: { month?: unknown }, now = new Date()): { rows: number } & ReturnType<typeof summarise> {
+export function applySync(paths: DataPaths, request: { month?: unknown }, now = new Date()): { rows: number; added_on: string | null } & ReturnType<typeof summarise> {
   const month = typeof request.month === 'string' ? request.month : ''
   if (!isMonth(month)) throw new RequestError(400, 'Month must look like 2026-11.')
   const waiting = pending.get(keyOf(paths, month))
@@ -320,5 +320,5 @@ export function applySync(paths: DataPaths, request: { month?: unknown }, now = 
     now,
   )
   pending.delete(keyOf(paths, month))
-  return { rows, ...summarise(paths, month, now) }
+  return { rows, added_on: belanjaAddedOn(paths, month), ...summarise(paths, month, now) }
 }

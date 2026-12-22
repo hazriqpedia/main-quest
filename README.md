@@ -142,7 +142,7 @@ A Belanja export gives what you bought and its categories.
 
 ### Card statements
 
-Attach the bank's PDF on This month, under the card, in the month you pay it. If it has a password, export a copy without one first. Then run `/money-close`: Claude copies the transaction lines (never your name or card number), a script checks they add up to the statement's total and matches them with Belanja, and Review shows what is missing, what looks like other people's share, and any fees. The PDF stays in `data/money/raw/statements/`; reading it sends it to Anthropic.
+Attach the bank's PDF on This month, under the card, in the month you pay it. If it has a password, export a copy without one first. Then press **Read it and fill in the amount** (about a minute, on your Claude plan), or run `/money-close`: Claude copies the transaction lines (never your name or card number), a script checks they add up to the statement's total and matches them with Belanja, and Review shows what is missing, what looks like other people's share, and any fees. If the lines add up, the button also fills in the amount when the box is empty; ticking it as paid stays yours. The PDF stays in `data/money/raw/statements/`; reading it sends it to Anthropic.
 
 ### Belanja or another expense app
 
