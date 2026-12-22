@@ -1,6 +1,6 @@
 /** The month in plain words: the answer first, then flags and advice, with the figures folded away. */
 import { useCallback, useEffect, useState } from 'react'
-import type { Advice as Written, CardStatement, DashboardData, FunLine, MonthView, ScoreView, Story, YearCard } from '../../shared.ts'
+import type { Advice as Written, CardStatement, DashboardData, FunLine, MonthView, ScoreView, Story, RegularPayments as Regular, YearCard } from '../../shared.ts'
 import { api } from '../api.ts'
 import { Advice } from '../components/Advice.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
@@ -11,6 +11,7 @@ import { Flags } from '../components/Flags.tsx'
 import { MonthDetails } from '../components/MonthDetails.tsx'
 import { ScoreCard } from '../components/ScoreCard.tsx'
 import { ShopSorter } from '../components/ShopSorter.tsx'
+import { RegularPayments } from '../components/RegularPayments.tsx'
 import { StatementCheck } from '../components/StatementCheck.tsx'
 import { Card, SAVED_TARGET, Tag } from '../components/ui.tsx'
 import { today } from '../form.ts'
@@ -70,13 +71,14 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function Answer({ view, story, history, advice, version, reload, statements, fun, year, score, scoreBefore, run }: {
+function Answer({ view, story, history, advice, version, reload, statements, regular, fun, year, score, scoreBefore, run }: {
   score: ScoreView | undefined
   scoreBefore: ScoreView | undefined
   run: DashboardData['score_run'] | undefined
   fun: FunLine[]
   year: YearCard | undefined
   statements: CardStatement[]
+  regular: Regular | undefined
   view: MonthView
   story: Story
   history: MonthView[]
@@ -110,6 +112,7 @@ function Answer({ view, story, history, advice, version, reload, statements, fun
       )}
 
       <Flags month={view} canSort={view.unmatched_merchants.length > 0} />
+      <RegularPayments found={regular} />
       <StatementCheck statements={statements} month={view.month} onRead={() => void reload()} />
       <Advice month={view} advice={advice} onRefreshed={() => void reload()} />
       {open && view.month < today().slice(0, 7) && (
@@ -197,6 +200,7 @@ export function Review({ month }: { month: string }) {
           version={data.rules_version}
           reload={load}
           statements={data.statements?.[month] ?? []}
+          regular={data.regular?.[month]}
           fun={data.fun?.[month] ?? []}
           year={data.years?.[month.slice(0, 4)]}
           score={data.scores?.[month]}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Categorized } from './categorize.ts'
-import { funFacts, pickFun, type FunFact } from './funfacts.ts'
+import { fillFun, funFacts, FUN_COUNT, pickFun, type FunFact } from './funfacts.ts'
 import { habitsFor } from './habits.ts'
 
 const buy = (date: string, merchant: string, rm: number, category: Categorized['category'] = 'food', extra: Partial<Categorized> = {}): Categorized => ({
@@ -48,6 +48,28 @@ describe('what is said', () => {
   })
 })
 
+describe('the human ones', () => {
+  it('tells of shared bills, a pet, learning, coffee and the odd number that keeps turning up', () => {
+    const found = facts([
+      ...[1, 2, 3, 4].map((d) => buy(`2026-10-0${d}`, 'Kopi Contoh', 7.13, 'food', d < 3 ? { shared: true, time: '06:40' } : {})),
+      buy('2026-10-05', 'Contoh Paws', 41, 'other', { rawCategory: 'pets' }),
+      buy('2026-10-06', 'Kelas Contoh', 53, 'other', { rawCategory: 'education' }),
+    ])
+    const said = (id: string) => found.find((f) => f.id === id)?.text
+    expect(said('shared')).toBe('You shared 2 bills with other people this month.')
+    expect(said('pets')).toBe('RM 41.00 went to looking after a pet.')
+    expect(said('learning')).toBe('RM 53.00 went to learning something.')
+    expect(said('coffee')).toBe('You stopped at a coffee place 4 times.')
+    expect(said('same')).toBe('The amount RM 7.13 turned up 4 times.')
+    expect(said('early')).toBe('Your earliest buy was at 06:40 in the morning, on Thursday 1 October: Kopi Contoh.')
+  })
+
+  it('knows a place visited every month on record', () => {
+    expect(facts([buy('2026-09-03', 'Kedai Lama', 5), buy('2026-10-03', 'Kedai Lama', 5)]).find((f) => f.id === 'regular')!.text).toBe('Kedai Lama has seen you two months running.')
+    expect(facts([buy('2026-09-03', 'Kedai Lama', 5), buy('2026-10-03', 'Kedai Baru', 5)]).find((f) => f.id === 'regular')).toBeUndefined()
+  })
+})
+
 describe('what is picked', () => {
   const all: FunFact[] = [
     { id: 'a', tone: 'neutral', text: 'a' },
@@ -71,6 +93,17 @@ describe('what is picked', () => {
       expect(picked.at(-1)!.tone).toBe('nice')
       expect(picked.filter((f) => f.tone === 'more').length).toBeLessThanOrEqual(1)
     }
+  })
+
+  it('keeps what Claude chose first, and fills the other pages without a second one that says more', () => {
+    const many: FunFact[] = [...all, ...['f', 'g', 'h'].map((id) => ({ id, tone: 'neutral' as const, text: id }))]
+    const filled = fillFun([{ ...all[1]!, quip: 'Q' }], many, 'x')
+    expect(filled).toHaveLength(FUN_COUNT)
+    expect(filled[0]).toMatchObject({ id: 'b', quip: 'Q' })
+    expect(new Set(filled.map((f) => f.id)).size).toBe(FUN_COUNT)
+    expect(filled.filter((f) => f.tone === 'more')).toHaveLength(1)
+    const six = many.slice(0, 6)
+    expect(fillFun(six, many, 'x')).toEqual(six)
   })
 
   it('gives fewer when there are fewer, and none when there are none', () => {

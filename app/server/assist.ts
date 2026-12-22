@@ -99,7 +99,7 @@ Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-
  */
 export const RAW_FOLDER_RULE = 'Read(money/raw/**)'
 
-export function claudeArgs(system = SYSTEM, { allowRaw = false }: { allowRaw?: boolean } = {}): string[] {
+export function claudeArgs(system = SYSTEM, { allowRaw = false, model = MODEL }: { allowRaw?: boolean; model?: string } = {}): string[] {
   return [
     '-p',
     '--restricted',
@@ -111,7 +111,7 @@ export function claudeArgs(system = SYSTEM, { allowRaw = false }: { allowRaw?: b
     '--disable-slash-commands',
     ...(allowRaw ? [] : ['--disallowed-tools', RAW_FOLDER_RULE]),
     '--add-dir', REFERENCE,
-    '--model', MODEL,
+    '--model', model,
     '--output-format', 'stream-json',
     '--verbose',
     '--include-partial-messages',

@@ -5,12 +5,13 @@ import { readJson } from '../../core/files.ts'
 import { narrativeSchema } from '../../core/schemas.ts'
 import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { funFacts, pickFun } from '../../domains/money/funfacts.ts'
+import { fillFun, funFacts } from '../../domains/money/funfacts.ts'
 import { loadHabits } from '../../domains/money/habits-file.ts'
 import { transfersFrom } from '../../domains/money/accounts.ts'
 import { monthLogs, preview, scoreSettings } from '../../domains/money/pipeline.ts'
 import { scoreMonths, type ScoreView } from '../../domains/money/score.ts'
-import { statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
+import type { RegularPayments } from '../../domains/money/regular.ts'
+import { regularFor, statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, closedMonthSchema, setupSchema, yearViewSchema } from '../../domains/money/schemas.ts'
 import { yearForReview } from '../../domains/money/year.ts'
 import { storyOf } from '../../domains/money/story.ts'
@@ -56,6 +57,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   rules_version: string | null
   problems: string[]
   statements: Record<string, CardStatement[]>
+  regular: Record<string, RegularPayments>
   scores: Record<string, ScoreView>
   score_run: ReturnType<typeof scoreMonths>['run'] | null
 } {
@@ -99,6 +101,13 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     }
   }
 
+  let regular: Record<string, RegularPayments> = {}
+  try {
+    regular = regularFor(paths, months.map((m) => m.month))
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
+
   // Light facts: the ones Claude chose with its quips, else a few picked for today.
   const fun: Record<string, FunLine[]> = {}
   try {
@@ -115,7 +124,8 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
         const fact = candidates.find((f) => f.id === c.id)
         return fact ? [{ ...fact, ...(c.quip ? { quip: c.quip } : {}) }] : []
       })
-      fun[month] = written.length ? written : pickFun(candidates, `${seed}${month}`, 3)
+      // A closed month keeps one set for good; an open one changes from day to day.
+      fun[month] = fillFun(written, candidates, months.find((m) => m.month === month)!.status === 'closed' ? month : `${seed}${month}`)
     }
   } catch (error) {
     problems.push((error as Error).message)
@@ -146,6 +156,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     scores: scored?.views ?? {},
     score_run: scored?.run ?? null,
     statements,
+    regular,
     months,
     stories: Object.fromEntries(months.map((m) => [m.month, storyOf(m)])),
     advice,

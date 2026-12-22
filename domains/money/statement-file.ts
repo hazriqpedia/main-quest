@@ -5,6 +5,7 @@ import { readJson, sha256 } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { categorize } from './categorize.ts'
 import { parseBelanja } from './parse.ts'
+import { regularPayments, type ReadStatement, type RegularPayments } from './regular.ts'
 import { logSchema, merchantRulesSchema, setupSchema } from './schemas.ts'
 import type { PaidStatement } from './plan-facts.ts'
 import type { LastStatement } from './plan.ts'
@@ -85,6 +86,43 @@ export function readLines(paths: DataPaths, month: string, card: string) {
   } catch {
     return null
   }
+}
+
+/** A year of statements is enough to see what comes monthly. */
+const REGULAR_MONTHS = 12
+
+/** The purchases of every statement that was read and adds up, and the attached ones that cannot be used yet. */
+export function readStatements(paths: DataPaths, months: Iterable<string>, cards: { id: string; name: string }[]) {
+  const read: ReadStatement[] = []
+  const unread: { month: string; card_id: string; card: string }[] = []
+  for (const month of months) {
+    for (const { id, name } of cards) {
+      if (!existsSync(paths.statementPdf(month, id))) continue
+      const lines = readLines(paths, month, id)
+      if (!lines || !checkStatement({ statement: lines, purchases: [], bills: [], entered_sen: null }).read_ok) {
+        unread.push({ month, card_id: id, card: name })
+        continue
+      }
+      read.push({
+        month,
+        card_id: id,
+        charges: lines.lines.filter((l) => l.kind === 'purchase').map((l) => ({ date: l.date, description: l.description, amount_sen: toSen(l.amount_rm) })),
+      })
+    }
+  }
+  return { read, unread }
+}
+
+/** Regular payments against the statements, for each month asked. Statements that do not add up are left out. */
+export function regularFor(paths: DataPaths, months: string[]): Record<string, RegularPayments> {
+  if (!months.length || !existsSync(paths.setup)) return {}
+  const setup = readJson(paths.setup, setupSchema)
+  const wanted = new Set(months.flatMap((m) => Array.from({ length: REGULAR_MONTHS + 1 }, (_, i) => addMonths(m, -i))))
+  const { read } = readStatements(paths, wanted, setup.cards)
+  return Object.fromEntries(months.flatMap((month) => {
+    const found = regularPayments(month, read.filter((s) => s.month >= addMonths(month, -REGULAR_MONTHS)), setup.commitments)
+    return found ? [[month, found]] : []
+  }))
 }
 
 /** Card statements paid in a month, from what was typed and what the bank's file says. */

@@ -1,18 +1,21 @@
 // @vitest-environment jsdom
 /** The real Loans screen against the real save service, on a throwaway copy of invented data. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
+import { loanScan } from '../../../domains/money/loan-scan-file.ts'
 import { readRecords, saveSetup } from '../../server/records.ts'
 import { Loans } from './Loans.tsx'
 import { Planning } from './Planning.tsx'
 
 let root: string
 let paths: DataPaths
+let look: object
 
 const plan = (id: string, name: string, amount_rm: number, more: object = {}) => ({ id, name, kind: 'installment' as const, amount_rm, active: true, variable: false, ...more })
 
@@ -42,6 +45,8 @@ beforeEach(() => {
     const month = searchParams.get('month')!
     let body: unknown
     if (pathname === '/api/records') body = readRecords(paths, month)
+    else if (pathname === '/api/loan-scan') body = loanScan(paths, month)
+    else if (pathname === '/api/loan-look') body = look
     else if (pathname === '/api/setup') {
       const sent = JSON.parse(options!.body!)
       const version = saveSetup(paths, sent.value, sent.version)
@@ -180,5 +185,102 @@ describe('Planning reads the same loans, live', () => {
     expect(all.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(all)
     await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').for_someone).toEqual({ who: 'Uncle', back_rm: 0 }), SAVED)
+  })
+})
+
+describe('Loans: find missing ones', () => {
+  // The demo's credit report has a loan of its own, tested by itself below.
+  let credit: string
+  beforeEach(() => {
+    credit = readFileSync(paths.credit, 'utf8')
+    rmSync(paths.credit)
+  })
+  const attach = (month: string, lines: [description: string, amount_rm: number][], read = true) => {
+    const pdf = paths.statementPdf(month, 'demo-card')
+    const file = paths.statementLines(month, 'demo-card')
+    for (const f of [pdf, file]) mkdirSync(dirname(f), { recursive: true })
+    writeFileSync(pdf, `%PDF-1.7 invented ${month}`)
+    if (!read) return
+    writeFileSync(file, JSON.stringify({
+      schema_version: 1,
+      source_sha: createHash('sha256').update(readFileSync(pdf)).digest('hex'),
+      previous_balance_rm: 0,
+      total_due_rm: lines.reduce((sum, [, rm]) => sum + rm, 0),
+      lines: lines.map(([description, amount_rm]) => ({ date: `${month}-08`, description, amount_rm, kind: 'purchase' })),
+    }))
+  }
+  const scan = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Find missing loans' }))
+    return within(await screen.findByRole('region', { name: 'Found in your records' }))
+  }
+  const stored = (name: string) => file().commitments.find((c: { name: string }) => c.name === name)
+
+  it('changes nothing until Add is pressed, then saves the loan with its months, and can undo it', async () => {
+    attach('2026-10', [['DEMO TENTS 2/6 INSTALMENT', 57.25]])
+    await open()
+    const before = readFileSync(paths.setup, 'utf8')
+    const found = await scan()
+    expect(readFileSync(paths.setup, 'utf8')).toBe(before)
+
+    fireEvent.click(found.getByRole('button', { name: 'Add: Demo Tents' }))
+    await waitFor(() => expect(stored('Demo Tents')).toMatchObject({ kind: 'installment', amount_rm: 57.25, card_id: 'demo-card', started: '2026-09', ends: '2027-02' }), SAVED)
+    expect(await screen.findByRole('button', { name: /^Demo Tents/, expanded: false }, SAVED)).toBeTruthy()
+
+    fireEvent.click(found.getByRole('button', { name: 'Undo Demo Tents' }))
+    await waitFor(() => expect(stored('Demo Tents')).toBeUndefined(), SAVED)
+    expect(found.getByRole('button', { name: 'Add: Demo Tents' })).toBeTruthy()
+  })
+
+  it('adds several at once, and corrects a last month', async () => {
+    attach('2026-10', [['DEMO TENTS 2/6 INSTALMENT', 57.25], ['DEMO KETTLES 1/3 INSTALMENT', 19.75], ['BIKE CONTOH 3/12 INSTALMENT', 143]])
+    await open()
+    const found = await scan()
+    fireEvent.click(found.getByRole('button', { name: 'Add all 2' }))
+    fireEvent.click(found.getByRole('button', { name: 'Update: Bike loan' }))
+    await waitFor(() => expect(stored('Bike loan')).toMatchObject({ started: '2026-08', ends: '2027-07' }), SAVED)
+    expect([stored('Demo Tents').ends, stored('Demo Kettles').ends]).toEqual(['2027-02', '2026-12'])
+
+    fireEvent.click(found.getByRole('button', { name: 'Undo Bike loan' }))
+    await waitFor(() => expect(stored('Bike loan').ends).toBe('2027-06'), SAVED)
+    expect(stored('Bike loan').started).toBeUndefined()
+  })
+
+  it('opens an unclear one to be filled in', async () => {
+    attach('2026-10', [['ATOME REPAYMENT', 33.25]])
+    await open()
+    const found = await scan()
+    fireEvent.click(found.getByRole('button', { name: 'Add and fill in: Atome plan not listed' }))
+    expect(await screen.findByRole('button', { name: /^Atome plan not listed/, expanded: true })).toBeTruthy()
+  })
+
+  it('offers a loan that only the credit report shows', async () => {
+    writeFileSync(paths.credit, credit)
+    await open()
+    const found = await scan()
+    expect(within(found.getByRole('region', { name: 'Not in your list' })).getByText(/On your credit report of/)).toBeTruthy()
+  })
+
+  it('asks Claude only when told to, marks its idea as a guess with its source, and adds it to be filled in', async () => {
+    look = {
+      summary: 'One thing to check.', notes: {}, dropped: 1, points: [],
+      loans: [{ key: 'claude:R1', name: 'Kettle plan', amount_sen: 2725, card_id: null, lender: 'Demo Pay', started: null, ends: null, why: 'Invented reason.', sure: false, from: ['Demo Pay, email receipt'] }],
+    }
+    await open()
+    const found = await scan()
+    expect(found.queryByText('One thing to check.')).toBeNull()
+    fireEvent.click(found.getByRole('button', { name: 'Ask Claude to look deeper' }))
+    expect(await found.findByText('a guess')).toBeTruthy()
+    expect(found.getByText('From: Demo Pay, email receipt')).toBeTruthy()
+    expect(found.getByText(/1 idea was left out/)).toBeTruthy()
+    fireEvent.click(found.getByRole('button', { name: 'Add and fill in: Kettle plan' }))
+    await waitFor(() => expect(stored('Kettle plan')).toMatchObject({ amount_rm: 27.25, lender: 'Demo Pay' }), SAVED)
+  })
+
+  it('says when nothing is missing, and what it could not read', async () => {
+    attach('2026-10', [], false)
+    await open()
+    const found = await scan()
+    expect(found.getByText('Nothing missing in what I could read.')).toBeTruthy()
+    expect(within(found.getByRole('region', { name: 'Not read yet' })).getByRole('button', { name: 'Read it' })).toBeTruthy()
   })
 })

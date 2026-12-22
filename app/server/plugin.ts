@@ -7,6 +7,9 @@ import { applyRolloverFiles, readRollover } from './rollover.ts'
 import { readYear } from './yearData.ts'
 import { importHealth } from '../../domains/life/health-import.ts'
 import { readHome } from './home.ts'
+import { lookDeeper } from './loanLook.ts'
+import { isMonth } from '../../core/month.ts'
+import { loanScan } from '../../domains/money/loan-scan-file.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { applyProposal, ask, listConversations, readConversation, removeConversation } from './assist.ts'
 import {
@@ -68,6 +71,8 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   GET  /api/rollover?year=       what starting the next year would carry over; writes nothing
  *   POST /api/rollover             apply the chosen items: {year, ids}
  *   GET  /api/records?month=       what the screens edit
+ *   GET  /api/loan-scan?month=     loans the records show that the list does not; writes nothing
+ *   POST /api/loan-look            Claude's second look at the same records: {month}; writes nothing
  *   GET  /api/months               which months are open or closed
  *   GET  /api/savings, PUT /api/accounts
  *   GET  /api/life, PUT /api/life    goals by year, learning, wins
@@ -125,6 +130,10 @@ export function localApi(): Plugin {
             return send(200, readConversation(paths, url.pathname.slice('/assist/'.length)))
           }
           if (route === 'GET /records') return send(200, readRecords(paths, month))
+          if (route === 'GET /loan-scan') {
+            if (!isMonth(month)) return send(400, { error: 'Give a month, like ?month=2026-11.' })
+            return send(200, loanScan(paths, month))
+          }
           if (route === 'GET /months') return send(200, monthStates(paths))
           if (route === 'GET /savings') return send(200, readSavings(paths))
           if (route === 'GET /about') return send(200, loadAbout(paths))
@@ -205,6 +214,17 @@ export function localApi(): Plugin {
             response.on('close', () => stop.abort())
             try {
               return send(200, await readStatements(paths, body, stop.signal))
+            } finally {
+              answering = false
+            }
+          }
+          if (route === 'POST /loan-look') {
+            if (answering) return send(409, { error: 'Claude is still working on something else.' })
+            answering = true
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            try {
+              return send(200, await lookDeeper(paths, body, stop.signal))
             } finally {
               answering = false
             }

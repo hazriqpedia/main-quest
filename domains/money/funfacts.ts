@@ -39,6 +39,19 @@ export function funFacts(habits: Habits): FunFact[] {
   if (lowest) add('lowest', 'nice', `Your ${lowest.category} was ${rm(lowest.usual_sen! - lowest.this_sen)} under your usual, the lowest in your records.`)
   if (habits.saved_goal_months_in_row >= 2) add('saved', 'nice', `You have met your saving goal ${habits.saved_goal_months_in_row} months in a row.`)
 
+  // Plain facts about a person with a life, not about a budget.
+  const m = habits.moments
+  if (m.shared_bills >= 2) add('shared', 'nice', `You shared ${m.shared_bills} bills with other people this month.`)
+  if (m.pets_sen > 0) add('pets', 'nice', `${rm(m.pets_sen)} went to looking after a pet.`)
+  if (m.learning_sen > 0) add('learning', 'nice', `${rm(m.learning_sen)} went to learning something.`)
+  if (m.regular_place) add('regular', 'nice', `${m.regular_place.merchant} has seen you ${m.regular_place.months === 2 ? 'two months running' : `in every one of ${m.regular_place.months} months`}.`)
+  if (m.coffee_stops >= 3) add('coffee', 'neutral', `You stopped at a coffee place ${times(m.coffee_stops)}.`)
+  if (m.bakery_stops >= 3) add('bakery', 'neutral', `A bakery saw you ${times(m.bakery_stops)}.`)
+  if (m.meal) add('meal', 'neutral', `Of ${m.meal.of} bites and drinks out, ${m.meal.count} were around ${m.meal.name}.`)
+  if (m.earliest) add('early', 'neutral', `Your earliest buy was at ${m.earliest.time} in the morning, on ${day(m.earliest.date)}: ${m.earliest.merchant}.`)
+  if (m.same_amount) add('same', 'neutral', `The amount ${rm(m.same_amount.sen)} turned up ${m.same_amount.count} times.`)
+  if (m.exact_ringgit.count >= 5) add('round', 'neutral', `${m.exact_ringgit.count} of your ${m.exact_ringgit.of} purchases came to an exact ringgit, no sen.`)
+
   const card = habits.card
   if (card) {
     if (card.most_used) add('card_place', 'neutral', `On your card statement, ${card.most_used.description} appeared ${times(card.most_used.count)}, ${rm(card.most_used.total_sen)} together.`)
@@ -56,6 +69,17 @@ function hash(text: string): number {
   return h >>> 0
 }
 
+/** Three pages of two on Review. */
+export const FUN_COUNT = 6
+
+/** What Claude chose, in its order, then others for the day until there are enough for every page. */
+export function fillFun<T extends FunFact>(written: T[], facts: FunFact[], seed: string): (T | FunFact)[] {
+  if (!written.length) return pickFun(facts, seed, FUN_COUNT)
+  const more = written.some((f) => f.tone === 'more')
+  const rest = facts.filter((f) => !written.some((w) => w.id === f.id) && !(more && f.tone === 'more'))
+  return [...written, ...pickFun(rest, seed, Math.max(0, FUN_COUNT - written.length))]
+}
+
 /**
  * A few facts for one day. The pick changes with the seed (use the date) so a visit tomorrow shows
  * something new; it always includes a nice one when there is one, and never two that say "more".
@@ -64,7 +88,7 @@ export function pickFun(facts: FunFact[], seed: string, count: number): FunFact[
   const shuffled = [...facts].sort((a, b) => hash(seed + a.id) - hash(seed + b.id))
   const chosen: FunFact[] = []
   const nice = shuffled.find((f) => f.tone === 'nice')
-  if (nice) chosen.push(nice)
+  if (nice && count > 0) chosen.push(nice)
   for (const f of shuffled) {
     if (chosen.length >= count) break
     if (chosen.includes(f) || (f.tone === 'more' && chosen.some((c) => c.tone === 'more'))) continue

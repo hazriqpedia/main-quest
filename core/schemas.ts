@@ -97,7 +97,7 @@ export const narrativeSchema = z.strictObject({
    * Light facts Claude chose from the habits file, by id, each with a short friendly line. The
    * figures come from the facts, never from here.
    */
-  fun: z.array(z.strictObject({ id: z.string().min(1), quip: z.string().trim().max(160).optional() })).max(3).default([]),
+  fun: z.array(z.strictObject({ id: z.string().min(1), quip: z.string().trim().max(160).optional() })).max(6).default([]),
   /** Suggested categories for shops that have none; saved only when the user agrees. */
   shops: z.array(z.strictObject({ merchant: z.string().min(1), category: z.string().min(1).nullable() })).default([]),
 })

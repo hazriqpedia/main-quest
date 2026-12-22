@@ -73,6 +73,17 @@ describe('draft', () => {
     expect(codes(result.flags)).not.toContain('export_may_be_incomplete')
   })
 
+  it('does not count a bill again when it was logged in Belanja as a purchase', () => {
+    const before = draft(paths, '2026-10', NOW)
+    appendFileSync(paths.csv('2026-10'), '2026-10-02,12:00,900.00,expense,transport,Rent,transfer,Demo Bank,,,,,,\n')
+    const result = draft(paths, '2026-10', NOW)
+
+    expect(result.spending).toEqual(before.spending)
+    expect(result.variable_by_category_sen).toEqual(before.variable_by_category_sen)
+    expect(result.excluded_as_commitment).toContainEqual({ merchant: '(no note)', total_sen: 90000, count: 1 })
+    expect(result.flags.filter((f) => f.code === 'excluded_as_commitment').map((f) => f.message).join()).toContain('Rent payment')
+  })
+
   it('reports goals and the next three months', () => {
     const result = draft(paths, '2026-10', NOW)
 

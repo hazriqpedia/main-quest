@@ -1,5 +1,5 @@
 /**
- * Headers of a Belanja export, which also has Subcategory, Account and others that are not used. If Belanja renames a column, this is the only place to change it.
+ * Headers of a Belanja export, which also has Account and others that are not used. If Belanja renames a column, this is the only place to change it.
  */
 export const BELANJA_COLUMNS = {
   date: 'Date',
@@ -13,8 +13,14 @@ export const BELANJA_COLUMNS = {
 /** How it was paid. Optional: only used to check card statements. */
 export const METHOD_COLUMN = 'Payment Method'
 
+/** A finer category. Optional: only used to know a bill that was logged as a purchase too. */
+export const SUBCATEGORY_COLUMN = 'Subcategory'
+
 /** What time of day, when the export has it. Optional: only used for habits. */
 export const TIME_COLUMN = 'Time'
+
+/** What others paid of a shared bill, in RM. Optional: only a synced file has it. */
+export const OTHERS_COLUMN = 'Others'
 
 /** Row types. Only expenses are spending; money coming in or moving between accounts is not. */
 export const SPENDING_TYPE = 'expense'

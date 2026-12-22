@@ -1,5 +1,5 @@
 /** The file side of the money close: read inputs, write drafts, closed months and state. */
-import { lastStatements, paidStatements, statementsOf } from './statement-file.ts'
+import { lastStatements, paidStatements, regularFor, statementsOf } from './statement-file.ts'
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
@@ -320,7 +320,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
   const scored = scoreMonths([...closedMonths(paths).filter((m) => m.month !== month), current], accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
   const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
-  const result = { ...worked, score, statement_check: statementsOf(paths, month).filter((s) => s.attached) }
+  const result = { ...worked, score, statement_check: statementsOf(paths, month).filter((s) => s.attached), regular_payments: regularFor(paths, [month])[month] ?? null }
   writeJson(paths.facts(month), result)
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]

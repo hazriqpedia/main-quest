@@ -305,7 +305,7 @@ export interface Diff {
   unchanged: number
 }
 
-const keyOf = (t: Transaction) => [t.date, t.time ?? '', t.amountSen, t.rawCategory.toLowerCase(), t.merchant, t.method ?? ''].join('|')
+const keyOf = (t: Transaction) => [t.date, t.time ?? '', t.amountSen, t.rawCategory.toLowerCase(), t.subcategory ?? '', t.merchant, t.method ?? ''].join('|')
 
 /** What replacing the current export with the new one would change, counting what the app counts (purchases). */
 export function diffRows(current: Transaction[] | null, next: Transaction[]): Diff {

@@ -220,3 +220,51 @@ Choosing a year's theme and goals from a blank list is the hard part, and last y
 - **Reading a statement on This month puts its total in the card's amount box.** Only when the box is empty and the lines add up. A typed amount is never replaced without a tap on **Use this amount**, and the paid tick stays the user's.
 - **Attaching still does not start a read.** It uses the Claude plan and sends the PDF to Anthropic, so it stays one click.
 - **The day a statement or a Belanja export was added is shown.** It is the file's own date, which a backup restores, so nothing new is stored.
+
+## 2026-12-22 (A bill logged in Belanja counts once)
+
+A bill ticked on This month and also logged in Belanja was counted twice in Spending money left, unless a merchant rule linked them. A rule reads only the note, so a row with no note could never be linked.
+
+- **The app links them by itself when two things agree** (`domains/money/bill-match.ts`): the amount is exactly what is counted for the bill that month, and the note or the Belanja subcategory names the bill. The row then leaves the purchases, and the month says so under its flags.
+- **The same amount alone is not enough.** The row stays a purchase, and the review may ask about it.
+- **One row for each bill in a month.** A second one still counts, because it may be a real second payment.
+- **A merchant rule still comes first,** and is the way to link a bill whose amount or name differs.
+- **Nothing is ticked and no amount is changed.** That is the rest of "Paid in Belanja, ticked here" in `roadmap-2027.md`.
+- **Closed months keep their figures.**
+
+## 2026-12-22 (Regular payments against the statements)
+
+The review saw one statement at a time and looked for repeats only in Belanja, so a subscription that was never logged, a new price, or cover that stopped could pass unnoticed.
+
+- **A script compares the read card statements month by month** (`domains/money/regular.ts`) and gives three lists on Review and in the facts: planned but not charged, charged at another price, and repeating but not in the plan. Claude explains what matters; nothing in Planning changes by itself.
+- **Two months are enough to ask.** Same company, same amount (5% either way when the line names another currency), 26 to 35 days apart, once on each statement. The count is shown, because two can be chance. Phone taps are visits and pay-later repayments have their own check, so both are left out.
+- **A payment is known by name and amount, or by amount alone** when the bank prints only the shop, as with instalments. Up to 50 sen is rounding. Up to 40% away under the same name is a new price; further is another product.
+- **Never called missing:** payments from the bank, yearly ones, bills that vary, plans paid through a lender, and any whose day falls after the statement ends.
+- **A statement whose lines do not add up is left out.**
+- **Left for later:** yearly charges, bank account statements, and saving a change to the plan from Review.
+
+## 2026-12-22 (Find missing loans)
+
+- **A button in a header above the loans list, not in Claude's card.** That card holds opinions; this is about whether the list is complete, and what is added lands right below it.
+- **A script, not Claude.** The signs are exact (a count such as "2/6", a repayment against listed plans), so it is instant, free, the same every time and private. Claude is only used to read a PDF that has not been read, on its own button.
+- **Months follow the statement's paid month,** as the rest of the app does: payment 2 of 6 on the statement paid in December ends in April.
+- **Clear finds are added with one tap. Unclear ones are added and opened to fill in** (a gap in a pay-later repayment, a loan entry with no last month) and are left out of "Add all".
+- **A pay-later repayment equal to what was bought within a day of it is paid in full,** so it is not offered. That is said under "Also checked".
+- **Undo puts back what was there.** Nothing remembers a suggestion that was ignored; it shows again on the next look.
+- **Left for later:** Belanja's own loans list (`get_loans`), and bank account statements.
+
+- **Receipts are read too.** A pay-later or loan receipt no statement shows is offered; one the user dismissed, or a bill paid in full, is only mentioned. A listed amount that differs from the credit report is mentioned, never corrected: people round up.
+
+## 2026-12-22 (Claude's second look at loans)
+
+- **After the script, on its own button.** The script is exact and free; Claude is for joining clues across records. It runs on the largest model, because it runs rarely and depth is the point.
+- **Claude points, the app reads.** Records are numbered and sent in the message. A loan names the record its amount comes from; an unknown record, a figure not in the records, or a loan already listed drops the idea, and the screen says how many were dropped.
+- **Always "a guess", always with its sources, always opened to be filled in.**
+- **Not saved.** It is a tool for one sitting, not a view that ages. **Left for later:** searching email for the names of pay-later plans.
+
+## 2026-12-22 (Insights in pages)
+
+- **Two to a page, up to three pages,** with arrows and "1 of 3". Two at a time make spending feel real without a lecture.
+- **More human facts:** shared bills, a pet, learning, coffee stops, an amount that keeps turning up, the earliest buy. At most one of the six may say "more".
+- **Claude's picks come first and keep their quips;** the script fills the rest. A closed month keeps its set; an open month's fillers change by day.
+- **`fun` holds up to six,** which an older copy of the app refuses, so update every computer before refreshing advice.

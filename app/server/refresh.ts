@@ -68,11 +68,11 @@ export function jsonIn(text: string): Record<string, unknown> {
   throw new Error('Claude’s answer could not be read, so nothing was saved. Try again.')
 }
 
-async function answerFrom(run: Runner, options: { system: string; cwd: string; input: string; signal: AbortSignal; raw?: boolean }): Promise<string> {
+export async function answerFrom(run: Runner, options: { system: string; cwd: string; input: string; signal: AbortSignal; raw?: boolean; model?: string }): Promise<string> {
   let answer: string | null = null
   const limit = AbortSignal.any([options.signal, AbortSignal.timeout(TIME_LIMIT_MS)])
   try {
-    for await (const line of run({ args: claudeArgs(options.system, { allowRaw: options.raw }), cwd: options.cwd, input: options.input, signal: limit })) {
+    for await (const line of run({ args: claudeArgs(options.system, { allowRaw: options.raw, model: options.model }), cwd: options.cwd, input: options.input, signal: limit })) {
       if (!line.startsWith('{')) continue
       const event = JSON.parse(line)
       if (event.type === 'system' && event.subtype === 'init') assertReadOnly(event)
@@ -90,7 +90,7 @@ async function answerFrom(run: Runner, options: { system: string; cwd: string; i
   return answer
 }
 
-function invalidAnswer<T>(run: () => T): T {
+export function invalidAnswer<T>(run: () => T): T {
   try {
     return run()
   } catch (error) {
@@ -98,7 +98,7 @@ function invalidAnswer<T>(run: () => T): T {
   }
 }
 
-function checked<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
+export function checked<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
   return invalid(() => schema.parse(value))
 }
 

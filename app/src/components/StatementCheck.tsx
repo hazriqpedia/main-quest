@@ -1,6 +1,6 @@
 /** What a card statement shows that your own records did not. */
 import type { CardStatement } from '../../shared.ts'
-import { dayLabel, monthLabel, rm } from '../format.ts'
+import { dayLabel, rm } from '../format.ts'
 import { ReadStatement } from './ReadStatement.tsx'
 import { Card } from './ui.tsx'
 
@@ -56,7 +56,7 @@ export function StatementCheck({ statements, month, onRead }: { statements: Card
               )}
               {check.before_records > 0 && check.records_from && (
                 <p className="text-xs text-zinc-500">
-                  {check.before_records} line{check.before_records === 1 ? '' : 's'} from before your records start ({dayLabel(check.records_from)} {monthLabel(check.records_from.slice(0, 7))}) could not be checked.
+                  {check.before_records} line{check.before_records === 1 ? '' : 's'} from before your records start ({dayLabel(check.records_from)} {check.records_from.slice(0, 4)}) could not be checked.
                 </p>
               )}
               <List title="Not in Belanja" why="Online payments and swiped cards are easy to miss. Add what is yours." rows={check.not_recorded.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />

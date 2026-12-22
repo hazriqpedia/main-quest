@@ -4,6 +4,7 @@ import { basename } from 'node:path'
 import { addMonths, isMonth } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
+import { markBills } from './bill-match.ts'
 import { categorize, type Categorized } from './categorize.ts'
 import { habitsFor, type Habits } from './habits.ts'
 import { parseBelanja } from './parse.ts'
@@ -11,7 +12,7 @@ import { merchantRulesSchema, setupSchema, type ClosedMonth, type DraftMonth } f
 import { readLines } from './statement-file.ts'
 
 /** Each export counts for its own month only, as it does when a month is worked out. */
-function purchasesOf(paths: DataPaths): Categorized[] {
+export function purchasesOf(paths: DataPaths, months: (DraftMonth | ClosedMonth)[]): Categorized[] {
   if (!existsSync(paths.rawBelanja)) return []
   const rules = existsSync(paths.merchantRules) ? readJson(paths.merchantRules, merchantRulesSchema).rules : []
   return readdirSync(paths.rawBelanja)
@@ -20,9 +21,10 @@ function purchasesOf(paths: DataPaths): Categorized[] {
     .flatMap((name) => {
       const month = basename(name, '.csv')
       try {
-        return parseBelanja(readFileSync(paths.csv(month), 'utf8'))
+        const rows = parseBelanja(readFileSync(paths.csv(month), 'utf8'))
           .filter((p) => p.date.startsWith(`${month}-`))
           .map((p) => categorize(p, rules))
+        return markBills(rows, months.find((m) => m.month === month)?.commitments ?? [])
       } catch {
         // A file that cannot be read is reported when its month is worked out; here it only costs the comparison.
         return []
@@ -34,7 +36,7 @@ function purchasesOf(paths: DataPaths): Categorized[] {
 export function loadHabits(paths: DataPaths, months: (DraftMonth | ClosedMonth)[]): Record<string, Habits> {
   if (!existsSync(paths.setup)) return {}
   const setup = readJson(paths.setup, setupSchema)
-  const purchases = purchasesOf(paths)
+  const purchases = purchasesOf(paths, months)
   const known = [...setup.commitments.map((c) => c.name), ...(setup.savings_plan ?? []).map((s) => s.name), ...setup.cards.map((c) => c.name)]
   const list = [...months].sort((a, b) => a.month.localeCompare(b.month))
   const summary = list.map((m) => ({ month: m.month, income_sen: m.totals.income_sen, spend_sen: m.totals.spend_sen, saved_pct: m.shares?.saved_pct ?? null }))

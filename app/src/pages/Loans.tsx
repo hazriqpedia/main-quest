@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { demo } from '../api.ts'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
+import { FindMissing } from '../components/loans/FindMissing.tsx'
 import { freeText, LoansSummary } from '../components/loans/Summary.tsx'
 import { newRow, PaymentRow } from '../components/payments/PaymentRow.tsx'
 import { PlanViewCard, type Look } from '../components/planning/PlanViewCard.tsx'
@@ -68,6 +69,8 @@ export function Loans({ month }: { month: string }) {
       <PlanViewCard kind="loans" data={loansView} looks={looks} onRefreshed={() => void reloadLoansView()} />
 
       <fieldset disabled={demo} className="min-w-0">
+        <FindMissing month={month} money={money} onRows={(rows) => change({ rows })} onOpen={setOpenRow} />
+
         {loans && loans.count === 0 && fresh.length === 0 && loans.paused === 0 && (
           <p className="mb-4 text-sm text-zinc-400">No loans or installments. Add one, such as a phone plan or a buy-now-pay-later purchase.</p>
         )}

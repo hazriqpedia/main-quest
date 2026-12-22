@@ -3,6 +3,7 @@ import { addMonths, lastDay, monthIndex } from '../../core/month.ts'
 import { spendingLeft } from './spending.ts'
 import type { Goal } from '../../core/schemas.ts'
 import { cardDueDate, dayIn, savingKey } from './assemble.ts'
+import { markBills } from './bill-match.ts'
 import type { Categorized } from './categorize.ts'
 import type { ClosedMonth, DraftMonth, Flag, Snapshot } from './schemas.ts'
 
@@ -230,11 +231,11 @@ function cardTotals(snapshot: Snapshot): DraftMonth['cards'] {
 
 export function computeMonth({ month, transactions, snapshot, history }: ComputeInput): MonthNumbers {
   const rows = transactions ?? []
-  const inMonth = rows.filter((t) => t.date.startsWith(`${month}-`))
+  const commitments = commitmentStatus(month, snapshot)
+  const inMonth = markBills(rows.filter((t) => t.date.startsWith(`${month}-`)), commitments)
   const counted = inMonth.filter((t) => !t.commitmentId)
   const excluded = inMonth.filter((t) => t.commitmentId)
 
-  const commitments = commitmentStatus(month, snapshot)
   // Money counts once it has moved: anything still to pay or transfer is left out.
   const pending = new Set(snapshot.owed.map((o) => o.id))
   const savings = snapshot.savings.map((s) => ({
@@ -343,7 +344,7 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
   for (const id of new Set(excluded.map((t) => t.commitmentId!))) {
     const name = commitments.find((c) => c.id === id)?.name ?? id
     const total = rmText(sum(excluded.filter((t) => t.commitmentId === id).map((t) => t.amountSen)))
-    info('excluded_as_commitment', `${total} is left out of the categories: it is your ${name} payment.`)
+    info('excluded_as_commitment', `${total} in Belanja is your ${name} payment. It is already counted as a bill, so it is not counted again as a purchase.`)
   }
 
   const percent = (part: number) => Math.round((part / income!) * 100)
