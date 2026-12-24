@@ -296,3 +296,15 @@ This month would say "All paid" with a green savings share even when more went o
   - **The script finds and ranks, Claude does not** (the user also suggested putting it in Claude's advice). Which lines match and what they add up to is arithmetic, it should be there the moment a statement is read, and it must not change between refreshes. Claude is told what the list holds, so the advice stops repeating it.
   - **It’s fine** is kept in `money/checked.json` by month. Without it a list like this nags, and people stop reading it.
   - **Most of the length was wrong matches, not missing records.** The cards of a month are now matched together (the export does not say which card was used); a shared bill is matched by what the card paid; bills that change are matched by name or by the amount typed; pay later has its own list. Two shops in one mall, a tap in a shop, or a shared town name no longer count as a match.
+
+## 2026-12-24 (The Dashboard answers three questions)
+
+The front page had grown one block per feature: four lists of things to do in no single order, long paragraphs, a side column that ended a fifth of the way down, and no answer to when pay comes or whether next month fits. The user called it too much and asked for it to be thought through again.
+
+- **It is there to answer three things:** am I all right, what must I do and by when, what is coming. A block that answers none of them belongs on its own page.
+- **Three tiles on top** (the user's choice over a timeline and over a card for each area). Next month is Planning's forecast, the plain fact and nothing on how to fix it, as decided for This month.
+- **One To do list, by date.** A date is kept as data, not inside a sentence, so the nearest one can lead. A date more than two weeks away waits behind the month's bills. Bills never fold.
+- **Suggestions before questions.** Each review's first thing to try is shown; before, its first question was, which gave “What to do next” a list of things to wonder about.
+- **Colour, in the user's words:** overdue is red, really positive is green but not too much, on track has none. So no amber, and green has a short fixed list of reasons (`goodNews` in `domains/home/front.ts`). This month still turns red three days before a due date; the Dashboard waits until it has passed.
+- **Claude's full view is folded, its main point taken out** (the user's idea) and put above the list.
+- **Left the page:** the savings and score graphs, money health, what is owed, habits, walking and sleep, the names of open goals. Each is on its own page. The next round figure for savings and the Hajj turn stayed, as they show nowhere else.

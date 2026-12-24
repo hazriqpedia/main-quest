@@ -1,5 +1,5 @@
 const PAGES = [
-  ['Dashboard', 'The front page: what needs you, with when it was last done, what Claude would do first, and how money, work and health stand.'],
+  ['Dashboard', 'The front page: how this month is going, when pay comes and whether next month fits, then one list of what to do, the soonest first. Beside it, the months ahead and how you stand.'],
   ['✳ Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals year by year with what happened; Career, with how long your money would last if pay stopped, a learning plan and wins; and Health, with a weight goal and weekly habits.'],
   ['This month', 'A checklist for one month: tick bills, cards and savings as you pay them until all are paid. At the side: what is still to pay, money in and out, cards, savings against your target, and the Review link. Type what varies, add your Belanja export and attach your card statement here.'],
@@ -82,7 +82,7 @@ export const SKILLS = [
   {
     name: 'life-events',
     what: 'Keeps the dates ahead current: rolls past ones forward and flags costs you have not given.',
-    makes: 'The Coming up list on the Dashboard and Review; it asks before changing anything.',
+    makes: 'The Ahead list on the Dashboard and Coming up on Review; it asks before changing anything.',
     when: 'Now and then, or when plans change. A money close runs it too.',
   },
   {

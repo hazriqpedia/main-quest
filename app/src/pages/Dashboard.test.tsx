@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 /** The Dashboard against the real data service, on a throwaway copy of invented data. */
 import { cleanup, render, screen, within } from '@testing-library/react'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { fitOf, nextUp, stepTitle } from '../../../domains/money/next.ts'
+import { preview } from '../../../domains/money/pipeline.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
+import type { HomeData } from '../../shared.ts'
 import { readHome } from '../../server/home.ts'
+import { readRecords } from '../../server/records.ts'
 import { Dashboard } from './Dashboard.tsx'
 
 let root: string
@@ -28,19 +32,83 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true })
 })
 
+/** The real answer with a few parts swapped, for what the invented data does not hold. */
+const having = (change: (data: HomeData) => Partial<HomeData>) => {
+  const data = readHome(paths)
+  vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ...data, ...change(data) }) }))
+}
+const todo = (id: string, more: Partial<HomeData['todo'][number]> = {}): HomeData['todo'][number] => ({ id, title: `Invented ${id}`, detail: null, href: '#/x', due: null, days: null, late: false, ...more })
+const at = (when: string) => vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(`${when}T12:00:00`)) }))
+const list = () => screen.findByRole('region', { name: 'To do' })
+
 describe('Dashboard', () => {
-  it('shows what needs you, with when it was last done', async () => {
+  it('lists what is due for an update, with when it was last done and how', async () => {
     render(<Dashboard />)
-    const health = (await screen.findByText('Apple Health', { selector: 'span' })).closest('li')!
+    const health = (await screen.findByRole('link', { name: 'Apple Health' })).closest('li')!
     expect(health.textContent).toContain('Last:')
     expect(health.textContent).toContain('Export All Health Data')
     expect(screen.getByText('When each was last updated').closest('details')!.open).toBe(false)
-    expect(screen.getByText('Life review', { selector: 'span' }).textContent).toContain('Not run yet')
+    expect(screen.getByRole('link', { name: 'Life review' }).closest('li')!.textContent).toContain('Not run yet')
+  })
+
+  it('puts what is overdue first and in red, and nothing else is red', async () => {
+    having(() => ({ todo: [todo('late', { due: '2031-04-08', days: -2, late: true }), todo('soon', { due: '2031-04-11', days: 1 }), todo('today', { due: '2031-04-10', days: 0 })] }))
+    render(<Dashboard />)
+    const rows = within(await list())
+    expect(rows.getByText('Overdue 2 days').className).toContain('text-red-400')
+    expect(rows.getByText('11 Apr · 1 day').className).not.toContain('text-red-400')
+    expect(rows.getByText('10 Apr · today').className).not.toContain('text-red-400')
+  })
+
+  it('folds a long list after five, but never the month’s bills', async () => {
+    having(() => ({ todo: [...['a', 'b', 'c', 'd', 'e'].map((id) => todo(id, { due: '2031-04-11', days: 1 })), todo('bills', { keep: true }), todo('other')] }))
+    render(<Dashboard />)
+    const rows = within(await list())
+    expect(rows.getByText('Invented bills').closest('details')).toBeNull()
+    expect(rows.getByText('Invented other').closest('details')!.open).toBe(false)
+    expect(rows.getByText('1 more')).toBeTruthy()
+  })
+
+  it('asks for the same first step as This month, on this month’s page', async () => {
+    const now = new Date('2026-10-20T12:00:00')
+    // Nothing ticked yet.
+    writeFileSync(paths.log('2026-10'), JSON.stringify({ ...JSON.parse(readFileSync(paths.log('2026-10'), 'utf8')), settled: [] }))
+    const records = readRecords(paths, '2026-10')
+    const { steps } = nextUp({ month: '2026-10', today: '2026-10-20', closed: false, setup: records.setup!, owed: preview(paths, '2026-10', now).owed, to_read: [], counted_to: null, plan: records.plan })
+    const bills = readHome(paths, now).todo.filter((t) => t.keep)
+    expect(bills.map((b) => b.title)).toContain(stepTitle(steps.find((s) => s.items.length > 0)!))
+    for (const bill of bills) expect(bill.href).toBe('#/month/2026-10')
+  })
+
+  it('answers how the month is, when pay comes and whether the next month fits, at the top', async () => {
+    having(() => ({
+      payday: { date: '2031-04-20', days: 10 },
+      month: { month: '2031-04', story: null, planned: { month: '2031-04', pay_sen: 500000, out_sen: 470000, over_sen: null } },
+      next_month: { month: '2031-05', fit: { month: '2031-05', pay_sen: 500000, out_sen: 512300, over_sen: 12300 } },
+    }))
+    render(<Dashboard />)
+    const top = within(await screen.findByRole('region', { name: 'At a glance' }))
+    expect(top.getByRole('link', { name: 'April' }).textContent).toContain('RM 300.00to spare')
+    expect(top.getByRole('link', { name: 'Next payday' }).textContent).toContain('20 Aprin 10 days')
+    const may = top.getByRole('link', { name: 'May' })
+    expect(may.textContent).toContain('RM 123.00Overmore than your pay')
+    expect(may.getAttribute('href')).toBe('#/month/2031-05')
+  })
+
+  it('says next month’s figure exactly as This month does', () => {
+    const home = readHome(paths, new Date('2026-10-20T12:00:00'))
+    expect(home.next_month).toEqual({ month: '2026-11', fit: fitOf(readRecords(paths, '2026-11').plan) })
+  })
+
+  it('sends you to Setup when payday is not known', async () => {
+    having(() => ({ payday: null }))
+    render(<Dashboard />)
+    expect((await screen.findByRole('link', { name: 'Next payday' })).getAttribute('href')).toBe('#/setup')
   })
 
   it('links each upkeep line to where it is brought up to date', async () => {
     render(<Dashboard />)
-    await screen.findByText('Apple Health', { selector: 'span' })
+    await list()
     expect(screen.getByRole('link', { name: 'Open Life review' }).getAttribute('href')).toBe('#/life')
     expect(screen.getByRole('link', { name: 'Open Apple Health' }).getAttribute('href')).toBe('#/health')
   })
@@ -52,16 +120,15 @@ describe('Dashboard', () => {
     writeFileSync(join(backups, `main-quest-${made.toISOString().slice(0, 19).replace(/:/g, '')}Z.mqbackup`), 'invented')
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), backups, 2) }))
     render(<Dashboard />)
-    const late = (await screen.findByText('Backup', { selector: 'span' })).closest('li')!
+    const late = (await within(await list()).findByText('Backup')).closest('li')!
     expect(late.textContent).toContain('Last:')
-    expect(late.textContent).toContain('Was due:')
+    expect(late.textContent).toContain('Overdue')
     expect(late.textContent).toContain('npm run backup')
     cleanup()
 
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), backups, 3) }))
     render(<Dashboard />)
-    await screen.findByText('Apple Health', { selector: 'span' })
-    expect(screen.queryByText('Backup', { selector: 'span' })).toBeNull()
+    expect(within(await list()).queryByText('Backup')).toBeNull()
     const listed = screen.getByText('When each was last updated').closest('details')!
     expect(listed.textContent).toContain('Backup')
     expect(listed.textContent).toContain('· next')
@@ -70,7 +137,7 @@ describe('Dashboard', () => {
   it('asks for a first backup when there is none', async () => {
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), join(root, 'no-backups-here')) }))
     render(<Dashboard />)
-    const first = (await screen.findByText('Backup', { selector: 'span' })).closest('li')!
+    const first = within(await list()).getByText('Backup').closest('li')!
     expect(first.textContent).toContain('Not run yet')
     expect(first.textContent).toContain('--set-key')
   })
@@ -95,44 +162,56 @@ describe('Dashboard', () => {
     render(<Dashboard />)
     const view = await screen.findByRole('region', { name: 'Claude’s view' })
     for (const text of ['Invented big picture.', 'Strong', 'Invented big question?']) expect(view.textContent).toContain(text)
-    // The one thing is above what needs you, and is not repeated in the view.
+    // The one thing leads the list, and is not repeated in the view, which waits folded and says it has a question.
     const focus = screen.getByRole('region', { name: 'If you only do one thing' })
     expect(focus.textContent).toContain('Invented focus')
     expect(view.textContent).not.toContain('Invented focus')
-    expect(focus.compareDocumentPosition(screen.getByText('Needs you')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // The rest is below what needs you.
-    expect(screen.getByText('Needs you').compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect((await list()).contains(focus)).toBe(true)
+    const fold = view.closest('details')!
+    expect(fold.open).toBe(false)
+    expect(fold.querySelector('summary')!.textContent).toContain('1 question for you')
   })
 
-  it('shows how the latest closed month went, against the one before, with a link to why', async () => {
+  it('shows how the latest closed month went under its own name, against the one before', async () => {
     runDemo(root) // closes July to October
     render(<Dashboard />)
-    const bar = await screen.findByRole('progressbar', { name: 'Month score' })
-    const panel = bar.closest('section')!
-    expect(Number(bar.getAttribute('aria-valuenow'))).toBeGreaterThan(0)
-    expect(panel.getAttribute('aria-label')).toBe('This month')
-    expect(panel.textContent).toContain('October 2026')
-    expect(panel.textContent).toMatch(/(up|down) \d+ from September|About the same as September/)
-    expect(within(panel).getByRole('link', { name: /Why/ }).getAttribute('href')).toBe('#/review/2026-10')
+    const row = await screen.findByRole('link', { name: 'October score' })
+    expect(row.textContent).toMatch(/\d+ \/ 100/)
+    expect(row.textContent).toMatch(/(up|down) \d+ from September|About the same as September/)
+    expect(row.getAttribute('href')).toBe('#/review/2026-10')
   })
 
   it('has no month score before a month is closed', async () => {
     render(<Dashboard />)
-    await screen.findByText('Needs you')
-    expect(screen.queryByRole('progressbar', { name: 'Month score' })).toBeNull()
+    await list()
+    expect(screen.queryByRole('link', { name: /score$/ })).toBeNull()
   })
 
-  it('puts savings, readiness and this year’s open goals together', async () => {
+  it('uses green once at most, for something finished and not for being on track', async () => {
+    having(() => ({ good: { about: 'goals', year: 2031 }, goals: [{ year: 2031, done: 3, total: 3, year_gone_pct: 90 }, { year: 2032, done: 1, total: 4, year_gone_pct: 0 }] }))
+    const done = render(<Dashboard />)
+    expect((await screen.findByRole('link', { name: 'Goals 2031' })).textContent).toContain('✓ All 3 done')
+    expect(done.container.querySelectorAll('.text-green-400')).toHaveLength(1)
+    done.unmount()
+    having(() => ({ good: null }))
+    const ordinary = render(<Dashboard />)
+    await list()
+    expect(ordinary.container.querySelector('.text-green-400')).toBeNull()
+  })
+
+  it('puts savings, how long money lasts and this year’s goals together, each opening its page', async () => {
     render(<Dashboard />)
-    const savings = await screen.findByRole('region', { name: 'Savings' })
-    expect(within(savings).getByRole('link', { name: 'Career →' })).toBeTruthy()
-    expect(screen.getByText('Invented open goal')).toBeTruthy()
+    const stand = within(await screen.findByRole('region', { name: 'How you stand' }))
+    expect(stand.getByRole('link', { name: 'If pay stopped' }).getAttribute('href')).toBe('#/career')
+    const goals = stand.getByRole('link', { name: `Goals ${new Date().getFullYear()}` })
+    expect(goals.textContent).toMatch(/0 of 1 done\d+% of the year gone/)
+    expect(goals.getAttribute('href')).toBe('#/life')
   })
 
   it('leads Savings with real figures, not a caption that reaches back for years', async () => {
     render(<Dashboard />)
-    const savings = await screen.findByRole('region', { name: 'Savings' })
-    expect(savings.textContent).toMatch(/So far in \d{4}/)
+    const savings = within(await screen.findByRole('region', { name: 'How you stand' })).getByRole('link', { name: 'Savings' })
+    expect(savings.textContent).toMatch(/so far in \d{4}/)
     expect(savings.textContent).not.toMatch(/since [A-Z][a-z]{2}/)
     expect(savings.textContent).toMatch(/to RM [\d.]+K?/)
   })
@@ -141,29 +220,10 @@ describe('Dashboard', () => {
     const data = readHome(paths)
     vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ...data, savings: { ...data.savings!, headline: { ...data.savings!.headline, stale: { count: 2, since: '2024-09' } } } }) }))
     render(<Dashboard />)
-    const savings = await screen.findByRole('region', { name: 'Savings' })
+    const savings = within(await screen.findByRole('region', { name: 'How you stand' })).getByRole('link', { name: 'Savings' })
     expect(savings.textContent).toContain('2 balances are out of date, the oldest last checked in September 2024')
-    expect(within(savings).getByRole('link', { name: 'Update' }).getAttribute('href')).toBe('#/savings/update')
+    expect(savings.getAttribute('href')).toBe('#/savings/update')
   })
-
-  it('shows how far the goals are against how much of the year has gone', async () => {
-    render(<Dashboard />)
-    await screen.findByText('Invented open goal')
-    expect(screen.getByRole('progressbar', { name: `Goals for ${new Date().getFullYear()}` })).toBeTruthy()
-    expect(screen.getByText(/0% done · \d+% of the year gone/)).toBeTruthy()
-  })
-
-  it('puts this month before savings, and the insight last', async () => {
-    runDemo(root)
-    render(<Dashboard />)
-    const month = await screen.findByRole('region', { name: 'This month' })
-    const savings = screen.getByRole('region', { name: 'Savings' })
-    const insight = screen.getByRole('region', { name: 'Insights' })
-    expect(month.compareDocumentPosition(savings) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(savings.compareDocumentPosition(insight) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  const at = (when: string) => vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(`${when}T12:00:00`)) }))
 
   it('invites a look back on the year in November, December and January, and not before', async () => {
     at('2026-12-05')
@@ -185,7 +245,7 @@ describe('Dashboard', () => {
     const december = render(<Dashboard />)
     const start = await screen.findByRole('link', { name: 'Start 2027' })
     expect(start.getAttribute('href')).toBe('#/rollover')
-    expect(start.closest('li')!.textContent).toMatch(/to carry over|Nothing left/)
+    expect(start.closest('li')!.textContent).toMatch(/to carry over|Choose your goals/)
     december.unmount()
     at('2026-11-20')
     render(<Dashboard />)
@@ -200,7 +260,7 @@ describe('Dashboard', () => {
     const empty = render(<Dashboard />)
     const start = (await screen.findByRole('link', { name: 'Start 2027' })).closest('li')!
     expect(start.textContent).toContain('Choose your goals for 2027')
-    expect(start.parentElement!.firstElementChild).toBe(start)
+    expect(start.compareDocumentPosition(screen.getByRole('link', { name: 'Life review' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     empty.unmount()
     writeFileSync(paths.life, JSON.stringify({
       schema_version: 1,
@@ -210,10 +270,9 @@ describe('Dashboard', () => {
     }))
     at('2026-12-05')
     render(<Dashboard />)
-    const link = await screen.findByRole('link', { name: 'Invented next goal' })
+    const link = await screen.findByRole('link', { name: 'Goals 2027' })
     expect(link.getAttribute('href')).toBe('#/life/2027')
-    expect(document.body.textContent).toContain('First step: Invented step')
-    expect(document.body.textContent).toContain('Invented theme')
+    expect(link.textContent).toContain('0 of 1 done')
     expect(screen.queryByRole('link', { name: 'Start 2027' })).toBeNull()
   })
 
@@ -228,7 +287,7 @@ describe('Dashboard', () => {
     writeFileSync(paths.tax(2026), JSON.stringify({ schema_version: 1, year: 2026, entries: [{ id: 'a', date: '2026-03-03', relief: 'prs', item: 'Test fund', amount_rm: 321.55, receipt: false }] }))
     at('2026-12-06')
     const withOne = render(<Dashboard />)
-    expect((await screen.findByRole('link', { name: 'Tax reliefs for 2026' })).closest('li')!.textContent).toContain('26 days left. Room left in 1 relief you use. 1 without a receipt.')
+    expect((await screen.findByRole('link', { name: 'Tax reliefs for 2026' })).closest('li')!.textContent).toContain('Room left in 1 relief you use. 1 without a receipt.31 Dec · 25 days')
     withOne.unmount()
     at('2027-01-10')
     const january = render(<Dashboard />)
@@ -240,27 +299,46 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('link', { name: /tax/i })).toBeNull()
   })
 
-  it('brings the first point from Claude’s views of Loans and Tax into What to do next', async () => {
-    const view = (summary: string, title: string) => ({ schema_version: 1, written_on: day(1), based_on: 'old', summary, working: [], questioning: [{ title, detail: 'Why.' }], tries: [], questions: [] })
-    writeFileSync(paths.loansView, JSON.stringify(view('Loans.', 'Invented loans point')))
+  it('brings one suggestion from each of Claude’s views, as a title that opens', async () => {
+    const view = (summary: string, title: string, tries: object[] = []) => ({ schema_version: 1, written_on: day(1), based_on: 'old', summary, working: [], questioning: [{ title, detail: 'Why.' }], tries, questions: [] })
+    writeFileSync(paths.loansView, JSON.stringify(view('Loans.', 'Invented loans question', [{ title: 'Invented loans step', gives: 'What it gives.', costs: 'Little.' }])))
     writeFileSync(paths.tax(new Date().getFullYear()), JSON.stringify({ schema_version: 1, year: new Date().getFullYear(), entries: [] }))
     writeFileSync(paths.taxView(new Date().getFullYear()), JSON.stringify({ ...view('Tax.', 'Invented tax point'), year: new Date().getFullYear() }))
     render(<Dashboard />)
-    expect((await screen.findByText('Invented loans point')).closest('li')!.textContent).toContain('Loans →')
+    // Something to do comes before something to think about.
+    const loans = (await screen.findByText('Invented loans step')).closest('details')!
+    expect(loans.open).toBe(false)
+    expect(loans.textContent).toContain('What it gives.')
+    expect(screen.queryByText('Invented loans question')).toBeNull()
+    // With nothing to try, the question still shows.
     expect(screen.getByText('Invented tax point').closest('li')!.querySelector('a')!.getAttribute('href')).toBe(`#/tax/${new Date().getFullYear()}`)
   })
 
-  it('totals what is due in the next days beside Coming up', async () => {
-    const data = readHome(paths)
-    const coming = { when: data.today, title: 'Invented trip', kind: 'event' as const, cost_sen: 120000, saved_sen: 20000 }
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ...data, coming_up: [coming], due_soon: { days: 30, count: 1, total_sen: 120000, saved_sen: 20000 } }) }))
+  it('shows three suggestions, folds the rest, and leaves out one that repeats the main point', async () => {
+    const said = (from: HomeData['says'][number]['from'], title: string) => ({ from, title, detail: '', href: '#/x', older: false })
+    const point = 'Paint the garden fence green this weekend'
+    having(() => ({
+      says: [said('Money', 'Invented one'), said('Loans', 'Paint the garden fence while it is dry'), said('Plan', 'Invented two'), said('Tax', 'Invented three'), said('Credit', 'Invented four')],
+      view: { overall: { summary: 's', areas: [], connections: [], focus: { title: point, detail: 'Why.' }, next: { week: [], month: [], later: [] } }, written_on: day(1), older: false, questions: [] },
+    }))
     render(<Dashboard />)
-    expect(await screen.findByText('Next 30 days: RM 1,200.00, RM 200.00 set aside')).toBeTruthy()
+    const says = within(await screen.findByRole('region', { name: 'Claude suggests' }))
+    expect(says.queryByText(/while it is dry/)).toBeNull()
+    expect(says.getByText('1 more').closest('details')!.textContent).toContain('Invented four')
+  })
+
+  it('adds up what is ahead by month, with the names a tap away', async () => {
+    having(() => ({ ahead: [{ month: '2031-04', ends: { names: ['Lamp', 'Desk'], sen: 3719 }, bills: { names: ['Road tax'], sen: 9100 }, events: [{ title: 'Invented trip', when: '2031-04-20', cost_sen: 120000, saved_sen: 20000 }] }] }))
+    render(<Dashboard />)
+    const ahead = within(await screen.findByRole('region', { name: 'Ahead' }))
+    expect(ahead.getByText('RM 37.19 a month free from May')).toBeTruthy()
+    expect(ahead.getByText('Lamp · Desk').closest('details')!.open).toBe(false)
+    expect(ahead.getByText('1 yearly bill')).toBeTruthy()
+    expect(ahead.getByText('RM 200.00 set aside')).toBeTruthy()
   })
 
   it('shows which way the weight is going', async () => {
-    const data = readHome(paths)
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ...data, health: { weight_kg: 90, goal_kg: 80, trend: { change_kg: -1.2, weeks: 4 }, activity: null, habits: [] } }) }))
+    having(() => ({ health: { weight_kg: 90, goal_kg: 80, trend: { change_kg: -1.2, weeks: 4 } } }))
     render(<Dashboard />)
     expect(await screen.findByText('−1.2 kg in 4 weeks')).toBeTruthy()
   })
