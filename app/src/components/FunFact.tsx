@@ -1,4 +1,4 @@
-/** A few light insights about the month: the last thing on Review, and a line on the Dashboard. */
+/** A few light insights about the month: beside the story on Review, and a line on the Dashboard. */
 import { useState } from 'react'
 import type { FunLine } from '../../shared.ts'
 import { Card } from './ui.tsx'
@@ -14,28 +14,30 @@ export function FunFacts({ facts }: { facts: FunLine[] }) {
   const arrow = 'cursor-pointer rounded px-2 py-0.5 text-base leading-none text-zinc-500 hover:text-zinc-100'
   const turn = (by: number) => setAt((page + by + pages.length) % pages.length)
   return (
-    <section className="mt-8" aria-labelledby="fun">
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 id="fun" className="text-xs uppercase tracking-wider text-zinc-500">Insights</h2>
-        {pages.length > 1 && (
-          <div className="flex items-center gap-1">
-            <button type="button" className={arrow} aria-label="Previous insights" onClick={() => turn(-1)}>‹</button>
-            <span role="status" className="text-xs tabular-nums text-zinc-500">{page + 1} of {pages.length}</span>
-            <button type="button" className={arrow} aria-label="More insights" onClick={() => turn(1)}>›</button>
-          </div>
-        )}
-      </div>
-      <Card className="grid p-5">
-        {pages.map((lines, i) => (
-          <ul key={i} inert={i !== page} aria-hidden={i !== page} className={`col-start-1 row-start-1 space-y-3 transition-opacity duration-200 motion-reduce:transition-none ${i === page ? '' : 'pointer-events-none opacity-0'}`}>
-            {lines.map((fact) => (
-              <li key={fact.id} className="text-sm leading-relaxed">
-                <span className="block text-zinc-200">{fact.text}</span>
-                {fact.quip && <span className="block text-zinc-400">{fact.quip}</span>}
-              </li>
-            ))}
-          </ul>
-        ))}
+    <section aria-labelledby="fun">
+      <Card className="p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 id="fun" className="text-xs uppercase tracking-wider text-zinc-500">Insights</h2>
+          {pages.length > 1 && (
+            <div className="flex items-center gap-1">
+              <button type="button" className={arrow} aria-label="Previous insights" onClick={() => turn(-1)}>‹</button>
+              <span role="status" className="text-xs tabular-nums text-zinc-500">{page + 1} of {pages.length}</span>
+              <button type="button" className={arrow} aria-label="More insights" onClick={() => turn(1)}>›</button>
+            </div>
+          )}
+        </div>
+        <div className="grid">
+          {pages.map((lines, i) => (
+            <ul key={i} inert={i !== page} aria-hidden={i !== page} className={`col-start-1 row-start-1 space-y-3 transition-opacity duration-200 motion-reduce:transition-none ${i === page ? '' : 'pointer-events-none opacity-0'}`}>
+              {lines.map((fact) => (
+                <li key={fact.id} className="text-sm leading-relaxed">
+                  <span className="block text-zinc-200">{fact.text}</span>
+                  {fact.quip && <span className="block text-zinc-400">{fact.quip}</span>}
+                </li>
+              ))}
+            </ul>
+          ))}
+        </div>
       </Card>
     </section>
   )

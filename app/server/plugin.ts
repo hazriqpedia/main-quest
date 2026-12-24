@@ -32,6 +32,7 @@ import { closeMonth, readCreditReports, readStatements, refresh } from './refres
 import { applySync, syncMonth } from './belanjaSync.ts'
 import { readTax, saveTax } from './tax.ts'
 import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from './credit.ts'
+import { markChecked } from './checked.ts'
 import { decideReceipt, readReceiptsFor } from './receipts.ts'
 import { checkWrite } from './security.ts'
 
@@ -85,6 +86,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   POST /api/close-month          close an ended month, or correct a closed one with a reason
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
  *   GET  /api/receipts?month=      bills found in email, waiting to be filed; PUT /api/receipt {id, decision, version}
+ *   PUT  /api/check?month=         mark a check on Review as fine, or bring it back: {key, done}
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month}
  *   POST /api/belanja-sync/apply   save what was pulled, once the person has seen it: {month}
@@ -298,6 +300,7 @@ export function localApi(): Plugin {
             saveStatement(paths, month, body.card, body.pdf)
             return send(200, { statements: statementsOf(paths, month) })
           }
+          if (route === 'PUT /check') return send(200, markChecked(paths, month, body))
           if (route === 'PUT /receipt') return send(200, decideReceipt(paths, body))
           if (route === 'POST /statement-remove') {
             removeStatement(paths, month, body.card)

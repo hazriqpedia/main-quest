@@ -27,7 +27,7 @@ function Why({ delta }: { delta: NonNullable<ScoreView['delta']> }) {
   if (delta.about_same || shown.length === 0) return null
   return (
     <>
-      <h3 className="mt-5 text-xs uppercase tracking-wider text-zinc-500">What changed</h3>
+      <h3 className="mt-5 text-xs uppercase tracking-wider text-zinc-500">What changed the score</h3>
       <ul className="mt-2 space-y-2 text-sm">
         {shown.map((d) => (
           <li key={d.id} className="flex gap-2">
@@ -119,10 +119,9 @@ function PartBars({ view }: { view: ScoreView }) {
   )
 }
 
-/** The side card on Review: the score, where its points came from, why it moved, what would raise it, and the trend. */
-export function ScoreCard({ view, before, run }: { view: ScoreView; before: ScoreView | undefined; run: Run | null }) {
+/** The first side card on Review: the score and what would raise it. */
+export function ScoreCard({ view }: { view: ScoreView }) {
   const { score, delta, improve } = view
-  const trend = (run?.points ?? []).filter((p) => p.score !== null).map((p) => ({ month: p.month, value: p.score! }))
 
   if (score.score === null) {
     return (
@@ -143,9 +142,6 @@ export function ScoreCard({ view, before, run }: { view: ScoreView; before: Scor
         {score.known < score.total && <p className="mt-1 text-xs text-zinc-500">Based on {score.known} of {score.total} parts; the rest cannot be measured yet.</p>}
         {delta?.coverage_changed && <p className="mt-1 text-xs text-zinc-500">Different parts were measured than last month, so only the shared ones are compared.</p>}
 
-        <PartBars view={view} />
-        {delta && <Why delta={delta} />}
-
         {improve.length > 0 && (
           <>
             <h3 className="mt-5 text-xs uppercase tracking-wider text-zinc-500">What would raise it</h3>
@@ -159,6 +155,21 @@ export function ScoreCard({ view, before, run }: { view: ScoreView; before: Scor
             </ul>
           </>
         )}
+      </section>
+    </Card>
+  )
+}
+
+/** Further down: why the score moved, where its points came from, and the trend. */
+export function ScoreParts({ view, before, run }: { view: ScoreView; before: ScoreView | undefined; run: Run | null }) {
+  const { delta } = view
+  const trend = (run?.points ?? []).filter((p) => p.score !== null).map((p) => ({ month: p.month, value: p.score! }))
+  if (view.score.score === null) return null
+  return (
+    <Card className="p-5">
+      <section aria-label="Behind the score" className="[&>h3:first-child]:mt-0">
+        {delta && <Why delta={delta} />}
+        <PartBars view={view} />
 
         {trend.length > 1 && (
           <>
@@ -170,7 +181,7 @@ export function ScoreCard({ view, before, run }: { view: ScoreView; before: Scor
         <details className="mt-4">
           <summary className="cursor-pointer text-xs text-zinc-400 hover:text-zinc-100">How this score works</summary>
           <div className="pt-2 text-xs leading-relaxed text-zinc-400">
-            <p>This scores how the month went, from saving, spending, bills, emergency money, instalments and goals. Money health on the Savings page shows where you stand now instead. Last month’s score is never counted in this one; it is only used to say what changed.</p>
+            <p>This scores how the month went, from saving, spending, bills, emergency money, instalments and goals. Saving counts what you really kept, so money moved to savings and then overspent does not count, and a month that went over never reads “Doing well”. Money health on the Savings page shows where you stand now instead. Last month’s score is never counted in this one; it is only used to say what changed.</p>
             <AllParts view={view} before={before} />
             {run && (run.rolling !== null || run.streak > 0 || run.best) && (
               <p className="mt-3 text-zinc-400">

@@ -9,6 +9,7 @@ import type { Area, GoalsYearView, Life, LifeGoal, LifeView } from '../domains/l
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
 import type { Headline } from '../domains/money/headline.ts'
+import type { Countdown } from '../domains/money/next.ts'
 import type { RolloverPlan } from '../domains/home/rollover.ts'
 import type { YearRecap } from '../domains/life/yearRecap.ts'
 import type { YearFacts } from '../domains/money/year.ts'
@@ -21,6 +22,7 @@ import type { LoanFix, NewLoan } from '../domains/money/loan-scan.ts'
 import type { LoanLook } from './server/loanLook.ts'
 import type { LoanScanResult } from '../domains/money/loan-scan-file.ts'
 import type { LenderGroup, Loan, Loans } from '../domains/money/loans.ts'
+import type { Check } from '../domains/money/checks.ts'
 import type { RegularPayments } from '../domains/money/regular.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
@@ -34,7 +36,7 @@ import type { CreditReport, CreditView, About, Account, AccountEntry, AccountsFi
 import type { Receipt } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
-export type { LoanFix, LoanLook, LoanScanResult, NewLoan, RegularPayments, ScoreView, YearScoreView }
+export type { Check, LoanFix, LoanLook, LoanScanResult, NewLoan, RegularPayments, ScoreView, YearScoreView }
 export type Commitment = Setup['commitments'][number]
 export type { Everyday, LenderGroup, Loan, Loans, LoansView, MonthLog, PayChange, Plan, PlanView, Setup }
 
@@ -218,6 +220,10 @@ export interface DashboardData {
   statements: Record<string, CardStatement[]>
   /** By month: regular payments against the statements. Absent for a month with none read. */
   regular: Record<string, RegularPayments>
+  /** By month, open months only: what to check first on the card statements, ranked. */
+  checks: Record<string, Check[]>
+  /** By month: what the user noted about it. */
+  notes: Record<string, string>
   /** By month: how it went out of 100, what changed since the month before, and what would raise it. */
   scores: Record<string, ScoreView>
   /** The scores over time: rolling average, streak, best and worst month. Null if they could not be worked out. */
@@ -339,7 +345,9 @@ export interface HomeData {
     streak: number
     best: { month: string; score: number } | null
   } | null
-  month: { month: string; story: Story; owed: number } | null
+  month: { month: string; story: Story; owed: number; /** The first thing to do on This month, in a few words. */ next: string | null } | null
+  /** To this month's payday, or once that has passed, to next month. */
+  countdown: Countdown | null
   savings:
     | (Pick<SavingsOverview, 'total_sen' | 'history' | 'hajj'> & { headline: Headline } & { score: number | null; label: string; net_sen: number; owe_sen: number })
     | null

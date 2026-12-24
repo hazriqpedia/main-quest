@@ -2,6 +2,7 @@
 import type { z } from 'zod'
 import { addMonths, lastDay } from '../../core/month.ts'
 import { SCHEMA_VERSION, type goalsFileSchema } from '../../core/schemas.ts'
+import { everydayOf } from './everyday.ts'
 import type { Commitment, MonthLog, PayChange, Setup, Snapshot } from './schemas.ts'
 
 export type GoalsFile = z.infer<typeof goalsFileSchema>
@@ -106,6 +107,7 @@ export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): 
           },
         ]
 
+  const everyday = everydayOf(setup)
   return {
     schema_version: SCHEMA_VERSION,
     month,
@@ -115,7 +117,7 @@ export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): 
     paid: counted.map((c) => ({ commitment_id: c.id, ...(entered(c) ? { amount_rm: log.amounts[c.id] } : {}) })),
     savings,
     budget: setup.budget,
-    ...(setup.everyday?.length ? { everyday: setup.everyday } : {}),
+    ...(everyday.length ? { everyday } : {}),
     card_statements: log.card_statements,
     owed,
     // Due, not removed, and still without an amount: counted at the usual figure when asking what is left to spend.

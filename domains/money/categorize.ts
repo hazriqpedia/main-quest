@@ -6,7 +6,7 @@ export interface Categorized extends Transaction {
   category: Category
   /** Set when the row repeats a fixed commitment and must not be counted again. */
   commitmentId?: string
-  /** No rule matched and the export gave nothing better than "other". */
+  /** Neither a rule nor the export gave anything better than "other". */
   unmatched: boolean
 }
 
@@ -20,10 +20,13 @@ export function findRule(merchant: string, rules: MerchantRule[]): MerchantRule 
     .sort((a, b) => normalize(b.match).length - normalize(a.match).length)[0]
 }
 
-/** Our rules beat the export's category: Apple Pay rows arrive as "other". */
+/**
+ * Our rules beat the export's category: Apple Pay rows arrive as "other". A rule that itself says
+ * "other" says nothing, so it never hides a real category given in Belanja since.
+ */
 export function categorize(transaction: Transaction, rules: MerchantRule[]): Categorized {
   const rule = findRule(transaction.merchant, rules)
-  if (rule) {
+  if (rule && (rule.category !== 'other' || rule.commitment_id)) {
     return {
       ...transaction,
       category: rule.category,

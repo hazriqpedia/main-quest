@@ -85,7 +85,7 @@ describe('the scan is locked', () => {
   })
 
   it('refuses to start with more tools than it should have', async () => {
-    for (const extra of ['Bash', 'SendMessage', 'PushNotification', 'mcp__claude_ai_Gmail__send_message']) {
+    for (const extra of ['Bash', 'SavePlugin', 'SendMessage', 'PushNotification', 'mcp__claude_ai_Gmail__send_message']) {
       await expect(scan(fake([init(['ToolSearch', extra]), reply('[]')]))).rejects.toThrow('more tools')
     }
   })

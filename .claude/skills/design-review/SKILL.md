@@ -7,7 +7,7 @@ description: Review a screen, flow or proposed change from three sides at once -
 
 Argument: what to review (a screen, a flow, or a change described in words). With none, review the screens changed on the current branch.
 
-1. If the app is running on a copy of the fixtures, take screenshots at laptop and phone width to share with the reviewers. Never use the user's real data in screenshots that leave the machine, and do not touch a dev server the user is running.
+1. If the app is running on a copy of the fixtures, take screenshots at laptop width (phone layout is parked) to share with the reviewers. Never use the user's real data in screenshots that leave the machine, and do not touch a dev server the user is running.
 2. Run three agents in parallel, giving each the same description and any screenshot paths:
    - `user`: walks through the task and says what it is like.
    - `product-designer`: judges value, scope, flow and data.

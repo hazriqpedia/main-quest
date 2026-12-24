@@ -2,7 +2,7 @@
 import type { CardStatement } from '../../shared.ts'
 import { dayLabel, rm } from '../format.ts'
 import { ReadStatement } from './ReadStatement.tsx'
-import { Card } from './ui.tsx'
+import { Card, Fold } from './ui.tsx'
 
 type Row = { date: string; description: string; right: string; note?: string }
 
@@ -30,45 +30,58 @@ function List({ title, why, rows }: { title: string; why: string; rows: Row[] })
 export function StatementCheck({ statements, month, onRead }: { statements: CardStatement[]; month: string; onRead: () => void }) {
   const attached = statements.filter((s) => s.attached)
   if (!attached.length) return null
+  const missing = attached.reduce((sum, s) => sum + (s.check?.not_recorded.length ?? 0), 0)
+  const unread = attached.filter((s) => !s.check && !s.problem).length
+  const absent = attached.flatMap((s) => s.check?.not_on_statement ?? []).sort((a, b) => a.date.localeCompare(b.date))
+  // Something to do or to doubt stays in view; a clean check folds away.
+  const needsYou = unread > 0 || attached.some((s) => s.problem || (s.check && (!s.check.read_ok || s.check.entered_differs_sen !== null)))
   return (
-    <section aria-label="Statement check" className="mt-6">
-      <h2 className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Card statement check</h2>
-      {attached.map(({ card_id, card, check, problem }) => (
-        <Card key={card_id} className="mb-2 space-y-3">
-          <p className="text-sm text-zinc-100">
-            {card}
-            {check && <span className="text-zinc-500"> · {rm(check.total_sen)}</span>}
-          </p>
-          {problem && <p className="text-xs text-zinc-300">{problem}</p>}
-          {!check && !problem && <p className="text-sm text-zinc-500">Attached, not read yet. <ReadStatement month={month} card={card_id} onDone={onRead} /></p>}
-          {check && (
-            <>
-              {!check.read_ok && <p className="text-sm text-zinc-200">The lines read do not add up to the total, so treat this with care. <ReadStatement month={month} card={card_id} label="Read it again" onDone={onRead} /></p>}
-              <p className="text-sm text-zinc-300">
-                {check.matched === 1 ? '1 purchase matches' : `${check.matched} purchases match`} what you recorded.
-                {check.shared.length > 0 && ` ${rm(check.others_sen)} more was paid than you recorded, likely other people’s share.`}
-                {check.not_recorded.length > 0 && ` ${rm(check.not_recorded_sen)} is not in Belanja.`}
+    <section aria-label="Statement check">
+      <Fold title="Card statement check" found={unread > 0 ? `${unread} not read yet` : missing > 0 ? `${missing} not in Belanja` : 'everything is in Belanja'} open={needsYou}>
+        {attached.map(({ card_id, card, check, problem }) => {
+          const known = check?.shared.filter((l) => l.known) ?? []
+          const short = check?.shared.filter((l) => !l.known) ?? []
+          const parts = (rows: typeof short) => rows.map((l) => ({ ...l, right: rm(l.others_sen), note: `your part ${rm(l.yours_sen)} of ${rm(l.statement_sen)}` }))
+          return (
+            <Card key={card_id} className="mb-2 space-y-3">
+              <p className="text-sm text-zinc-100">
+                {card}
+                {check && <span className="text-zinc-500"> · {rm(check.total_sen)}</span>}
               </p>
-              {check.entered_differs_sen !== null && (
-                <p className="text-sm text-zinc-200">
-                  The amount you typed is {rm(Math.abs(check.entered_differs_sen))} {check.entered_differs_sen > 0 ? 'more' : 'less'} than the statement’s total.
-                </p>
+              {problem && <p className="text-xs text-zinc-300">{problem}</p>}
+              {!check && !problem && <p className="text-sm text-zinc-500">Attached, not read yet. <ReadStatement month={month} card={card_id} onDone={onRead} /></p>}
+              {check && (
+                <>
+                  {!check.read_ok && <p className="text-sm text-zinc-200">The lines read do not add up to the total, so treat this with care. <ReadStatement month={month} card={card_id} label="Read it again" onDone={onRead} /></p>}
+                  <p className="text-sm text-zinc-300">{check.matched === 1 ? '1 payment matches' : `${check.matched} payments match`} what you recorded.</p>
+                  {check.entered_differs_sen !== null && (
+                    <p className="text-sm text-zinc-200">
+                      The amount you typed is {rm(Math.abs(check.entered_differs_sen))} {check.entered_differs_sen > 0 ? 'more' : 'less'} than the statement’s total.
+                    </p>
+                  )}
+                  {check.before_records > 0 && check.records_from && (
+                    <p className="text-xs text-zinc-500">
+                      {check.before_records} line{check.before_records === 1 ? '' : 's'} from before your records start ({dayLabel(check.records_from)} {check.records_from.slice(0, 4)}) could not be checked.
+                    </p>
+                  )}
+                  <List title="Not in Belanja" why="Online payments and swiped cards are easy to miss. Add what is yours." rows={check.not_recorded.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
+                  <List title="Higher than you recorded" why="Likely someone else’s part. If not, correct it in Belanja." rows={parts(short)} />
+                  <List title="Fees and charges" why="Worth asking the bank about if you paid on time." rows={check.fees.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
+                  <List title="Refunds" why="Money back on the card." rows={check.refunds.map((l) => ({ ...l, right: rm(Math.abs(l.amount_sen)) }))} />
+                  <List title="Pay later" why="One repayment covers many plans, so it is compared with Loans and not with Belanja." rows={check.pay_later.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
+                  <List title="Paid for others" why="Belanja already has their part. Nothing to do here." rows={parts(known)} />
+                  <List title="Bills in your plan" why="Recognised, nothing to do." rows={check.bills.map((l) => ({ ...l, right: rm(l.amount_sen), note: l.name }))} />
+                </>
               )}
-              {check.before_records > 0 && check.records_from && (
-                <p className="text-xs text-zinc-500">
-                  {check.before_records} line{check.before_records === 1 ? '' : 's'} from before your records start ({dayLabel(check.records_from)} {check.records_from.slice(0, 4)}) could not be checked.
-                </p>
-              )}
-              <List title="Not in Belanja" why="Online payments and swiped cards are easy to miss. Add what is yours." rows={check.not_recorded.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
-              <List title="Paid for others, or recorded short" why="The statement is higher than what you recorded. If it was not a shared bill, correct it in Belanja." rows={check.shared.map((l) => ({ ...l, right: rm(l.others_sen), note: `you recorded ${rm(l.yours_sen)} of ${rm(l.statement_sen)}` }))} />
-              <List title="Fees and charges" why="Worth asking the bank about if you paid on time." rows={check.fees.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
-              <List title="Refunds" why="Money back on the card." rows={check.refunds.map((l) => ({ ...l, right: rm(Math.abs(l.amount_sen)) }))} />
-              <List title="Bills from Setup" why="Recognised, nothing to do." rows={check.bills.map((l) => ({ ...l, right: rm(l.amount_sen), note: l.name }))} />
-              <List title="In Belanja, not on this statement" why="Usually these land on the next statement, or were paid another way." rows={check.not_on_statement.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
-            </>
-          )}
-        </Card>
-      ))}
+            </Card>
+          )
+        })}
+        {absent.length > 0 && (
+          <Card>
+            <List title="In Belanja, not on any statement" why={unread > 0 ? 'They may be on the statement that is not read yet, or on the next one.' : 'Usually these land on the next statement, or were paid another way.'} rows={absent.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
+          </Card>
+        )}
+      </Fold>
     </section>
   )
 }

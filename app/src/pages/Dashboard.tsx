@@ -12,7 +12,8 @@ import { LineChart } from '../components/LineChart.tsx'
 import { FunLineCard } from '../components/FunFact.tsx'
 import { RefreshLine } from '../components/RefreshLine.tsx'
 import { AREA } from '../components/life/words.ts'
-import { Card, Section, Tag, XpBar } from '../components/ui.tsx'
+import { countdownText } from '../components/NextCard.tsx'
+import { Card, OverTag, Section, Tag, XpBar } from '../components/ui.tsx'
 import { quiet, secondary } from '../form.ts'
 import { monthLabel, rm, shortDate } from '../format.ts'
 
@@ -89,7 +90,8 @@ function NeedsYou({ data, onImported }: { data: HomeData; onImported: (next: Hom
         <ul className="divide-y divide-zinc-800/40">
           {owed > 0 && (
             <li className="py-2.5 text-sm">
-              <a href={`#/month/${data.month!.month}`} className={link}>{owed} thing{owed === 1 ? '' : 's'} still to pay or move in {monthLabel(data.month!.month)}</a>
+              <a href={`#/month/${data.month!.month}`} className={link}>{data.month!.next ?? `${owed} thing${owed === 1 ? '' : 's'} to come in ${monthLabel(data.month!.month)}`}</a>
+              {data.month!.next && owed > 1 && <span className="block text-xs text-zinc-500">and {owed - 1} more for {monthLabel(data.month!.month)}</span>}
             </li>
           )}
           {start.map(task)}
@@ -294,18 +296,22 @@ export function Dashboard() {
           >
             {month && (
               <>
-                <p className="text-xs text-zinc-500">{monthLabel(month.month)}{month.story.so_far ? ' so far' : ''}</p>
+                <p className="flex justify-between gap-3 text-xs text-zinc-500">
+                  {monthLabel(month.month)}{month.story.so_far ? ' so far' : ''}
+                  {data.countdown && <span>{countdownText(data.countdown)}</span>}
+                </p>
                 {month.story.left_sen !== null && (
-                  <p className="text-2xl font-semibold tabular-nums">
-                    {rm(month.story.left_sen)}{' '}
+                  <p className="flex flex-wrap items-center gap-x-2 text-2xl font-semibold tabular-nums">
+                    {rm(Math.abs(month.story.left_sen))}
+                    {month.story.over_sen !== null && <OverTag>Over</OverTag>}
                     <span className="text-sm font-normal text-zinc-500">
-                      {month.story.parts.some((p) => p.label === 'Spent') ? (month.story.left_sen < 0 ? 'over your spending money' : 'to spend') : month.story.left_sen < 0 ? 'short' : 'left'}
+                      {month.story.left_of === 'spending' ? (month.story.left_sen < 0 ? 'your spending money' : 'to spend') : month.story.left_sen < 0 ? 'short' : 'left'}
                     </span>
                   </p>
                 )}
                 {month.story.after && <p className="text-xs text-zinc-400">{month.story.after}</p>}
                 {month.story.saving && <p className="text-xs text-zinc-400">{month.story.saving.text}</p>}
-                <p className="text-xs text-zinc-500">{month.story.usual.text}</p>
+                {month.story.over_sen === null && <p className="text-xs text-zinc-500">{month.story.usual.text}</p>}
               </>
             )}
             {monthScore && (

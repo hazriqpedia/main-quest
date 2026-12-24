@@ -9,6 +9,8 @@ export const CATEGORIES = [
   'entertainment',
   'family',
   'travel',
+  'pets',
+  'education',
   'other',
 ] as const
 
@@ -22,6 +24,7 @@ export const CATEGORY_ALIASES: Record<string, Category> = {
   transportation: 'transport',
   utilities: 'bills',
   medical: 'health',
+  pet: 'pets',
   others: 'other',
 }
 

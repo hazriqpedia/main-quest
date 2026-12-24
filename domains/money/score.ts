@@ -17,7 +17,7 @@ import type { Account, ClosedMonth, DraftMonth } from './schemas.ts'
 import { usualSpending } from './insights.ts'
 import { rm } from './story.ts'
 
-export const FORMULA_VERSION = 2
+export const FORMULA_VERSION = 3
 
 export const PARTS = {
   saving: { title: 'Saving', weight: 25 },
@@ -32,12 +32,12 @@ export type PartId = keyof typeof PARTS
 
 /** Fewer known parts would say more about what is missing than about the month. */
 export const MINIMUM_PARTS = 3
-/** A month that used more than it earned cannot read as better than this. */
-export const OVERSPENT_CAP = 59
 /** A change smaller than this reads as "about the same". */
 export const NOISE = 3
 /** At or above this a month reads "Doing well". */
 export const GOOD = 80
+/** A month that went over never reads "Doing well". How far over is told by the saving and spending parts, not here. */
+export const OVERSPENT_CAP = GOOD - 1
 
 type Month = DraftMonth | ClosedMonth
 
@@ -92,7 +92,7 @@ export function curve(x: number, points: [number, number][]): number {
   return last[1]
 }
 
-/** Saving: the share of pay put away, against the goal. Reaching the goal is full marks. */
+/** Saving: the share of pay really kept, against the goal. Reaching the goal is full marks. */
 const savingCurve = (ratio: number) => clamp(ratio * 100)
 /** Variable spending against usual: at or under usual is fine, 40% over scores nothing. */
 const usualCurve = (ratio: number) => curve(ratio, [[1, 100], [1.4, 0]])
@@ -120,14 +120,35 @@ function planned(month: Month) {
   return bucket && bucket.target_pct > 0 ? { actual: bucket.actual_pct, target: bucket.target_pct } : null
 }
 
+/** What was left at the end of the month. Below zero when it went over. */
+const leftOf = (month: Month) => (month.spending ? month.spending.left_sen : month.totals.left_over_sen)
+
+/**
+ * What was moved to savings and not spent again: never more than what bills and shopping left of the
+ * pay. Without this, moving money to savings while overspending would raise the score.
+ */
+export function keptSen(month: Month): number {
+  const moved = month.totals.savings_sen
+  const left = leftOf(month)
+  if (left === null) return moved
+  const room = left + (month.spending ? month.spending.savings_sen : moved)
+  return Math.max(Math.min(moved, room), 0)
+}
+
 function savingPart(month: Month): { value: number | null; detail: string } {
   const { shares, totals } = month
   if (!shares || !totals.income_sen) return { value: null, detail: 'No income entered for this month.' }
   if (shares.saved_target_pct <= 0) return { value: null, detail: 'No saving goal set.' }
-  const pct = Math.round((totals.savings_sen / totals.income_sen) * 1000) / 10
+  const share = (sen: number) => Math.round((sen / totals.income_sen!) * 1000) / 10
+  const kept = keptSen(month)
+  const pct = share(kept)
+  const goal = `your goal is ${shares.saved_target_pct}%.`
   return {
     value: savingCurve(pct / shares.saved_target_pct),
-    detail: `Saved ${pct}% of pay; your goal is ${shares.saved_target_pct}%.`,
+    detail:
+      kept === totals.savings_sen
+        ? `Saved ${pct}% of pay; ${goal}`
+        : `Moved ${share(totals.savings_sen)}% of pay to savings but overspent, so ${kept > 0 ? `only ${pct}%` : 'nothing'} was really kept; ${goal}`,
   }
 }
 
@@ -197,7 +218,7 @@ export function monthScore(month: Month, context: ScoreContext = { safety_months
   const weight = sum(known.map((p) => p.weight))
   const raw = known.length >= MINIMUM_PARTS ? sum(known.map((p) => p.weight * p.value!)) / weight : null
 
-  const left = month.spending ? month.spending.left_sen : month.totals.left_over_sen
+  const left = leftOf(month)
   const over = left !== null && left < 0
   const cap =
     raw !== null && over && raw > OVERSPENT_CAP
@@ -315,7 +336,17 @@ export function improvements(month: Month, score: MonthScore, context: ScoreCont
 
   const income = month.totals.income_sen
   const target = month.shares?.saved_target_pct
-  if (value('saving') !== null && value('saving')! < 100 && income && target) {
+  const left = leftOf(month)
+  const over = left !== null && left < 0
+  /** Points that keeping more of what was moved would bring, once this much less is spent. */
+  const keeping = (less: number) => {
+    if (!over || value('saving') === null || !income || !target) return 0
+    const room = left + (month.spending ? month.spending.savings_sen : month.totals.savings_sen) + less
+    const kept = Math.max(Math.min(month.totals.savings_sen, room), 0)
+    return worth('saving', Math.max(savingCurve(((kept / income) * 100) / target), value('saving')!))
+  }
+  // Moving more to savings is no help in a month that is already over.
+  if (!over && value('saving') !== null && value('saving')! < 100 && income && target) {
     const short = Math.max(Math.round((income * target) / 100) - month.totals.savings_sen, 0)
     if (short > 0) list.push({ id: 'saving', text: `Put ${rm(short)} more into savings to reach your ${target}% goal.`, points: worth('saving', 100), effort_sen: short })
   }
@@ -328,9 +359,14 @@ export function improvements(month: Month, score: MonthScore, context: ScoreCont
     list.push({
       id: 'spending',
       text: `Spend ${rm(usual.over)} less in shops to be back at your usual.`,
-      points: worth('spending', mended),
+      points: worth('spending', mended) + keeping(usual.over),
       effort_sen: usual.over,
     })
+  }
+
+  // One thing to do about overspending, not two that are the same.
+  if (over && !list.some((i) => i.id === 'spending')) {
+    list.push({ id: 'spending', text: `Spend ${rm(left)} less to stay within your pay.`, points: keeping(-left), effort_sen: -left })
   }
 
   const unpaid = month.commitments.filter((c) => c.status === 'unpaid')

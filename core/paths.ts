@@ -63,6 +63,8 @@ export function dataPaths(root = configuredDataFolder()) {
     merchantRules: join(base, 'merchant_rules.json'),
     /** Bills and receipts found in email, waiting for the user to file them on This month. */
     receipts: join(money, 'receipts.json'),
+    /** Checks on Review the user looked at and found fine, by month. */
+    checked: join(money, 'checked.json'),
     state: join(base, 'state.json'),
     log: (month: string) => join(logs, `${month}.json`),
     csv: (month: string) => join(money, 'raw', 'belanja', `${month}.csv`),

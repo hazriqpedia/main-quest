@@ -11,9 +11,12 @@ import { transfersFrom } from '../../domains/money/accounts.ts'
 import { monthLogs, preview, scoreSettings } from '../../domains/money/pipeline.ts'
 import { scoreMonths, type ScoreView } from '../../domains/money/score.ts'
 import type { RegularPayments } from '../../domains/money/regular.ts'
+import type { Check } from '../../domains/money/checks.ts'
+import { checksOf } from '../../domains/money/checks-file.ts'
 import { regularFor, statementsOf, type CardStatement } from '../../domains/money/statement-file.ts'
-import { accountsFileSchema, closedMonthSchema, setupSchema, yearViewSchema } from '../../domains/money/schemas.ts'
+import { accountsFileSchema, closedMonthSchema, setupSchema, snapshotSchema, yearViewSchema } from '../../domains/money/schemas.ts'
 import { yearForReview } from '../../domains/money/year.ts'
+import { everydayOf } from '../../domains/money/everyday.ts'
 import { storyOf } from '../../domains/money/story.ts'
 import type { Story } from '../../domains/money/story.ts'
 import type { Advice, FunLine, MonthView, YearCard } from '../shared.ts'
@@ -58,6 +61,9 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   problems: string[]
   statements: Record<string, CardStatement[]>
   regular: Record<string, RegularPayments>
+  checks: Record<string, Check[]>
+  /** By month: what the user noted about it. */
+  notes: Record<string, string>
   scores: Record<string, ScoreView>
   score_run: ReturnType<typeof scoreMonths>['run'] | null
 } {
@@ -106,6 +112,38 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     regular = regularFor(paths, months.map((m) => m.month))
   } catch (error) {
     problems.push((error as Error).message)
+  }
+
+  // A closed month is settled: its lists are still there, but it asks for nothing.
+  const checks: Record<string, Check[]> = {}
+  for (const { month, status } of months) {
+    if (status === 'closed') continue
+    try {
+      const found = checksOf(paths, month, statements[month] ?? [], regular[month] ?? null)
+      if (found.length) checks[month] = found
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+  }
+
+  const notes: Record<string, string> = {}
+  try {
+    for (const log of monthLogs(paths)) if (log.notes) notes[log.month] = log.notes
+  } catch {
+    // A broken entry is already reported where its month is read.
+  }
+
+  // What was planned for everyday spending: as it stood when a month was closed, and today's plan for an open one.
+  const planned: Record<string, number> = {}
+  for (const { month, status } of months) {
+    try {
+      const file = status === 'closed' ? paths.snapshot(month) : paths.setup
+      if (!existsSync(file)) continue
+      const everyday = status === 'closed' ? (readJson(file, snapshotSchema).everyday ?? []) : everydayOf(readJson(file, setupSchema))
+      planned[month] = everyday.reduce((sum, e) => sum + Math.round(e.amount_rm * 100), 0)
+    } catch {
+      // The month is still told, only without its plan.
+    }
   }
 
   // Light facts: the ones Claude chose with its quips, else a few picked for today.
@@ -157,8 +195,10 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     score_run: scored?.run ?? null,
     statements,
     regular,
+    checks,
+    notes,
     months,
-    stories: Object.fromEntries(months.map((m) => [m.month, storyOf(m)])),
+    stories: Object.fromEntries(months.map((m, i) => [m.month, storyOf(m, months[i - 1], planned[m.month])])),
     advice,
     rules_version: versionOf(paths.merchantRules),
     problems,

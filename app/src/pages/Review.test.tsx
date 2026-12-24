@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { loadMonths } from '../../server/dashboardData.ts'
+import { markChecked } from '../../server/checked.ts'
 import { saveShops } from '../../server/records.ts'
 import { loadAbout, saveAbout } from '../../server/savings.ts'
 import { Review } from './Review.tsx'
@@ -29,6 +30,9 @@ beforeEach(() => {
       }
       return { ok: true, status: 200, json: async () => loadAbout(paths) }
     }
+    if (new URL(url, 'http://localhost').pathname === '/api/check') {
+      return { ok: true, status: 200, json: async () => markChecked(paths, new URL(url, 'http://localhost').searchParams.get('month')!, JSON.parse(options!.body!)) }
+    }
     if (new URL(url, 'http://localhost').pathname === '/api/shops' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       saveShops(paths, sent.value, sent.version)
@@ -47,11 +51,12 @@ const open = async (month: string) => {
   await screen.findByRole('heading', { level: 1 })
   return view.container
 }
-/** The score sits in the side column on wide screens; a copy follows the headline on narrow ones. */
+/** The score is first in the side column; how it came out is further down. */
 const side = () => within(screen.getByRole('complementary')).getByRole('region', { name: 'Month score' })
+const behind = () => within(within(screen.getByRole('complementary')).getByRole('region', { name: 'Behind the score' }))
 /** Back to an open month with nothing ticked. */
 const reopen = () => {
-  rmSync(paths.monthFile('2026-10'))
+  rmSync(paths.monthFile('2026-10'), { force: true })
   const log = JSON.parse(readFileSync(paths.log('2026-10'), 'utf8'))
   writeFileSync(paths.log('2026-10'), JSON.stringify({ ...log, settled: [] }))
 }
@@ -70,6 +75,41 @@ const statement = (month: string, lines: [date: string, description: string, amo
     lines: lines.map(([date, description, amount_rm]) => ({ date, description, amount_rm, kind: 'purchase' })),
   }))
 }
+
+describe('Review: check these first', () => {
+  const first = () => within(screen.getByRole('region', { name: 'Check these first' }))
+  const lines: [string, string, number][] = [['2026-09-22', 'STREAMING CONTOH', 35], ['2026-09-24', 'SPAYLATER REPAYMENT', 123.7], ['2026-10-05', 'UNRECORDED GADGET', 911.3]]
+
+  it('puts a short ranked list above the full lists, and moves on when one is fine', async () => {
+    reopen()
+    statement('2026-10', lines)
+    await open('2026-10')
+    const titles = () => first().getAllByRole('listitem').map((li) => li.querySelector('p')!.textContent)
+    const before = titles()
+    expect(before[0]).toContain('SPayLater took more than your plans')
+    expect(first().getByText(/Unrecorded Gadget/)).toBeTruthy()
+    // The full lists come after it.
+    expect(screen.getByRole('region', { name: 'Check these first' }).compareDocumentPosition(screen.getByRole('region', { name: 'Statement check' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    fireEvent.click(first().getByRole('button', { name: /fine: SPayLater/ }))
+    fireEvent.click(await first().findByText('1 marked fine'))
+    expect(JSON.parse(readFileSync(paths.checked, 'utf8')).checked).toMatchObject([{ month: '2026-10', key: 'later:SPayLater:2026-09' }])
+    fireEvent.click(first().getByRole('button', { name: /Bring back/ }))
+    await waitFor(() => expect(titles()).toEqual(before))
+  })
+
+  it('asks for nothing in a closed month, but keeps its lists', async () => {
+    statement('2026-10', lines)
+    await open('2026-10')
+    expect(screen.queryByRole('region', { name: 'Check these first' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Statement check' })).toBeTruthy()
+  })
+
+  it('only takes a check that is there', () => {
+    expect(() => markChecked(paths, '2026-10', { key: 'nothing', done: true })).toThrow('has changed')
+    expect(() => markChecked(paths, '../x', { key: 'nothing', done: true })).toThrow('Month')
+  })
+})
 
 describe('Review: regular payments', () => {
   const regular = () => within(screen.getByRole('region', { name: 'Regular payments' }))
@@ -107,6 +147,104 @@ describe('Review', () => {
     expect(screen.getByText('You paid out RM 250.00 more than usual (your last 3 months).')).toBeTruthy()
     expect(screen.getByText('See the details').closest('details')!.open).toBe(false)
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
+  })
+
+  describe('a month that went over', () => {
+    /** Saving far more than there was room for. */
+    const goOver = (more: object = {}) => {
+      reopen()
+      const log = JSON.parse(readFileSync(paths.log('2026-10'), 'utf8'))
+      writeFileSync(paths.log('2026-10'), JSON.stringify({
+        ...log,
+        savings: [{ name: 'Emergency fund', amount_rm: 2500, account_id: 'emergency-fund' }],
+        settled: ['rent', 'electricity', 'demo-card', 'saving-emergency-fund'],
+        ...more,
+      }))
+    }
+
+    it('says so in red, why, and what was really saved, with nothing green', async () => {
+      goOver()
+      const page = await open('2026-10')
+      expect(screen.getByText('Over', { selector: 'span' }).className).toContain('text-red-400')
+      expect(screen.getByText('Bills and savings left RM 480.00 to spend. You spent RM 880.10.')).toBeTruthy()
+      expect(screen.getByText(/Against September, which had/)).toBeTruthy()
+      expect(screen.getByText('Moved to savings').closest('li')!.textContent).toContain('RM 2,000.00 more')
+      expect(screen.getByText(/was really saved/)).toBeTruthy()
+      expect(page.querySelector('.text-green-400')).toBeNull()
+      expect(screen.queryByText('Compared with usual')).toBeNull()
+    })
+
+    it('shows where the pay went, with bills on the card inside the card', async () => {
+      statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35], ['2026-09-24', 'SPAYLATER REPAYMENT', 120]])
+      goOver()
+      await open('2026-10')
+      const pay = within(screen.getByRole('region', { name: 'Where your pay goes' }))
+      expect(pay.getByText('Credit cards').parentElement!.textContent).toBe('Credit cards20%RM 780.00')
+      expect(pay.getByText('Short').parentElement!.textContent).toBe('Short7%RM 300.00')
+      expect(pay.getByText('RM 300.00').className).toContain('text-red-400')
+      expect(pay.queryByText('Bills')).toBeNull()
+      expect(pay.getByText('On the card statements: RM 35.00 of bills and RM 120.00 of pay later.')).toBeTruthy()
+      expect(pay.getByText(/different sum from the headline/)).toBeTruthy()
+      // The bar says it, so the old sentence is gone.
+      expect(screen.queryByText(/^In your bank/)).toBeNull()
+    })
+
+    it('measures the month against the same everyday plan as Planning, way to the office included', async () => {
+      goOver()
+      const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+      writeFileSync(paths.setup, JSON.stringify({
+        ...setup,
+        everyday: [{ id: 'food', name: 'Food', amount_rm: 700, category: 'food' }],
+        commute: { days_per_week: 3, chosen: 'train', options: [{ id: 'train', name: 'Train', monthly_rm: 80, per_day_rm: 0 }] },
+      }))
+      await open('2026-10')
+      expect(screen.getByText(/^You planned RM 780\.00 and went RM 100\.10 past it/)).toBeTruthy()
+    })
+
+    it('says each thing once: no warning repeats the headline or the why', async () => {
+      goOver()
+      await open('2026-10')
+      expect(screen.getAllByText(/overspent by/)).toHaveLength(1)
+      expect(screen.queryByText(/cost RM .* more than usual/)).toBeNull()
+    })
+
+    it('asks for a note when there is none, and never shows one back', async () => {
+      goOver()
+      await open('2026-10')
+      expect(screen.getByRole('link', { name: /Add a note/ }).getAttribute('href')).toBe('#/month/2026-10')
+      cleanup()
+      goOver({ notes: 'Invented: a wedding.' })
+      await open('2026-10')
+      expect(screen.queryByText('Invented: a wedding.')).toBeNull()
+      expect(screen.queryByRole('link', { name: /Add a note/ })).toBeNull()
+    })
+
+    it('says what matters most right after the answer, from the figures until Claude has written', async () => {
+      goOver()
+      await open('2026-10')
+      const box = screen.getByRole('region', { name: 'Most important this month' })
+      expect(within(box).getByText(/^Stop at RM 480\.00 of everyday spending/)).toBeTruthy()
+      const why = screen.getByRole('heading', { name: 'What pushed it over' })
+      expect(box.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+  })
+
+  it('puts what to do before what to check, and folds the checks', async () => {
+    statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35], ['2026-09-24', 'CONTOH MART', 8.25]])
+    await open('2026-10')
+    const advice = screen.getByRole('region', { name: 'Claude’s advice' })
+    const checks = screen.getByRole('region', { name: 'To check' })
+    expect(advice.compareDocumentPosition(checks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(within(checks).getByText('Regular payments').closest('details')!.open).toBe(false)
+    expect(within(checks).getByText(/not in Belanja$/, { selector: 'summary span' })).toBeTruthy()
+  })
+
+  it('lists what was spent by kind, biggest first, beside the story', async () => {
+    await open('2026-10')
+    const spent = within(within(screen.getByRole('complementary')).getByRole('region', { name: 'What you spent on' }))
+    const amounts = spent.getAllByRole('listitem').map((li) => Number(li.textContent!.match(/RM ([\d,.]+)/)![1]!.replace(',', '')))
+    expect(amounts.length).toBeGreaterThan(1)
+    expect(amounts).toEqual([...amounts].sort((a, b) => b - a))
   })
 
   it('shows two insights at a time, and turns the page both ways', async () => {
@@ -171,8 +309,8 @@ describe('Review', () => {
 
     expect(screen.getByText('preview')).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You have RM 1,599.90 of spending money left.')
-    expect(screen.getByText(/once everything due is paid, card statement included/)).toBeTruthy()
-    const flags = within(screen.getByRole('region', { name: 'Worth a look' }))
+    expect(screen.getByText(/^Counts what is still to pay/)).toBeTruthy()
+    const flags = within(screen.getByRole('region', { name: 'To check' }))
     const unpaid = flags.getByText(/^Not paid yet:/).closest('li')!
     expect(within(unpaid).getByText(/Why it matters: A bill you forget/)).toBeTruthy()
     expect(within(unpaid).getByRole('link', { name: 'Fix' }).getAttribute('href')).toBe('#/month/2026-10')
@@ -237,8 +375,8 @@ describe('Review', () => {
     await open('2026-10')
     const advice = within(screen.getByRole('region', { name: 'Claude’s advice' }))
 
-    expect(advice.getByText('Most important this month')).toBeTruthy()
-    expect(advice.getByText('Look at food first')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Most important this month' })).getByText('Look at food first')).toBeTruthy()
+    expect(advice.queryByText('Look at food first')).toBeNull()
     // Two of each are open; the third of each waits under one line.
     const more = advice.getByText(/^More from Claude/).closest('details')!
     expect(more.open).toBe(false)
@@ -272,20 +410,16 @@ describe('Review', () => {
   it('saves shop categories chosen on the screen', async () => {
     reopen()
     await open('2026-10')
-    const shops = within(screen.getByRole('region', { name: /Shops to sort/ }))
+    const shops = within(screen.getByRole('region', { name: /Filed as other/ }))
     expect(shops.getByRole('button', { name: /Save/ }).hasAttribute('disabled')).toBe(true)
 
     fireEvent.click(shops.getByRole('button', { name: /^Category for / }))
+    expect(shops.queryByRole('button', { name: 'other' })).toBeNull()
     fireEvent.click(shops.getByRole('button', { name: 'health' }))
     fireEvent.click(shops.getByRole('button', { name: 'Save 1 shop' }))
 
-    await waitFor(() => expect(screen.queryByRole('region', { name: /Shops to sort/ })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: /Filed as other/ })).toBeNull())
     expect(JSON.parse(readFileSync(paths.merchantRules, 'utf8')).rules.at(-1).category).toBe('health')
-  })
-
-  it('points goals at Savings', async () => {
-    await open('2026-10')
-    expect(screen.getByRole('link', { name: /goals? reached|of \d+ reached/ }).getAttribute('href')).toBe('#/savings')
   })
 
   it('has no finance jargon on the page', async () => {
@@ -300,7 +434,7 @@ describe('Review', () => {
     expect(card.getByText('Getting by')).toBeTruthy()
     expect(card.getByText('▼ 15 down from September')).toBeTruthy()
     // What changed: the biggest part first, with this month's reason and last month's.
-    const changed = card.getByText('What changed').nextElementSibling!
+    const changed = behind().getByText('What changed the score').nextElementSibling!
     expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Spending')
     expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Before:')
     const raise = card.getByText('What would raise it').nextElementSibling!
@@ -310,7 +444,7 @@ describe('Review', () => {
 
   it('lists every part of the score with its points, and shows the trend beside the story', async () => {
     await open('2026-10')
-    const card = within(side())
+    const card = behind()
     const parts = card.getByText('Where the points came from').nextElementSibling as HTMLElement
     expect(within(parts).getAllByRole('listitem').length).toBeGreaterThanOrEqual(3)
     expect(within(parts).getAllByRole('listitem')[0]!.textContent).toMatch(/counts \d+%/)
@@ -322,9 +456,9 @@ describe('Review', () => {
     const page = await open('2026-07')
     const card = within(side())
     expect(card.getByText(/nothing to compare with yet/)).toBeTruthy()
-    expect(card.queryByText('What changed')).toBeNull()
+    expect(behind().queryByText('What changed the score')).toBeNull()
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
-    expect(card.getByText('How this score works').closest('details')!.textContent).toContain('Money health on the Savings page')
+    expect(behind().getByText('How this score works').closest('details')!.textContent).toContain('Money health on the Savings page')
   })
 
   it('marks the score of an open month as not final', async () => {

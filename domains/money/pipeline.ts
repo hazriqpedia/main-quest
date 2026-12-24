@@ -27,6 +27,7 @@ import { savingsOverview } from './savings.ts'
 import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
 import { syncState } from './belanja-sync.ts'
+import { checksOf } from './checks-file.ts'
 import { loadHabits } from './habits-file.ts'
 import { funFacts } from './funfacts.ts'
 import { scoreFacts, scoreMonths, yearScoreFacts, yearScoreView } from './score.ts'
@@ -320,7 +321,9 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
   const scored = scoreMonths([...closedMonths(paths).filter((m) => m.month !== month), current], accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
   const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
-  const result = { ...worked, score, statement_check: statementsOf(paths, month).filter((s) => s.attached), regular_payments: regularFor(paths, [month])[month] ?? null }
+  const statements = statementsOf(paths, month).filter((s) => s.attached)
+  const regular = regularFor(paths, [month])[month] ?? null
+  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular }
   writeJson(paths.facts(month), result)
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]

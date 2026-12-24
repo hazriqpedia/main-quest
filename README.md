@@ -75,7 +75,7 @@ Every month after that is steps 4 and 5. **Review** tells you how the month went
 | Monthly savings | You saved a different amount |
 | Fixed payments due that month | You paid a different amount, or it does not apply (trash) |
 
-Bills marked **varies** count once you type them. Only **ticked** items count in Review's totals; the rest show under **Still to pay**. Glance through the filled-in items before closing a month.
+Bills marked **varies** count once you type them. Only **ticked** items count in Review's totals; the rest show under **Next**. Glance through the filled-in items before closing a month.
 
 ### Planning
 

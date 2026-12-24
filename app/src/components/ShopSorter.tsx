@@ -1,4 +1,4 @@
-/** Shops with no category yet. Suggestions are filled in; nothing is remembered until saved. */
+/** Everything filed as “other”, one by one, since “other” says nothing. Suggestions are filled in; nothing is remembered until saved. */
 import { useState } from 'react'
 import { CATEGORIES } from '../../../domains/money/categories.ts'
 import type { MonthView, Narrative } from '../../shared.ts'
@@ -8,7 +8,9 @@ import { rm } from '../format.ts'
 import { Card } from './ui.tsx'
 
 const FIRST = 6
-const known = (category: string | null | undefined) => CATEGORIES.find((c) => c === category)
+/** “Other” is what is being fixed here, so it is not offered. */
+const CHOICES = CATEGORIES.filter((c) => c !== 'other')
+const known = (category: string | null | undefined) => CHOICES.find((c) => c === category)
 
 export function ShopSorter({ month, suggested, version, onSaved }: {
   month: MonthView
@@ -38,9 +40,11 @@ export function ShopSorter({ month, suggested, version, onSaved }: {
   }
 
   return (
-    <section id="shops" className="mt-8 scroll-mt-28" aria-labelledby="shops-title">
-      <h2 id="shops-title" className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Shops to sort ({shops.length})</h2>
-      <p className="mb-2 text-xs text-zinc-500">Check the category, tap to change it. The app remembers each shop.</p>
+    <section aria-labelledby="shops-title">
+      <h3 id="shops-title" className="text-sm text-zinc-100">
+        Filed as other · {rm(shops.reduce((sum, s) => sum + s.total_sen, 0))}
+      </h3>
+      <p className="mb-2 text-xs text-zinc-500">“Other” hides where the money went. Change it in Belanja and sync again, or choose here and the app remembers the shop.</p>
       <Card className="py-1">
         <ul className="divide-y divide-zinc-800/40">
           {(all ? shops : shops.slice(0, FIRST)).map(({ merchant, total_sen }) => {
@@ -56,7 +60,7 @@ export function ShopSorter({ month, suggested, version, onSaved }: {
                 </div>
                 {open === merchant && (
                   <div className="mt-2 flex flex-wrap justify-end gap-1.5">
-                    {CATEGORIES.map((c) => (
+                    {CHOICES.map((c) => (
                       <button key={c} type="button" aria-pressed={c === category} className={c === category ? toggleOn : toggleOff} onClick={() => { setChosen({ ...chosen, [merchant]: c }); setOpen(undefined) }}>
                         {c}
                       </button>

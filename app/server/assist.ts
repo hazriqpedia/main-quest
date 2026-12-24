@@ -136,7 +136,7 @@ export const CONNECTOR_HIDDEN = [
   'Artifact', 'ArtifactData', 'ArtifactComments', 'ArtifactCheck', 'AskUserQuestion', 'CronCreate', 'CronDelete', 'CronList',
   'DesignSync', 'EnterPlanMode', 'ExitPlanMode', 'EnterWorktree', 'ExitWorktree', 'ListAgents', 'ListMcpResourcesTool',
   'ReadMcpResourceTool', 'ReadMcpResourceDirTool', 'McpTaskCheck', 'Monitor', 'PushNotification', 'RemoteTrigger',
-  'ScheduleWakeup', 'SendMessage', 'SendUserFile', 'Skill', 'TaskStop', 'TodoWrite', 'Workflow',
+  'SavePlugin', 'ScheduleWakeup', 'SendMessage', 'SendUserFile', 'Skill', 'TaskStop', 'TodoWrite', 'Workflow',
 ]
 
 /** Built-in tools such a run started with and should not have. A new one in a Claude Code update stops the run. */

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { addMonths } from '../../../core/month.ts'
 import { cardDueDate, dayIn, isAuto, isCurrent, isDue, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
+import { amountNote, endingIn, fitOf, nextUp, paceOf } from '../../../domains/money/next.ts'
 import type { CardStatement, Commitment, MonthLog, Records, Summary } from '../../shared.ts'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
@@ -13,10 +14,12 @@ import { StatementAttach } from '../components/StatementAttach.tsx'
 import { SyncBelanja } from '../components/SyncBelanja.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { MonthTotals } from '../components/MonthTotals.tsx'
+import { NextCard, countdownText } from '../components/NextCard.tsx'
+import { PlannedMonth } from '../components/PlannedMonth.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
 import { Card, Section, Tag } from '../components/ui.tsx'
 import { amount, field, quiet, secondary, show, statementAmount } from '../form.ts'
-import { daysUntil, dayLabel, formatRm, monthLabel, rm, shortDate } from '../format.ts'
+import { dayLabel, formatRm, monthLabel, rm, shortDate, wholeRm } from '../format.ts'
 import { useAutosave } from '../useAutosave.ts'
 
 interface Form {
@@ -121,12 +124,11 @@ const BANK_GROUPS: [Commitment['kind'][], string][] = [
   [['insurance', 'subscription'], 'Insurance and subscriptions'],
 ]
 
-function dueText(due: string | null, today: string) {
-  if (!due) return ''
-  const days = daysUntil(due, today)
-  if (days < 0) return `overdue ${-days} day${days === -1 ? '' : 's'}`
-  if (days === 0) return 'due today'
-  return `due ${dayLabel(due)}`
+/** "6 of 8 paid" once there is something to say; until then, what the ticks are for. */
+function progress(done: boolean[], word: string, hint: string) {
+  const n = done.filter(Boolean).length
+  if (n === 0) return hint
+  return n === done.length ? `All ${word} ✓` : `${n} of ${done.length} ${word}`
 }
 
 /** Remounted for each month, so nothing carries over between them. */
@@ -137,6 +139,10 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const [correcting, setCorrecting] = useState(false)
   const [error, setError] = useState<string>()
   const [dragging, setDragging] = useState(false)
+  /** The amount being typed, so nothing is said about it halfway. */
+  const [typing, setTyping] = useState<string>()
+  /** What was just ticked together, so one tap can take it back. */
+  const [ticked, setTicked] = useState<string[]>([])
   const version = useRef<string | null>(null)
 
   useEffect(() => {
@@ -187,7 +193,12 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const change = (next: Partial<Form>) => {
     const updated = { ...form, ...next }
     setForm(updated)
+    setTicked([])
     queue(updated)
+  }
+  const tickAll = (ids: string[]) => {
+    change({ settled: [...form.settled.filter((x) => !ids.includes(x)), ...ids] })
+    setTicked(ids)
   }
   const toggle = (list: 'skipped' | 'settled', id: string, on: boolean) =>
     change({ [list]: on ? [...form[list].filter((x) => x !== id), id] : form[list].filter((x) => x !== id) })
@@ -210,7 +221,20 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   // Bills are what you go and pay (by bank or card). The rest charge themselves to a card.
   const manual = here.filter((c) => !isAuto(c))
 
-  const owed = totals.summary?.owed ?? []
+  // Ticked on screen counts at once; the saved totals follow a moment later.
+  const owed = (totals.summary?.owed ?? []).filter((o) => o.amount_sen === null || !form.settled.includes(o.id))
+  const next = nextUp({
+    month,
+    today,
+    closed: records.closed,
+    setup,
+    owed,
+    to_read: (records.statements ?? []).filter((found) => found.attached && !found.check && !found.problem).map((found) => found.card_id),
+    looked_at: (records.statements ?? []).filter((found) => found.attached && (found.check || found.problem)).map((found) => found.card_id),
+    counted_to: totals.summary?.belanja_sync?.through ?? records.belanjaAddedOn,
+    plan: records.plan,
+  })
+  const before = next.phase === 'before'
   const entered = (id: string) => Boolean(form.amounts[id]?.trim())
   /** What charges itself is paid when its card is; everything else when ticked. */
   const isPaid = (c: Commitment) => form.settled.includes(isAuto(c) ? c.card_id! : c.id)
@@ -232,6 +256,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     const auto = isAuto(c)
     const last = records.recent[c.id]
     const needsAmount = c.variable && !entered(c.id)
+    const note = locked || typing === c.id || !entered(c.id) ? null : amountNote(Number(form.amounts[c.id]!.replaceAll(',', '')), last)
     return (
       <Row
         key={c.id}
@@ -246,6 +271,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         }
         amount={
           <MoneyInput
+            onTyping={(on) => setTyping(on ? c.id : undefined)}
             id={c.variable ? `fill-${c.id}` : undefined}
             fill={c.variable}
             plain={!c.variable}
@@ -261,7 +287,16 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         <span className="truncate">{c.name}</span>
         {!auto && c.card_id && <Tag>{cardName(c.card_id)}</Tag>}
         {c.due_months && <Tag>yearly</Tag>}
+        {c.kind === 'installment' && c.ends === month && <Tag>last payment</Tag>}
         {c.due_day && !auto && <span className="text-xs text-zinc-500">due {c.due_day}</span>}
+        {needsAmount && last !== undefined && !locked && !before && (
+          <button type="button" className={quiet} aria-label={`${c.name}: same as last time, ${formatRm(last)}`} onClick={() => setAmount(c.id, show(last))}>same as last</button>
+        )}
+        {note && (
+          <span role="status" className={`text-xs ${note.odd ? 'text-zinc-200' : 'text-zinc-500'}`}>
+            {note.odd ? `Last time was ${formatRm(last!)}. Is this right?` : `${formatRm(Math.abs(note.change_sen) / 100)} ${note.change_sen > 0 ? 'more' : 'less'} than last time`}
+          </span>
+        )}
       </Row>
     )
   }
@@ -287,64 +322,69 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     if (needsAmount) document.getElementById(`fill-${id}`)?.focus()
   }
+  /** A statement attached or read: shown at once, and its total put in an empty box. */
+  const gotStatements = (card: string, statements: CardStatement[]) => {
+    setRecords((now) => now && { ...now, statements })
+    fillStatement(card, statements, false)
+  }
   const reviewLink = (
     <a href={`#/review/${month}`} className="flex items-center justify-between gap-3 rounded-xl border border-zinc-800 px-5 py-3 text-sm text-zinc-200 hover:border-zinc-600 hover:text-zinc-100">
       <span>
         Review
-        <span className="block text-xs text-zinc-500">How the month is going, with advice</span>
+        <span className="block text-xs text-zinc-500">{totals.summary?.checklist.over_sen ? 'What pushed it over, and what to do' : 'How the month is going, with advice'}</span>
       </span>
       <span aria-hidden>→</span>
     </a>
   )
+  const over = s?.checklist.over_sen ?? null
+  const cardsAbout = records.plan ? cards.filter((c) => !form.statements[c.id]?.trim()).reduce((sum, c) => sum + (records.plan!.cards[c.id]?.estimate_sen ?? 0), 0) : 0
+  const fit = before ? fitOf(records.plan) : null
+  const pace = next.phase === 'open' || next.phase === 'ended' ? paceOf(month, today, s?.spending?.spent_sen, records.plan?.totals.everyday_sen) : null
+  const savingsOwed = owed.filter((o) => o.id.startsWith('saving-')).length
+  const nextCard = s && !records.closed && (
+    <NextCard
+      next={next}
+      month={month}
+      today={today}
+      locked={locked}
+      statements={records.statements ?? []}
+      pay_sen={s.income_sen}
+      waiting={{ savings: savingsOwed, bills: owed.length - savingsOwed - cards.filter((c) => owed.some((o) => o.id === c.id)).length }}
+      onGo={goTo}
+      onTick={tickAll}
+      ticked={ticked.length}
+      onUndo={() => change({ settled: form.settled.filter((x) => !ticked.includes(x)) })}
+      onStatements={gotStatements}
+      onReread={(card) => {
+        api<Records>('records', { month }).then((now) => gotStatements(card, now.statements)).catch((reason: Error) => setError(reason.message))
+      }}
+    />
+  )
+  const planned = s && fit && <PlannedMonth fit={fit} />
   const aside = (
     <>
       {records.closed && <ReviewTeaser month={month} fallback={reviewLink} />}
-      {s && owed.length === 0 && (
-        <Card className="p-5 text-sm text-zinc-300">
-          <AllPaid />
-        </Card>
-      )}
-
-      {owed.length > 0 && (
-        <Card className="border-red-400/40 p-5">
-          <div className="mb-1 flex justify-between text-xs font-medium uppercase tracking-wider text-red-400">
-            <span>Still to pay</span>
-            <span className="tabular-nums">{owed.length}</span>
-          </div>
-          {s && (
-            <p className="mb-2 text-xs tabular-nums text-zinc-500">
-              {rm(s.checklist.to_do.owed_sen)}
-              {s.checklist.to_do.no_amount > 0 && ` + ${s.checklist.to_do.no_amount} to enter`} · {s.checklist.to_do.done} of {s.checklist.to_do.total} done
-            </p>
-          )}
-          {[...owed]
-            .sort((a, b) => (a.due ?? '9').localeCompare(b.due ?? '9'))
-            .map((o) => (
-              <button key={o.id} type="button" className="flex w-full cursor-pointer items-baseline justify-between gap-3 py-1 text-left text-sm text-zinc-300 hover:text-zinc-100" onClick={() => goTo(o.id, o.amount_sen === null)}>
-                <span className="min-w-0">
-                  <span className="block">{o.name}</span>
-                  {o.due && <span className="block text-xs text-zinc-500">{dueText(o.due, today)}</span>}
-                </span>
-                <span className={`shrink-0 tabular-nums ${o.amount_sen === null ? 'text-xs text-zinc-500' : 'text-zinc-400'}`}>
-                  {o.amount_sen === null ? 'enter amount' : rm(o.amount_sen)}
-                </span>
-              </button>
-            ))}
-        </Card>
-      )}
-
-      {s && <MonthTotals totals={s.checklist} />}
-
-      {!records.closed && reviewLink}
+      {nextCard}
+      {planned || (s && <MonthTotals totals={s.checklist} pace={pace} through={s.belanja_sync?.through ?? s.spending?.recorded_to} cardsAbout_sen={cardsAbout} />)}
+      {/* Before anything is entered there is no review to read. */}
+      {!records.closed && !(before && records.log === null) && reviewLink}
       <SaveLine status={status} />
     </>
   )
 
   const bar = (
     <div className="flex items-center justify-between gap-3 text-sm">
-      {owed.length > 0 && <span className="text-xs font-medium text-red-400">{owed.length} to pay</span>}
-      <span className="text-xs text-zinc-500">{status || (s && owed.length === 0 ? <AllPaid /> : '')}</span>
-      <a href={`#/review/${month}`} className="ml-auto text-xs text-zinc-300 underline">Review</a>
+      {next.left > 0 ? (
+        <span className={`text-xs font-medium ${next.pressing ? 'text-red-400' : 'text-zinc-300'}`}>{next.left} to do</span>
+      ) : over !== null ? (
+        <span className="text-xs font-medium text-red-400">Exceeds by {rm(over)}</span>
+      ) : s && next.all_paid ? (
+        <span className="text-xs text-zinc-300"><AllPaid /></span>
+      ) : next.countdown ? (
+        <span className="text-xs text-zinc-300">{countdownText(next.countdown)}</span>
+      ) : null}
+      <span className="text-xs text-zinc-500">{status}</span>
+      {!before && <a href={`#/review/${month}`} className="ml-auto text-xs text-zinc-300 underline">Review</a>}
     </div>
   )
 
@@ -353,6 +393,8 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
 
   return (
     <WithAside aside={aside} bar={bar}>
+      {/* The side column is not there on a narrow screen, and this is the part that says what to do. */}
+      {nextCard && <div className="mb-8 space-y-4 lg:hidden">{nextCard}{planned}</div>}
       {records.closed && (
         <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-400">
           <span><Tag>closed</Tag> {correcting ? 'Make your changes, then close the month again at the bottom.' : 'This month is locked.'}</span>
@@ -399,7 +441,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           </Card>
         </Section>
 
-        <Section title="Bills" icon="bills" aside="Tick when you have paid it">
+        <Section title="Bills" icon="bills" aside={progress(manual.map((c) => !(c.variable && !entered(c.id)) && isPaid(c)), 'paid', 'Tick when you have paid it')}>
           {!demo && (
             <ReceiptsInbox
               month={month}
@@ -440,11 +482,12 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               {cards.map((card) => {
                 const auto = here.filter((c) => c.card_id === card.id && isAuto(c)).sort((a, b) => Number(b.variable) - Number(a.variable))
                 const statement = Boolean(form.statements[card.id]?.trim())
+                const ending = endingIn(auto, month)
                 const dueDate = cardDueDate(card, month)
                 // A hint from Planning, never counted.
                 const estimate = records.plan?.cards[card.id]?.estimate_sen
                 const dates = [
-                  card.statement_day && `statement ${dayLabel(dayIn(month, card.statement_day))}`,
+                  card.statement_day && `${dayIn(month, card.statement_day) > today ? 'comes out' : 'statement'} ${dayLabel(dayIn(month, card.statement_day))}`,
                   dueDate && `due ${dayLabel(dueDate)}`,
                 ].filter(Boolean)
                 return (
@@ -452,7 +495,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                     <Row
                       id={`row-${card.id}`}
                       check={<Check label={`${card.name} paid`} checked={statement && form.settled.includes(card.id)} disabled={!statement} onChange={(next) => toggle('settled', card.id, next)} />}
-                      amount={<MoneyInput id={`fill-${card.id}`} fill className="w-full" label={`${card.name} statement`} placeholder={estimate ? `about ${formatRm(estimate / 100)}` : 'statement'} value={form.statements[card.id] ?? ''} onChange={(text) => change({ statements: { ...form.statements, [card.id]: text } })} />}
+                      amount={<MoneyInput id={`fill-${card.id}`} fill className="w-full" label={`${card.name} statement`} placeholder={estimate ? `about ${wholeRm(estimate)}` : 'statement'} value={form.statements[card.id] ?? ''} onChange={(text) => change({ statements: { ...form.statements, [card.id]: text } })} />}
                     >
                       <span className="font-medium text-zinc-100">{card.name}</span>
                       <span className="text-xs text-zinc-500">
@@ -465,6 +508,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                         <summary className="cursor-pointer py-1 pl-8 text-xs text-zinc-500 hover:text-zinc-300">
                           Charged automatically · {auto.length}
                           {totals.summary?.auto[card.id] && ` · ${rm(totals.summary.auto[card.id]!.total_sen)}`}
+                          {ending.count > 0 && <span className="text-zinc-300"> · {ending.count} end{ending.count === 1 ? 's' : ''} this month, {rm(ending.freed_sen)} a month freed</span>}
                         </summary>
                         {auto.map(paymentRow)}
                       </details>
@@ -476,10 +520,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                         found={found}
                         month={month}
                         typed={form.statements[card.id] ?? ''}
-                        onChange={(statements) => {
-                          setRecords((now) => now && { ...now, statements })
-                          fillStatement(card.id, statements, false)
-                        }}
+                        onChange={(statements) => gotStatements(card.id, statements)}
                         onUse={() => fillStatement(card.id, records.statements, true)}
                       />
                     ))}
@@ -490,7 +531,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           </Section>
         )}
 
-        <Section title="Savings" icon="savings" aside="Tick once transferred; it adds to the account">
+        <Section title="Savings" icon="savings" aside={progress(form.savings.filter((x) => x.name.trim() && x.amount.trim()).map((x) => form.settled.includes(savingKey({ name: x.name.trim(), account_id: x.goal || undefined }))), 'moved', 'Tick once transferred; it adds to the account')}>
           <Card className="py-2">
             {form.savings.map((row) => {
               const edit = (next: Partial<typeof row>) => change({ savings: form.savings.map((x) => (x.key === row.key ? { ...x, ...next } : x)) })
@@ -523,7 +564,10 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           </Card>
         </Section>
 
-        <Section title="Transactions" icon="transactions" aside="What the review counts">
+        {/* A month that has not begun has no purchases to bring in. */}
+        {(!before || records.belanjaRows !== null) && (
+        <div id="transactions" className="mt-8 scroll-mt-28">
+        <Section first title="Transactions" icon="transactions" aside="What the review counts">
             <div className="mb-3">
               <SyncBelanja
                 month={month}
@@ -546,8 +590,10 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
               {records.belanjaRows === null ? 'Drop your Belanja CSV here, or click to choose' : `Belanja: ${records.belanjaRows} purchases added${records.belanjaAddedOn ? ` ${shortDate(records.belanjaAddedOn)}` : ''}. Drop a new file to replace.`}
               <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { void addExport(e.target.files?.[0]); e.target.value = '' }} />
             </label>
-            {error && <p className="mt-2 text-sm text-zinc-300">{error}</p>}
         </Section>
+        </div>
+        )}
+        {error && <p role="alert" className="mt-2 text-sm text-zinc-300">{error}</p>}
 
         <Section title="Notes" icon="notes" aside="Context helps the review">
           <textarea aria-label="Notes" rows={2} className={`${field} w-full`} placeholder="Anything that explains this month: a trip, a repair, a bonus spent" value={form.notes} onChange={(e) => change({ notes: e.target.value })} />

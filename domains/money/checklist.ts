@@ -18,6 +18,8 @@ export interface Checklist {
   income_sen: number | null
   /** Payments from the bank, and card statements: the money that leaves this month. */
   out: Part
+  /** How far money out is above money in. Null when it is not, or no income is entered. */
+  over_sen: number | null
   bank_bills: Part
   cards: Part & {
     /** Cards with no statement amount yet. */
@@ -35,7 +37,13 @@ export interface Checklist {
     bank_bills_sen: number | null
     bills_sen: number | null
   }
-  savings: Part & { pct: number | null; target_pct: number; status: 'met' | 'near' | 'far' | null }
+  savings: Part & {
+    pct: number | null
+    target_pct: number
+    status: 'met' | 'near' | 'far' | null
+    /** What more would reach the target. Zero once it is met. */
+    short_sen: number
+  }
   /** Things to tick: how many are done, and what the rest comes to. */
   to_do: { done: number; total: number; owed_sen: number; no_amount: number }
 }
@@ -117,14 +125,23 @@ export function checklistOf({ month, setup, log, last }: {
   })
   const done = [...manual, ...statements, ...entries.map((s) => ({ id: savingKey(s) }))].filter((i) => !owed.has(i.id)).length
 
+  const out = bankBills.total_sen + cards.total_sen
+  const status = pct === null ? null : savedStatus(pct, target)
   return {
     income_sen: income,
-    out: { total_sen: bankBills.total_sen + cards.total_sen, paid_sen: bankBills.paid_sen + cards.paid_sen },
+    out: { total_sen: out, paid_sen: bankBills.paid_sen + cards.paid_sen },
+    over_sen: income !== null && out > income ? out - income : null,
     bank_bills: bankBills,
     cards: { ...cards, waiting: now.cardsWaiting },
     bills: now.bills,
     change: changeFrom(now, before),
-    savings: { ...savings, pct, target_pct: target, status: pct === null ? null : savedStatus(pct, target) },
+    savings: {
+      ...savings,
+      pct,
+      target_pct: target,
+      status,
+      short_sen: income === null || status === 'met' ? 0 : Math.max(Math.round((income * target) / 100) - savings.total_sen, 0),
+    },
     to_do: {
       done,
       total: done + month.owed.length,
