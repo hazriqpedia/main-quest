@@ -51,7 +51,7 @@ export const commitmentSchema = z.strictObject({
   auto: z.boolean().optional(),
   /** Last month an installment is paid. */
   ends: monthSchema.optional(),
-  /** Installments: the month of the first payment. With `ends` it gives how far along the plan is. */
+  /** Installments: the month of the first payment. Nothing is counted before it. With `ends` it gives how far along the plan is; the same month as `ends` means one payment. */
   started: monthSchema.optional(),
   /** Installments: what it cost at the shop, or was borrowed. With `started` and `ends` it gives what the plan costs on top. */
   price_rm: rm.optional(),

@@ -328,7 +328,7 @@ describe('Dashboard', () => {
   })
 
   it('adds up what is ahead by month, with the names a tap away', async () => {
-    having(() => ({ ahead: [{ month: '2031-04', ends: { names: ['Lamp', 'Desk'], sen: 3719 }, bills: { names: ['Road tax'], sen: 9100 }, events: [{ title: 'Invented trip', when: '2031-04-20', cost_sen: 120000, saved_sen: 20000 }] }] }))
+    having(() => ({ ahead: [{ month: '2031-04', ends: { names: ['Lamp', 'Desk'], sen: 3719 }, once: null, bills: { names: ['Road tax'], sen: 9100 }, events: [{ title: 'Invented trip', when: '2031-04-20', cost_sen: 120000, saved_sen: 20000 }] }] }))
     render(<Dashboard />)
     const ahead = within(await screen.findByRole('region', { name: 'Ahead' }))
     expect(ahead.getByText('RM 37.19 a month free from May')).toBeTruthy()

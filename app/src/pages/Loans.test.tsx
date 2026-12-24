@@ -132,11 +132,79 @@ describe('Loans', () => {
   it('keeps the optional first payment and price, and shows how far along it is', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: /^Bike loan/ }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'First payment' }), { target: { value: 'Jan 2026' } })
-    fireEvent.blur(screen.getByRole('textbox', { name: 'First payment' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'First due' }), { target: { value: 'Jan 2026' } })
+    fireEvent.blur(screen.getByRole('textbox', { name: 'First due' }))
     type('Bike loan price', '1300')
     await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'bike')).toMatchObject({ started: '2026-01', price_rm: 1300 }), SAVED)
     await waitFor(() => expect(screen.getByRole('button', { name: /^Bike loan/ }).textContent).toContain('9 of 18 paid'), SAVED)
+  })
+})
+
+describe('Loans: how it is paid', () => {
+  const saved = (id: string) => file().commitments.find((c: { id: string }) => c.id === id)
+  const pick = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'Payments' })).getByRole('button', { name }))
+  const add = async (name: string, amount: string) => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '+ Loan' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: name } })
+    type(`${name} amount`, amount)
+  }
+
+  it('takes a purchase paid on the next bill from its due date alone', async () => {
+    await add('Beans', '36.13')
+    pick('Next bill')
+    type('Due', '7 Jan 2027')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Due' }))
+    await waitFor(() => expect(saved('beans')).toMatchObject({ kind: 'installment', amount_rm: 36.13, started: '2027-01', ends: '2027-01', due_day: 7 }), SAVED)
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Beans/ }).textContent).toContain('paid once, 7 Jan 2027'), SAVED)
+    for (const gone of ['Beans price', 'Last payment', 'Due day']) expect(screen.queryByRole('textbox', { name: gone })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Only some months' })).toBeNull()
+    // October pays the same as before; the purchase is owed, once, in January.
+    expect(screen.getByRole('region', { name: 'What you owe' }).textContent).toContain('RM 222.75')
+    const ends = screen.getByRole('region', { name: 'When it ends' }).textContent
+    expect(ends).toContain('RM 36.13 once')
+    expect(ends).not.toContain('RM 36.13 a month back')
+  })
+
+  it('works out the last payment, whichever is given first', async () => {
+    await add('Kettle', '20')
+    type('First due', '5 Nov 2026')
+    pick('3')
+    await waitFor(() => expect(saved('kettle')).toMatchObject({ started: '2026-11', ends: '2027-01', due_day: 5 }), SAVED)
+    pick('6')
+    await waitFor(() => expect(saved('kettle')).toMatchObject({ started: '2026-11', ends: '2027-04' }), SAVED)
+    expect(screen.getByText('Last payment').textContent).toBe('Last paymentApril 2027')
+  })
+
+  it('keeps the last month of a loan known only by that, even after a wrong tap', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    pick('3')
+    pick('12')
+    await waitFor(() => expect(saved('sofa')).toMatchObject({ started: '2026-04', ends: '2027-03' }), SAVED)
+  })
+
+  it('says what is wrong beside the field, and still saves the other loans', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /^Bike loan/ }))
+    type('First due', 'Aug 2027')
+    expect(screen.getByRole('alert').textContent).toContain('comes after the last')
+    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    type('Sofa plan amount', '100')
+    await waitFor(() => expect(saved('sofa').amount_rm).toBe(100), SAVED)
+    expect(saved('bike').started).toBeUndefined()
+    await waitFor(() => expect(screen.getByText(/^Not saved: Bike loan/)).toBeTruthy(), SAVED)
+  })
+
+  it('reads the day out of a whole date, and keeps what it cannot read in view', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: /^Bike loan/ }))
+    type('Due day', '9 Mar 2027')
+    await waitFor(() => expect(saved('bike').due_day).toBe(9), SAVED)
+    type('Due day', '45')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Due day' }))
+    expect(screen.getByText('A day from 1 to 31')).toBeTruthy()
+    expect((screen.getByRole('textbox', { name: 'Due day' }) as HTMLInputElement).value).toBe('45')
   })
 })
 

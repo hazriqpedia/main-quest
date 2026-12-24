@@ -7,6 +7,7 @@ import { addMonths } from '../../core/month.ts'
 import type { PlannedEvent } from '../../core/schemas.ts'
 import { MAX_OPEN_GOALS, openGoals, unfinished, type GoalView } from '../life/goals.ts'
 import type { Life } from '../life/schemas.ts'
+import { isOnce } from '../money/assemble.ts'
 import type { Account, Setup } from '../money/schemas.ts'
 import { rolledForward } from './upcoming.ts'
 
@@ -94,7 +95,7 @@ export function planRollover(input: RolloverInput) {
   const ahead: Note[] = []
   for (const c of input.commitments.filter((c) => c.active)) {
     if (c.kind === 'installment' && c.ends?.startsWith(`${next}-`)) {
-      ahead.push({ title: c.name, detail: `Last payment ${c.ends}. ${rm(c.amount_rm)} a month is free after that.` })
+      ahead.push({ title: c.name, detail: isOnce(c) ? `Paid once, in ${c.ends}: ${rm(c.amount_rm)}.` : `Last payment ${c.ends}. ${rm(c.amount_rm)} a month is free after that.` })
     }
     if (c.due_months && c.due_months.length <= 2 && c.due_months.includes(1)) {
       ahead.push({ title: c.name, detail: `Due in January: ${rm(c.amount_rm)}.` })

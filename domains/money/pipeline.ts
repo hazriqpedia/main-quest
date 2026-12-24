@@ -21,7 +21,7 @@ import { loansFacts } from './loans-facts.ts'
 import { taxFacts } from './tax-facts.ts'
 import { bandOf, creditFacts } from './credit.ts'
 import { planFor } from './plan.ts'
-import { assemble, isCurrent } from './assemble.ts'
+import { assemble, isOwed } from './assemble.ts'
 import { holdsOf } from './reach.ts'
 import { savingsOverview } from './savings.ts'
 import { computeMonth } from './compute.ts'
@@ -225,7 +225,7 @@ export function savings(paths: DataPaths, now = new Date()) {
 
   // What you own minus what you owe: what is put by, less what is left on instalments and card bills not yet paid.
   const installments = setup.commitments
-    .filter((c) => c.kind === 'installment' && isCurrent(c, month))
+    .filter((c) => c.kind === 'installment' && isOwed(c, month))
     .reduce((total, c) => total + (plan.commitments[c.id]?.left?.sen ?? 0), 0)
   const cards = (open?.owed ?? []).filter((o) => setup.cards.some((c) => c.id === o.id)).reduce((total, o) => total + (o.amount_sen ?? 0), 0)
   const net = { own_sen: overview.total_sen, installments_sen: installments, cards_sen: cards, net_sen: overview.total_sen - installments - cards }

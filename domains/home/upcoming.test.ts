@@ -15,14 +15,16 @@ describe('what is coming up', () => {
     commitments: [
       commitment({ name: 'Road tax', amount_rm: 90, due_months: [6] }),
       commitment({ name: 'Phone plan', kind: 'installment', amount_rm: 120, ends: '2031-07' }),
+      commitment({ name: 'Beans', kind: 'installment', amount_rm: 33, started: '2031-05', ends: '2031-05' }),
       commitment({ name: 'Monthly bill' }),
       commitment({ name: 'Cancelled', due_months: [5], active: false }),
     ],
   })
 
-  it('lists events, yearly costs and last instalments, soonest first', () => {
+  it('lists events, yearly costs and last instalments, soonest first, with a purchase paid in one go kept apart', () => {
     expect(found.map((f) => [f.when, f.title, f.kind])).toEqual([
       ['2031-04-20', 'Birthday', 'event'],
+      ['2031-05', 'Beans', 'once'],
       ['2031-05-02', 'Trip', 'event'],
       ['2031-06', 'Road tax', 'yearly'],
       ['2031-07', 'Phone plan', 'ends'],
@@ -30,7 +32,7 @@ describe('what is coming up', () => {
   })
 
   it('carries the money involved in sen', () => {
-    expect(found[1]).toMatchObject({ cost_sen: 150000, saved_sen: 30000 })
-    expect(found[3]).toMatchObject({ cost_sen: 12000 })
+    expect(found[2]).toMatchObject({ cost_sen: 150000, saved_sen: 30000 })
+    expect(found[4]).toMatchObject({ cost_sen: 12000 })
   })
 })

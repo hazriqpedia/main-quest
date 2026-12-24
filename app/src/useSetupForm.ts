@@ -171,8 +171,13 @@ function onePerAccount(rows: MoneyForm['savings']) {
   return rows
 }
 
-/** Blank rows are ignored. A new row keeps the id it gets here, even if renamed later. */
-function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
+/**
+ * Blank rows are ignored. A new row keeps the id it gets here, even if renamed later.
+ * A payment that cannot be saved yet keeps its last saved form, so it does not hold back the rest;
+ * `problem` says what is wrong with the first one.
+ */
+function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | null): { value: SetupData; problem?: string } {
+  let problem: string | undefined
   const taken = new Set([...form.rows.map((r) => r.id), ...form.cards.map((c) => c.id), ...form.everyday.map((e) => e.id), ...form.commute.options.map((o) => o.id), ...ids.values()].filter(Boolean))
   const idFor = (rowKey: string, existing: string, name: string) => {
     const id = existing || ids.get(rowKey) || slug(name, taken)
@@ -206,7 +211,42 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
   if (total !== 100) throw new Error(`The budget split adds up to ${total}%, not 100%.`)
   const commute = toCommute(form.commute, cards, idFor)
 
-  return {
+  const toCommitment = (row: Row): Commitment => {
+    const name = row.name.trim()
+    if (!name) throw new Error('One payment still needs a name.')
+    const value = amount(row.amount, name)
+    if (value === undefined && !row.variable) throw new Error(`${name} still needs an amount.`)
+    if (row.ends && !MONTH.test(row.ends)) throw new Error(`${name}: choose the month of the last payment.`)
+    if (row.started && !MONTH.test(row.started)) throw new Error(`${name}: choose the month of the first payment.`)
+    if (row.started && row.ends && row.started > row.ends) throw new Error(`${name}: the first payment comes after the last.`)
+    const price = amount(row.price, `${name} price`)
+    const day = amount(row.dueDay, `${name} due day`)
+    if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${name}: the due day is 1 to 31.`)
+    const card = cards.find((c) => c.key === row.card)?.id
+    const back = row.forWho.trim() ? amount(row.back, `${name}: what comes back`) : undefined
+    if (back !== undefined && value !== undefined && back > value) throw new Error(`${name}: more comes back than is paid.`)
+    return {
+      id: idFor(row.key, row.id, name),
+      name,
+      kind: row.kind,
+      amount_rm: value ?? 0,
+      ...(row.months.length ? { due_months: [...row.months].sort((a, b) => a - b) } : {}),
+      ...(day === undefined ? {} : { due_day: day }),
+      ...(card ? { card_id: card } : {}),
+      ...(row.kind === 'installment' && row.ends ? { ends: row.ends } : {}),
+      ...(row.kind === 'installment' && row.lender.trim() ? { lender: row.lender.trim() } : {}),
+      ...(row.kind === 'installment' && row.started ? { started: row.started } : {}),
+      ...(row.kind === 'installment' && price !== undefined ? { price_rm: price } : {}),
+      variable: row.variable,
+      active: row.active,
+      ...(card && row.auto !== undefined ? { auto: row.auto } : {}),
+      ...(row.kind === 'bill' && row.utility === false ? { utility: false } : {}),
+      ...(row.share ? { share: row.share } : {}),
+      ...(row.forWho.trim() ? { for_someone: { who: row.forWho.trim(), back_rm: back ?? 0 } } : {}),
+    }
+  }
+
+  const value: SetupData = {
     schema_version: 1,
     budget,
     pay: form.pay
@@ -232,38 +272,12 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
     cards: cards.map((c) => ({ id: c.id, name: c.name, statement_day: c.statement_day, due_day: c.due_day })),
     commitments: form.rows
       .filter((row) => row.name.trim() || row.amount.trim())
-      .map((row) => {
-        const name = row.name.trim()
-        if (!name) throw new Error('One payment still needs a name.')
-        const value = amount(row.amount, name)
-        if (value === undefined && !row.variable) throw new Error(`${name} still needs an amount.`)
-        if (row.ends && !MONTH.test(row.ends)) throw new Error(`${name}: choose the month of the last payment.`)
-        if (row.started && !MONTH.test(row.started)) throw new Error(`${name}: choose the month of the first payment.`)
-        if (row.started && row.ends && row.started > row.ends) throw new Error(`${name}: the first payment comes after the last.`)
-        const price = amount(row.price, `${name} price`)
-        const day = amount(row.dueDay, `${name} due day`)
-        if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${name}: the due day is 1 to 31.`)
-        const card = cards.find((c) => c.key === row.card)?.id
-        const back = row.forWho.trim() ? amount(row.back, `${name}: what comes back`) : undefined
-        if (back !== undefined && value !== undefined && back > value) throw new Error(`${name}: more comes back than is paid.`)
-        return {
-          id: idFor(row.key, row.id, name),
-          name,
-          kind: row.kind,
-          amount_rm: value ?? 0,
-          ...(row.months.length ? { due_months: [...row.months].sort((a, b) => a - b) } : {}),
-          ...(day === undefined ? {} : { due_day: day }),
-          ...(card ? { card_id: card } : {}),
-          ...(row.kind === 'installment' && row.ends ? { ends: row.ends } : {}),
-          ...(row.kind === 'installment' && row.lender.trim() ? { lender: row.lender.trim() } : {}),
-          ...(row.kind === 'installment' && row.started ? { started: row.started } : {}),
-          ...(row.kind === 'installment' && price !== undefined ? { price_rm: price } : {}),
-          variable: row.variable,
-          active: row.active,
-          ...(card && row.auto !== undefined ? { auto: row.auto } : {}),
-          ...(row.kind === 'bill' && row.utility === false ? { utility: false } : {}),
-          ...(row.share ? { share: row.share } : {}),
-          ...(row.forWho.trim() ? { for_someone: { who: row.forWho.trim(), back_rm: back ?? 0 } } : {}),
+      .flatMap((row) => {
+        try {
+          return [toCommitment(row)]
+        } catch (reason) {
+          problem ??= (reason as Error).message
+          return before?.commitments.filter((c) => c.id === (row.id || ids.get(row.key))) ?? []
         }
       }),
     everyday: form.everyday
@@ -279,6 +293,7 @@ function toSetup(form: MoneyForm, ids: Map<string, string>): SetupData {
       }),
     ...(commute ? { commute } : {}),
   }
+  return { value, problem }
 }
 
 /** The save under way, so another screen does not read the file before it lands. */
@@ -303,6 +318,8 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
   const [accounts, setAccounts] = useState<Records['accounts']>([])
   const [error, setError] = useState<string>()
   const version = useRef<string | null>(null)
+  /** As last loaded or saved. */
+  const before = useRef<SetupData | null>(null)
   const ids = useRef(new Map<string, string>())
   const loaded = useRef(onLoad)
 
@@ -311,6 +328,7 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
       .then(() => api<Records>('records', { month }))
       .then((records) => {
         version.current = records.setupVersion
+        before.current = records.setup
         setPlan(records.plan)
         setPlanView(records.planView)
         setLoans(records.loans)
@@ -323,11 +341,12 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
   }, [month])
 
   const { status, queue } = useAutosave<MoneyForm>(async (form) => {
-    const value = toSetup(form, ids.current)
+    const { value, problem } = toSetup(form, ids.current, before.current)
     const request = api<{ version: string; plan: Plan | null; planView: PlanViewData | null; loans: Loans | null; loansView: PlanViewData | null }>('setup', { method: 'PUT', month, body: { value, version: version.current } })
     writing = request
     const result = await request
     version.current = result.version
+    before.current = value
     setPlan(result.plan)
     if (result.planView) setPlanView(result.planView)
     setLoans(result.loans)
@@ -335,6 +354,8 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
     // New rows now have ids; keep them so their plan details show.
     const withId = <T extends { key: string; id: string }>(row: T) => (row.id ? row : { ...row, id: ids.current.get(row.key) ?? '' })
     setMoney((now) => now && { ...now, rows: now.rows.map(withId), everyday: now.everyday.map(withId), commute: { ...now.commute, options: now.commute.options.map(withId) } })
+    // The rest is saved; this one is still waiting.
+    if (problem) throw new Error(problem)
   })
 
   const change = (next: Partial<MoneyForm>) => {

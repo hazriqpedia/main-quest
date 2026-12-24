@@ -55,6 +55,8 @@ export interface StatementCheck {
   from: string | null
   to: string | null
   matched: number
+  /** Matched by amount and date alone: the shop is written another way, so it may be the wrong purchase. `name` is what was recorded. */
+  by_amount: (Line & { name: string })[]
   /** `known`: Belanja has others' part too, and it adds up. Otherwise it is only a guess that it was shared. */
   shared: { date: string; description: string; statement_sen: number; yours_sen: number; others_sen: number; known: boolean }[]
   others_sen: number
@@ -79,7 +81,7 @@ export interface StatementCheck {
 const sen = (value: number) => Math.round(value * 100)
 const apart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
 /** The first word that says which shop it is. Banks add the mall or town after it, which many shops share. */
-const shopWord = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).find((w) => w.length >= 3 && /[a-z]/.test(w) && !COMMON_WORDS.has(w))
+const shopWord = (text: string) => text.toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).find((w) => w.length >= 3 && /[a-z]/.test(w) && !COMMON_WORDS.has(w))
 const sameShop = (a: string, b: string) => {
   const [one, other] = [shopWord(a), shopWord(b)]
   return one !== undefined && one === other
@@ -135,7 +137,7 @@ export function checkStatements(inputs: StatementInput[], purchases: Transaction
       statement, entered_sen, lines, left,
       fees: of('fee'), refunds: of('refund'),
       from: left[0]?.date ?? null, to: left.at(-1)?.date ?? null,
-      matched: 0, spare: [...bills],
+      matched: 0, guessed: [] as StatementCheck['by_amount'], spare: [...bills],
       shared: [] as StatementCheck['shared'], known: [] as StatementCheck['bills'], later: [] as Line[],
     }
   })
@@ -146,6 +148,11 @@ export function checkStatements(inputs: StatementInput[], purchases: Transaction
   }
   const share = (card: Card, line: Line, p: Transaction, known: boolean) =>
     card.shared.push({ date: line.date, description: line.description, statement_sen: line.amount_sen, yours_sen: p.amountSen, others_sen: line.amount_sen - p.amountSen, known })
+  const match = (card: Card, line: Line, p: Transaction) => {
+    card.matched += 1
+    if (!sameShop(p.merchant, line.description)) card.guessed.push({ ...line, name: p.merchant })
+    if (p.othersSen) share(card, line, p, true)
+  }
   const bill = (fits: (b: CardBill, line: Line, gap: number) => boolean) =>
     pass((line, card) => {
       // A phone tapped in a shop is never a bill, however close the amount.
@@ -158,14 +165,16 @@ export function checkStatements(inputs: StatementInput[], purchases: Transaction
       return true
     })
 
-  pass((line, card) => {
-    const found = closest(records, line, DAYS_APART, (p) => paidSen(p) === line.amount_sen)
-    if (!found) return false
-    records = records.filter((p) => p !== found)
-    card.matched += 1
-    if (found.othersSen) share(card, line, found, true)
-    return true
-  })
+  // The same shop first, on every card, or another charge of the same amount takes its purchase.
+  for (const named of [true, false]) {
+    pass((line, card) => {
+      const found = closest(records, line, DAYS_APART, (p) => paidSen(p) === line.amount_sen && (!named || sameShop(p.merchant, line.description)))
+      if (!found) return false
+      records = records.filter((p) => p !== found)
+      match(card, line, found)
+      return true
+    })
+  }
   bill((_, __, gap) => gap <= BILL_TOLERANCE_SEN)
   bill((b, line, gap) => names(b.name, line.description) && (gap <= ROUNDED_SEN || (b.variable === true && line.amount_sen <= b.amount_sen * VARIES_BY && line.amount_sen * VARIES_BY >= b.amount_sen)))
   // The bank may print a name Setup does not have, but the amount typed for the bill settles it.
@@ -175,8 +184,7 @@ export function checkStatements(inputs: StatementInput[], purchases: Transaction
     const found = closest(otherWays, line, 1, (p) => paidSen(p) === line.amount_sen)
     if (!found) return false
     otherWays = otherWays.filter((p) => p !== found)
-    card.matched += 1
-    if (found.othersSen) share(card, line, found, true)
+    match(card, line, found)
     return true
   })
   pass((line, card) => {
@@ -200,6 +208,7 @@ export function checkStatements(inputs: StatementInput[], purchases: Transaction
       from,
       to,
       matched: card.matched,
+      by_amount: card.guessed,
       shared: card.shared,
       others_sen: sum(card.shared.map((s) => s.others_sen)),
       bills: card.known,

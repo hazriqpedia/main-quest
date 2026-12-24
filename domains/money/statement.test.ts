@@ -119,6 +119,28 @@ describe('checking a card statement against what you recorded', () => {
     expect(found.flatMap((c) => c.not_on_statement.map((l) => l.description))).toEqual(['Corner Kopi'])
   })
 
+  it('gives a purchase to its own shop, not to an earlier charge of the same amount', () => {
+    const two = { ...statement, previous_balance_rm: 0, total_due_rm: 34, lines: [line('2031-03-06', 'SAMPLE CHARITY', 17), line('2031-03-07', 'AP KRNR (MALL) CONTOH TOWN', 17)] }
+    const found = checkStatement({ ...input, bills: [], statement: two, purchases: [buy('2031-03-01', 'Start', 100), buy('2031-03-07', 'Krnr (mall)', 1700)] })
+    expect(found.not_recorded.map((l) => l.description)).toEqual(['SAMPLE CHARITY'])
+    expect(found).toMatchObject({ matched: 1, by_amount: [] })
+  })
+
+  it('lets a shop on another card have its purchase first', () => {
+    const one = (description: string) => ({ statement: { ...statement, previous_balance_rm: 0, total_due_rm: 17, lines: [line('2031-03-07', description, 17)] }, bills: [], entered_sen: null })
+    const found = checkStatements([one('SAMPLE CHARITY'), one('KRNR CONTOH TOWN')], [buy('2031-03-07', 'Krnr', 1700)])
+    expect(found.map((c) => c.matched)).toEqual([0, 1])
+  })
+
+  it('still matches by amount alone, and says it is a guess', () => {
+    const found = checkStatement({ ...input, purchases: [buy('2031-03-03', 'Lunch with Ali', 4550)] })
+    expect(found.matched).toBe(1)
+    expect(found.by_amount).toEqual([{ date: '2031-03-03', description: 'CONTOH MART KUALA LUMPUR MY', amount_sen: 4550, name: 'Lunch with Ali' }])
+    // An apostrophe is not another shop.
+    const same = { ...statement, previous_balance_rm: 0, total_due_rm: 17, lines: [line('2031-03-07', "KRNR'S GRILL", 17)] }
+    expect(checkStatement({ ...input, bills: [], statement: same, purchases: [buy('2031-03-07', 'Krnrs', 1700)] })).toMatchObject({ matched: 1, by_amount: [] })
+  })
+
   it('says when the amount entered differs from the statement', () => {
     expect(result.entered_differs_sen).toBe(-300)
     expect(checkStatement({ ...input, entered_sen: 56300 }).entered_differs_sen).toBeNull()

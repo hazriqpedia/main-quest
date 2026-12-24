@@ -36,9 +36,10 @@ describe('the months ahead', () => {
       ends('2031-04', 'Desk', 2300),
       { when: '2031-04-20', title: 'Birthday', kind: 'event', cost_sen: 7000, saved_sen: null },
       { when: '2031-05', title: 'Road tax', kind: 'yearly', cost_sen: 9100, saved_sen: null },
+      { when: '2031-05', title: 'Beans', kind: 'once', cost_sen: 3300, saved_sen: null },
     ])
     expect(april).toMatchObject({ month: '2031-04', ends: { names: ['Lamp', 'Desk'], sen: 3400 }, bills: null, events: [{ title: 'Birthday' }] })
-    expect(may).toMatchObject({ month: '2031-05', ends: null, bills: { names: ['Road tax'], sen: 9100 }, events: [] })
+    expect(may).toMatchObject({ month: '2031-05', ends: null, once: { names: ['Beans'], sen: 3300 }, bills: { names: ['Road tax'], sen: 9100 }, events: [] })
   })
   it('stops after three months', () => {
     expect(aheadByMonth(['2031-04', '2031-05', '2031-07', '2031-08'].map((m) => ends(m, m, 100))).map((m) => m.month)).toEqual(['2031-04', '2031-05', '2031-07'])

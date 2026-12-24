@@ -1,12 +1,13 @@
 /** One payment as a line: read first, tap to change it. Shared by Planning (bills, subscriptions) and Loans. */
 import { useState, type ReactNode } from 'react'
 import type { Loan, Plan } from '../../../shared.ts'
-import { amount, field, quiet, toggleOff, toggleOn } from '../../form.ts'
+import { amount, field, quiet, showDue, toggleOff, toggleOn } from '../../form.ts'
 import { formatRm, monthLabel, rm } from '../../format.ts'
 import type { Kind, MoneyForm, Row } from '../../useSetupForm.ts'
 import { MoneyInput } from '../MoneyInput.tsx'
-import { MonthInput } from '../MonthInput.tsx'
 import { TrashButton } from '../rows.tsx'
+import { DayInput } from './DayInput.tsx'
+import { LoanMonths } from './LoanMonths.tsx'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 export const KIND_LABEL: Record<Kind, string> = { bill: 'Bill', installment: 'Installment', subscription: 'Subscription', insurance: 'Insurance' }
@@ -19,6 +20,9 @@ export function newRow(kind: Kind, money: MoneyForm): Row {
   return { key: crypto.randomUUID(), id: '', kind, name: '', amount: '', card, months: [], dueDay: '', ends: '', lender: '', started: '', price: '', variable: false, active: true, auto: undefined, forWho: '', back: '' }
 }
 
+/** Paid in one go, on one bill: its first payment is its last. */
+const isOnce = (row: Row) => row.kind === 'installment' && Boolean(row.ends) && row.started === row.ends
+
 function PaymentSummary({ row, plan, cardName, loan, inLenderGroup }: { row: Row; plan: Plan | null; cardName: string | undefined; loan?: Loan; inLenderGroup?: boolean }) {
   const info = plan?.commitments[row.id]
   const chips: ReactNode[] = []
@@ -27,16 +31,19 @@ function PaymentSummary({ row, plan, cardName, loan, inLenderGroup }: { row: Row
   if (row.variable) chips.push('varies')
   if (row.kind === 'bill' && row.utility === false) chips.push('not a utility')
   if (row.months.length) chips.push(monthsText(row.months))
-  if (row.dueDay) chips.push(`due ${row.dueDay}`)
+  const upcoming = info?.status === 'upcoming'
+  if (isOnce(row)) chips.push(`paid once, ${showDue(row.ends, row.dueDay)}`)
+  else if (upcoming && row.started) chips.push(`starts ${showDue(row.started, row.dueDay)}`)
+  else if (row.dueDay) chips.push(`due ${row.dueDay}`)
   if (row.kind === 'insurance') chips.push('insurance')
   if (row.forWho.trim()) {
     const back = amount(row.back.replaceAll(',', '') || '0', `${row.name} back`)
     chips.push(`for ${row.forWho.trim()}${back ? ` · RM ${formatRm(back)} back` : ''}`)
   }
-  if (row.ends) {
+  if (row.ends && !isOnce(row)) {
     chips.push(info?.left ? `${info.left.months} left · ${rm(info.left.sen)} to go` : `ends ${monthLabel(row.ends)}`)
   }
-  if (loan?.progress) chips.push(`${loan.progress.paid} of ${loan.progress.of} paid`)
+  if (loan?.progress && !upcoming) chips.push(`${loan.progress.paid} of ${loan.progress.of} paid`)
   if (loan?.extra) chips.push(`${rm(loan.extra.sen)} on top of the price`)
   if (!row.active) chips.push('paused')
   const value = amount(row.amount.replaceAll(',', '') || '0', row.name)
@@ -95,7 +102,7 @@ export function PaymentRow({ row, money, plan, open, onToggle, onChange, onRemov
               <input autoFocus={!row.name} className={`${field} mt-1 w-full`} value={row.name} onChange={(e) => onChange({ name: e.target.value })} />
             </label>
             <label className={labelled}>
-              {row.variable ? 'About' : 'Amount'}
+              {row.variable ? 'About' : isLoan && !isOnce(row) ? 'Each payment' : 'Amount'}
               <MoneyInput label={`${row.name} amount`} className="mt-1 w-full" value={row.amount} onChange={(text) => onChange({ amount: text })} />
             </label>
             <label className={labelled}>
@@ -111,39 +118,25 @@ export function PaymentRow({ row, money, plan, open, onToggle, onChange, onRemov
                 <input list="lenders" placeholder="optional, e.g. SPayLater" className={`${field} mt-1 w-full`} value={row.lender} onChange={(e) => onChange({ lender: e.target.value })} />
               </label>
             )}
-            {isLoan && (
-              <label className={`${labelled} col-span-2`}>
-                Last payment
-                <span className="mt-1 block">
-                  <MonthInput label="Last payment" value={row.ends} onChange={(ends) => onChange({ ends })} />
-                </span>
-              </label>
-            )}
-            <label className={labelled}>
-              Due day
-              <input inputMode="numeric" placeholder="optional" className={`${field} mt-1 w-full`} value={row.dueDay} onChange={(e) => onChange({ dueDay: e.target.value })} />
-            </label>
-          </div>
-          {isLoan && lenders.length > 0 && (
-            <datalist id="lenders">{lenders.map((name) => <option key={name} value={name} />)}</datalist>
-          )}
-
-          {isLoan && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <label className={`${labelled} col-span-2`}>
-                First payment
-                <span className="mt-1 block">
-                  <MonthInput label="First payment" value={row.started} onChange={(started) => onChange({ started })} />
-                </span>
-                <span className="mt-1 block text-zinc-600">Optional. Shows how far along it is.</span>
-              </label>
+            {isLoan && !isOnce(row) && (
               <label className={`${labelled} col-span-2`}>
                 Price
                 <MoneyInput label={`${row.name} price`} className="mt-1 w-full" value={row.price} onChange={(text) => onChange({ price: text })} />
                 <span className="mt-1 block text-zinc-600">Optional. What it cost, to show what the plan adds.</span>
               </label>
-            </div>
+            )}
+            {!isLoan && (
+              <label className={labelled}>
+                Due day
+                <span className="mt-1 block"><DayInput value={row.dueDay} onChange={(dueDay) => onChange({ dueDay })} /></span>
+              </label>
+            )}
+          </div>
+          {isLoan && lenders.length > 0 && (
+            <datalist id="lenders">{lenders.map((name) => <option key={name} value={name} />)}</datalist>
           )}
+
+          {isLoan && <LoanMonths row={row} onChange={onChange} />}
 
           <details className="text-xs text-zinc-500">
             <summary className="cursor-pointer hover:text-zinc-300">More</summary>
@@ -156,7 +149,7 @@ export function PaymentRow({ row, money, plan, open, onToggle, onChange, onRemov
                   </select>
                 </label>
               )}
-              {row.months.length === 0 && !monthsOpen ? (
+              {isOnce(row) ? null : row.months.length === 0 && !monthsOpen ? (
                 <p>
                   Due every month. <button type="button" className={`${quiet} underline`} onClick={() => setMonthsOpen(true)}>Only some months</button>
                 </p>
