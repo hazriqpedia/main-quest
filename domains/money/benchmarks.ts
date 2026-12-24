@@ -135,15 +135,17 @@ export const PUBLIC = {
    * No Atome late fee is kept because sources disagree.
    */
   bnpl: {
-    as_of: '2026-12-05',
+    as_of: '2026-12-25',
     spaylater: {
+      /** The whole price on the next bill, not split: free. Shopee calls it the 1-month plan. */
+      pay_next_bill_fee_pct: 0,
       /** Charged every month on the original amount, on longer plans. A 3-month marketplace plan has none. */
       processing_fee_pct_per_month: 1.5,
       late_charge_rm: 10,
       late_charge_note: 'RM10 or the bill amount, whichever is lower; the account is frozen until paid',
     },
-    /** Our own arithmetic, not published: 1.5% a month flat on the original amount over 12 months. */
-    spaylater_12_month_yearly_cost_approx_pct: 33,
+    /** Published by Shopee as the effective profit rate: 1.5% a month flat on the original amount over 12 months. */
+    spaylater_12_month_yearly_cost_pct: 31.72,
     bnm_policy: 'Bank Negara personal financing policy document, 30 September 2025: BNPL from banks and licensed lenders is reported to CCRIS',
     non_bank_rules: 'Consumer Credit Act 2025; start date and regulator name unconfirmed',
   },

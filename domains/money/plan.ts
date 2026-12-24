@@ -1,6 +1,6 @@
 /** A usual month as planned: what comes in, where it goes, and what looks off. Pure. */
 import { addMonths, monthIndex } from '../../core/month.ts'
-import { isCurrent, isUtility, payFor } from './assemble.ts'
+import { isCurrent, isOnce, isUpcoming, isUtility, payFor } from './assemble.ts'
 import type { Category } from './categories.ts'
 import { COMMUTE_ID, WEEKS_A_MONTH, commuteSen, everydayOf } from './everyday.ts'
 import { COMMITMENT_KINDS, type Commitment, type Everyday, type Setup, type SHARES } from './schemas.ts'
@@ -88,10 +88,11 @@ export interface Plan {
   commitments: Record<
     string,
     {
-      status: 'current' | 'paused' | 'finished'
+      /** `upcoming`: owed, but the first payment is in a later month, so it is in no total yet. */
+      status: 'current' | 'upcoming' | 'paused' | 'finished'
       /** Yearly or occasional payments spread over twelve months. */
       monthly_sen: number
-      /** Installments with an end month: payments left including this month. */
+      /** Installments with an end month: payments left, from this month or from the first payment if that is later. */
       left: { months: number; sen: number } | null
       /** What someone else usually gives back for it, spread like `monthly_sen`. Zero when it is all yours. */
       back_sen: number
@@ -148,7 +149,8 @@ export interface Plan {
   sheet: { key: string; label: string; sen: number }[]
   /**
    * This month and the five after, if nothing else changes: yearly payments in full in the month
-   * they fall due, finished installments gone.
+   * they fall due, finished installments gone, new ones from their first payment. `due` names what
+   * lands only then: yearly payments, and purchases paid in one go.
    */
   forecast: { month: string; left_sen: number | null; due: string[]; finished: string[]; freed_sen: number }[]
   /** Yearly bills and last installments coming up, by month. */
@@ -204,7 +206,7 @@ function aheadOf(commitments: Commitment[], month: string): Plan['ahead'] {
           ? []
           : live.filter((c) => c.due_months && c.due_months.length <= 2 && c.due_months.includes(Number(at.slice(5))) && !(c.ends && c.ends < at)),
       ),
-      ends: group(live.filter((c) => c.kind === 'installment' && c.ends === at)),
+      ends: group(live.filter((c) => c.kind === 'installment' && c.ends === at && !isOnce(c))),
     }))
     .filter((m) => m.yearly || m.ends)
 }
@@ -222,12 +224,12 @@ function forecastOf(setup: Setup, month: string): Plan['forecast'] {
   return Array.from({ length: AHEAD_MONTHS }, (_, i) => {
     const at = addMonths(month, i)
     const due = setup.commitments.filter((c) => isCurrent(c, at) && (!c.due_months || c.due_months.includes(Number(at.slice(5)))))
-    const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1))
+    const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1) && !isOnce(c))
     const pay = payFor(setup.pay, at)
     return {
       month: at,
       left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm) - Math.min(toSen(c.for_someone?.back_rm ?? 0), toSen(c.amount_rm)))) - everyMonth : null,
-      due: due.filter((c) => c.due_months && c.due_months.length <= 2).map((c) => c.name),
+      due: due.filter((c) => isOnce(c) || (c.due_months && c.due_months.length <= 2)).map((c) => c.name),
       finished: finished.map((c) => c.name),
       freed_sen: sum(finished.map((c) => toSen(c.amount_rm))),
     }
@@ -324,10 +326,11 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
   for (const c of setup.commitments) {
     const finished = Boolean(c.ends && c.ends < month)
     const amount = toSen(c.amount_rm)
-    const months = c.ends && !finished ? monthIndex(c.ends) - monthIndex(month) + 1 : null
+    const upcoming = isUpcoming(c, month)
+    const months = c.ends && !finished ? monthIndex(c.ends) - monthIndex(upcoming ? c.started! : month) + 1 : null
     const spread = (sen: number) => Math.round((sen * (c.due_months?.length ?? 12)) / 12)
     commitments[c.id] = {
-      status: finished ? 'finished' : c.active ? 'current' : 'paused',
+      status: finished ? 'finished' : !c.active ? 'paused' : upcoming ? 'upcoming' : 'current',
       monthly_sen: spread(amount),
       left: months === null ? null : { months, sen: amount * months },
       back_sen: spread(Math.min(toSen(c.for_someone?.back_rm ?? 0), amount)),

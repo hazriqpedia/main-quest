@@ -24,7 +24,7 @@ export function Ahead({ months }: { months: HomeData['ahead'] }) {
     <section aria-label="Ahead">
       <Card className="space-y-3">
         <h2 className="text-xs uppercase tracking-wider text-zinc-500">Ahead</h2>
-        {months.map(({ month, ends, bills, events }) => (
+        {months.map(({ month, ends, once, bills, events }) => (
           <div key={month} className="space-y-1 border-t border-zinc-800/50 pt-2.5">
             <h3 className="text-xs text-zinc-500">{monthLabel(month)}</h3>
             {events.map((e) => (
@@ -39,6 +39,7 @@ export function Ahead({ months }: { months: HomeData['ahead'] }) {
               </p>
             ))}
             {bills && <Group title={plural(bills.names.length, 'yearly bill')} names={bills.names}>{rm(bills.sen)}</Group>}
+            {once && <Group title={plural(once.names.length, 'one-time payment')} names={once.names}>{rm(once.sen)}</Group>}
             {ends && (
               <Group title={`${plural(ends.names.length, 'instalment')} end${ends.names.length === 1 ? 's' : ''}`} names={ends.names}>
                 {`${rm(ends.sen)} a month free from ${monthLabel(addMonths(month, 1), 'short').split(' ')[0]}`}

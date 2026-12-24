@@ -51,15 +51,28 @@ export function LoansSummary({ loans }: { loans: Loans | null }) {
         <section aria-label="When it ends">
           <Card className="space-y-3 p-5 text-sm">
             <h3 className={heading}>When it ends</h3>
-            {loans.schedule.map((step) => (
-              <div key={step.month}>
-                <p className="flex justify-between gap-3">
-                  <span className="text-zinc-400">{monthLabel(step.month)}</span>
-                  <span className="tabular-nums text-zinc-100">{rm(step.freed_sen)} a month back</span>
-                </p>
-                <p className="text-xs text-zinc-500">
-                  {step.ends.join(', ')} · {step.monthly_after_sen === 0 ? 'nothing left to pay' : `${rm(step.monthly_after_sen)} a month after`}
-                </p>
+            {loans.schedule.map((step, i) => (
+              <div key={step.month} className="space-y-1">
+                {step.ends.length > 0 && (
+                  <div>
+                    <p className="flex justify-between gap-3">
+                      <span className="text-zinc-400">{monthLabel(step.month)}</span>
+                      <span className="tabular-nums text-zinc-100">{rm(step.freed_sen)} a month back</span>
+                    </p>
+                    <p className="text-xs text-zinc-500">
+                      {step.ends.join(', ')} · {step.monthly_after_sen === 0 && i === loans.schedule.length - 1 ? 'nothing left to pay' : `${rm(step.monthly_after_sen)} a month after`}
+                    </p>
+                  </div>
+                )}
+                {step.once && (
+                  <div>
+                    <p className="flex justify-between gap-3">
+                      <span className="text-zinc-400">{step.ends.length ? '' : monthLabel(step.month)}</span>
+                      <span className="tabular-nums text-zinc-100">{rm(step.once.sen)} once</span>
+                    </p>
+                    <p className="text-xs text-zinc-500">{step.once.names.join(', ')} · paid in one go</p>
+                  </div>
+                )}
               </div>
             ))}
             <p className="border-t border-zinc-800/50 pt-2 text-xs text-zinc-500">The month shown is the last payment. Money comes back the month after.</p>

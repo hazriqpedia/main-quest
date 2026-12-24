@@ -57,7 +57,11 @@ export function loansFacts({ month, setup, worked, months, accounts }: {
         status: l.status,
         monthly_sen: l.monthly_sen,
         paid_with: cardName(l.card_id),
+        /** The first payment when it is still ahead: owed, but not in what is paid each month yet. */
+        starts: l.starts,
         last_payment: l.ends,
+        /** The whole price on one bill: it frees nothing each month when paid. */
+        paid_once: l.once,
         months_left: l.left?.months ?? null,
         owed_sen: l.left?.sen ?? null,
         progress: l.progress,

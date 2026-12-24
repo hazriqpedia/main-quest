@@ -1,4 +1,5 @@
 /** Shared input styles and small helpers for the editing screens. */
+import { lastDay } from '../../core/month.ts'
 import type { CardStatement } from '../shared.ts'
 
 export const field =
@@ -77,4 +78,34 @@ export function shortMonth(month: string): string {
   const [year, index] = month.split('-').map(Number)
   const name = MONTH_NAMES[index! - 1]
   return name ? `${name[0]!.toUpperCase()}${name.slice(1, 3)} ${year}` : month
+}
+
+export interface Due { month: string; day?: number }
+
+/** What a person types for a due date: "5 Mar 2027", "Mar 5 2027", "5/3/2027" (day first), "2027-03-05", or only the month. */
+export function parseDue(text: string): Due | undefined {
+  const input = text.trim().toLowerCase().replaceAll(',', ' ').replace(/\s+/g, ' ')
+  const month = parseMonth(input)
+  if (month) return { month }
+  const iso = /^(\d{4}-\d{2})-(\d{1,2})$/.exec(input)
+  const dayFirst = /^(\d{1,2})(?:st|nd|rd|th)?[ /-]([a-z]{3,9}\.?|\d{1,2})[ /-](\d{4})$/.exec(input)
+  const monthFirst = /^([a-z]{3,9}\.?) (\d{1,2})(?:st|nd|rd|th)? (\d{4})$/.exec(input)
+  const [found, day] = iso
+    ? [parseMonth(iso[1]!), Number(iso[2])]
+    : dayFirst
+      ? [parseMonth(`${dayFirst[2]} ${dayFirst[3]}`), Number(dayFirst[1])]
+      : monthFirst
+        ? [parseMonth(`${monthFirst[1]} ${monthFirst[3]}`), Number(monthFirst[2])]
+        : []
+  return found && day && day <= lastDay(found) ? { month: found, day } : undefined
+}
+
+/** ("2027-03", "5") -> "5 Mar 2027"; without a day, "Mar 2027". */
+export const showDue = (month: string, day: string) => (day.trim() ? `${Math.min(Number(day), lastDay(month))} ${shortMonth(month)}` : shortMonth(month))
+
+/** A day of the month, or the day out of a whole date. */
+export function parseDay(text: string): number | undefined {
+  const plain = /^(\d{1,2})(?:st|nd|rd|th)?$/.exec(text.trim().toLowerCase())
+  const day = plain ? Number(plain[1]) : parseDue(text)?.day
+  return day && day <= 31 ? day : undefined
 }

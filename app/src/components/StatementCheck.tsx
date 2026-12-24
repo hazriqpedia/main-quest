@@ -1,4 +1,5 @@
 /** What a card statement shows that your own records did not. */
+import { NO_NOTE } from '../../../domains/money/columns.ts'
 import type { CardStatement } from '../../shared.ts'
 import { dayLabel, rm } from '../format.ts'
 import { ReadStatement } from './ReadStatement.tsx'
@@ -66,6 +67,7 @@ export function StatementCheck({ statements, month, onRead }: { statements: Card
                   )}
                   <List title="Not in Belanja" why="Online payments and swiped cards are easy to miss. Add what is yours." rows={check.not_recorded.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
                   <List title="Higher than you recorded" why="Likely someone else’s part. If not, correct it in Belanja." rows={parts(short)} />
+                  <List title="Same amount, different name" why="Matched by amount and date only. If one is wrong, the payment listed here is not in Belanja yet." rows={check.by_amount.map((l) => ({ ...l, right: rm(l.amount_sen), note: l.name === NO_NOTE ? 'you recorded no name' : `you recorded “${l.name}”` }))} />
                   <List title="Fees and charges" why="Worth asking the bank about if you paid on time." rows={check.fees.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />
                   <List title="Refunds" why="Money back on the card." rows={check.refunds.map((l) => ({ ...l, right: rm(Math.abs(l.amount_sen)) }))} />
                   <List title="Pay later" why="One repayment covers many plans, so it is compared with Loans and not with Belanja." rows={check.pay_later.map((l) => ({ ...l, right: rm(l.amount_sen) }))} />

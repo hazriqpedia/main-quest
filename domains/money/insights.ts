@@ -6,7 +6,7 @@ import { addMonths, lastDay, monthIndex } from '../../core/month.ts'
 import type { profileSchema } from '../../core/schemas.ts'
 import type { z } from 'zod'
 import { ledger, type Transfer } from './accounts.ts'
-import { isCurrent, payFor } from './assemble.ts'
+import { isCurrent, isOnce, isOwed, payFor } from './assemble.ts'
 import { planFor } from './plan.ts'
 import type { Account, ClosedMonth, DraftMonth, Setup } from './schemas.ts'
 
@@ -53,12 +53,15 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
 
   const live = setup.commitments.filter((c) => isCurrent(c, month))
   const fixed = plan.totals.commitments_sen
-  const installments = live
-    .filter((c) => c.kind === 'installment')
+  // Owed ones, so a plan that starts next month is not missed; `starts` says it is not paid yet.
+  const installments = setup.commitments
+    .filter((c) => c.kind === 'installment' && isOwed(c, month))
     .map((c) => ({
       name: c.name,
       monthly_sen: plan.commitments[c.id]!.monthly_sen,
+      starts: isCurrent(c, month) ? null : c.started!,
       ends: c.ends ?? null,
+      paid_once: isOnce(c),
       lender: c.lender ?? null,
       months_left: plan.commitments[c.id]!.left?.months ?? null,
       left_sen: plan.commitments[c.id]!.left?.sen ?? null,
@@ -69,13 +72,13 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
   /** One line per lender: a provider sends a single repayment for all its plans, which is what a statement shows. */
   const byLender = [...new Set(installments.flatMap((i) => (i.lender ? [i.lender] : [])))].map((lender) => {
     const plans = installments.filter((i) => i.lender === lender)
-    return { lender, plans: plans.length, monthly_sen: sum(plans.map((i) => i.monthly_sen)), left_sen: sum(plans.map((i) => i.left_sen ?? 0)) }
+    return { lender, plans: plans.length, monthly_sen: sum(plans.filter((i) => !i.starts).map((i) => i.monthly_sen)), left_sen: sum(plans.map((i) => i.left_sen ?? 0)) }
   })
 
-  const endings = [...new Set(installments.flatMap((i) => (i.ends ? [i.ends] : [])))]
+  const endings = [...new Set(installments.flatMap((i) => (i.ends && !i.paid_once ? [i.ends] : [])))]
   let freed = 0
   const freesUp = endings.map((ends) => {
-    const done = installments.filter((i) => i.ends === ends)
+    const done = installments.filter((i) => i.ends === ends && !i.paid_once)
     const monthly = sum(done.map((i) => i.monthly_sen))
     freed += monthly
     return { from: addMonths(ends, 1), names: done.map((i) => i.name), monthly_sen: monthly, total_monthly_sen: freed }

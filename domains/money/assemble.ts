@@ -11,9 +11,24 @@ export const DEFAULT_PAYDAY = 25
 
 const calendarMonth = (month: string) => Number(month.slice(5))
 
-/** Active and not finished by this month, whether or not it falls due in it. */
-export function isCurrent(c: Commitment, month: string): boolean {
+/** Still to be paid, now or later: active and not finished. A plan whose first payment is ahead is owed already. */
+export function isOwed(c: Commitment, month: string): boolean {
   return c.active && !(c.ends && c.ends < month)
+}
+
+/** Owed, but its first payment is in a later month, so nothing is paid yet. */
+export function isUpcoming(c: Commitment, month: string): boolean {
+  return isOwed(c, month) && Boolean(c.started && c.started > month)
+}
+
+/** Being paid by this month, whether or not it falls due in it: started, and not finished. */
+export function isCurrent(c: Commitment, month: string): boolean {
+  return isOwed(c, month) && !isUpcoming(c, month)
+}
+
+/** Paid in one go, such as buy now and pay on the next bill. It ends, but frees nothing each month. */
+export function isOnce(c: Commitment): boolean {
+  return c.kind === 'installment' && Boolean(c.ends) && c.started === c.ends
 }
 
 /** Expected this month: current, and for ones paid on certain months, one of them. */

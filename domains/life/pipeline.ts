@@ -4,7 +4,7 @@ import { readJson, sha256, writeJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/schemas.ts'
 import { PUBLIC } from '../money/benchmarks.ts'
-import { isCurrent } from '../money/assemble.ts'
+import { isOnce, isOwed } from '../money/assemble.ts'
 import { age } from '../money/insights.ts'
 import { facts as moneyFacts, preview, savings, savingsFacts } from '../money/pipeline.ts'
 import { planFor } from '../money/plan.ts'
@@ -66,7 +66,7 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
       reachable_sen: money.reachable_sen,
       usual_sen: money.usual_sen,
       regular_sen: planFor(setup, month).totals.commitments_sen,
-      installments: setup.commitments.filter((c) => c.kind === 'installment' && isCurrent(c, month)).map((c) => ({ name: c.name, ends: c.ends ?? null })),
+      installments: setup.commitments.filter((c) => c.kind === 'installment' && isOwed(c, month) && !isOnce(c)).map((c) => ({ name: c.name, ends: c.ends ?? null })),
       life,
       today,
     }),

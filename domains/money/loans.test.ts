@@ -30,7 +30,7 @@ describe('loans worked out from the payment lines', () => {
     expect(loans.owed_sen).toBe(3750 * 2 + 6250 * 5 + 21000 * 8)
     expect(loans.count).toBe(3)
     expect(loans.paused).toBe(1)
-    expect(loans.finished).toEqual([{ id: 'old', name: 'Old phone', ends: '2026-08', monthly_sen: 4500 }])
+    expect(loans.finished).toEqual([{ id: 'old', name: 'Old phone', ends: '2026-08', monthly_sen: 4500, once: false }])
   })
 
   it('joins one lender written two ways, puts loans with no lender last, and keeps a paused one in its list', () => {
@@ -51,9 +51,9 @@ describe('loans worked out from the payment lines', () => {
 
   it('lists each month a loan makes its last payment, with what is left to pay after', () => {
     expect(loans.schedule).toEqual([
-      { month: '2026-12', ends: ['Lamp'], freed_sen: 3750, monthly_after_sen: 27250 },
-      { month: '2027-03', ends: ['Desk'], freed_sen: 6250, monthly_after_sen: 21000 },
-      { month: '2027-06', ends: ['Bike'], freed_sen: 21000, monthly_after_sen: 0 },
+      { month: '2026-12', ends: ['Lamp'], freed_sen: 3750, monthly_after_sen: 27250, once: null },
+      { month: '2027-03', ends: ['Desk'], freed_sen: 6250, monthly_after_sen: 21000, once: null },
+      { month: '2027-06', ends: ['Bike'], freed_sen: 21000, monthly_after_sen: 0, once: null },
     ])
   })
 
@@ -122,5 +122,43 @@ describe('a loan taken for someone else', () => {
     const loans = loansOf(one, MONTH)
     expect(loans.monthly_sen).toBe(12000)
     expect(loans.lenders[0]!.loans[0]!.for_someone).toEqual({ who: 'Uncle', back_sen: 7000 })
+  })
+})
+
+describe('a purchase paid on the next bill', () => {
+  const beans = loan('beans', 'Beans', 33, { lender: 'PayLater', started: '2027-01', ends: '2027-01', card_id: 'blue' })
+  const loans = loansOf(setup({ commitments: [...base.commitments, beans] }), MONTH)
+  const before = loansOf(setup(), MONTH)
+
+  it('is owed once, and not paid in the months before it is due', () => {
+    expect(loans.owed_sen).toBe(before.owed_sen + 3300)
+    expect(loans.monthly_sen).toBe(before.monthly_sen)
+    expect(loans.debt_score).toBe(before.debt_score)
+    expect(loans.count).toBe(4)
+    const found = loans.lenders[0]!.loans.find((l) => l.id === 'beans')!
+    expect(found).toMatchObject({ status: 'upcoming', starts: '2027-01', once: true, left: { months: 1, sen: 3300 }, progress: null, extra: null })
+  })
+
+  it('counts in the month it is due', () => {
+    const due = (month: string) => loansOf(setup({ commitments: [beans] }), month)
+    expect(due('2026-12').monthly_sen).toBe(0)
+    expect(due('2027-01').monthly_sen).toBe(3300)
+    expect(due('2027-02')).toMatchObject({ monthly_sen: 0, owed_sen: 0, count: 0, finished: [{ id: 'beans', once: true }] })
+  })
+
+  it('never frees money each month, but does move the month you are free', () => {
+    expect(loans.schedule.find((s) => s.month === '2027-01')).toEqual({ month: '2027-01', ends: [], freed_sen: 0, monthly_after_sen: 27250, once: { names: ['Beans'], sen: 3300 } })
+    const only = loansOf(setup({ commitments: [beans] }), MONTH)
+    expect(only.debt_free).toBe('2027-02')
+    expect(only.checks).toEqual([])
+  })
+})
+
+describe('a plan that starts later', () => {
+  it('is owed from now, and paid each month only from its first payment', () => {
+    const chair = loan('chair', 'Chair', 40, { started: '2027-01', ends: '2027-03' })
+    const at = (month: string) => loansOf(setup({ commitments: [chair] }), month)
+    expect(at(MONTH)).toMatchObject({ monthly_sen: 0, owed_sen: 12000, count: 1, debt_free: '2027-04' })
+    expect(at('2027-02')).toMatchObject({ monthly_sen: 4000, owed_sen: 8000 })
   })
 })

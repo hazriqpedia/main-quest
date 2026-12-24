@@ -31,3 +31,6 @@ export const SAVINGS_CATEGORY = 'savings'
 
 /** Put in front of the shop name by the iPhone shortcut that records card taps. */
 export const NOTE_PREFIX = /^apple pay\s*-\s*/i
+
+/** Stands in for the shop when nothing was written. */
+export const NO_NOTE = '(no note)'

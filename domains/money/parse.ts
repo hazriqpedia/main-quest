@@ -1,5 +1,5 @@
 import { parse } from 'csv-parse/sync'
-import { BELANJA_COLUMNS, METHOD_COLUMN, NOTE_PREFIX, OTHERS_COLUMN, TIME_COLUMN, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE, SUBCATEGORY_COLUMN } from './columns.ts'
+import { BELANJA_COLUMNS, METHOD_COLUMN, NOTE_PREFIX, NO_NOTE, OTHERS_COLUMN, TIME_COLUMN, OTHER_TYPES, SAVINGS_CATEGORY, SPENDING_TYPE, SUBCATEGORY_COLUMN } from './columns.ts'
 
 export interface Transaction {
   /** YYYY-MM-DD */
@@ -83,7 +83,7 @@ export function parseBelanja(csv: string): Transaction[] {
       if (cell('category').toLowerCase() === SAVINGS_CATEGORY) return []
       return {
         date: parseDate(cell('date')),
-        merchant: cell('merchant').replace(NOTE_PREFIX, '') || '(no note)',
+        merchant: cell('merchant').replace(NOTE_PREFIX, '') || NO_NOTE,
         rawCategory: cell('category'),
         amountSen: parseAmount(cell('amount')),
         ...(subcategory >= 0 && row[subcategory] ? { subcategory: row[subcategory] } : {}),

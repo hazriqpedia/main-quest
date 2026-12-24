@@ -308,3 +308,21 @@ The front page had grown one block per feature: four lists of things to do in no
 - **Colour, in the user's words:** overdue is red, really positive is green but not too much, on track has none. So no amber, and green has a short fixed list of reasons (`goodNews` in `domains/home/front.ts`). This month still turns red three days before a due date; the Dashboard waits until it has passed.
 - **Claude's full view is folded, its main point taken out** (the user's idea) and put above the list.
 - **Left the page:** the savings and score graphs, money health, what is owed, habits, walking and sleep, the names of open goals. Each is on its own page. The next round figure for savings and the Hajj turn stayed, as they show nowhere else.
+
+## 2026-12-25 (Pay on the next bill)
+
+A purchase on SPayLater’s 1-month plan could not be entered: the due date was refused, which stopped the whole page from saving, and any way round it counted the purchase in months before it was due or as three payments.
+
+- **It stays an installment, with one payment** (`started` equals `ends`). A new kind would mean the changes listed under “Buy now, pay later is an installment” for no gain.
+- **Nothing is counted before the first payment.** `started` was only used for progress; now a plan is owed from when it is added and paid from its first month. Closed months are not worked out again, so none changes.
+- **The month is when the money leaves**, not the name of the bill: a March bill due on 1 April is April’s. The card statement check already works this way.
+- **One payment is not money freed.** It is left out of what ends, “freeing RM … a month” and readiness, and shown as paid once.
+- **The form asks for the number of payments** instead of the last month, because that is what is chosen at checkout.
+- **One loan that cannot be saved yet does not hold back the rest.** It keeps its last saved form, and the save line says what is missing.
+- **Not done:** no billing cycle per lender. The app of the provider shows the due date, and a purchase’s cut-off day is not published.
+
+## 2026-12-25 (Whose purchase is it)
+
+- **A statement line is matched by amount and shop first, on every card, and by amount alone only after that.** Lines were taken in date order, so an unrelated charge of the same amount a day earlier could take a purchase, and the right shop was then called missing.
+- **Matches by amount alone are listed** as “Same amount, different name” in the statement check (the user’s choice), with what was recorded. They are still needed: people name a purchase their own way.
+- **No list of shop nicknames and no looser likeness.** Shops in one mall share words, and a wrong match hides a missing purchase.

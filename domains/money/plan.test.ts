@@ -241,3 +241,21 @@ describe('paid for someone else', () => {
     expect(planFor(generous, MONTH).commitments.sofa!.back_sen).toBe(20000)
   })
 })
+
+describe('a purchase paid on a later bill', () => {
+  const beans = { id: 'beans', name: 'Beans', kind: 'installment', amount_rm: 33, card_id: 'blue', started: '2027-01', ends: '2027-01', variable: false, active: true }
+  const plain = planFor(setup(), MONTH)
+  const plan = planFor(setup({ commitments: [...base.commitments, beans] }), MONTH)
+
+  it('changes only the month it is due', () => {
+    expect(plan.totals).toEqual(plain.totals)
+    expect(plan.cards.blue!.estimate_sen).toBe(plain.cards.blue!.estimate_sen)
+    expect(plan.forecast.map((m, i) => plain.forecast[i]!.left_sen! - m.left_sen!)).toEqual([0, 0, 3300, 0, 0, 0])
+    expect(plan.forecast[2]!.due).toContain('Beans')
+  })
+
+  it('is never called money freed', () => {
+    expect(plan.ahead).toEqual(plain.ahead)
+    expect(plan.forecast.map((m) => [m.finished, m.freed_sen])).toEqual(plain.forecast.map((m) => [m.finished, m.freed_sen]))
+  })
+})

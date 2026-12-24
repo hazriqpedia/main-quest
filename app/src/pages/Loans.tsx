@@ -107,7 +107,7 @@ export function Loans({ month }: { month: string }) {
         {loans && loans.finished.length > 0 && (
           <details className="mt-8 rounded-xl border border-zinc-800/50 px-4 py-3">
             <summary className="cursor-pointer text-sm text-zinc-400">
-              Cleared ({loans.finished.length}) · {rm(loans.finished.reduce((sum, l) => sum + l.monthly_sen, 0))} a month back
+              Cleared ({loans.finished.length}) · {rm(loans.finished.reduce((sum, l) => sum + (l.once ? 0 : l.monthly_sen), 0))} a month back
             </summary>
             {loans.finished.map((done) => (
               <p key={done.id} className="py-1 text-sm text-zinc-500">{done.name} · last paid {monthLabel(done.ends)}</p>

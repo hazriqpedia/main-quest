@@ -3,7 +3,7 @@
  * matters, with a countdown. Pure; the clock is passed in.
  */
 import { addMonths, daysUntil, lastDay } from '../../core/month.ts'
-import { dayIn, payDate } from './assemble.ts'
+import { dayIn, isOnce, payDate } from './assemble.ts'
 import type { Plan } from './plan.ts'
 import type { Commitment, DraftMonth, Setup } from './schemas.ts'
 
@@ -226,8 +226,8 @@ export function amountNote(now_rm: number, last_rm: number | undefined): { odd: 
   return Math.abs(change_sen) < NEXT.changeSen ? null : { odd, change_sen }
 }
 
-/** Installments making their last payment this month, and what that gives back each month after. */
+/** Installments making their last payment this month (not ones paid in one go), and what that gives back each month after. */
 export function endingIn(commitments: Commitment[], month: string): { count: number; freed_sen: number } {
-  const last = commitments.filter((c) => c.kind === 'installment' && c.ends === month)
+  const last = commitments.filter((c) => c.kind === 'installment' && c.ends === month && !isOnce(c))
   return { count: last.length, freed_sen: sum(last.map((c) => toSen(c.amount_rm))) }
 }

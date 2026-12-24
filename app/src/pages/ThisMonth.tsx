@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { addMonths } from '../../../core/month.ts'
-import { cardDueDate, dayIn, isAuto, isCurrent, isDue, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
+import { cardDueDate, dayIn, isAuto, isCurrent, isDue, isOnce, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
 import { amountNote, endingIn, fitOf, nextUp, paceOf } from '../../../domains/money/next.ts'
 import type { CardStatement, Commitment, MonthLog, Records, Summary } from '../../shared.ts'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
@@ -287,7 +287,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         <span className="truncate">{c.name}</span>
         {!auto && c.card_id && <Tag>{cardName(c.card_id)}</Tag>}
         {c.due_months && <Tag>yearly</Tag>}
-        {c.kind === 'installment' && c.ends === month && <Tag>last payment</Tag>}
+        {c.kind === 'installment' && c.ends === month && <Tag>{isOnce(c) ? 'paid once' : 'last payment'}</Tag>}
         {c.due_day && !auto && <span className="text-xs text-zinc-500">due {c.due_day}</span>}
         {needsAmount && last !== undefined && !locked && !before && (
           <button type="button" className={quiet} aria-label={`${c.name}: same as last time, ${formatRm(last)}`} onClick={() => setAmount(c.id, show(last))}>same as last</button>

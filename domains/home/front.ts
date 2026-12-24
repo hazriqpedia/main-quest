@@ -52,6 +52,8 @@ export interface AheadMonth {
   month: string
   /** Instalments making their last payment, and what that frees a month afterwards. */
   ends: { names: string[]; sen: number } | null
+  /** Purchases paid in one go that month. */
+  once: { names: string[]; sen: number } | null
   /** Bills that come once or twice a year. */
   bills: { names: string[]; sen: number } | null
   events: { title: string; when: string; cost_sen: number | null; saved_sen: number | null }[]
@@ -69,6 +71,7 @@ export function aheadByMonth(coming: Coming[]): AheadMonth[] {
     return {
       month,
       ends: group('ends'),
+      once: group('once'),
       bills: group('yearly'),
       events: here.filter((c) => c.kind === 'event').map(({ title, when, cost_sen, saved_sen }) => ({ title, when, cost_sen, saved_sen })),
     }

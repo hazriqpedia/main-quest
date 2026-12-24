@@ -64,6 +64,8 @@ Review and Savings answer a question, so they lead with the answer.
 - A second tab in Finance, after Savings, with the Savings layout: main column and a sticky side column (a bar along the bottom on a phone).
 - Claude's view first (with **Worth a look** above it), then one section per lender (the largest monthly first, loans with no lender last under “Other loans”), each line reading like a Planning payment: name, source, what is left, amount. Cleared loans are folded away with what they give back.
 - Side: **Paid each month** with its share of pay; still to pay, free in (the month after the last payment), the Debt score; **When it ends** lists each last payment and what it frees. Progress is a count (“9 of 18 paid”), only when the first payment is known.
+- **The form asks how many payments and when the first is due**, and works out the last. **Next bill** needs only its due date; price, last payment and “only some months” are hidden. **Other** keeps the first and last month and the due day. A loan paid in one go reads “paid once, 5 Mar 2027”, and “RM … once” under When it ends.
+- A date is typed as people say it. What cannot be read stays in the box with a hint under it. A loan that cannot be saved yet never holds back the others.
 
 ## Money figures
 

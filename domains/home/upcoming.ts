@@ -1,6 +1,7 @@
 /** Dates and costs ahead: events, yearly payments and last instalments. Pure. */
 import { addMonths } from '../../core/month.ts'
 import type { PlannedEvent } from '../../core/schemas.ts'
+import { isOnce } from '../money/assemble.ts'
 import type { Setup } from '../money/schemas.ts'
 
 /** How far ahead to look. */
@@ -12,7 +13,8 @@ export interface Coming {
   /** A date, or a month when only the month is known. */
   when: string
   title: string
-  kind: 'event' | 'yearly' | 'ends'
+  /** `once`: a purchase paid in one go, such as on the next pay-later bill. */
+  kind: 'event' | 'yearly' | 'ends' | 'once'
   cost_sen: number | null
   saved_sen: number | null
 }
@@ -39,7 +41,10 @@ export function comingUp({ today, events, commitments }: { today: string; events
   }
 
   for (const c of commitments.filter((c) => c.active)) {
-    if (c.kind === 'installment' && c.ends && c.ends >= month && c.ends <= addMonths(month, ENDING_MONTHS)) {
+    if (isOnce(c)) {
+      // This month's is already on This month.
+      if (c.ends! > month && c.ends! <= addMonths(month, ENDING_MONTHS)) found.push({ when: c.ends!, title: c.name, kind: 'once', cost_sen: sen(c.amount_rm), saved_sen: null })
+    } else if (c.kind === 'installment' && c.ends && c.ends >= month && c.ends <= addMonths(month, ENDING_MONTHS)) {
       found.push({ when: c.ends, title: c.name, kind: 'ends', cost_sen: sen(c.amount_rm), saved_sen: null })
     }
     // Only the once-or-twice-a-year ones; monthly payments are on This month.

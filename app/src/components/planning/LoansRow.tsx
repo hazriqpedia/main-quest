@@ -5,7 +5,7 @@ import { Icon } from '../icons.tsx'
 
 export function LoansRow({ loans }: { loans: Loans | null }) {
   if (!loans) return null
-  const next = loans.schedule[0]
+  const next = loans.schedule.find((step) => step.ends.length > 0)
   return (
     <section aria-label="Loans and installments" className="mt-6">
       <a href="#/loans" className="flex items-center justify-between gap-4 border-b border-zinc-800/50 pb-2.5 hover:text-zinc-100">
