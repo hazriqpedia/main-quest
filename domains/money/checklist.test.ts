@@ -60,7 +60,21 @@ describe('this month’s totals', () => {
   })
 
   it('judges the saved share against the target', () => {
-    expect(checklist({}).savings).toEqual({ total_sen: 100000, paid_sen: 0, pct: 20, target_pct: 20, status: 'met' })
+    expect(checklist({}).savings).toEqual({ total_sen: 100000, paid_sen: 0, pct: 20, target_pct: 20, status: 'met', short_sen: 0 })
+  })
+
+  it('says what more would reach the savings target', () => {
+    const { savings } = checklist({ savings: [{ name: 'Rainy day', amount_rm: 700 }] })
+    expect(savings).toMatchObject({ pct: 14, status: 'far', short_sen: 30000 })
+  })
+
+  it('says how far money out is above money in, and nothing when it is not', () => {
+    const blue = (amount_rm: number) => checklist({ card_statements: [{ card_id: 'blue', amount_rm }] }).over_sen
+    // Rent is 1,500 of the 5,000 that comes in.
+    expect(blue(3600)).toBe(10000)
+    expect(blue(3500)).toBeNull()
+    expect(blue(900)).toBeNull()
+    expect(checklist({ salary: { received: false }, card_statements: [{ card_id: 'blue', amount_rm: 900 }] }).over_sen).toBeNull()
   })
 
   it('counts only utilities as bills: no installments, and nothing marked otherwise', () => {

@@ -20,8 +20,8 @@ Check, in this order:
    Labels say what things are. Headings and helper text are short. No jargon, no game wording.
 4. **States.** Empty, first run, half filled, saving, error, closed or locked, long lists, very large and zero amounts.
 5. **Safari.** The user uses Safari. Check that no control depends on a Chrome-only picker.
-6. **Accessibility.** Labels on every input, visible focus, keyboard path, not colour alone, touch targets on a phone.
-7. **Responsive.** Laptop width and 400px phone width; nothing overflows; the summary stays reachable.
+6. **Accessibility.** Labels on every input, visible focus, keyboard path, not colour alone.
+7. **Laptop width only.** Nothing overflows at laptop widths. Phone layout is parked (`docs/decisions.md`, 2026-12-24): do not review, test or design for it.
 8. **Visual system.** Zinc dark base, one primary action, `MoneyInput` for money, RPG accents only where `docs/design.md` allows.
 
 Give findings ranked by impact, each with the file and element, what to change, and why. Do not edit files.

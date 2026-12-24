@@ -1,7 +1,8 @@
 /** Every figure behind the answer, for when you want to look. */
 import type { MonthView } from '../../shared.ts'
 import { quantity, rm } from '../format.ts'
-import { CategoryBars, CategoryTable } from './Categories.tsx'
+import { HOW_COUNTED } from './Flags.tsx'
+import { CategoryTable } from './Categories.tsx'
 import { SpendChart } from './SpendChart.tsx'
 import { Card, Section, XpBar } from './ui.tsx'
 
@@ -17,18 +18,15 @@ function Row({ left, right }: { left: string; right: string }) {
 /** `history` is the selected month and up to five before it, oldest first. */
 export function MonthDetails({ month, history }: { month: MonthView; history: MonthView[] }) {
   const owed = new Set(month.owed.map((o) => o.id))
-  const usual = month.trend.months_used.length
   // Money goals live on Savings; anything else has no other home yet.
   const goals = month.goals.filter((g) => g.domain !== 'money')
+
+  const counted = month.flags.filter((flag) => HOW_COUNTED.includes(flag.code))
 
   return (
     <>
       <Section title="Money out by month" icon="analysis" aside="From bank and cards" first>
         <SpendChart months={history} selected={month.month} />
-      </Section>
-
-      <Section title="What you spent on" icon="transactions" aside={usual > 0 ? 'White line: your usual' : undefined}>
-        <CategoryBars month={month} />
       </Section>
 
       <Section title="Month by month" icon="transactions">
@@ -64,6 +62,14 @@ export function MonthDetails({ month, history }: { month: MonthView; history: Mo
           )}
         </div>
       </div>
+
+      {counted.length > 0 && (
+        <Section title="How it was counted" icon="notes">
+          <ul className="space-y-1.5 text-sm text-zinc-400">
+            {counted.map((flag, i) => <li key={i}>{flag.message}</li>)}
+          </ul>
+        </Section>
+      )}
 
       {goals.length > 0 && (
         <Section title="Other goals" icon="goals">

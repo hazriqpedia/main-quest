@@ -15,10 +15,11 @@ import { weightTrend } from '../../domains/life/weight.ts'
 import { headline } from '../../domains/money/headline.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { setupSchema } from '../../domains/money/schemas.ts'
-import { storyOf } from '../../domains/money/story.ts'
+import { countdownFor, nextUp, stepTitle } from '../../domains/money/next.ts'
+import { statementsOf } from '../../domains/money/statement-file.ts'
 import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
-import { readLoansView, readPlanView } from './plan.ts'
+import { planOf, readLoansView, readPlanView } from './plan.ts'
 import { taxGlance } from './tax.ts'
 import { creditGlance } from './credit.ts'
 import { readLife } from './life.ts'
@@ -129,6 +130,26 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
         }
       : null
 
+  const story = months?.stories[month]
+  // The same first step This month shows, so the two never disagree.
+  const firstStep = attempt(() => {
+    if (!thisMonth || !setup || thisMonth.owed.length === 0) return null
+    const statements = statementsOf(paths, month).filter((s) => s.attached)
+    const { steps } = nextUp({
+      month,
+      today,
+      closed: thisMonth.status !== 'draft',
+      setup,
+      owed: thisMonth.owed,
+      to_read: statements.filter((s) => !s.check && !s.problem).map((s) => s.card_id),
+      looked_at: statements.filter((s) => s.check || s.problem).map((s) => s.card_id),
+      counted_to: thisMonth.belanja_sync?.through ?? null,
+      plan: planOf(paths, month),
+    })
+    const first = steps.find((s) => s.items.length > 0)
+    return first ? stepTitle(first) : null
+  })
+
   const coming = attempt(() => comingUp({ today, events: events ?? [], commitments: setup?.commitments ?? [] })) ?? []
 
   // The turn of the year: a look back, and what to carry over. Tasks, so they sit with what needs doing.
@@ -196,7 +217,8 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       balances: savings?.accounts.length ? { stale: stale.length, checked: (stale.length ? checked(stale)[0] : checked(savings.accounts).at(-1)) ?? null } : null,
       ...((found) => (found ? { backup: { ...found, every_months: everyMonths } } : {}))(attempt(() => backupDays(backups))),
     }),
-    month: thisMonth ? { month, story: storyOf(thisMonth), owed: thisMonth.owed.length } : null,
+    month: thisMonth && story ? { month, story, owed: thisMonth.owed.length, next: firstStep } : null,
+    countdown: countdownFor(month, setup?.payday, today),
     savings: savings && {
       total_sen: savings.total_sen,
       headline: headline({ total_sen: savings.total_sen, history: savings.history, today, accounts: stale }),

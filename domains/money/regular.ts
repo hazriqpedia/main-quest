@@ -40,18 +40,18 @@ export interface RegularPayments {
   }[]
 }
 
+/** One repayment for many plans. */
+export const PAY_LATER = /spaylater|atome|paylater/i
 const EXACT_SEN = 5
 /** A named charge this close is the same price: plans are often typed rounded. */
-const ROUNDED_SEN = 50
+export const ROUNDED_SEN = 50
 /** Prices in another currency move with the rate. */
 const FOREIGN = /\b(USD|EUR|GBP|SGD|AUD|JPY)\b/
 const FOREIGN_SHARE = 0.05
 /** Further from the plan than this and it is more likely another product of the same company. */
 const CHANGE_SHARE = 0.4
-/** One repayment for many plans, checked on its own. */
-const PAY_LATER = /spaylater|atome|paylater/i
 /** Taps with a phone are visits to a shop, never a subscription. */
-const TAP = /^AP\s/
+export const TAP = /^AP\s/
 /** Words that name a kind of payment, not who it is paid to. */
 const COMMON = new Set(['insurance', 'personal', 'accident', 'loan', 'care', 'direct', 'critical', 'illness', 'life', 'medical', 'premium', 'malaysia', 'berhad', 'online', 'internet', 'phone', 'water', 'electricity', 'mobile', 'plan', 'payment', 'monthly', 'the', 'and', 'com', 'one', 'card'])
 

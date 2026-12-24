@@ -35,6 +35,7 @@ This is the product's main taste. Check every screen against it.
 Review and Savings answer a question, so they lead with the answer.
 
 - **Answer first:** one large sentence or total at the top, then what to do, then the figures behind a "See the details" line.
+- **Review's order:** did I go over, why, what to do (Claude's advice, the most important point first), what needs a look, then checks folded to one line each with what they found, then the rest. A fact is said once: a warning that repeats the headline or the why is left out, and how something was counted sits in the details.
 - **Plain words.** No finance or app terms ("draft", "flag", "budget split", "variable", "merchant", "cushion", "spread"); the list lives in `core/plain.ts`. Score bands read "Doing well", "Getting by", "Needs care". Say "so far", "needs your attention", "saving goal", "shops".
 - **Few things at once:** at most three of each kind of advice and three things coming up.
 - **Flags** are the scripts' warnings in plain sentences: filled flag for something to look at, outline for good to know, with a link where it can be fixed.
@@ -66,7 +67,7 @@ Review and Savings answer a question, so they lead with the answer.
 
 ## Money figures
 
-- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Still to pay, then money in and out, cards, utility bills, savings against the target, each higher or lower than last month with an arrow and no colour, then the Review link; Review has a “← This month” link), with its four figures. The bank view sits smaller underneath, named “In your bank”. Never show either as plain “Left”.
+- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Next, then money in and out, cards, everyday buying against the plan, utility bills, savings against the target, each higher or lower than last month with an arrow and no colour, then the Review link; Review has a “← This month” link), and says what the month itself cost. Under it on Review, **Where your pay went** splits the pay by how it left: credit cards, paid from bank, savings, and what is left or **Short**. A bill paid by card is inside the card's part, never beside it, or it would count twice; a small line says how much of the statements was bills and pay later. A red line marks where the pay ran out, with the rest of the bar dimmed, not covered. The Dashboard keeps the one-line “In your bank”.
 - A card statement is attached under its card; one line says when it was attached and what the check found. **Read it and fill in the amount** puts the statement's total in an empty amount box; a typed amount is only replaced with **Use this amount**. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 
@@ -104,7 +105,9 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 
 ## Scores
 
-- **Month score** on Review sits in the **side column** (sticky, `WithAside` wide), beside the story: the number, "out of 100", the band, an `XpBar`, then one line of change ("▼ 15 down from September", arrows and no colour). Below it, in order: a thin grey bar for each part of the score ("Where the points came from", value and what it counts for), at most three parts that changed (with this month's reason and last month's), at most three things that would raise it, each with its points, and the month score graph. How it works and every part against last month stay folded. On a narrow screen the same card follows the split bar, and the bottom bar shows just the number and band.
+- **Review, top to bottom:** the answer in one sentence, where the pay went, then **Most important this month** in the only strong frame on the page (Claude's top point, or the script's until there is one). Then three sections with icons, as elsewhere: **What pushed it over** (or How it compares) with the saving line, **Claude’s advice**, **To check** (Check these first, everything filed as “other”, warnings, then the full lists of regular payments and statements, folded). A heading with an icon is for a section you might look for, never for a label. The user's own note is not shown back; it is only asked for when missing.
+- **Check these first** is one numbered list of at most five things to do from the card statements, ranked by what they can cost: a fee or doubled charge, cover not charged, owing more than planned, others' part to ask for, then records to complete. Everything fixed in one sitting is one check, never one per line. **It’s fine** puts one away and the next moves up; it can be brought back. Open months only.
+- **Beside it,** a side column that scrolls with the page (`WithAside` flow), as it is long: **Month score** (number, band, `XpBar`, one line of change with arrows and no colour, at most three things that would raise it), **What you spent on** (by kind, against usual), **Behind the score** (at most three parts that changed with this month's reason and last month's, a thin grey bar for each part, the score graph; how it works stays folded), Insights, and Coming up.
 - **This month, once the month is closed**, the side column opens with a short taste of the review: the score (number, band, `XpBar`, change line), the headline sentence, the one most important point, and "Read the review". Nothing more; parts, graph, changes and the rest of the advice stay on Review. An open month keeps the plain Review link.
 - **Dashboard** has a small Month score panel (latest closed month, the same arrow line, a `LineChart` of recent months, the streak and best month). **Your year** has "Your year in score": the average of the months, months doing well, best and lowest month, what held it back most, and what changed since the year before.
 - Month score and Money health are told apart in words: one says how the month went, the other where you stand. No game words; the band words are the same ("Doing well", "Getting by", "Needs care").
@@ -129,7 +132,7 @@ Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 
 - **Money:** `MoneyInput` everywhere: RM prefix, thousands separators while resting, plain digits while typing.
 - **Rows:** one grid on a screen (`Row`): tick, name, amount, delete, so everything lines up. No dropdowns in repeated rows.
 - **Tick** means paid. **Trash** is hidden until the row is hovered or focused (always shown on touch), turns red on hover, as in money_splitter.
-- **Colour** appears only here: red for delete and for "Still to pay"; the saved percentage (green at or above the target from Setup, amber within 3 points under, red below that, with the same meaning in its tooltip and label); a green ✓ and the firework when all is paid.
+- **Colour** appears only here: red for delete, for money past its limit (**Exceeds** on This month, **Over** on Review and the Dashboard, always a word beside the figure) and in Next for what is overdue, due within 3 days, or unpaid once payday has come; the saved percentage (green at or above the target from Setup, amber within 3 points under, red below that, with the same meaning in its tooltip and label); a green ✓ and the firework when all is paid. A month that went over shows no green. At most one red thing per card, two when the tag and its figure belong together.
 - **Filled-in amounts** have no box until hovered; boxes are for what still needs typing.
 - **Header:** the top row is for areas (Finance now, more later), then the person icon (Setup) and About. A second row holds the pages of the current area and its month picker. Footer: "Made with <3 in KL by @Hazriq", as in money_splitter.
 - **Months:** one month for the whole app, chosen in the header (arrows, a year grid, `[` and `]`).
@@ -138,7 +141,13 @@ Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 
 
 ## Reminders
 
-One list, "Still to pay", for everything not done: unpaid, untransferred, or amount not yet entered. No second list. When it is empty the box disappears and the summary says "✓ All paid" in one line.
+One card, **Next**, on top of This month's side column, for everything not done. No second list.
+
+- **Only what can be done today,** grouped by what you do (attach, enter, pay, move), in order of what presses. Every name shows; a tap goes to its row. A statement that is not out yet waits under Later.
+- **A small countdown** in the heading, not a card: to the month's payday, and once that has passed, to the next month ("8 days to January 2027").
+- **Before a month begins** it only says what comes when, and **As planned** replaces the totals: money in, money out and **Exceeds** when the plan is more than the pay, by Planning's own forecast. How to close it belongs on Planning.
+- Done, it says "✓ All paid" in one line.
+- A group can be ticked with one tap, with Undo. Nothing is ticked, filled in or moved without a tap.
 
 ## Charts
 

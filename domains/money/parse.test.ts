@@ -92,8 +92,8 @@ describe('categorize', () => {
     expect(categorize(row, [])).toMatchObject({ category: 'other', unmatched: true })
   })
 
-  it('treats an explicit "other" rule as matched', () => {
-    expect(categorize(row, [{ match: 'burger', category: 'other' }]).unmatched).toBe(false)
+  it('still asks about a shop saved as "other", since that says nothing', () => {
+    expect(categorize(row, [{ match: 'burger', category: 'other' }]).unmatched).toBe(true)
   })
 
   it('uses the export category when there is no rule', () => {

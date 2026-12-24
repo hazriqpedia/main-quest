@@ -9,7 +9,7 @@ import { regularPayments, type ReadStatement, type RegularPayments } from './reg
 import { logSchema, merchantRulesSchema, setupSchema } from './schemas.ts'
 import type { PaidStatement } from './plan-facts.ts'
 import type { LastStatement } from './plan.ts'
-import { chargedSen, checkStatement, statementLinesSchema, type StatementCheck } from './statement.ts'
+import { chargedSen, checkStatement, checkStatements, statementLinesSchema, type StatementCheck, type StatementInput } from './statement.ts'
 
 export interface CardStatement {
   card_id: string
@@ -36,12 +36,26 @@ function purchasesAround(paths: DataPaths, month: string) {
   )
 }
 
+/** A broken entry for the month before is reported where that month is read, and only costs a match here. */
+function amountsBefore(paths: DataPaths, month: string): Record<string, number> {
+  const path = paths.log(addMonths(month, -1))
+  try {
+    return existsSync(path) ? readJson(path, logSchema).amounts : {}
+  } catch {
+    return {}
+  }
+}
+
 export function statementsOf(paths: DataPaths, month: string): CardStatement[] {
   if (!existsSync(paths.setup)) return []
   const setup = readJson(paths.setup, setupSchema)
   const log = existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema) : null
 
-  return setup.cards.map(({ id, name }) => {
+  // A bill whose amount changes is known by what was typed for it. The statement covers about the month before.
+  const typed = [amountsBefore(paths, month), log?.amounts ?? {}]
+
+  const ready: { result: CardStatement; input: StatementInput }[] = []
+  const results = setup.cards.map(({ id, name }) => {
     const pdf = paths.statementPdf(month, id)
     const attached = existsSync(pdf)
     const result: CardStatement = {
@@ -59,17 +73,27 @@ export function statementsOf(paths: DataPaths, month: string): CardStatement[] {
       // A new file has not been read yet.
       if (statement.source_sha !== sha256(readFileSync(pdf))) return result
       const entered = log?.card_statements.find((s) => s.card_id === id)?.amount_rm
-      result.check = checkStatement({
-        statement,
-        purchases: purchasesAround(paths, month),
-        bills: setup.commitments.filter((c) => c.card_id === id && c.active).map((c) => ({ name: c.name, amount_sen: toSen(c.amount_rm) })),
-        entered_sen: entered === undefined ? null : toSen(entered),
-      })
+      const bills = setup.commitments.filter((c) => c.card_id === id && c.active).map((c) => ({
+        name: c.name,
+        amount_sen: toSen(c.amount_rm),
+        variable: c.variable,
+        typed_sen: typed.flatMap((amounts) => (amounts[c.id] === undefined ? [] : [toSen(amounts[c.id]!)])),
+      }))
+      ready.push({ result, input: { statement, bills, entered_sen: entered === undefined ? null : toSen(entered) } })
     } catch (error) {
       result.problem = (error as Error).message
     }
     return result
   })
+  if (ready.length) {
+    try {
+      const checks = checkStatements(ready.map((r) => r.input), purchasesAround(paths, month))
+      ready.forEach((r, i) => (r.result.check = checks[i]!))
+    } catch (error) {
+      for (const r of ready) r.result.problem = (error as Error).message
+    }
+  }
+  return results
 }
 
 /** How far back to look for a card's last statement. */

@@ -2,6 +2,7 @@
 import { addMonths, monthIndex } from '../../core/month.ts'
 import { isCurrent, isUtility, payFor } from './assemble.ts'
 import type { Category } from './categories.ts'
+import { COMMUTE_ID, WEEKS_A_MONTH, commuteSen, everydayOf } from './everyday.ts'
 import { COMMITMENT_KINDS, type Commitment, type Everyday, type Setup, type SHARES } from './schemas.ts'
 
 const toSen = (rm: number) => Math.round(rm * 100)
@@ -14,8 +15,6 @@ const UNDER_BY_SEN = 5000
 const MAX_CHECKS = 3
 /** A need or want this many points of take-home over its target is worth a look. */
 const OVER_TARGET_POINTS = 5
-/** Weeks in a month on average, for office days. */
-const WEEKS_A_MONTH = 52 / 12
 /** The commute table runs from one office day a week to this many. */
 const MOST_DAYS = 5
 
@@ -51,33 +50,10 @@ const KIND_SHARE: Record<(typeof COMMITMENT_KINDS)[number], Share> = {
   insurance: 'need',
 }
 /** Everyday categories that are needs when the user has not said; the rest are wants. */
-const NEED_CATEGORIES = new Set<Category>(['groceries', 'transport', 'bills', 'health', 'family'])
+const NEED_CATEGORIES = new Set<Category>(['groceries', 'transport', 'bills', 'health', 'family', 'pets', 'education'])
 
 export const shareOfPayment = (c: Commitment): Share => c.share ?? KIND_SHARE[c.kind]
 export const shareOfEveryday = (e: Everyday): Share => e.share ?? (NEED_CATEGORIES.has(e.category) ? 'need' : 'want')
-
-type Commute = NonNullable<Setup['commute']>
-
-/** What a way to the office costs in a month at so many office days a week. */
-const commuteSen = (option: Commute['options'][number], daysPerWeek: number) =>
-  toSen(option.monthly_rm) + Math.round(toSen(option.per_day_rm) * daysPerWeek * WEEKS_A_MONTH)
-
-/** The chosen way to the office, as one more everyday line, so cards and totals carry it. */
-export const COMMUTE_ID = 'commute'
-function everydayOf(setup: Setup): Everyday[] {
-  const commute = setup.commute
-  const chosen = commute?.options.find((o) => o.id === commute.chosen)
-  if (!commute || !chosen) return setup.everyday
-  const line: Everyday = {
-    id: COMMUTE_ID,
-    name: chosen.name,
-    amount_rm: commuteSen(chosen, commute.days_per_week) / 100,
-    category: 'transport',
-    share: 'need',
-    ...(chosen.card_id ? { card_id: chosen.card_id } : {}),
-  }
-  return [...setup.everyday, line]
-}
 
 function commuteOf(setup: Setup): Plan['commute'] {
   const commute = setup.commute

@@ -13,7 +13,9 @@ Shared by Belanja and merchant rules. To change the list, edit this file and `do
 | entertainment | Games, films, events, hobbies |
 | family | Support and gifts |
 | travel | Flights, hotels, trip spend |
-| other | Anything else. Keep it under 15% of variable spend |
+| pets | Food, vet, grooming |
+| education | Books, courses, fees |
+| other | Anything else. Review lists every one, to be given a real category |
 
 Savings are not a spending category; they are entered on This month, and `savings` rows in a Belanja export are left out.
 

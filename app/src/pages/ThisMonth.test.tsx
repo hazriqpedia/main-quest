@@ -105,13 +105,17 @@ const type = (label: string, value: string) => {
 const tick = (label: string) => fireEvent.click(screen.getByRole('checkbox', { name: label }))
 const log = () => JSON.parse(readFileSync(paths.log('2026-11'), 'utf8'))
 
-describe('This month: still to pay', () => {
+describe('This month: next', () => {
   it('lists cards and bills that have no amount yet, and never says all paid', async () => {
     const summary = await open()
 
-    expect(summary.getByText('Still to pay')).toBeTruthy()
-    expect(summary.getByRole('button', { name: /Demo card statement.*enter amount/ })).toBeTruthy()
-    expect(summary.getByRole('button', { name: /Electricity.*enter amount/ })).toBeTruthy()
+    expect(summary.getByText('4 to do')).toBeTruthy()
+    expect(summary.getByText('Attach the Demo card statement')).toBeTruthy()
+    expect(summary.getByRole('button', { name: 'Demo card statement: enter the amount' })).toBeTruthy()
+    expect(summary.getByRole('button', { name: 'Electricity: enter the amount' })).toBeTruthy()
+    // Every bill and saving is named, none folded away.
+    expect(summary.getByRole('button', { name: 'Rent: RM 900.00' })).toBeTruthy()
+    expect(summary.getByRole('button', { name: 'Transfer to Emergency fund: RM 500.00' })).toBeTruthy()
     expect(summary.queryByText(/All paid/)).toBeNull()
     expect(summary.queryByText(/Still to enter|Everything is entered/)).toBeNull()
   })
@@ -129,23 +133,80 @@ describe('This month: still to pay', () => {
     await waitFor(() => expect(summary.getByRole('button', { name: /Demo card statement.*RM 700.00/ })).toBeTruthy(), SAVED)
     tick('Demo card paid')
     await waitFor(() => expect(summary.queryByRole('button', { name: /Demo card statement/ })).toBeNull(), SAVED)
-    expect(log().settled).toContain('demo-card')
+    await waitFor(() => expect(log().settled).toContain('demo-card'), SAVED)
+  })
+
+  it('ticks a group with one tap, only what has an amount, and takes it back', async () => {
+    const summary = await open()
+    type('Demo card statement', '700')
+    await waitFor(() => expect(summary.getByText('Pay 2 bills')).toBeTruthy(), SAVED)
+    fireEvent.click(summary.getByRole('button', { name: 'Paid both' }))
+
+    expect(summary.getByText(/2 ticked/)).toBeTruthy()
+    await waitFor(() => expect(log().settled.sort()).toEqual(['demo-card', 'rent']), SAVED)
+    // Electricity has no amount, so it was not ticked and is still asked for.
+    expect(summary.getByRole('button', { name: 'Electricity: enter the amount' })).toBeTruthy()
+    expect(summary.queryByText(/All paid/)).toBeNull()
+
+    fireEvent.click(summary.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(log().settled).toEqual([]), SAVED)
+    expect(summary.getByText('Pay 2 bills')).toBeTruthy()
+  })
+
+  it('counts down to payday, and turns red only once it has come', async () => {
+    const summary = await open() // the 10th; payday is the 25th
+    expect(summary.getByText('Payday in 15 days')).toBeTruthy()
+    expect(summary.getByText('4 to do').className).not.toContain('text-red-400')
+    cleanup()
+    render(<MonthForm month="2026-11" today="2026-11-25" onSaved={() => {}} />)
+    const later = within(await screen.findByRole('complementary'))
+    expect(later.getByText('Payday today')).toBeTruthy()
+    expect(later.getByText('4 to do').className).toContain('text-red-400')
+    cleanup()
+    // Payday has passed, so what counts now is how much of the month is left.
+    render(<MonthForm month="2026-11" today="2026-11-26" onSaved={() => {}} />)
+    const after = within(await screen.findByRole('complementary'))
+    expect(after.getByText('5 days to December 2026')).toBeTruthy()
+    expect(after.queryByText(/Payday/)).toBeNull()
+  })
+
+  it('asks for nothing in a month that has not begun, and says whether it fits', async () => {
+    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+    writeFileSync(paths.setup, JSON.stringify({
+      ...setup,
+      cards: [{ ...setup.cards[0], statement_day: 9, due_day: 27 }],
+      everyday: setup.everyday.map((e: { id: string }) => (e.id === 'food' ? { ...e, amount_rm: 2300 } : e)),
+    }))
+    render(<MonthForm month="2026-12" today="2026-11-20" onSaved={() => {}} />)
+    const summary = within(await screen.findByRole('complementary'))
+    expect(summary.getByText(/Nothing to do yet\. December starts in 11 days/)).toBeTruthy()
+    expect(summary.getByText('9 Dec')).toBeTruthy()
+    expect(summary.queryByText(/to do$/)).toBeNull()
+    expect(summary.queryByRole('link', { name: /Review/ })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Transactions' })).toBeNull()
+
+    // Planning's own figure for the month, not another sum.
+    const forecast = readRecords(paths, '2026-12').plan!.forecast[0]!
+    expect(forecast.left_sen).toBeLessThan(0)
+    const planned = within(summary.getByRole('region', { name: 'As planned' }))
+    expect(planned.getByText(`RM ${(-forecast.left_sen! / 100).toFixed(2)} more than money in.`)).toBeTruthy()
+    expect(planned.getByText('Exceeds')).toBeTruthy()
   })
 
   it('drops the box and shows one line once everything is paid', async () => {
     const summary = await open()
     type('Electricity amount', '120')
     type('Demo card statement', '700')
-    await waitFor(() => expect(summary.queryByRole('button', { name: /enter amount/ })).toBeNull(), SAVED)
+    await waitFor(() => expect(summary.queryByRole('button', { name: /enter the amount/ })).toBeNull(), SAVED)
     for (const label of ['Rent paid', 'Electricity paid', 'Demo card paid', 'Emergency fund transferred']) tick(label)
 
     await waitFor(() => expect(summary.getByText('All paid', { exact: false })).toBeTruthy(), SAVED)
-    expect(summary.queryByText('Still to pay')).toBeNull()
+    expect(summary.queryByText(/to do$/)).toBeNull()
     expect(summary.getByTestId('firework')).toBeTruthy()
 
     // Unticking one ends the celebration.
     tick('Rent paid')
-    await waitFor(() => expect(summary.getByText('Still to pay')).toBeTruthy(), SAVED)
+    await waitFor(() => expect(summary.getByText('1 to do')).toBeTruthy(), SAVED)
     expect(summary.queryByTestId('firework')).toBeNull()
   })
 
@@ -171,13 +232,33 @@ describe('This month: a checklist', () => {
     expect(part('Money in')).toContain('RM 4,000.00')
     expect(part('Savings')).toContain('13% of money in')
     expect(part('Savings')).toContain('target 20%')
-    expect(part('Savings')).toContain('RM 0.00 moved so far')
+    expect(part('Savings')).toContain('RM 300.00 more reaches 20%')
+    // Nothing moved or paid yet goes without saying.
+    expect(screen.getByRole('region', { name: 'Totals' }).textContent).not.toMatch(/RM 0\.00/)
+    expect(part('Credit cards')).toContain('1 card not entered yet, about RM 1,085')
 
     type('Demo card statement', '700')
     await waitFor(() => expect(part('Credit cards')).toContain('RM 700.00'), SAVED)
     tick('Emergency fund transferred')
     await waitFor(() => expect(part('Savings')).not.toContain('moved so far'), SAVED)
     expect(summary.getByRole('link', { name: /Review/ }).getAttribute('href')).toBe('#/review/2026-11')
+  })
+
+  it('says so in red when money out exceeds money in, and then keeps savings from looking like good news', async () => {
+    await open()
+    // Rent takes 900 of the 4,000 from the bank. Exactly what came in is not over.
+    type('Demo card statement', '3100')
+    await waitFor(() => expect(part('Money out')).toContain('RM 4,000.00'), SAVED)
+    expect(part('Money out')).not.toContain('Exceeds')
+
+    type('Demo card statement', '3250')
+    await waitFor(() => expect(part('Money out')).toContain('Exceeds'), SAVED)
+    expect(screen.getByText('RM 150.00 more than money in').className).toContain('text-red-400')
+    type('Emergency fund amount', '1000')
+    await waitFor(() => expect(part('Savings')).toContain('25% of money in'), SAVED)
+    expect(part('Savings')).not.toContain('✓')
+    expect(screen.getByText('25% of money in').className).not.toContain('green')
+    expect(screen.getByRole('complementary').textContent).toContain('What pushed it over, and what to do')
   })
 
   it('gives a closed month a short taste of its review, and an open one the plain link', async () => {
@@ -206,8 +287,8 @@ describe('This month: a checklist', () => {
   it('hints at the planned card bill without counting it', async () => {
     const summary = await open()
     // Streaming 35 charged to the card, plus food 620 and groceries 430 planned on it.
-    expect(screen.getByRole('textbox', { name: 'Demo card statement' }).getAttribute('placeholder')).toBe('about 1,085.00')
-    expect(summary.getByRole('button', { name: /Demo card statement.*enter amount/ })).toBeTruthy()
+    expect(screen.getByRole('textbox', { name: 'Demo card statement' }).getAttribute('placeholder')).toBe('about 1,085')
+    expect(summary.getByRole('button', { name: /Demo card statement: enter the amount/ })).toBeTruthy()
   })
 })
 
@@ -244,7 +325,7 @@ describe('This month: card statement', () => {
   const attachAndRead = async () => {
     saveStatement(paths, '2026-11', 'demo-card', Buffer.from('%PDF-1.7\ninvented').toString('base64'))
     await open()
-    fireEvent.click(await screen.findByRole('button', { name: /^Read it/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Read it and/ }))
   }
 
   it('fills in the amount once read, saves it, and leaves the paid tick to the user', async () => {
@@ -313,7 +394,8 @@ describe('This month: card statement', () => {
 describe('This month: layout', () => {
   it('starts with income and keeps transactions separate from cards', async () => {
     await open()
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+    const main = document.querySelector('fieldset')!.querySelectorAll('h2')
+    expect([...main].map((h) => h.textContent)).toEqual([
       'Income',
       'Bills',
       'Credit cards',
@@ -523,5 +605,42 @@ describe('This month: receipts from email', () => {
   it('shows nothing when the inbox is empty', async () => {
     await open()
     await waitFor(() => expect(screen.queryByText(/From your email/)).toBeNull())
+  })
+})
+
+describe('This month: small helps', () => {
+  it('fills in the same as last time with one tap, and leaves the tick to the user', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: 'Electricity: same as last time, 120.00' }))
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Electricity amount' }).value).toBe('120.00')
+    await waitFor(() => expect(log().amounts.electricity).toBe(120), SAVED)
+    expect(log().settled).toEqual([])
+  })
+
+  it('asks about an odd amount, but only once typing has stopped', async () => {
+    await open()
+    type('Electricity amount', '1200')
+    expect(screen.queryByText(/Is this right/)).toBeNull()
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Electricity amount' }))
+    expect(screen.getByText('Last time was 120.00. Is this right?')).toBeTruthy()
+    type('Electricity amount', '98.50')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Electricity amount' }))
+    expect(screen.getByText('21.50 less than last time')).toBeTruthy()
+  })
+
+  it('marks an instalment’s last payment', async () => {
+    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+    const plan = { name: 'Chair plan', kind: 'installment', amount_rm: 80.5, active: true, variable: false, ends: '2026-11' }
+    writeFileSync(paths.setup, JSON.stringify({ ...setup, commitments: [...setup.commitments, { ...plan, id: 'chair' }, { ...plan, id: 'lamp', name: 'Lamp plan', card_id: 'demo-card' }] }))
+    await open()
+    expect(screen.getAllByText('last payment')).toHaveLength(2)
+    expect(screen.getByText(/1 ends this month, RM 80\.50 a month freed/)).toBeTruthy()
+  })
+
+  it('says how much is done in place of the hint', async () => {
+    await open()
+    expect(screen.getByText('Tick when you have paid it')).toBeTruthy()
+    tick('Rent paid')
+    expect(screen.getByText('1 of 2 paid')).toBeTruthy()
   })
 })

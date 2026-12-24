@@ -16,6 +16,8 @@ export interface Transaction {
   time?: string
   /** Part of the bill was for other people. */
   shared?: true
+  /** What others paid or owe of the same bill, so the bill itself was this much higher. */
+  othersSen?: number
 }
 
 /** "RM 1,234.50" -> 123450, without float arithmetic. */
@@ -86,7 +88,7 @@ export function parseBelanja(csv: string): Transaction[] {
         amountSen: parseAmount(cell('amount')),
         ...(subcategory >= 0 && row[subcategory] ? { subcategory: row[subcategory] } : {}),
         ...(method >= 0 && row[method] ? { method: row[method].toLowerCase() } : {}),
-        ...(others >= 0 && Number(row[others]) > 0 ? { shared: true as const } : {}),
+        ...(others >= 0 && Number(row[others]) > 0 ? { shared: true as const, othersSen: parseAmount(row[others]!) } : {}),
         ...(time >= 0 && /^\d{1,2}:\d{2}/.test(row[time] ?? '') ? { time: row[time]!.slice(0, 5).padStart(5, '0') } : {}),
       }
     } catch (error) {

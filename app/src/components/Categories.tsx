@@ -1,40 +1,44 @@
 import type { MonthView } from '../../shared.ts'
-import { monthLabel, rm } from '../format.ts'
+import { monthLabel, rm, wholeRm } from '../format.ts'
 import { Card } from './ui.tsx'
 
-/** This month's variable spend per category, with a tick at the trailing average. */
-export function CategoryBars({ month }: { month: MonthView }) {
-  const now = month.variable_by_category_sen
-  const usual = month.trend.average_by_category_sen
-  const names = [...new Set([...Object.keys(now), ...Object.keys(usual)])].sort(
-    (a, b) => (now[b] ?? 0) - (now[a] ?? 0),
-  )
-  const max = Math.max(...names.map((n) => Math.max(now[n] ?? 0, usual[n] ?? 0)), 1)
-  const width = (sen: number) => `${(Math.max(sen, 0) / max) * 100}%`
+/** A smaller difference than this is not worth an arrow. */
+const WORTH_SAYING_SEN = 5000
 
+/** What the shops got, by kind, biggest first, and how each differs from usual. */
+export function SpentOn({ month }: { month: MonthView }) {
+  const now = month.variable_by_category_sen
+  const { average_by_category_sen: usual, months_used: used } = month.trend
+  const names = Object.keys(now).filter((n) => now[n]! > 0).sort((a, b) => now[b]! - now[a]!)
+  if (names.length === 0) return null
+  const max = now[names[0]!]!
+  const change = (name: string) => (used.length === 0 ? 0 : now[name]! - (usual[name] ?? 0))
   return (
-    <Card className="space-y-3">
-      {names.map((name) => (
-        <div
-          key={name}
-          className="grid grid-cols-[6.5rem_1fr_7rem] items-center gap-3 text-sm"
-          title={`${name}: ${rm(now[name] ?? 0)}${usual[name] === undefined ? '' : `, average ${rm(usual[name])}`}`}
-        >
-          <span className="capitalize text-zinc-300">{name}</span>
-          <span className="relative h-3">
-            <span className="absolute inset-y-0 left-0 rounded-r bg-zinc-400" style={{ width: width(now[name] ?? 0) }} />
-            {usual[name] !== undefined && (
-              <span
-                className="absolute -inset-y-1 w-0.5 -translate-x-1/2 bg-zinc-100 ring-2 ring-zinc-950"
-                style={{ left: width(usual[name]) }}
-              />
-            )}
-          </span>
-          <span className="text-right tabular-nums text-zinc-300">{rm(now[name] ?? 0)}</span>
+    <section aria-label="What you spent on">
+      <Card className="p-5">
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className="text-xs uppercase tracking-wider text-zinc-500">What you spent on</h2>
+          {used.length > 0 && <span className="text-xs text-zinc-500">against {used.length === 1 ? monthLabel(used[0]!).split(' ')[0] : 'usual'}</span>}
         </div>
-      ))}
-      {names.length === 0 && <p className="text-sm text-zinc-500">No categories. Add a Belanja export to see them.</p>}
-    </Card>
+        <ul className="space-y-2.5">
+          {names.map((name) => {
+            const more = change(name)
+            return (
+              <li key={name} className="grid grid-cols-[5.5rem_1fr_6rem_4rem] items-center gap-3 text-sm">
+                <span className="capitalize text-zinc-300">{name}</span>
+                <span className="h-1.5" aria-hidden>
+                  <span className="block h-full rounded-r bg-zinc-400" style={{ width: `${(now[name]! / max) * 100}%` }} />
+                </span>
+                <span className="text-right tabular-nums text-zinc-100">{rm(now[name]!)}</span>
+                <span className="text-right text-xs tabular-nums text-zinc-500">
+                  {Math.abs(more) >= WORTH_SAYING_SEN && <><span className="sr-only">{more > 0 ? 'more by' : 'less by'} </span><span aria-hidden>{more > 0 ? '▲' : '▼'} </span>{wholeRm(Math.abs(more))}</>}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      </Card>
+    </section>
   )
 }
 

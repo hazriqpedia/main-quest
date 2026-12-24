@@ -12,10 +12,12 @@ interface Props {
   fill?: boolean
   /** Already filled in: no box until hovered or focused, and the placeholder reads as the value. */
   plain?: boolean
+  /** Told when typing starts and stops, so a remark about the amount can wait until it is finished. */
+  onTyping?: (on: boolean) => void
 }
 
 /** RM amounts: "1,234.50" while resting, the plain number while typing. */
-export function MoneyInput({ value, onChange, label, placeholder, className = 'w-36', id, fill, plain }: Props) {
+export function MoneyInput({ value, onChange, label, placeholder, className = 'w-36', id, fill, plain, onTyping }: Props) {
   const [editing, setEditing] = useState(false)
   const number = Number(value.replaceAll(',', ''))
   const shown = !editing && value.trim() !== '' && Number.isFinite(number) ? formatRm(number) : value
@@ -38,8 +40,8 @@ export function MoneyInput({ value, onChange, label, placeholder, className = 'w
             : 'border-zinc-800 bg-zinc-900 placeholder:text-zinc-600'
         }`}
         value={shown}
-        onFocus={() => setEditing(true)}
-        onBlur={() => setEditing(false)}
+        onFocus={() => { setEditing(true); onTyping?.(true) }}
+        onBlur={() => { setEditing(false); onTyping?.(false) }}
         onChange={(e) => onChange(e.target.value.replaceAll(',', ''))}
         onKeyDown={(e) => {
           if (e.key !== 'Enter') return

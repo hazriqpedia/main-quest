@@ -32,7 +32,7 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 3. **Record the why.** A pay change has a reason, a job has highlights, a month has notes. Numbers say what happened; the why says what to do next.
 4. **Scripts count, Claude judges.** Figures come from tested code. Claude interprets and suggests.
 5. **Private and local.** Data stays in `data/` on the user's machine. Nothing is uploaded except what Claude reads when asked.
-6. **Calm, plain, kind.** No guilt, no hype, no game wording beyond the visual accents.
+6. **Calm, plain, kind.** Review is blunt: bad news first, then what to change. No guilt, no hype, no game wording beyond the visual accents.
 7. **Minimal.** Few buttons, history folded away, one clear thing per screen. When in doubt, leave it out.
 
 ## Life

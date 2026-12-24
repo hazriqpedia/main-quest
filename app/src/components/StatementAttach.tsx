@@ -42,6 +42,41 @@ function summary(found: CardStatement, month: string, typed: string, reread: () 
   )
 }
 
+/** Chooses a PDF and attaches it to the card's month. Asks first when one is already there. */
+export function AttachButton({ found, month, label, name, onChange }: {
+  found: CardStatement
+  month: string
+  label: string
+  /** For screen readers, naming the card. */
+  name: string
+  onChange: (statements: CardStatement[]) => void
+}) {
+  const [problem, setProblem] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const attach = async (file: File | undefined) => {
+    if (!file) return
+    if (found.attached && !window.confirm(`Replace the ${found.card} statement already attached?`)) return
+    setBusy(true)
+    setProblem(undefined)
+    try {
+      onChange((await api<{ statements: CardStatement[] }>('statement', { method: 'PUT', month, body: { card: found.card_id, pdf: await asText(file) } })).statements)
+    } catch (reason) {
+      setProblem((reason as Error).message)
+    }
+    setBusy(false)
+  }
+  if (demo) return null
+  return (
+    <>
+      <label className="cursor-pointer text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 focus-within:text-zinc-100 hover:text-zinc-200">
+        {busy ? 'Saving…' : label}
+        <input type="file" accept=".pdf,application/pdf" aria-label={name} className="sr-only" onChange={(e) => { void attach(e.target.files?.[0]); e.target.value = '' }} />
+      </label>
+      {problem && <p role="alert" className="mt-0.5 w-full text-zinc-200">{problem}</p>}
+    </>
+  )
+}
+
 export function StatementAttach({ found, month, typed, onChange, onUse }: {
   found: CardStatement
   month: string
@@ -52,34 +87,21 @@ export function StatementAttach({ found, month, typed, onChange, onUse }: {
   onUse: () => void
 }) {
   const [problem, setProblem] = useState<string>()
-  const [busy, setBusy] = useState(false)
 
   const send = async (run: () => Promise<{ statements: CardStatement[] }>) => {
-    setBusy(true)
     setProblem(undefined)
     try {
       onChange((await run()).statements)
     } catch (reason) {
       setProblem((reason as Error).message)
     }
-    setBusy(false)
-  }
-  const attach = (file: File | undefined) => {
-    if (!file) return
-    if (found.attached && !window.confirm(`Replace the ${found.card} statement already attached?`)) return
-    void send(async () => api('statement', { method: 'PUT', month, body: { card: found.card_id, pdf: await asText(file) } }))
   }
 
   return (
     <div className="mt-1 border-t border-zinc-800/40 py-1 pl-8 text-xs text-zinc-500">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {found.attached && <span className="text-zinc-300">Statement attached ✓{found.attached_on && ` ${shortDate(found.attached_on)}`}</span>}
-        {!demo && (
-          <label className="cursor-pointer underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">
-            {busy ? 'Saving…' : found.attached ? 'Replace' : 'Attach statement (PDF)'}
-            <input type="file" accept=".pdf,application/pdf" aria-label={`${found.card} statement file`} className="sr-only" onChange={(e) => { attach(e.target.files?.[0]); e.target.value = '' }} />
-          </label>
-        )}
+        <AttachButton found={found} month={month} label={found.attached ? 'Replace' : 'Attach statement (PDF)'} name={`${found.card} statement file`} onChange={onChange} />
         {found.attached && !demo && (
           <button
             type="button"

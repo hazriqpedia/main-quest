@@ -23,6 +23,12 @@ export function lastDay(month: string): number {
   return new Date(Math.floor(index / 12), (index % 12) + 1, 0).getDate()
 }
 
+/** Whole days from today to a date (both `YYYY-MM-DD`): negative when it has passed. */
+export function daysUntil(date: string, today: string): number {
+  const at = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))
+  return Math.round((at(date) - at(today)) / 86_400_000)
+}
+
 /** True once the local date is past the last day of the month. */
 export function monthEnded(month: string, now: Date): boolean {
   return now.getFullYear() * 12 + now.getMonth() > monthIndex(month)

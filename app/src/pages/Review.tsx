@@ -1,57 +1,88 @@
 /** The month in plain words: the answer first, then flags and advice, with the figures folded away. */
 import { useCallback, useEffect, useState } from 'react'
-import type { Advice as Written, CardStatement, DashboardData, FunLine, MonthView, ScoreView, Story, RegularPayments as Regular, YearCard } from '../../shared.ts'
+import type { Advice as Written, CardStatement, Check, DashboardData, FunLine, MonthView, ScoreView, Story, RegularPayments as Regular, YearCard } from '../../shared.ts'
+import { addMonths } from '../../../core/month.ts'
+import { committedOnCards } from '../../../domains/money/statement.ts'
 import { api } from '../api.ts'
-import { Advice } from '../components/Advice.tsx'
+import { Advice, MostImportant } from '../components/Advice.tsx'
+import { CheckFirst } from '../components/CheckFirst.tsx'
+import { SpentOn } from '../components/Categories.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
 import { FunFacts } from '../components/FunFact.tsx'
 import { WithAside } from '../components/Layout.tsx'
 import { YearLink } from '../components/YearReview.tsx'
-import { Flags } from '../components/Flags.tsx'
+import { Flags, flagsFor } from '../components/Flags.tsx'
 import { MonthDetails } from '../components/MonthDetails.tsx'
-import { ScoreCard } from '../components/ScoreCard.tsx'
+import { ScoreCard, ScoreParts } from '../components/ScoreCard.tsx'
 import { ShopSorter } from '../components/ShopSorter.tsx'
 import { RegularPayments } from '../components/RegularPayments.tsx'
 import { StatementCheck } from '../components/StatementCheck.tsx'
-import { Card, SAVED_TARGET, Tag } from '../components/ui.tsx'
+import { Card, OverTag, SAVED_TARGET, Section, Tag } from '../components/ui.tsx'
 import { today } from '../form.ts'
 import { monthLabel, rm } from '../format.ts'
 
-/** Greys only; the key beside the bar names each part. */
-const SHADE = { Bills: 'bg-zinc-100', 'Credit cards': 'bg-zinc-400', Spent: 'bg-zinc-400', Saved: 'bg-zinc-600', Left: 'bg-zinc-800' }
+/** Greys only; the key under the bar names each part. */
+const SHADE = { 'Credit cards': 'bg-zinc-100', 'Paid from bank': 'bg-zinc-400', Savings: 'bg-zinc-600', Left: 'bg-zinc-800' }
 
-function Split({ parts }: { parts: Story['parts'] }) {
-  const whole = parts.reduce((sum, p) => sum + Math.max(p.amount_sen, 0), 0)
+/** Where the pay went, by how it left: bills paid by card are inside the card's part, never beside it. */
+function WherePayWent({ view, story, statements }: { view: MonthView; story: Story; statements: CardStatement[] }) {
+  if (story.pay.length === 0) return null
+  const left = story.pay.find((p) => p.label === 'Left')!.amount_sen
+  const whole = story.pay.reduce((sum, p) => sum + Math.max(p.amount_sen, 0), 0)
+  const name = monthLabel(view.month).split(' ')[0]
+  const onCards = committedOnCards(view.cards, statements)
+  const found = onCards && [onCards.bills_sen > 0 && `${rm(onCards.bills_sen)} of bills`, onCards.pay_later_sen > 0 && `${rm(onCards.pay_later_sen)} of pay later`].filter(Boolean).join(' and ')
+  const notes = [
+    found && `On the card statements: ${found}.`,
+    view.owed.length > 0 && `Counts what is still to pay${view.owed.some((o) => o.amount_sen === null) ? ', except amounts you have not entered' : ''}.`,
+    left < 0 && story.left_of === 'spending' && `Short is a different sum from the headline: card statements also hold buys from before ${name}.`,
+  ].filter(Boolean)
+  /** How far along the bar the pay reached. */
+  const reach = left < 0 && whole > 0 ? Math.max(((whole + left) / whole) * 100, 0) : null
   return (
-    <>
+    <section className="mt-6" aria-labelledby="pay-went">
+      <h2 id="pay-went" className="text-xs uppercase tracking-wider text-zinc-500">Where your pay {story.so_far ? 'goes' : 'went'}</h2>
       {whole > 0 && (
-        <div className="mt-5 flex h-3 gap-0.5 overflow-hidden rounded" aria-hidden>
-          {parts.filter((p) => p.amount_sen > 0).map((p) => (
-            <span key={p.label} className={SHADE[p.label]} style={{ width: `${(p.amount_sen / whole) * 100}%` }} />
-          ))}
+        <div className="mt-2" aria-hidden>
+          {reach !== null && <p className="mb-1.5 min-w-24 text-right text-xs text-zinc-400" style={{ width: `${reach}%` }}>Your pay ends here</p>}
+          <div className="relative">
+            <div className="flex h-3 gap-0.5 overflow-hidden rounded">
+              {story.pay.filter((p) => p.amount_sen > 0).map((p) => (
+                <span key={p.label} className={SHADE[p.label]} style={{ width: `${(p.amount_sen / whole) * 100}%` }} />
+              ))}
+            </div>
+            {/* What the pay did not reach is dimmed, not covered, so each part can still be seen. */}
+            {reach !== null && <span className="absolute -inset-y-1 right-0 border-l-2 border-red-400 bg-[#09090b]/60" style={{ left: `${reach}%` }} />}
+          </div>
         </div>
       )}
       <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {parts.map((p) => (
-          <div key={p.label}>
-            <dt className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <i className={`size-2.5 ${SHADE[p.label]}`} aria-hidden />
-              {p.label}
-              {p.pct !== null && <span className="tabular-nums">{p.pct}%</span>}
-            </dt>
-            <dd className="text-sm tabular-nums text-zinc-200">{rm(p.amount_sen)}</dd>
-          </div>
-        ))}
+        {story.pay.map((p) => {
+          const short = p.label === 'Left' && left < 0
+          const missing = p.label === 'Credit cards' && view.cards.length === 0
+          return (
+            <div key={p.label}>
+              <dt className="flex items-center gap-1.5 text-xs text-zinc-500">
+                <i className={short ? 'h-2.5 w-0.5 bg-red-400' : `size-2.5 ${SHADE[p.label]}`} aria-hidden />
+                {short ? 'Short' : p.label}
+                {p.pct !== null && !missing && <span className="tabular-nums">{Math.abs(p.pct)}%</span>}
+              </dt>
+              <dd className={`text-sm tabular-nums ${short ? 'text-red-400' : 'text-zinc-200'}`}>{missing ? 'Not entered' : rm(Math.abs(p.amount_sen))}</dd>
+            </div>
+          )
+        })}
       </dl>
-    </>
+      {notes.map((note) => <p key={String(note)} className="mt-2 text-xs text-zinc-500">{note}</p>)}
+    </section>
   )
 }
 
 /** The sentence, with just the saved percentage coloured. */
-function Saving({ saving }: { saving: NonNullable<Story['saving']> }) {
+function Saving({ saving, over }: { saving: NonNullable<Story['saving']>; over: boolean }) {
   const share = `${saving.pct}%`
   const at = saving.text.indexOf(share)
-  if (at < 0) return <>{saving.text}</>
+  // A goal met by going over is not good news, so it is left plain.
+  if (at < 0 || over) return <>{saving.text}</>
   const { colour, words } = SAVED_TARGET[saving.status]
   return (
     <>
@@ -62,16 +93,68 @@ function Saving({ saving }: { saving: NonNullable<Story['saving']> }) {
   )
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+const MOVED = { Bills: 'Bills', Shops: 'Shops', Savings: 'Moved to savings', Pay: 'Pay' }
+
+/** What pushed the month over: what there was to spend, then how each part moved from the month before. */
+function PushedOver({ why }: { why: NonNullable<Story['why']> }) {
+  const { before, moves, rose } = why
   return (
-    <section className="mt-6">
-      <h2 className="mb-1 text-xs uppercase tracking-wider text-zinc-500">{title}</h2>
-      <div className="text-sm leading-relaxed text-zinc-200">{children}</div>
+    <>
+      <p>{why.text}</p>
+      {why.plan && <p className="mt-1">{why.plan}</p>}
+      {before && moves.length > 0 && (
+        <>
+          <p className="mt-3 text-xs text-zinc-500">
+            Against {monthLabel(before.month).split(' ')[0]}, which {before.left_sen < 0 ? `was over by ${rm(-before.left_sen)}` : `had ${rm(before.left_sen)} left`}:
+          </p>
+          <ul className="mt-1 max-w-sm">
+            {moves.map((m) => {
+              // Lower pay pushes a month over too, so it is told as less pay, not as more of something.
+              const more = m.label === 'Pay' ? m.push_sen < 0 : m.push_sen > 0
+              return (
+                <li key={m.label} className="flex justify-between gap-4">
+                  <span>
+                    {MOVED[m.label]}
+                    {m.label === 'Shops' && m.push_sen > 0 && rose.length > 0 && <span className="text-xs text-zinc-500"> mostly {rose.map((r) => r.category).join(' and ')}</span>}
+                  </span>
+                  <span className="shrink-0 tabular-nums">{rm(Math.abs(m.push_sen))} {more ? 'more' : 'less'}</span>
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+    </>
+  )
+}
+
+/** Dated costs ahead, small: a reminder, not this month's story. */
+function ComingUp({ events, month }: { events: MonthView['upcoming_events']; month: string }) {
+  if (events.length === 0) return null
+  return (
+    <section aria-label="Coming up">
+      <Card className="p-5">
+        <h2 className="text-xs uppercase tracking-wider text-zinc-500">Coming up</h2>
+        <ul className="mt-2 space-y-1.5 text-sm">
+          {events.map((event) => {
+            const soon = event.month <= addMonths(month, 1)
+            const sen = soon ? event.estimated_cost_sen : event.set_aside_per_month_sen
+            return (
+              <li key={`${event.id}-${event.month}`} className="flex justify-between gap-3">
+                <span className="text-zinc-300">{event.name.replace(/ \([A-Z][a-z]+\)$/, '')} <span className="text-xs text-zinc-500">{monthLabel(event.month, 'short')}</span></span>
+                {sen !== null && <span className="shrink-0 tabular-nums text-zinc-400">{rm(sen)}{!soon && ' a month'}</span>}
+              </li>
+            )
+          })}
+        </ul>
+      </Card>
     </section>
   )
 }
 
-function Answer({ view, story, history, advice, version, reload, statements, regular, fun, year, score, scoreBefore, run }: {
+function Answer({ view, noted, story, history, advice, version, reload, statements, regular, checkFirst, fun, year, score, scoreBefore, run }: {
+  /** The user wrote something about the month, which Claude reads. */
+  noted: boolean
   score: ScoreView | undefined
   scoreBefore: ScoreView | undefined
   run: DashboardData['score_run'] | undefined
@@ -79,6 +162,7 @@ function Answer({ view, story, history, advice, version, reload, statements, reg
   year: YearCard | undefined
   statements: CardStatement[]
   regular: Regular | undefined
+  checkFirst: Check[]
   view: MonthView
   story: Story
   history: MonthView[]
@@ -87,65 +171,62 @@ function Answer({ view, story, history, advice, version, reload, statements, reg
   reload: () => Promise<void>
 }) {
   const open = view.status === 'draft'
+  const over = story.over_sen !== null
   const coming = view.upcoming_events.slice(0, 3)
-  const scored = score?.score.score != null
-  const card = score && <ScoreCard view={score} before={scoreBefore} run={run ?? null} />
+  const checks = regular || statements.some((s) => s.attached)
+  const flags = flagsFor(view, { explained: story.why !== null, today: today() })
+  const others = open ? view.unmatched_merchants.length : 0
 
   const body = (
     <>
       <p className="flex items-center gap-2 text-sm text-zinc-500">
         {monthLabel(view.month)}
         {open && <Tag>preview</Tag>}
+        {over && <OverTag>Over</OverTag>}
+        {open && <span className="text-xs">can still change</span>}
       </p>
       <h1 className="mt-1 text-2xl font-semibold leading-snug text-zinc-100">{story.headline}</h1>
-      {story.after && <p className="mt-1 text-sm text-zinc-400">{story.after}</p>}
-      {open && <p className="mt-1 text-xs text-zinc-500">The month is not closed yet, so this can still change.</p>}
-      <Split parts={story.parts} />
-      {/* Beside the story on wide screens; here, right after the split, on narrow ones. */}
-      {card && <div className={scored ? 'mt-6 lg:hidden' : 'mt-6'}>{card}</div>}
+      <WherePayWent view={view} story={story} statements={statements} />
 
-      <Block title="Compared with usual">{story.usual.text}</Block>
-      {story.saving && (
-        <Block title="Saving">
-          <Saving saving={story.saving} />
-        </Block>
+      <MostImportant month={view} advice={advice} change={story.why?.change ?? []} />
+
+      <Section title={story.why ? 'What pushed it over' : 'How it compares'} icon="analysis">
+        <div className="text-sm leading-relaxed text-zinc-200">
+          {story.why ? <PushedOver why={story.why} /> : <p>{story.usual.text}</p>}
+          {story.saving && <p className="mt-3"><Saving saving={story.saving} over={over} /></p>}
+          {/* Not shown back: they know what they wrote. Claude reads it, so it is only asked for when missing. */}
+          {over && open && !noted && (
+            <a href={`#/month/${view.month}`} className="mt-3 inline-block text-xs text-zinc-500 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-200">Something explains it? Add a note for Claude</a>
+          )}
+        </div>
+      </Section>
+
+      <Advice month={view} advice={advice} onRefreshed={() => void reload()} />
+
+      {(flags.length > 0 || others > 0 || checks || !over) && (
+        <Section title="To check" icon="flags" label="To check">
+          <div className="space-y-6">
+            <CheckFirst checks={checkFirst} month={view.month} onChanged={reload} />
+            {others > 0 && <ShopSorter month={view} suggested={advice?.narrative.shops ?? []} version={version} onSaved={reload} />}
+            {flags.length > 0 && <Flags month={view} flags={flags} />}
+            {flags.length === 0 && others === 0 && !checks && <p className="text-sm text-zinc-200">Nothing needs a look.</p>}
+            {checks && (
+              <div>
+                {checkFirst.length > 0 && <p className="border-b border-zinc-800/50 pb-2 text-xs text-zinc-500">Everything behind it, for when you have time</p>}
+                <RegularPayments found={regular} />
+                <StatementCheck statements={statements} month={view.month} onRead={() => void reload()} />
+              </div>
+            )}
+          </div>
+        </Section>
       )}
 
-      <Flags month={view} canSort={view.unmatched_merchants.length > 0} />
-      <RegularPayments found={regular} />
-      <StatementCheck statements={statements} month={view.month} onRead={() => void reload()} />
-      <Advice month={view} advice={advice} onRefreshed={() => void reload()} />
       {open && view.month < today().slice(0, 7) && (
         <CloseMonth month={view.month} adviceIsCurrent={Boolean(advice) && !advice!.outdated} onDone={() => void reload()} />
       )}
       {/* Figures or advice can be redone for a closed month too, with a reason, and the old version is kept. */}
       {!open && <CloseMonth month={view.month} correcting adviceIsCurrent={false} onDone={() => void reload()} />}
-      {open && <ShopSorter month={view} suggested={advice?.narrative.shops ?? []} version={version} onSaved={reload} />}
 
-      {coming.length > 0 && (
-        <Block title="Coming up">
-          <ul className="space-y-1">
-            {coming.map((event) => (
-              <li key={`${event.id}-${event.month}`}>
-                {event.name}, {monthLabel(event.month)}
-                {event.set_aside_per_month_sen !== null && (
-                  <span className="text-zinc-500"> · put aside {rm(event.set_aside_per_month_sen)} a month</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Block>
-      )}
-
-      {story.goals && (
-        <Block title="Goals">
-          <a href="#/savings" className="underline decoration-zinc-700 underline-offset-4 hover:decoration-zinc-300">
-            {story.goals.reached} of {story.goals.total} reached
-          </a>
-        </Block>
-      )}
-
-      <FunFacts facts={fun} />
       {year && <YearLink card={year} month={view.month} />}
 
       <details className="mt-8 border-t border-zinc-800/50 pt-4">
@@ -157,15 +238,16 @@ function Answer({ view, story, history, advice, version, reload, statements, reg
     </>
   )
 
-  if (!score || !scored) return <div className="mx-auto max-w-2xl">{body}</div>
-
-  const bar = (
-    <p className="flex items-baseline gap-2 text-sm">
-      <span className="font-semibold tabular-nums text-zinc-100">{score.score.score}</span>
-      <span className="text-xs text-zinc-500">out of 100 · {score.score.label}</span>
-    </p>
+  const aside = (
+    <>
+      {score && <ScoreCard view={score} />}
+      <SpentOn month={view} />
+      {score && <ScoreParts view={score} before={scoreBefore} run={run ?? null} />}
+      <FunFacts facts={fun} />
+      <ComingUp events={coming} month={view.month} />
+    </>
   )
-  return <WithAside wide aside={card} bar={bar}>{body}</WithAside>
+  return <WithAside flow aside={aside}>{body}</WithAside>
 }
 
 /** The month chosen in the header, with up to five months before it for trends. */
@@ -195,12 +277,14 @@ export function Review({ month }: { month: string }) {
           key={month}
           view={view}
           story={story}
+          noted={Boolean(data.notes?.[month])}
           history={data.months.slice(Math.max(index - 5, 0), index + 1)}
           advice={data.advice[month]}
           version={data.rules_version}
           reload={load}
           statements={data.statements?.[month] ?? []}
           regular={data.regular?.[month]}
+          checkFirst={data.checks?.[month] ?? []}
           fun={data.fun?.[month] ?? []}
           year={data.years?.[month.slice(0, 4)]}
           score={data.scores?.[month]}

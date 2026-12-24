@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accountSchema, draftMonthSchema, type DraftMonth } from './schemas.ts'
-import { curve, FORMULA_VERSION, improvements, monthScore, OVERSPENT_CAP, reachableAt, safetyCurve, scoreDelta, scoreMonths, scoreRun, yearScore, yearScoreView, type ScoreContext } from './score.ts'
+import { curve, FORMULA_VERSION, improvements, keptSen, monthScore, OVERSPENT_CAP, reachableAt, safetyCurve, scoreDelta, scoreMonths, scoreRun, yearScore, yearScoreView, type ScoreContext } from './score.ts'
 
 const source = { file: 'x.json', sha256: 'abc' }
 const sen = (rm: number) => Math.round(rm * 100)
@@ -124,16 +124,67 @@ describe('monthScore', () => {
 
   it('caps a month that used more than it had and says why', () => {
     const s = monthScore(month((m) => (m.totals.left_over_sen = -sen(120))), context)
+    // RM 120 of the 1,027.40 moved was spent again, so a little less counts as saved.
+    expect(part(s, 'saving').value).toBeLessThan(100)
     expect(s.score).toBe(OVERSPENT_CAP)
     expect(s.band).toBe('coping')
     expect(s.cap).toMatchObject({ limit: OVERSPENT_CAP, why: 'You used more than you had this month.' })
-    expect(s.cap!.lost).toBeCloseTo(100 - OVERSPENT_CAP, 5)
+    expect(s.cap!.lost).toBeCloseTo(s.raw! - OVERSPENT_CAP, 5)
   })
 
   it('does not cap a month that was already below the cap', () => {
     const s = monthScore(month((m) => { m.totals.left_over_sen = -1; m.totals.savings_sen = 0; m.commitments[0]!.status = 'unpaid'; m.commitments[1]!.expected_sen = sen(1700); m.variable_by_category_sen = { food: sen(1300) } }), context)
     expect(s.cap).toBeNull()
     expect(s.score).toBeLessThan(OVERSPENT_CAP)
+  })
+
+  describe('saving and overspending in the same month', () => {
+    /** Bills and shopping take `used` of the 5,137 of pay; `moved` goes to savings. */
+    const spent = (used: number, moved: number) =>
+      month((m) => {
+        const left = sen(5137) - sen(used) - sen(moved)
+        m.totals.savings_sen = sen(moved)
+        m.totals.left_over_sen = left
+        m.spending = { income_sen: sen(5137), bills_sen: sen(1627), estimated_bills: 0, savings_sen: sen(moved), spent_sen: sen(used - 1627), left_sen: left, recorded_to: null }
+        m.variable_by_category_sen = { food: sen(used - 1627) }
+      })
+    const shown = (used: number, moved: number) => monthScore(spent(used, moved), context)
+    const final = (used: number, moved: number) => { const s = shown(used, moved); return s.cap ? s.cap.limit : s.raw! }
+
+    it('counts only what was kept', () => {
+      expect(keptSen(spent(3019, 1013))).toBe(sen(1013))
+      expect(keptSen(spent(4530, 1013))).toBe(sen(607))
+      expect(keptSen(spent(5291, 1013))).toBe(0)
+      expect(part(shown(4623.3, 1027.4), 'saving')).toMatchObject({ value: 50, detail: 'Moved 20% of pay to savings but overspent, so only 10% was really kept; your goal is 20%.' })
+      expect(part(shown(5300, 1027.4), 'saving')).toMatchObject({ value: 0, detail: 'Moved 20% of pay to savings but overspent, so nothing was really kept; your goal is 20%.' })
+    })
+
+    it('is never raised by moving more to savings in a month that is over', () => {
+      for (const used of [4400, 4800, 5300]) for (const moved of [800, 1200, 2000]) {
+        expect(final(used, moved + 400)).toBeLessThanOrEqual(final(used, moved) + 1e-9)
+      }
+    })
+
+    it('treats a slip as a slip and a big overspend as one', () => {
+      // 4,109.60 is the most that fits beside 1,027.40 of savings.
+      expect(final(4110, 1027.4)).toBeGreaterThan(70)
+      const steps = [4100, 4200, 4500, 4800, 5100].map((used) => final(used, 1027.4))
+      for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeLessThan(steps[i - 1]!)
+    })
+
+    it('never reads Doing well', () => {
+      expect(shown(4110, 1027.4).label).not.toBe('Doing well')
+    })
+
+    it('suggests spending less, once, and never saving more', () => {
+      const m = spent(4623.3, 1027.4)
+      const list = improvements(m, monthScore(m, context), context)
+      expect(list.filter((i) => /into savings/.test(i.text))).toEqual([])
+      expect(list.filter((i) => i.id === 'spending')).toHaveLength(1)
+      // Within usual at the shops, yet still over: the bills are what is high.
+      const usual = month((x) => { x.totals.left_over_sen = -sen(120) })
+      expect(improvements(usual, monthScore(usual, context), context)[0]!.text).toBe('Spend RM 120.00 less to stay within your pay.')
+    })
   })
 
   it('is not changed by things that are not part of it', () => {
@@ -186,8 +237,10 @@ describe('scoreDelta', () => {
     const d = scoreDelta(now, before)
     expect(d.cap_changed).toBe(true)
     expect(d.delta).toBe(OVERSPENT_CAP - 100)
-    // Nothing else changed, so all of the change is the cap.
-    expect(d.rest).toBeCloseTo(OVERSPENT_CAP - 100, 9)
+    // Saving explains its own share, and the cap the rest: together exactly the change.
+    expect(d.drivers.find((x) => x.id === 'saving')!.points).toBeLessThan(0)
+    expect(d.rest).toBeLessThan(0)
+    expect(d.drivers.reduce((total, x) => total + x.points, 0) + d.rest).toBeCloseTo(d.delta_raw!, 9)
   })
 
   it('has no change to report against a month with no score', () => {

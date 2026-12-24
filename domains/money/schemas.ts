@@ -743,6 +743,13 @@ export const receiptsFileSchema = z
   .refine((f) => new Set(f.receipts.map((r) => r.id)).size === f.receipts.length, { message: 'two receipts share an id' })
   .refine((f) => new Set(f.receipts.map((r) => r.from)).size === f.receipts.length, { message: 'two receipts come from the same mail' })
 
+/** Checks on Review the user found fine, so they are not raised again. The checks themselves are worked out each time. */
+export const checkedFileSchema = z.strictObject({
+  schema_version: version,
+  checked: z.array(z.strictObject({ month: monthSchema, key: z.string().trim().min(1), on: z.iso.date() })),
+})
+export type CheckedFile = z.infer<typeof checkedFileSchema>
+
 export type ReceiptFound = z.infer<typeof receiptFoundSchema>
 export type Receipt = z.infer<typeof receiptSchema>
 export type ReceiptsFile = z.infer<typeof receiptsFileSchema>

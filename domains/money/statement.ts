@@ -2,10 +2,11 @@
  * A card statement against what was recorded. The lines are copied out of the PDF during a
  * money review; this checks they add up to the statement's own total, then matches them with the
  * expense export. Where a shop was paid more than was recorded, the rest was for other people
- * or forgotten. Pure.
+ * or forgotten. The cards of a month are matched together, since the export does not say which card was used. Pure.
  */
 import { z } from 'zod'
 import type { Transaction } from './parse.ts'
+import { names, PAY_LATER, ROUNDED_SEN, TAP } from './regular.ts'
 
 const rm = z.number()
 
@@ -33,7 +34,10 @@ export type StatementLines = z.infer<typeof statementLinesSchema>
 const DAYS_APART = 3
 /** Instalments are split by the provider, so a charge can differ from Setup by a sen or two. */
 const BILL_TOLERANCE_SEN = 5
-const COMMON_WORDS = new Set(['kuala', 'lumpur', 'malaysia', 'store', 'shop', 'online', 'berhad'])
+/** A bill that changes stays within this many times its usual amount. Further off, a shared word such as a town is the only likeness. */
+const VARIES_BY = 3
+/** Words that say what kind of place it is, not which one. */
+const COMMON_WORDS = new Set(['the', 'kedai', 'restoran', 'restaurant', 'cafe', 'store', 'shop', 'online'])
 
 /** What the card was used for on a statement: purchases and fees, less refunds. Payments left out. */
 export const chargedSen = (statement: StatementLines) =>
@@ -51,13 +55,19 @@ export interface StatementCheck {
   from: string | null
   to: string | null
   matched: number
-  shared: { date: string; description: string; statement_sen: number; yours_sen: number; others_sen: number }[]
+  /** `known`: Belanja has others' part too, and it adds up. Otherwise it is only a guess that it was shared. */
+  shared: { date: string; description: string; statement_sen: number; yours_sen: number; others_sen: number; known: boolean }[]
   others_sen: number
   bills: (Line & { name: string })[]
+  /** Repayments to a pay-later provider: one line stands for many plans, so none is named. */
+  pay_later: Line[]
+  pay_later_sen: number
+  /** Purchases only: bills and pay later have their own lists. */
   not_recorded: Line[]
   not_recorded_sen: number
   fees: Line[]
   refunds: Line[]
+  /** Not on any of the month's statements. Listed under one card only. */
   not_on_statement: Line[]
   /** The first date in your records; earlier lines cannot be checked. */
   records_from: string | null
@@ -68,85 +78,154 @@ export interface StatementCheck {
 
 const sen = (value: number) => Math.round(value * 100)
 const apart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000
-const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !COMMON_WORDS.has(w))
+/** The first word that says which shop it is. Banks add the mall or town after it, which many shops share. */
+const shopWord = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).find((w) => w.length >= 3 && /[a-z]/.test(w) && !COMMON_WORDS.has(w))
 const sameShop = (a: string, b: string) => {
-  const other = new Set(words(b))
-  return words(a).some((w) => other.has(w))
+  const [one, other] = [shopWord(a), shopWord(b)]
+  return one !== undefined && one === other
 }
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
 
-export function checkStatement({ statement, purchases, bills, entered_sen }: {
+/** A payment in Setup that is charged to this card. */
+export interface CardBill {
+  name: string
+  amount_sen: number
+  /** The amount changes every month. */
+  variable?: boolean
+  /** What was typed for it in the months the statement covers. */
+  typed_sen?: number[]
+}
+
+export interface StatementInput {
   statement: StatementLines
-  /** Every purchase recorded around the statement's dates. */
-  purchases: Transaction[]
-  /** What Setup says is charged to this card. */
-  bills: { name: string; amount_sen: number }[]
+  bills: CardBill[]
   /** What was typed on This month for this statement. */
   entered_sen: number | null
-}): StatementCheck {
-  const lines = statement.lines
-    .map((l) => ({ date: l.date, description: l.description, amount_sen: sen(l.amount_rm), kind: l.kind }))
-    .sort((a, b) => a.date.localeCompare(b.date))
-  const of = (kind: (typeof lines)[number]['kind']): Line[] =>
-    lines.filter((l) => l.kind === kind).map(({ date, description, amount_sen }) => ({ date, description, amount_sen }))
-  const dates = lines.filter((l) => l.kind === 'purchase').map((l) => l.date)
-  const from = dates[0] ?? null
-  const to = dates.at(-1) ?? null
+}
 
-  // Only card purchases can appear on a card statement.
-  let records = purchases.filter((p) => p.amountSen > 0 && (p.method === undefined || p.method === 'card'))
+/** What the card was charged for it: a shared bill is recorded as your part only. */
+const paidSen = (p: Transaction) => p.amountSen + (p.othersSen ?? 0)
+const onCard = (p: Transaction) => p.method === undefined || p.method === 'card'
+
+/** One statement alone. */
+export const checkStatement = ({ purchases, ...input }: StatementInput & { purchases: Transaction[] }): StatementCheck => checkStatements([input], purchases)[0]!
+
+/** The statements paid in one month, against every purchase recorded around their dates. The surest matches are taken first, on every card. */
+export function checkStatements(inputs: StatementInput[], purchases: Transaction[]): StatementCheck[] {
+  // Your own part can be nothing, when others paid all of it back.
+  const bought = purchases.filter((p) => p.amountSen >= 0 && paidSen(p) > 0)
+  let records = bought.filter(onCard)
   const recordsFrom = records.map((p) => p.date).sort()[0] ?? null
-  const take = (line: Line, fits: (p: Transaction) => boolean) => {
-    const found = records.filter((p) => apart(p.date, line.date) <= DAYS_APART && fits(p)).sort((a, b) => apart(a.date, line.date) - apart(b.date, line.date))[0]
-    if (found) records = records.filter((p) => p !== found)
-    return found
+  // Often a card payment filed under the wrong method. Cash never is.
+  let otherWays = bought.filter((p) => !onCard(p) && p.method !== 'cash')
+
+  const closest = (from: Transaction[], line: Line, days: number, fits: (p: Transaction) => boolean) =>
+    from
+      .filter((p) => apart(p.date, line.date) <= days && fits(p))
+      .sort((a, b) => Number(sameShop(b.merchant, line.description)) - Number(sameShop(a.merchant, line.description)) || apart(a.date, line.date) - apart(b.date, line.date))[0]
+
+  const cards = inputs.map(({ statement, bills, entered_sen }) => {
+    const lines = statement.lines
+      .map((l) => ({ date: l.date, description: l.description, amount_sen: sen(l.amount_rm), kind: l.kind }))
+      .sort((a, b) => a.date.localeCompare(b.date))
+    const of = (kind: (typeof lines)[number]['kind']): Line[] =>
+      lines.filter((l) => l.kind === kind).map(({ date, description, amount_sen }) => ({ date, description, amount_sen }))
+    const left = of('purchase')
+    return {
+      statement, entered_sen, lines, left,
+      fees: of('fee'), refunds: of('refund'),
+      from: left[0]?.date ?? null, to: left.at(-1)?.date ?? null,
+      matched: 0, spare: [...bills],
+      shared: [] as StatementCheck['shared'], known: [] as StatementCheck['bills'], later: [] as Line[],
+    }
+  })
+  type Card = (typeof cards)[number]
+  /** Goes through what is left on every card, and keeps what `takes` does not take. */
+  const pass = (takes: (line: Line, card: Card) => boolean) => {
+    for (const card of cards) card.left = card.left.filter((line) => !takes(line, card))
   }
+  const share = (card: Card, line: Line, p: Transaction, known: boolean) =>
+    card.shared.push({ date: line.date, description: line.description, statement_sen: line.amount_sen, yours_sen: p.amountSen, others_sen: line.amount_sen - p.amountSen, known })
+  const bill = (fits: (b: CardBill, line: Line, gap: number) => boolean) =>
+    pass((line, card) => {
+      // A phone tapped in a shop is never a bill, however close the amount.
+      if (TAP.test(line.description)) return false
+      const gap = (b: CardBill) => Math.abs(b.amount_sen - line.amount_sen)
+      const found = card.spare.filter((b) => fits(b, line, gap(b))).sort((a, b) => gap(a) - gap(b))[0]
+      if (!found) return false
+      card.known.push({ ...line, name: found.name })
+      card.spare.splice(card.spare.indexOf(found), 1)
+      return true
+    })
 
-  let left = of('purchase')
-  let matched = 0
-  left = left.filter((line) => !(take(line, (p) => p.amountSen === line.amount_sen) && ++matched))
-
-  const spare = [...bills]
-  const known: StatementCheck['bills'] = []
-  left = left.filter((line) => {
-    const gap = (b: { amount_sen: number }) => Math.abs(b.amount_sen - line.amount_sen)
-    const at = spare.reduce((best, b, i) => (gap(b) <= BILL_TOLERANCE_SEN && (best < 0 || gap(b) < gap(spare[best]!)) ? i : best), -1)
-    if (at < 0) return true
-    known.push({ ...line, name: spare[at]!.name })
-    spare.splice(at, 1)
-    return false
+  pass((line, card) => {
+    const found = closest(records, line, DAYS_APART, (p) => paidSen(p) === line.amount_sen)
+    if (!found) return false
+    records = records.filter((p) => p !== found)
+    card.matched += 1
+    if (found.othersSen) share(card, line, found, true)
+    return true
+  })
+  bill((_, __, gap) => gap <= BILL_TOLERANCE_SEN)
+  bill((b, line, gap) => names(b.name, line.description) && (gap <= ROUNDED_SEN || (b.variable === true && line.amount_sen <= b.amount_sen * VARIES_BY && line.amount_sen * VARIES_BY >= b.amount_sen)))
+  // The bank may print a name Setup does not have, but the amount typed for the bill settles it.
+  bill((b, line) => b.typed_sen?.includes(line.amount_sen) ?? false)
+  pass((line, card) => PAY_LATER.test(line.description) && card.later.push(line) > 0)
+  pass((line, card) => {
+    const found = closest(otherWays, line, 1, (p) => paidSen(p) === line.amount_sen)
+    if (!found) return false
+    otherWays = otherWays.filter((p) => p !== found)
+    card.matched += 1
+    if (found.othersSen) share(card, line, found, true)
+    return true
+  })
+  pass((line, card) => {
+    const found = closest(records, line, DAYS_APART, (p) => paidSen(p) < line.amount_sen && sameShop(p.merchant, line.description))
+    if (!found) return false
+    records = records.filter((p) => p !== found)
+    share(card, line, found, false)
+    return true
   })
 
-  const shared: StatementCheck['shared'] = []
-  left = left.filter((line) => {
-    const mine = take(line, (p) => p.amountSen < line.amount_sen && sameShop(p.merchant, line.description))
-    if (!mine) return true
-    shared.push({ date: line.date, description: line.description, statement_sen: line.amount_sen, yours_sen: mine.amountSen, others_sen: line.amount_sen - mine.amountSen })
-    return false
+  return cards.map((card) => {
+    const { from, to, entered_sen } = card
+    const early = card.left.filter((l) => recordsFrom === null || (apart(l.date, recordsFrom) > DAYS_APART && l.date < recordsFrom))
+    const notRecorded = card.left.filter((l) => !early.includes(l))
+    const total = sen(card.statement.total_due_rm)
+    const absent = records.filter((p) => from !== null && to !== null && p.date >= from && p.date <= to)
+    records = records.filter((p) => !absent.includes(p))
+    return {
+      read_ok: sen(card.statement.previous_balance_rm) + sum(card.lines.map((l) => l.amount_sen)) === total,
+      total_sen: total,
+      from,
+      to,
+      matched: card.matched,
+      shared: card.shared,
+      others_sen: sum(card.shared.map((s) => s.others_sen)),
+      bills: card.known,
+      pay_later: card.later,
+      pay_later_sen: sum(card.later.map((l) => l.amount_sen)),
+      not_recorded: notRecorded,
+      not_recorded_sen: sum(notRecorded.map((l) => l.amount_sen)),
+      fees: card.fees,
+      refunds: card.refunds,
+      not_on_statement: absent.map((p) => ({ date: p.date, description: p.merchant, amount_sen: paidSen(p) })),
+      records_from: recordsFrom,
+      before_records: early.length,
+      entered_differs_sen: entered_sen === null || entered_sen === total ? null : entered_sen - total,
+    }
   })
+}
 
-  const early = left.filter((l) => recordsFrom === null || apart(l.date, recordsFrom) > DAYS_APART && l.date < recordsFrom)
-  const notRecorded = left.filter((l) => !early.includes(l))
-  const total = sen(statement.total_due_rm)
-
+/** How much of the month's card statements was bills and pay-later repayments. Null until every one is read and adds up. */
+export function committedOnCards(
+  cards: { id: string; statement_sen: number }[],
+  statements: { card_id: string; check: StatementCheck | null }[],
+): { bills_sen: number; pay_later_sen: number } | null {
+  const checks = cards.filter((c) => c.statement_sen > 0).map((c) => statements.find((s) => s.card_id === c.id)?.check)
+  if (checks.length === 0 || !checks.every((c) => c?.read_ok)) return null
   return {
-    read_ok: sen(statement.previous_balance_rm) + sum(lines.map((l) => l.amount_sen)) === total,
-    total_sen: total,
-    from,
-    to,
-    matched,
-    shared,
-    others_sen: sum(shared.map((s) => s.others_sen)),
-    bills: known,
-    not_recorded: notRecorded,
-    not_recorded_sen: sum(notRecorded.map((l) => l.amount_sen)),
-    fees: of('fee'),
-    refunds: of('refund'),
-    not_on_statement: records
-      .filter((p) => from !== null && to !== null && p.date >= from && p.date <= to)
-      .map((p) => ({ date: p.date, description: p.merchant, amount_sen: p.amountSen })),
-    records_from: recordsFrom,
-    before_records: early.length,
-    entered_differs_sen: entered_sen === null || entered_sen === total ? null : entered_sen - total,
+    bills_sen: sum(checks.flatMap((c) => c!.bills.map((b) => b.amount_sen))),
+    pay_later_sen: sum(checks.map((c) => c!.pay_later_sen)),
   }
 }

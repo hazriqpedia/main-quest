@@ -133,7 +133,7 @@ describe('what the sync run is allowed to do', () => {
 
   it('stops if Claude starts with a tool that can run commands or write', async () => {
     const events = pull([[A]], summaryOf(9.41, 1))
-    for (const extra of ['Bash', 'SendMessage', 'PushNotification', 'ScheduleWakeup']) {
+    for (const extra of ['Bash', 'SavePlugin', 'SendMessage', 'PushNotification', 'ScheduleWakeup']) {
       events[0] = init(['ToolSearch', extra])
       await expect(sync(fake(events))).rejects.toMatchObject({ status: 502, message: /more tools/ })
       expect(syncArgs()).toContain(extra)
