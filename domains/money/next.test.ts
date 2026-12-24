@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amountNote, endingIn, fitOf, countdownFor, nextUp, paceOf, stepTitle, type NextInput } from './next.ts'
+import { amountNote, endingIn, fitOf, countdownFor, nextPayday, nextUp, paceOf, stepTitle, type NextInput } from './next.ts'
 import { planFor } from './plan.ts'
 import { setupSchema } from './schemas.ts'
 
@@ -32,6 +32,16 @@ describe('countdownFor', () => {
     expect(countdownFor('2027-03', undefined, '2027-03-10')).toMatchObject({ to: 'month' })
   })
   it('has nothing to count to in a month that has gone', () => expect(countdownFor('2027-02', 20, '2027-03-10')).toBeNull())
+})
+
+describe('nextPayday', () => {
+  it('is this month’s until it has passed, then next month’s, across the year too', () => {
+    expect(nextPayday(20, '2027-03-10')).toEqual({ date: '2027-03-20', days: 10 })
+    expect(nextPayday(20, '2027-03-20')).toEqual({ date: '2027-03-20', days: 0 })
+    expect(nextPayday(20, '2026-12-21')).toEqual({ date: '2027-01-20', days: 30 })
+  })
+  it('falls on the last day of a short month', () => expect(nextPayday(31, '2027-02-10')).toMatchObject({ date: '2027-02-28' }))
+  it('is not guessed when payday is not set', () => expect(nextPayday(undefined, '2027-03-10')).toBeNull())
 })
 
 describe('nextUp', () => {

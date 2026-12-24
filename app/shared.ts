@@ -9,7 +9,8 @@ import type { Area, GoalsYearView, Life, LifeGoal, LifeView } from '../domains/l
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
 import type { Headline } from '../domains/money/headline.ts'
-import type { Countdown } from '../domains/money/next.ts'
+import type { AheadMonth, GoodNews, TodoItem } from '../domains/home/front.ts'
+import type { Fit } from '../domains/money/next.ts'
 import type { RolloverPlan } from '../domains/home/rollover.ts'
 import type { YearRecap } from '../domains/life/yearRecap.ts'
 import type { YearFacts } from '../domains/money/year.ts'
@@ -332,41 +333,32 @@ export interface HomeData {
   today: string
   /** One light fact from the latest month, the same all day. */
   fun: FunLine | null
-  upkeep: Upkeep[]
-  /** How the latest closed month went out of 100, with the months before it. Null until one can be scored. */
-  month_score: {
-    month: string
-    score: number
-    label: string
-    delta: number | null
-    about_same: boolean
-    before_month: string | null
-    points: { month: string; value: number }[]
-    streak: number
-    best: { month: string; score: number } | null
-  } | null
-  month: { month: string; story: Story; owed: number; /** The first thing to do on This month, in a few words. */ next: string | null } | null
-  /** To this month's payday, or once that has passed, to next month. */
-  countdown: Countdown | null
-  savings:
-    | (Pick<SavingsOverview, 'total_sen' | 'history' | 'hajj'> & { headline: Headline } & { score: number | null; label: string; net_sen: number; owe_sen: number })
-    | null
-  readiness: Readiness | null
+  /** Everything to do, in the order to do it. */
+  todo: TodoItem[]
+  /** When each thing was last brought up to date, and when it is next due for what runs on a schedule. */
+  upkeep: (Pick<Upkeep, 'id' | 'title' | 'last'> & { next: string | null; href: string | null })[]
+  /** This month so far, or as planned while nothing is entered. */
+  month: { month: string; story: Story | null; planned: Fit | null }
+  /** Null until payday is set. */
+  payday: { date: string; days: number } | null
+  /** Whether the coming month fits the pay, by Planning's own forecast. */
+  next_month: { month: string; fit: Fit | null }
+  /** How the latest closed month went out of 100. Null until one can be scored. */
+  month_score: { month: string; score: number; label: string; delta: number | null; about_same: boolean; before_month: string | null } | null
+  savings: (Pick<SavingsOverview, 'total_sen' | 'hajj'> & { headline: Headline }) | null
+  /** Months the money would last if pay stopped; `regular_only` when usual spending is not known. */
+  cushion: { months: number; regular_only: boolean } | null
   hajj_turn: LifeData['hajj_turn']
-  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; /** The year's theme, if one was set. */ theme: string | null; open: Pick<LifeGoal, 'id' | 'title' | 'area' | 'first_step'>[] }[]
+  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number }[]
   health: {
     weight_kg: number | null
     goal_kg: number | null
     /** The change over the last weeks, when two weigh-ins are far enough apart. */
     trend: { change_kg: number; weeks: number } | null
-    activity: NonNullable<LifeData['activity']>['last']
-    habits: { id: string; title: string; count: number; per_week: number }[]
   } | null
-  coming_up: Coming[]
-  /** What is due in the next days, and how much is already set aside for it. */
-  due_soon: { days: number; count: number; total_sen: number; saved_sen: number }
-  /** The turn of the year: tasks that belong with what needs you. Empty the rest of the year. */
-  year_end: { id: 'look_back' | 'start' | 'tax'; title: string; detail: string; href: string; done?: boolean }[]
+  /** The one thing that has earned green, if anything has. */
+  good: GoodNews | null
+  ahead: AheadMonth[]
   says: Said[]
   /** The big picture from the life review. */
   view: { overall: NonNullable<LifeView['overall']>; written_on: string; older: boolean; questions: string[] } | null

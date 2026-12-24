@@ -50,7 +50,7 @@ Your data lives outside the repo, in `~/Documents/Private/main-quest`, which iCl
 iCloud is sync, not a backup: a bad write or a deletion reaches every Mac in seconds. So keep copies sync cannot touch.
 
 1. **Once:** `npm run backup -- --set-key`. Keychain asks for a passphrase (at least 12 characters). Save it in your password manager too: without it no backup opens on another Mac.
-2. **Every 2 months:** `npm run backup`. The Dashboard shows the last and next backup, and puts it under Needs you once it is late. To change how often, add `MAIN_QUEST_BACKUP_EVERY_MONTHS=3` (any whole number from 1 to 12) to `.env`. It copies the whole data folder into one encrypted file in `~/Backups/main-quest`, reads it back and checks every file, and drops old copies (it keeps the last 8 weeks and one a month for two years). Time Machine then takes that folder to its disk too. For a copy away from this Mac, run it with `-- --to /Volumes/YourDisk/main-quest`, or name the place in `.env` as `MAIN_QUEST_BACKUP=...`.
+2. **Every 2 months:** `npm run backup`. The Dashboard shows the last and next backup, and puts it in To do once it is late. To change how often, add `MAIN_QUEST_BACKUP_EVERY_MONTHS=3` (any whole number from 1 to 12) to `.env`. It copies the whole data folder into one encrypted file in `~/Backups/main-quest`, reads it back and checks every file, and drops old copies (it keeps the last 8 weeks and one a month for two years). Time Machine then takes that folder to its disk too. For a copy away from this Mac, run it with `-- --to /Volumes/YourDisk/main-quest`, or name the place in `.env` as `MAIN_QUEST_BACKUP=...`.
 3. **Twice a year:** `npm run restore -- --drill`. It opens the newest backup into a temp folder, compares it with your data, runs the doctor on it, and deletes it. The Dashboard and `npm run doctor` remind you when a backup or drill is late.
 
 To get files back: `npm run restore -- ~/Backups/main-quest/<file>.mqbackup --to ~/Restored/main-quest`, look it over, then point `MAIN_QUEST_DATA` at it or swap the folders by hand. Restore never writes into the data folder itself. Backups cannot be put in the data folder, the repo, iCloud Drive, Documents or Desktop.
@@ -116,7 +116,7 @@ Accounts are grouped by what they are for: emergency, hajj, growing, retirement,
 
 ### Dashboard and Ask Claude
 
-The app opens on the **Dashboard**: what needs you (a new Apple Health export once a month, reviews not run lately, old balances), each with when it was last done; what Claude would do first; and how money, work and health stand.
+The app opens on the **Dashboard**. Three tiles say how this month is going, when pay comes and whether next month fits. Under them is one list of what to do, the soonest first (bills, tax dates, a new Apple Health export, old balances), with a few suggestions from Claude. Beside it are the months ahead and how you stand.
 
 **✳ Ask Claude** answers questions about your records. It uses the Claude Code installed on your computer, locked to reading your data folder: it cannot write, run anything or use the internet. What it suggests becomes a card you can Save. It needs Claude Code signed in, counts against your plan, and what it reads is processed by Anthropic. Conversations are kept in `data/assist/`.
 

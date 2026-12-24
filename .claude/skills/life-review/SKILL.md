@@ -5,7 +5,7 @@ description: Look across goals, work, learning, readiness for a layoff, health a
 
 # Life review
 
-Follow `CLAUDE.md`. The result goes into one file. The user reads it on screen: a part at the top of each Life tab (Goals, Career, Health), and the whole picture under **Claude's view** on the Dashboard.
+Follow `CLAUDE.md`. The result goes into one file. The user reads it on screen: a part at the top of each Life tab (Goals, Career, Health), and the whole picture under **Claude’s full view**, folded at the foot of the Dashboard, with its `focus` at the top.
 
 What the user asked for: judge each goal (does it make sense, can it be done, is it healthy), show how it is going, say what to do next, motivate, use everything known about them. Balanced, and long where it earns its length.
 
@@ -76,7 +76,7 @@ Per tab: **Goals** also notices what they want but have no goal for, balance acr
 - `areas`: Money, Career, Health, Goals (and Faith where it applies): `strong`, `steady` or `needs_care`, one line each. `strong` only where the figures say so.
 - `together`: can everything they want fit the money and time they have? Say what competes with what.
 - `connections`: how one part bears on another (sleep and study, savings and a layoff, weight and Hajj).
-- `focus`: the one thing, and why it unlocks others.
+- `focus`: the one thing, and why it unlocks others. It leads the Dashboard, so the title is something to do and the detail is at most two short sentences.
 - `next` and `cheer`.
 
 **Follow through:** compare with the previous view. Where they did something you suggested, say so. Where something was suggested twice and not done, make it smaller or drop it, and say which.

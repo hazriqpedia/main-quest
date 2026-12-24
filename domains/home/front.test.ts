@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import { aheadByMonth, goodNews, repeats, splitTodo, todoList, type Todo } from './front.ts'
+
+// All invented.
+const todo = (id: string, due: string | null = null, more: Partial<Todo> = {}): Todo => ({ id, title: id, detail: null, href: null, due, ...more })
+const ids = (list: { id: string }[]) => list.map((i) => i.id)
+
+describe('one list of things to do', () => {
+  it('puts what is overdue first, then a near date, the month’s bills, later dates, and the rest as given', () => {
+    const list = todoList([todo('cv'), todo('far', '2031-06-30'), todo('bills', null, { keep: true }), todo('near', '2031-04-18'), todo('late', '2031-04-09'), todo('balances')], '2031-04-10')
+    expect(ids(list)).toEqual(['late', 'near', 'bills', 'far', 'cv', 'balances'])
+  })
+
+  it('is late only once the day has passed', () => {
+    const [yesterday, today, soon] = todoList([todo('a', '2031-04-09'), todo('b', '2031-04-10'), todo('c', '2031-04-11')], '2031-04-10')
+    expect(yesterday).toMatchObject({ late: true, days: -1 })
+    expect(today).toMatchObject({ late: false, days: 0 })
+    expect(soon).toMatchObject({ late: false, days: 1 })
+  })
+
+  it('shows five and folds the rest, but never a bill or something late', () => {
+    const near = ['a', 'b', 'c', 'd', 'e'].map((id) => todo(id, '2031-04-12'))
+    const { shown, rest } = splitTodo(todoList([...near, todo('bills', null, { keep: true }), todo('cv')], '2031-04-10'))
+    expect(ids(shown)).toEqual(['a', 'b', 'c', 'd', 'e', 'bills'])
+    expect(ids(rest)).toEqual(['cv'])
+    const late = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => todo(id, '2031-04-01'))
+    expect(splitTodo(todoList(late, '2031-04-10')).rest).toEqual([])
+  })
+})
+
+describe('the months ahead', () => {
+  const ends = (when: string, title: string, cost_sen: number) => ({ when, title, kind: 'ends' as const, cost_sen, saved_sen: null })
+  it('adds up instalments that end and yearly bills, and keeps events on their own line', () => {
+    const [april, may] = aheadByMonth([
+      ends('2031-04', 'Lamp', 1100),
+      ends('2031-04', 'Desk', 2300),
+      { when: '2031-04-20', title: 'Birthday', kind: 'event', cost_sen: 7000, saved_sen: null },
+      { when: '2031-05', title: 'Road tax', kind: 'yearly', cost_sen: 9100, saved_sen: null },
+    ])
+    expect(april).toMatchObject({ month: '2031-04', ends: { names: ['Lamp', 'Desk'], sen: 3400 }, bills: null, events: [{ title: 'Birthday' }] })
+    expect(may).toMatchObject({ month: '2031-05', ends: null, bills: { names: ['Road tax'], sen: 9100 }, events: [] })
+  })
+  it('stops after three months', () => {
+    expect(aheadByMonth(['2031-04', '2031-05', '2031-07', '2031-08'].map((m) => ends(m, m, 100))).map((m) => m.month)).toEqual(['2031-04', '2031-05', '2031-07'])
+  })
+})
+
+describe('what earns green', () => {
+  const none = { weight_reached: false, goals: [{ year: 2031, done: 4, total: 5 }], score: null }
+  const score = { month: '2031-03', score: 88, best_month: '2031-03', months: 3, good_from: 80 }
+  it('is nothing on an ordinary day, even one on track', () => {
+    expect(goodNews(none)).toBeNull()
+    expect(goodNews({ ...none, goals: [{ year: 2031, done: 0, total: 0 }] })).toBeNull()
+  })
+  it('is one thing at most: the weight goal, then a finished year, then a best month', () => {
+    const finished = [{ year: 2031, done: 5, total: 5 }]
+    expect(goodNews({ weight_reached: true, goals: finished, score })).toEqual({ about: 'health' })
+    expect(goodNews({ ...none, goals: finished, score })).toEqual({ about: 'goals', year: 2031 })
+    expect(goodNews({ ...none, score })).toEqual({ about: 'score' })
+  })
+  it('does not call a month the best too early, or when it only got by', () => {
+    expect(goodNews({ ...none, score: { ...score, months: 2 } })).toBeNull()
+    expect(goodNews({ ...none, score: { ...score, score: 70 } })).toBeNull()
+    expect(goodNews({ ...none, score: { ...score, best_month: '2031-01' } })).toBeNull()
+  })
+})
+
+describe('repeats', () => {
+  it('sees one idea said twice, and leaves different ones alone', () => {
+    expect(repeats('Paint the garden fence green this weekend', 'Paint the garden fence while it is dry')).toBe(true)
+    expect(repeats('Paint the garden fence green', 'Borrow a ladder this weekend')).toBe(false)
+    expect(repeats('Go on', 'Go on')).toBe(false)
+  })
+})
