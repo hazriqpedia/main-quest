@@ -5,15 +5,19 @@ import type { Checklist } from '../domains/money/checklist.ts'
 import type { Movement } from '../domains/money/accounts.ts'
 import type { Health, ScoreQuestion } from '../domains/money/health.ts'
 import type { Spread } from '../domains/money/spread.ts'
-import type { Area, GoalsYearView, Life, LifeGoal, LifeView } from '../domains/life/schemas.ts'
+import type { Area, GoalsYearView, Life, LifeGoal, LifeView, LifeYearView } from '../domains/life/schemas.ts'
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
 import type { Headline } from '../domains/money/headline.ts'
 import type { AheadMonth, GoodNews, TodoItem } from '../domains/home/front.ts'
 import type { Fit } from '../domains/money/next.ts'
 import type { RolloverPlan } from '../domains/home/rollover.ts'
+import type { LifeYear } from '../domains/life/life-year-file.ts'
+import type { LifeLens } from '../domains/life/life-portrait.ts'
 import type { YearRecap } from '../domains/life/yearRecap.ts'
 import type { YearFacts } from '../domains/money/year.ts'
+import type { Lens, Trait } from '../domains/money/year-portrait.ts'
+import type { loadYearSpending } from '../domains/money/year-spending-file.ts'
 import type { lifeOverview } from '../domains/life/pipeline.ts'
 import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
@@ -57,6 +61,8 @@ export type { Life, LifeGoal, LifeView, Area, YearGoals, GoalView, Snapshot, Rea
 export type LifeData = ReturnType<typeof lifeOverview> & {
   /** Whether a new Apple Health export is due. Absent when it was never imported. */
   export_upkeep: Upkeep | undefined
+  /** Where the last Apple Health export was read from, as Finder names it. */
+  export_folder: string | null
   version: string | null
   profile_version: string | null
   view: LifeView | null
@@ -181,26 +187,71 @@ export interface YearCard {
 /** What starting the next year would change, and what is still to be checked by hand. */
 export type RolloverData = RolloverPlan & { today: string }
 
-/** Everything the "Your year" page shows for one year. */
-export interface YearData {
-  year: number
-  today: string
-  /** Absent when no month of the year is closed. */
-  card: YearCard | null
-  money: Pick<YearFacts, 'totals' | 'months' | 'most_left' | 'least_left' | 'top_places'> | null
-  /** How steady the year was out of 100, from its closed months, against the year before. */
-  score: YearScoreView | null
-  recap: YearRecap
-  snapshot: Snapshot
+/** Everything Life › Year shows for one year: life and money together. */
+export interface YearData extends Omit<LifeYear, 'portrait' | 'words' | 'spending' | 'overview'> {
+  /** The age reached during the year. */
+  age: number | null
+  /** What the records say about the person, with a word from Claude where it has one. */
+  portrait: (Omit<LifeLens, 'traits'> & { traits: (Trait & { quip?: string })[] })[]
+  /** What was bought, by day where something was recording. Absent when nothing of the year is known. */
+  bought: { total_sen: number; by_day: Record<string, number> } | null
+  /** One line the user wrote, word for word. */
+  own_words: LifeYear['words'][number] | null
   /** The year's theme, and how many of its goals went to Someday. What was not finished is not listed. */
   goal_notes: { theme: string | null; set_aside: number }
   /** Set in December and January on the year that is ending: the year to start next. */
   start_next: number | null
-  /** The year's tax records: what counts, and Claude's summary of them if written. */
-  tax: { totals: TaxSummary['totals']; days_left: number | null; summary: string | null } | null
+  /** Absent when no month of the year is closed. */
+  money: Pick<YearFacts, 'totals' | 'months_closed'> | null
+  /** How steady the year was out of 100, from its closed months, against the year before. */
+  score: YearScoreView | null
+  recap: YearRecap
+  tax: { totals: TaxSummary['totals']; days_left: number | null } | null
   /** The credit report bought that year, if any. */
   credit: CreditYear | null
-  /** Files that could not be read, so one bad file does not blank the page. */
+  /** Claude's view of the whole year. */
+  view: LifeYearView | null
+  view_outdated: boolean
+  /** Whether there is anything to look back on. */
+  can_write: boolean
+}
+export type { LifeYearView }
+
+/** Everything Finance › Year shows for one year. */
+export interface MoneyYearData {
+  year: number
+  today: string
+  /** This calendar year. */
+  now: number
+  /** The years to choose from, oldest first. */
+  years: number[]
+  spending: Omit<ReturnType<typeof loadYearSpending>, 'awards' | 'about_you'> & { awards: FunLine[] }
+  /** What the records say about the person, with a word from Claude where it has one. */
+  about_you: (Omit<Lens, 'traits'> & { traits: (Trait & { quip?: string })[] })[]
+  /** Months that have a Review to open. */
+  on_review: string[]
+  /** Claude's view, also reached from Review. Absent when no month of the year is closed. */
+  card: YearCard | null
+  score: YearScoreView | null
+  rules_version: string | null
+  /** Of the user's answers, to save against. */
+  version: string | null
+  /** By purchase: whether it was worth it. */
+  worth: Record<string, boolean>
+  note: {
+    /** Written a year ago, and open from December. */
+    from_last_year: { year: number; text: string; written_on: string } | null
+    /** The day this year's note was sealed. Its words are not sent. */
+    sealed_on: string | null
+    can_write: boolean
+  }
+  /** What could still be brought in. */
+  fill: {
+    /** Ended months without purchases from Belanja, newest first. */
+    belanja: string[]
+    /** Statements that would cover the time before Belanja, by the month they are paid. */
+    statements: { month: string; cards: CardStatement[] }[]
+  }
   problems: string[]
 }
 

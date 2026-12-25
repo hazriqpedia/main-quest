@@ -1,68 +1,57 @@
-/** Read-only: everything the "Your year" page shows, for one year. Never writes to the data folder. */
+/** Read-only: everything Life › Year shows for one year, life and money together. Never writes to the data folder. */
+import { existsSync } from 'node:fs'
+import { readJson } from '../../core/files.ts'
 import { startYear } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { lifeOverview } from '../../domains/life/pipeline.ts'
+import { lifeYearBasis, lifeYearHasRecord, loadLifeYear } from '../../domains/life/life-year-file.ts'
+import { lifeYearViewSchema, type LifeYearView } from '../../domains/life/schemas.ts'
 import { yearRecap } from '../../domains/life/yearRecap.ts'
 import { closedMonths } from '../../domains/money/pipeline.ts'
 import { yearScoreView } from '../../domains/money/score.ts'
 import { yearForReview } from '../../domains/money/year.ts'
-import type { Snapshot, YearData } from '../shared.ts'
-import { loadMonths, yearCard } from './dashboardData.ts'
-import { taxGlance } from './tax.ts'
+import type { YearData } from '../shared.ts'
 import { creditOfYear } from './credit.ts'
+import { loadMonths } from './dashboardData.ts'
+import { taxGlance } from './tax.ts'
 
 export function readYear(paths: DataPaths, year: number, now = new Date()): YearData {
-  const facts = yearForReview(year, closedMonths(paths))
-  const overview = lifeOverview(paths, now)
+  const data = loadLifeYear(paths, year, now)
+  const { overview, spending, words, problems, ...life } = data
+  const attempt = <T>(run: () => T): T | null => {
+    try {
+      return run()
+    } catch (error) {
+      problems.push((error as Error).message)
+      return null
+    }
+  }
+  const facts = yearForReview(year, closedMonths(paths), null)
   const at = overview.years.findIndex((y) => y.year === year)
-  const problems: string[] = []
-  const scores = Object.values(loadMonths(paths, now).scores).map((v) => v.score)
-  let tax: YearData['tax'] = null
-  try {
-    const glance = taxGlance(paths, year, now)
-    tax = glance && { totals: glance.summary.totals, days_left: glance.summary.days_left, summary: glance.view.view?.summary ?? null }
-  } catch (error) {
-    problems.push((error as Error).message)
-  }
-  let credit: YearData['credit'] = null
-  try {
-    credit = creditOfYear(paths, year, now)
-  } catch (error) {
-    problems.push((error as Error).message)
-  }
-  const snapshot: Snapshot = overview.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
-
-  const goal_notes: YearData['goal_notes'] = {
-    theme: overview.life.themes.find((t) => t.year === year)?.text ?? null,
-    set_aside: overview.years[at]?.set_aside ?? 0,
-  }
+  const glance = attempt(() => taxGlance(paths, year, now))
+  const view = attempt((): LifeYearView | null => (existsSync(paths.wholeYearView(year)) ? readJson(paths.wholeYearView(year), lifeYearViewSchema) : null))
+  const quipOf = (t: { id: string; text: string }) => view?.fun.find((f) => f.id === t.id && f.about === t.text)?.quip
+  const birthday = overview.profile?.about.birthday
 
   return {
-    year,
-    today: overview.today,
-    goal_notes,
+    ...life,
+    age: birthday ? year - Number(birthday.slice(0, 4)) : null,
+    portrait: life.portrait.map((lens) => ({ ...lens, traits: lens.traits.map((t) => (quipOf(t) ? { ...t, quip: quipOf(t)! } : t)) })),
+    bought: spending && spending.known_months > 0 && spending.bought_sen !== null ? { total_sen: spending.bought_sen, by_day: Object.fromEntries(spending.days.filter((d) => d.level !== null).map((d) => [d.date, d.total_sen])) } : null,
+    // The one Claude picked, else the first: always the words as they were typed.
+    own_words: words.find((w) => w.id === view?.words) ?? words.find((w) => w.from !== 'note') ?? null,
+    goal_notes: {
+      theme: overview.life.themes.find((t) => t.year === year)?.text ?? null,
+      set_aside: overview.years[at]?.set_aside ?? 0,
+    },
     start_next: startYear(overview.today) === year + 1 ? year + 1 : null,
-    card: facts.enough ? yearCard(paths, facts, problems) : null,
-    money: facts.enough
-      ? {
-          totals: facts.totals,
-          months: facts.months,
-          most_left: facts.most_left,
-          least_left: facts.least_left,
-          top_places: facts.top_places,
-        }
-      : null,
-    score: facts.enough ? yearScoreView(year, scores) : null,
-    recap: yearRecap(year, {
-      facts,
-      goals: overview.years[at],
-      learning: overview.life.learning,
-      wins: overview.life.wins,
-      weight: overview.weigh_ins,
-    }),
-    snapshot,
-    tax,
-    credit,
+    money: facts.enough ? { totals: facts.totals, months_closed: facts.months_closed } : null,
+    score: facts.enough ? yearScoreView(year, Object.values(loadMonths(paths, now).scores).map((v) => v.score)) : null,
+    recap: yearRecap(year, { goals: overview.years[at], learning: overview.life.learning, wins: overview.life.wins }),
+    tax: glance && { totals: glance.summary.totals, days_left: glance.summary.days_left },
+    credit: attempt(() => creditOfYear(paths, year, now)),
+    view,
+    view_outdated: view !== null && view.based_on !== lifeYearBasis(paths, data),
+    can_write: lifeYearHasRecord(data),
     problems,
   }
 }

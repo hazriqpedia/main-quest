@@ -6,7 +6,8 @@ import type { BelanjaSyncResult, Said } from '../../shared.ts'
 import type { SyncFirst } from '../syncFirst.ts'
 import { CloseMonth } from './CloseMonth.tsx'
 import { RefreshLine } from './RefreshLine.tsx'
-import { YearLink, YearReview } from './YearReview.tsx'
+import { YearVerdict } from './year/YearVerdict.tsx'
+import { YearLink } from './YearLink.tsx'
 import type { YearCard } from '../../shared.ts'
 import { KIND_OF, olderJobs, UpdateAll } from './home/UpdateAll.tsx'
 import { REFRESH_KINDS } from '../../server/refresh.ts'
@@ -40,7 +41,7 @@ describe('Update all', () => {
 
   it('has a Dashboard line for every Claude view the app can write, so a new one is not forgotten', () => {
     // Yearly looks back reach the Dashboard as year-end tasks, not as lines.
-    const elsewhere = new Set(['year', 'goals_year'])
+    const elsewhere = new Set(['year', 'goals_year', 'life_year'])
     const missing = REFRESH_KINDS.filter((kind) => !elsewhere.has(kind) && !Object.values(KIND_OF).includes(kind))
     expect(missing, 'Add the new view to Said in app/shared.ts, to KIND_OF, and to readHome in app/server/home.ts').toEqual([])
   })
@@ -275,25 +276,27 @@ describe('Close, Belanja first', () => {
   })
 })
 
-describe('Your year', () => {
+describe('the look back on a year', () => {
   const card: YearCard = { year: 2026, months_closed: 4, partial: true, income_sen: 1_200_000, saved_sen: 240_000, saved_pct: 20, view: null, outdated: false }
-  const view = { schema_version: 1 as const, written_on: '2026-12-01', based_on: 'x', year: 2026, summary: 'A steady year.', went_well: [{ title: 'Kept saving', detail: 'Most months.' }], to_change: [], for_january: ['Move saving to payday.'], tax: [{ title: 'Check PRS', detail: 'Up to RM3,000.' }], questions: [] }
+  const view = { schema_version: 1 as const, written_on: '2026-12-01', based_on: 'x', year: 2026, summary: 'A steady year.', went_well: [{ title: 'Kept saving', detail: 'Most months.' }], to_change: [], for_january: ['Move saving to payday.'], tax: [{ title: 'Check PRS', detail: 'Up to RM3,000.' }], questions: [], turns: [], fun: [], shops: [] }
 
   it('has a button to write Claude’s view of the year', async () => {
-    render(<YearReview card={card} onRefreshed={() => undefined} />)
+    render(<YearVerdict card={card} onRefreshed={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Write the review of 2026/ }))
     await waitFor(() => expect(calls[0]).toEqual({ path: 'refresh', body: { kind: 'year', month: '2026-12' } }))
   })
 
   it('shows what Claude wrote, any time of the year', () => {
-    const { container } = render(<YearReview card={{ ...card, view }} onRefreshed={() => undefined} />)
+    const { container } = render(<YearVerdict card={{ ...card, view }} onRefreshed={() => undefined} />)
     for (const text of ['A steady year.', 'Kept saving', 'Move saving to payday.', 'Check PRS']) expect(container.textContent).toContain(text)
+    // The tax points show here: no other page has them.
+    expect(screen.getByRole('link', { name: 'Check PRS' }).getAttribute('href')).toBe('#/tax/2026')
   })
 
   it('is a link from Review to the page, near the end of the year', () => {
     render(<YearLink card={card} month="2026-12" />)
     const link = screen.getByRole('link', { name: /Your 2026/ })
-    expect(link.getAttribute('href')).toBe('#/year/2026')
+    expect(link.getAttribute('href')).toBe('#/life/2026')
     expect(link.textContent).toContain('4 months')
   })
 

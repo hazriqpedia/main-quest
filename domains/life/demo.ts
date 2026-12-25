@@ -1,0 +1,90 @@
+/** Invented life records for the demo, beside its invented money. Never written to the real data folder. */
+import { readJson, writeJson } from '../../core/files.ts'
+import type { DataPaths } from '../../core/paths.ts'
+import { setupSchema } from '../money/schemas.ts'
+import type { Activity, Life } from './schemas.ts'
+
+const FROM = Date.UTC(2024, 8, 1)
+const THROUGH = '2026-10-28'
+const DAY = 86_400_000
+
+/** Two years of nights with a weekly rhythm, a few gaps, and later bedtimes that cost some sleep. */
+function days(): Activity['days'] {
+  const out: Activity['days'] = []
+  for (let i = 0; ; i++) {
+    const date = new Date(FROM + i * DAY).toISOString().slice(0, 10)
+    if (date > THROUGH) return out
+    const wave = (i * 37) % 11
+    if (wave === 7 || (i > 300 && i < 326)) continue
+    const late = ((i * 29) % 17) * 9 - 50
+    const bed = ((late % 1440) + 1440) % 1440
+    out.push({
+      date,
+      sleep_min: 425 - Math.round(late / 3) + ((i * 53) % 41) - 20,
+      bed: `${String(Math.floor(bed / 60)).padStart(2, '0')}:${String(bed % 60).padStart(2, '0')}`,
+      ...(i % (i > 480 ? 4 : 11) === 0 ? { walk_min: 31 + (i % 23) } : {}),
+      ...(i % 19 === 0 ? { strength_min: 26 } : {}),
+    })
+  }
+}
+
+const weighed = (from: string, kg: number, count: number, step: number) =>
+  Array.from({ length: count }, (_, i) => ({ date: new Date(Date.parse(from) + i * 7 * DAY).toISOString().slice(0, 10), kg: Math.round((kg - i * step) * 10) / 10 }))
+
+const goal = (id: string, year: number, title: string, area: Life['goals'][number]['area'], done: boolean, why?: string): Life['goals'][number] => ({ id, year, title, area, done, ...(why ? { why } : {}) })
+
+export function writeDemoLife(paths: DataPaths) {
+  const life: Life = {
+    schema_version: 1,
+    goals: [
+      ...['Learn to swim', 'Fill the emergency fund', 'Repaint the kitchen', 'Visit the islands', 'Read a book a month', 'Fix the bicycle'].map((t, i) => goal(`a${i}`, 2025, t, (['health', 'money', 'home', 'travel', 'other', 'home'] as const)[i]!, i !== 0)),
+      ...['Fill the emergency fund', 'Repaint the kitchen', 'Visit the islands', 'Read a book a month', 'Fix the bicycle', 'Give a talk at work'].map((t, i) => goal(`b${i}`, 2026, t, (['money', 'home', 'travel', 'other', 'home', 'career'] as const)[i]!, i < 4, i === 2 ? 'I want to remember what quiet sounds like.' : undefined)),
+    ],
+    happened: [
+      { id: 'h1', year: 2025, text: 'Moved to a flat with a balcony' },
+      { id: 'h2', year: 2026, text: 'A week on the islands' },
+      { id: 'h3', year: 2026, text: 'New bicycle' },
+    ],
+    learning: [{ id: 'l1', title: 'Finish the statistics course', done: true, done_on: '2026-05-14' }],
+    wins: [{ id: 'w1', date: '2026-08-20', text: 'Ran the team’s first open day' }],
+    health: { weight_goal: { target_kg: 72, start_kg: 80, start_date: '2026-06-01' }, habits: [] },
+    themes: [{ year: 2026, text: 'Fewer things, done well' }],
+    felt: [{ year: 2025, on: '2025-12-28', parts: { work: 3, money: 2, health: 3, people: 4, faith: 4, growth: 2, rest: 3, home: 5 } }],
+  }
+  writeJson(paths.life, life)
+  const activity: Activity = {
+    schema_version: 1,
+    source_folder: '/invented',
+    imported_on: THROUGH,
+    through: THROUGH,
+    days: days(),
+    weigh_ins: [...weighed('2024-10-06', 81.4, 6, 0.5), ...weighed('2025-05-04', 82.1, 7, 0.4), ...weighed('2026-06-07', 83.2, 9, 0.6)],
+  }
+  writeJson(paths.activity, activity)
+  writeJson(paths.profile, {
+    schema_version: 1,
+    about: { birthday: '1994-04-11', height_cm: 168 },
+    career: [
+      { from: '2017-02', to: '2017-06', employer: 'Lantern Library', role: 'Archive Intern' },
+      { from: '2017-09', to: '2020-03', employer: 'Papaya Press', role: 'Junior Editor' },
+      { from: '2020-03', to: '2022-11', employer: 'Papaya Press', role: 'Editor' },
+      { from: '2023-02', to: '2024-01', employer: 'Harbour Radio', role: 'Producer' },
+      { from: '2024-02', employer: 'Small Boat Studio', role: 'Senior Editor' },
+    ],
+    skills: ['Editing', 'Interviewing'],
+    weight: [],
+  })
+  const setup = readJson(paths.setup, setupSchema)
+  writeJson(paths.setup, {
+    ...setup,
+    pay: [
+      { from: '2017-09', net_rm: 1900, reason: 'joined' },
+      { from: '2020-03', net_rm: 2450, reason: 'promotion' },
+      { from: '2021-01', net_rm: 2560, reason: 'increment' },
+      { from: '2023-02', net_rm: 3300, reason: 'joined' },
+      { from: '2024-02', net_rm: 3150, reason: 'joined' },
+      { from: '2025-01', net_rm: 3500, reason: 'increment' },
+      ...setup.pay,
+    ],
+  })
+}

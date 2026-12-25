@@ -338,3 +338,61 @@ Once the bills are paid, the user reads Review and has no other reason to open T
 - **Still two runs.** The one that reaches Belanja cannot read the records, and the one that writes has no connector.
 - **Closing a corrected month again does not sync:** it could change figures the reason says nothing about. This month has the button for that.
 - **Still on a click only,** and not repeated within five minutes. This month keeps its button, beside the CSV drop.
+
+## 2026-12-25 (A year page for money)
+
+Asked for: a page like Your year, only about money, to look back on once a year or to see how spending is going, with a table or graph, cool facts, what to improve and Claude's view.
+
+- **The first problem was missing history, not a missing page.** Purchases here began only when This month did, while Belanja and old card statements go further back. So the page can also fill the year in (`product.md`, data item 1).
+- **“Spent” leads with what was bought** (the user's choice). It is what can be changed, and every recorded month has it. Bills and loans are a line of their own, only for months entered.
+- **Belanja first, card statements for the time before it** (agreed with the user). Each day has one source, so nothing counts twice. Months from statements miss cash and transfers, so they are shown and never compared.
+- **Your year stays as it is** (the user's choice over moving its money parts), with one link added. Both screens show the same Claude view, from one file.
+- **Older months are for comparing only:** never closed, never scored. They do feed Review's “usual”, which is why the first month is left out there when recording began late in it.
+- **The review rests on whole months and the Worth it? answers too,** so it says when those change. A running month is left out, or every sync would call it old.
+- **Chosen for fun:** the year in squares, Worth it?, and a note to next year. Guessing the figures first was offered and not picked.
+- **The note is kept from Claude,** by a rule on every run and not only a sentence in the skill.
+- **An older copy of the app refuses a year view with the new fields** (`turns`, `fun`, `shops`), so update every computer first.
+- **Left for later:** own price changes beside official ones (needs twelve months). No forecast of the year's total.
+
+## 2026-12-25 (Finance › Year, once a year of statements was in)
+
+Asked for: the credit cards through the year as a table that shows the trend, and a look by product and data science at what else the page should say.
+
+- **Card statements are the best trend here.** Each covers about a month and leaves nothing out, so twelve compare fairly while other records began late. The page now gives a direction from them.
+- **Steady is an answer.** The later half is compared with the earlier by trying every way to split the same months; a gap that chance makes easily is called ordinary (`data-science.md`, false alarms).
+- **“Whole month” was not the whole truth.** A Belanja month can miss card taps. The page now says how much the cards show beyond it. **Not added to the total:** each day still has one source, and changing that is the user's choice.
+- **Awards were wrong by branch.** Every branch counted as another shop, so a small shop with one name could win place of the year. Branches are now one shop, which also shortens the list to sort.
+- **A quip stays with the award it was written for** (`about`), and is dropped when another shop takes the award.
+- **Bills written in full by the bank** (Tenaga Nasional for TNB) were counted as shopping in months nobody entered.
+- **Tax points moved off this page** to Your year, where the same view already shows them.
+- **Not built, as the data does not support it yet:** weekday patterns (one year, uneven records), price rises, a forecast.
+
+## 2026-12-25 (Finance › Year: tabs, and what it says about you)
+
+- **Tabs for Claude's view, and only there** (asked: tabs for went well, worth changing, what's next). Agreed for these, as they are equal groups; not for figures. Your year keeps its one long view.
+- **Claude's view moved up under the graph,** since it is now short: the conclusion first, then the evidence.
+- **“What it says about you”** (asked for): cards, spending and payments, worked out by script. Titles carry their figures. **Tested first:** a line is shown only when it is clearer than chance, and its title is as mild as the difference. Weekends are left out.
+
+## 2026-12-25 (Life opens on the year)
+
+Asked for: the look and the depth of Finance › Year for Life, covering finance and life, with the addresses to match, more data and more fun.
+
+- **The problem:** Life opened on a list to edit and a long text, while the page that answers “how is my life going?” was the fourth tab, thin, and mostly repeated Finance.
+- **Life opens on the year** (the user's choice), with Goals, Career and Health under `#/life/`. Old addresses forward. Finance › Year stays the money detail, so money here is short.
+- **“What happened” stays one list,** and nothing prompts for more of it (the user's choice).
+- **Findings were tested before they were written.** “A late night is a short night” is shown only when it holds in two separate parts of the record. Sleep, mood or walking against spending is not shown: it needs 26 shared weeks, and the page says how far along it is.
+- **Whole-year figures, fair comparisons:** the figures are of the year, but up or down is judged only on months recorded in both years. When the two disagree, nothing is said.
+- **The usual bedtime, not the earliest:** the earliest is often only a nap near the cut-off.
+- **A Malay proverb, no famous quotes** (asked for quotes): sayings have no author to get wrong. The other line is the user's own, exactly as typed.
+- **How long in a job is told, never what to do about it** (asked for).
+- **How the year felt is never a score.** Eight taps are a memory to compare with next year, not a measurement.
+- **Tax points from Claude's money view are back on Finance › Year,** under To check, since the old page that showed them is gone.
+- **Left for later:** steps and resting heart rate (the import does not take them), sleep beside spending, a forecast.
+
+## 2026-12-25 (Bringing in Apple Health)
+
+Asked: Claude's view said to export again, but no screen said how and the Dashboard did not list it.
+
+- **Health always says how,** with the folder to save to, and has the **Import it** button itself. It used to say so only when an export was due.
+- **In December and January an export is asked for after 14 days, not 30,** so the year is whole when it is looked back on.
+- **Claude's next steps still do not enter To do.** To do follows the app's own dates, or one thing would be asked for twice.

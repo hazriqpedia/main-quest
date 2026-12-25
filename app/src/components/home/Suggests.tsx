@@ -33,7 +33,7 @@ export function Suggests({ data, onDone }: { data: HomeData; onDone: () => void 
     <Section title="Claude suggests" icon="notes" label="Claude suggests">
       {data.says.length === 0 ? (
         <Card className="text-sm text-zinc-500">
-          Nothing yet. Write Claude’s view on <a href="#/savings" className={link}>Savings</a>, <a href="#/planning" className={link}>Planning</a> or <a href="#/life" className={link}>Goals</a>.
+          Nothing yet. Write Claude’s view on <a href="#/savings" className={link}>Savings</a>, <a href="#/planning" className={link}>Planning</a> or <a href="#/life/goals" className={link}>Goals</a>.
         </Card>
       ) : says.length > 0 && (
         <Card className="py-1">

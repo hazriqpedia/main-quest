@@ -10,7 +10,7 @@ import { shortDate } from '../format.ts'
 import { useSyncFirst, type First, type SyncFirst } from '../syncFirst.ts'
 import { SyncAsk } from './SyncAsk.tsx'
 
-export type RefreshKind = 'money' | 'plan' | 'loans' | 'tax' | 'credit' | 'savings' | 'life' | 'year' | 'goals_year'
+export type RefreshKind = 'money' | 'plan' | 'loans' | 'tax' | 'credit' | 'savings' | 'life' | 'year' | 'goals_year' | 'life_year'
 
 export function RefreshLine({ kind, month, exists, written, changed, subject, action, strong = false, sync, onDone }: {
   kind: RefreshKind

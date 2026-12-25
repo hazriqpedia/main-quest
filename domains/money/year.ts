@@ -82,8 +82,11 @@ export function yearFacts(year: number, closed: ClosedMonth[]) {
 
 export type YearFacts = ReturnType<typeof yearFacts>
 
-/** The facts as written for Claude, with a mark that changes whenever the year's records do. */
-export function yearForReview(year: number, closed: ClosedMonth[]) {
+/**
+ * The facts as written for Claude, with a mark that changes whenever the year's records do. `more` is
+ * anything outside the closed months the review also rests on (whole months of buying, Worth it? answers).
+ */
+export function yearForReview(year: number, closed: ClosedMonth[], more: unknown = null) {
   const worked = yearFacts(year, closed)
-  return { based_on: sha256(JSON.stringify(worked)), ...worked, /** Public relief caps, with their caveats. */ public_tax: PUBLIC.tax }
+  return { based_on: sha256(JSON.stringify(more === null ? worked : { worked, more })), ...worked, /** Public relief caps, with their caveats. */ public_tax: PUBLIC.tax }
 }

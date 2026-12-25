@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { parseWith, readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { lifeOverview, yearBasedOn, yearCanBeReviewed } from '../../domains/life/pipeline.ts'
-import { upkeep } from '../../domains/home/freshness.ts'
+import { folderName, upkeep } from '../../domains/home/freshness.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
 import { goalsYearViewSchema, lifeSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
@@ -37,7 +37,7 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
   const exportUpkeep = activity
     ? upkeep({
         today: overview.today,
-        health: { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths) },
+        health: { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths), folder: activity.source_folder },
         lifeReview: null,
         savingsReview: null,
         money: null,
@@ -47,6 +47,7 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
   return {
     ...overview,
     export_upkeep: exportUpkeep,
+    export_folder: activity ? folderName(activity.source_folder) : null,
     version: versionOf(paths.life),
     profile_version: versionOf(paths.profile),
     view,

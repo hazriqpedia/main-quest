@@ -30,6 +30,9 @@ export function dataPaths(root = configuredDataFolder()) {
     lifeFacts: join(base, 'life.facts.json'),
     lifeYearFacts: (year: number | string) => join(base, `life-${year}.facts.json`),
     lifeYearView: (year: number | string) => join(base, `life-${year}.view.json`),
+    /** A whole year, life and money together: its worked-out figures, and what Claude makes of it. */
+    wholeYearFacts: (year: number | string) => join(base, `life-year-${year}.facts.json`),
+    wholeYearView: (year: number | string) => join(base, `life-year-${year}.view.json`),
     /** Daily totals taken from an Apple Health export. */
     activity: join(base, 'health.json'),
     /** Conversations with Claude in the app. */
@@ -59,6 +62,8 @@ export function dataPaths(root = configuredDataFolder()) {
     /** A year looked back on: its worked-out figures, and what Claude thinks of it. */
     yearFacts: (year: number | string) => join(money, `year-${year}.facts.json`),
     yearView: (year: number | string) => join(money, `year-${year}.view.json`),
+    /** What the user said about a year: which big buys were worth it, and the note to the next year. */
+    yearAnswers: (year: number | string) => join(money, `year-${year}.json`),
     profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     /** Bills and receipts found in email, waiting for the user to file them on This month. */

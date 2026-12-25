@@ -5,7 +5,7 @@ description: Look across goals, work, learning, readiness for a layoff, health a
 
 # Life review
 
-Follow `CLAUDE.md`. The result goes into one file. The user reads it on screen: a part at the top of each Life tab (Goals, Career, Health), and the whole picture under **Claude’s full view**, folded at the foot of the Dashboard, with its `focus` at the top.
+Follow `CLAUDE.md`. The result goes into one file. The user reads it on screen: a card on the Goals, Career and Health tabs of Life (the summary, then tabs for what is checked, what to do next, what has moved, what is worth knowing and what could be added), and the whole picture under **Claude’s full view**, folded at the foot of the Dashboard, with its `focus` at the top.
 
 What the user asked for: judge each goal (does it make sense, can it be done, is it healthy), show how it is going, say what to do next, motivate, use everything known about them. Balanced, and long where it earns its length.
 
@@ -27,13 +27,14 @@ The first picks up a newer Apple Health export from the folder used last time. I
 | `habit_record` | Each habit over the last 8 finished weeks |
 | `time_ahead` | Weeks, months and study hours left in this year and next |
 | `recently` | What changed lately: weight, finished goals, steps and wins. The savings change is in **recorded** balances: it includes balances being brought up to date, so never call it money saved or earned |
-| `years`, `snapshots`, `goal_patterns` | Everything set and done in past years, and what gets finished or slips |
+| `years`, `snapshots`, `goal_patterns` | Everything set and done in past years, and what gets finished or slips. **Use counts, never a success rate:** goals typed in later are mostly the ones that got done |
 | `readiness`, `learning`, `wins`, `cv_updated` | Where they stand if pay stopped |
-| `weight`, `weight_goal`, `weigh_ins`, `weight_by_year`, `body`, `health_activity` | Health: weight now and over the years; walking, strength, sleep and bedtime |
+| `weight`, `weight_goal`, `weigh_ins`, `weight_by_year`, `body`, `health_activity` | Health: weight now and over the years; walking, strength, sleep and bedtime. Walking is only walks started on a device, and a day with nothing on it is not recorded, not a zero |
 | `you` | Age, work history, skills, certificates, education, bonuses |
 | `money.this_month`, `money.savings`, `money_health` | Pay, room, what instalments free and when; savings, cushion, Hajj, spread, score |
 | `events`, `hajj_turn` | Dates ahead |
 | `about` | Their wishes, faith, worries and answers |
+| `life-year-YYYY.facts.json`, if there | The year worked out by script: `portrait` has findings on sleep, weight, work and goals that were tested first. Build on them and never contradict them. The look back on the whole year is `/life-year-review`, not here |
 | `said_before` | What the money and savings reviews told them: agree with it, or say why not |
 
 Also read `data/about-me.json` (**follow it; never ask again what is answered there**), the previous `data/life.view.json`, and `docs/reference/`. For readiness and borrowing, `data/money/credit.facts.json` (the credit report's figures: debt owed, card use, score), if there; never open `data/money/raw/`.
@@ -66,7 +67,8 @@ The Goals tab is where all goals are seen together, so judge every one there, br
 - `moved`: what changed lately, with figures; include what slipped, without blame.
 - `checks`: Goals tab takes every goal and the weight goal; Career takes career goals and learning steps; Health takes health goals, the weight goal and habits.
 - `next`: `week` (small, concrete, can start now), `month`, `later`. At most three each; fewer is fine.
-- `points`: what else is worth knowing. `watch`: what could get in the way, and what to do if it does.
+- `points`: what else is worth knowing. `watch`: what could get in the way, and what to do if it does. Both show in one tab, so do not say a thing twice.
+- `summary` is always in view and everything else is one tap away, so it must stand on its own.
 
 Per tab: **Goals** also notices what they want but have no goal for, balance across areas, and goals that slipped twice. **Career** compares where they want to go (`about`) with what they have, the gap in concrete skills, readiness and what a layoff would mean (EIS within 60 days, capped). **Health** says what improved first, then the gap that matters against `docs/reference/activity.md`, and what it means for their weight goal, Hajj health and energy. Zeros in older months often mean nothing was connected, and a month with few `nights` is weak. Habits marked `follows` tick themselves. No diet plans, calorie targets, medicines or judgement; with a high body-mass index or a condition, suggest a doctor.
 
@@ -167,4 +169,4 @@ Money targets in goals must come from the files; a figure you would have to work
 
 ## Reply
 
-Say it is on Life (`http://localhost:5175/#/life`) and the Dashboard, the verdicts that matter, what only they can answer, and link any public sources you relied on.
+Say it is on Life (`http://localhost:5175/#/life/goals`, and Career and Health beside it) and the Dashboard, the verdicts that matter, what only they can answer, and link any public sources you relied on.

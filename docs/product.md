@@ -37,6 +37,8 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 
 ## Life
 
+Life opens on the whole year, money included, because the question is “how is my life going?” and not “what is on my list?”. It answers first, shows every month and night, then says what it means and how the year sits among the others.
+
 Money is one part. Goals are kept by year with what happened, next to that year's age, job, pay, savings and weight. Savings are the safety net, so Career shows how long money lasts if pay stops and whether the CV, wins and learning are current. The Dashboard puts it on one page.
 
 ## Seeing it
@@ -68,7 +70,7 @@ What would most help Claude review better, suggest better, cover more and score 
 
 | # | Data | What it improves | Effort |
 |---|---|---|---|
-| 1 | **Older months for comparison only:** past Belanja exports and card statements, imported as history that is never closed or scored | Usual spending, trends and habit checks need many months to tell a bad month from a normal one | One-time import |
+| 1 | **Older months for comparison only:** past Belanja exports and card statements, imported as history that is never closed or scored | Usual spending, trends and habit checks need many months to tell a bad month from a normal one | One-time import. **Built on Finance › Year (2026-12-25)** |
 | 2 | **Follow-through on advice:** for each suggestion, tried, skipped or worked, with one line on why (`assist/` only records whether a card was saved) | Claude stops repeating what did not work; without it, advice is a diary | One tap per suggestion at the next review |
 | 3 | **Money health parts measured, not asked:** | The health score reflects records, not a feeling | Mostly one-time |
 | | a. Bills on time: date ticked against the due date | `bills` from the logs | Code only, no typing |

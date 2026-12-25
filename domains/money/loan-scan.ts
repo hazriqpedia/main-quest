@@ -50,7 +50,7 @@ const REPORT_SHARE = 0.05
 /** A smaller gap in a repayment is a fee or rounding, not a plan. */
 const GAP_SEN = 200
 /** "2/ 6 INSTALMENT" or ":005/030" at the end of a line. */
-const COUNT = /[\s:-]*(\d{1,3})\s*\/\s*(\d{1,3})(?:\s*INSTAL\w*)?\s*$/i
+export const COUNT = /[\s:-]*(\d{1,3})\s*\/\s*(\d{1,3})(?:\s*INSTAL\w*)?\s*$/i
 const PROVIDERS: [RegExp, string][] = [[/spaylater/i, 'SPayLater'], [/atome/i, 'Atome'], [/grab\s*paylater/i, 'Grab PayLater']]
 const LOAN_WORDS = /\b(loans?|hire purchase|instal+ments?|ansuran|pinjaman|ptptn)\b/i
 

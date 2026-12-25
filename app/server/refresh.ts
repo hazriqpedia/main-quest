@@ -12,7 +12,8 @@ import { parseWith, readJson, sha256 } from '../../core/files.ts'
 import { PLAIN_WORDS } from '../../core/plain.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { monthEnded } from '../../core/month.ts'
-import { goalsYearViewSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
+import { goalsYearViewSchema, lifeViewSchema, lifeYearViewSchema, type LifeYearView } from '../../domains/life/schemas.ts'
+import { writeLifeYearFacts } from '../../domains/life/life-year-file.ts'
 import { lifeFacts, lifeYearFacts } from '../../domains/life/pipeline.ts'
 import { close, draft, facts, savingsFacts, writeCreditFacts, writeLoansFacts, writePlanFacts, writeTaxFacts, writeYearFacts } from '../../domains/money/pipeline.ts'
 import { reportProblems } from '../../domains/money/credit.ts'
@@ -23,13 +24,13 @@ import { assertReadOnly, claudeArgs, runClaude, type Runner } from './assist.ts'
 import { checkDate, findPrivate } from './credit.ts'
 import { RequestError, invalid, save, versionOf } from './records.ts'
 
-export const REFRESH_KINDS = ['money', 'plan', 'loans', 'tax', 'credit', 'savings', 'life', 'year', 'goals_year'] as const
+export const REFRESH_KINDS = ['money', 'plan', 'loans', 'tax', 'credit', 'savings', 'life', 'year', 'goals_year', 'life_year'] as const
 export type RefreshKind = (typeof REFRESH_KINDS)[number]
 
 /** Reading a whole record takes a while; this is the most it is given. */
 const TIME_LIMIT_MS = 8 * 60_000
 const SKILLS = join(import.meta.dirname, '..', '..', '.claude', 'skills')
-const SKILL: Record<RefreshKind, string> = { money: 'money-close', plan: 'plan-review', loans: 'loans-review', tax: 'tax-review', credit: 'credit-review', savings: 'savings-review', life: 'life-review', year: 'year-review', goals_year: 'life-review' }
+const SKILL: Record<RefreshKind, string> = { money: 'money-close', plan: 'plan-review', loans: 'loans-review', tax: 'tax-review', credit: 'credit-review', savings: 'savings-review', life: 'life-review', year: 'year-review', goals_year: 'life-review', life_year: 'life-year-review' }
 const today = (now: Date) => now.toLocaleDateString('en-CA')
 
 /** The skill's own words, so the button and the terminal can never drift apart. */
@@ -38,7 +39,7 @@ function skillText(kind: RefreshKind): string {
 }
 
 function system(kind: RefreshKind, now: Date, month: string): string {
-  const stamps = kind === 'money' ? 'schema_version, month, based_on' : kind === 'year' || kind === 'goals_year' || kind === 'tax' ? 'schema_version, written_on, based_on, year' : 'schema_version, written_on, based_on'
+  const stamps = kind === 'money' ? 'schema_version, month, based_on' : kind === 'year' || kind === 'goals_year' || kind === 'life_year' || kind === 'tax' ? 'schema_version, written_on, based_on, year' : 'schema_version, written_on, based_on'
   return `You write one part of "main quest", a private life review for one person. Today is ${today(now)}.
 
 You can only read files. You cannot run commands, write files or browse the web. Your working folder is their records; paths in the notes below that begin with the records folder's name mean your working folder. Docs about how things work are in the reference folder you were given.
@@ -146,7 +147,7 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
     }
     if (kind === 'year') {
       const year = Number(month.slice(0, 4))
-      const worked = writeYearFacts(paths, year)
+      const worked = writeYearFacts(paths, year, now)
       if (!worked.enough) throw new RequestError(400, `No month of ${year} is closed, so there is not a year to look back on yet.`)
       return { file: paths.yearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: yearViewSchema, input: `Write the review of ${year}. Start with money/year-${year}.facts.json.` }
     }
@@ -154,6 +155,12 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
       const year = Number(month.slice(0, 4))
       const worked = lifeYearFacts(paths, year, now)
       return { file: paths.lifeYearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: goalsYearViewSchema, input: `Write the review of the goals of ${year}. Start with life-${year}.facts.json.` }
+    }
+    if (kind === 'life_year') {
+      const year = Number(month.slice(0, 4))
+      if (year > now.getFullYear()) throw new RequestError(400, `${year} has not begun.`)
+      const worked = writeLifeYearFacts(paths, year, now)
+      return { file: paths.wholeYearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: lifeYearViewSchema, input: `Write the look back on ${year}. Start with life-year-${year}.facts.json.` }
     }
     const worked = lifeFacts(paths, now)
     return { file: paths.lifeView, stamp: { ...stamped, based_on: worked.based_on }, schema: lifeViewSchema, input: 'Write the life review. Start with life.facts.json.' }
@@ -266,6 +273,28 @@ function tidyJourney(paths: DataPaths, view: z.infer<typeof creditViewSchema>) {
   view.journey = view.journey.filter((j) => dates.has(j.date))
 }
 
+/** Months, awards and shops the facts do not hold are dropped, so nothing is shown beside something that is not there. */
+function tidyYear(paths: DataPaths, view: z.infer<typeof yearViewSchema>) {
+  const facts = JSON.parse(readFileSync(paths.yearFacts(view.year), 'utf8')) as ReturnType<typeof writeYearFacts>
+  const known = new Set(facts.spending.months.filter((m) => m.cover !== 'none').map((m) => m.month))
+  const awards = new Map([...facts.spending.awards, ...facts.spending.about_you.flatMap((lens) => lens.traits)].map((a) => [a.id, a.text]))
+  const shops = new Set(facts.spending.shops_without_a_kind.map((s) => s.merchant))
+  view.turns = view.turns.filter((t) => known.has(t.month))
+  // Kept with the words it was written about, so it is not shown once another shop takes the award.
+  view.fun = view.fun.filter((f) => awards.has(f.id)).map((f) => ({ ...f, about: awards.get(f.id)! }))
+  view.shops = view.shops.filter((s) => shops.has(s.merchant))
+}
+
+/** The same for a whole year of life: only months, lines and words the facts hold. */
+function tidyLifeYear(paths: DataPaths, view: LifeYearView) {
+  const facts = JSON.parse(readFileSync(paths.wholeYearFacts(view.year), 'utf8')) as ReturnType<typeof writeLifeYearFacts>
+  const known = new Set(facts.months.filter((m) => !m.ahead).map((m) => m.month))
+  const lines = new Map(facts.portrait.flatMap((lens) => lens.traits).map((t) => [t.id, t.text]))
+  view.turns = view.turns.filter((t) => known.has(t.month))
+  view.fun = view.fun.filter((f) => lines.has(f.id)).map((f) => ({ ...f, about: lines.get(f.id)! }))
+  if (!facts.words.some((w) => w.id === view.words)) delete view.words
+}
+
 /** Only ids the scripts worked out can be named, so a size is never printed for something invented. */
 function tidyAdvice(paths: DataPaths, advice: z.infer<typeof narrativeSchema>) {
   const habits = existsSync(paths.habitsFacts) ? (JSON.parse(readFileSync(paths.habitsFacts, 'utf8')) as { opportunities?: { id: string }[]; fun_candidates?: { id: string }[] }) : {}
@@ -295,6 +324,8 @@ export async function refresh(
   const answer = await answerFrom(run, { system: system(kind, now, month), cwd: paths.base, input, signal })
   // The app's stamps always win over anything Claude wrote in their place.
   const value = checked(schema, { ...invalidAnswer(() => jsonIn(answer)), ...stamp })
+  if (kind === 'year') tidyYear(paths, value as z.infer<typeof yearViewSchema>)
+  if (kind === 'life_year') tidyLifeYear(paths, value as LifeYearView)
   if (kind === 'money') tidyAdvice(paths, value as z.infer<typeof narrativeSchema>)
   if (kind === 'credit') tidyJourney(paths, value as z.infer<typeof creditViewSchema>)
   save(paths, file, value, versionOf(file))

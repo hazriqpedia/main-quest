@@ -61,6 +61,13 @@ export const SKILLS = [
     when: 'When weighing more ASNB or Tabung Haji, and each January when the nisab changes.',
   },
   {
+    name: 'life-year-review',
+    argument: 'YYYY',
+    what: 'Looks back on a whole year, life and money together: what went well, what to change, how one part touched another, and what to do next.',
+    makes: 'Claude’s view on Life › Year.',
+    when: 'At the end of the year, or for any earlier year.',
+  },
+  {
     name: 'life-review',
     what: 'Judges each goal (does it make sense, can it be done, is it healthy), shows what moved and what to do next, using goals, work, money and health. Picks up a newer Apple Health export.',
     makes: 'Claude’s view on Goals, Career, Health and the Dashboard, with suggestions you can add and questions to answer.',
@@ -69,8 +76,8 @@ export const SKILLS = [
   {
     name: 'year-review',
     argument: 'YYYY',
-    what: 'Looks back on a whole year: how much came in and was kept, what went well, what to change, what to do first in January, and tax reliefs worth checking.',
-    makes: 'A “Your year” card on Review, once at least three months of the year are closed.',
+    what: 'Looks back on a whole year: how much came in and was kept, what it was spent on, what went well, what to change, what to do first in January, and tax reliefs worth checking.',
+    makes: 'Claude’s view on Finance › Year and Life › Your year, once one month of the year is closed.',
     when: 'At the end of the year, or before tax time.',
   },
   {

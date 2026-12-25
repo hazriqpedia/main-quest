@@ -56,10 +56,11 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `accounts.json` | Savings and investment accounts with their purpose and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
 | `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
 | `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
-| `life.json` | Goals by year (each with an optional why, first step and, when carried or let go, why it slipped, and its first name if renamed; at most five open a year, the rest parked in Someday), each year's theme, what happened, learning plan, wins, CV date, weight goal, weekly habits | Life screens, Start 2027 |
-| `health.json` | Daily walking, strength, sleep and weigh-ins taken from an Apple Health export; the export itself is never copied in | `npm run life:health` |
+| `life.json` | Goals by year (each with an optional why, first step and, when carried or let go, why it slipped, and its first name if renamed; at most five open a year, the rest parked in Someday), each year's theme, what happened, learning plan, wins, CV date, weight goal, weekly habits, and how a year felt (`felt`, 1 to 5 for eight parts of life, never added into a score) | Life screens, Start 2027 |
+| `health.json` | Daily walking, strength, sleep and weigh-ins taken from an Apple Health export; the export itself is never copied in | Import it on Health and the Dashboard, `npm run life:health` |
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `life-YYYY.facts.json`, `life-YYYY.view.json` | Facts for one other year's goals, and Claude's look back on it, or its draft of a year being planned (read from every earlier year); this year's is the Goals part of `life.view.json`, and its January draft stays here | script, Claude |
+| `life-year-YYYY.facts.json`, `life-year-YYYY.view.json` | A whole year, life and money together, worked out, and Claude's look back on it (`/life-year-review`) | `npm run life:year`, Claude |
 | `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
 | `assist/*.json` | Conversations from Ask Claude, with what became of each suggestion | app |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
@@ -72,6 +73,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `money/months/YYYY-MM.facts.json` | Worked-out facts the advice is written from | script |
 | `money/habits.facts.json` | How money is really spent: repeat places, small buys, quiet streaks, against usual, with what each would be worth a year; and the light facts to choose from | script |
 | `money/year-YYYY.facts.json`, `money/year-YYYY.view.json` | A year of closed months added up, and Claude's look back on it (`/year-review`) | script, Claude |
+| `money/year-YYYY.json` | What the user said about a year on Finance › Year: which of the biggest buys were worth it, and a sealed note to next year. **Never open it:** the note is for the user alone, every Claude run is refused it (`SEALED_NOTE_RULES`), and the answers are in the year's facts | Finance › Year |
 | `docs/reference/tax.md` | LHDN's reliefs, gifts and zakat treatment by year, and what is not known | by hand |
 | `docs/reference/credit.md` | CTOS and CCRIS: what each is, the score bands, what moves the score, and what is not confirmed | by hand |
 | `money/months/YYYY-MM.json` | Closed month, written once | script |
@@ -110,6 +112,24 @@ The bank rule the user gave: left over = income − what is actually paid that m
 - **A bill logged in Belanja too counts once** (`domains/money/bill-match.ts`): the same amount as counted for the bill, and a note or subcategory that names it. A merchant rule with `commitment_id` comes first.
 - **Belanja** gives spending money left and categories. It is never added to the bank's money out. Only `expense` rows count, without the `savings` category; the shop is in `Notes` (`domains/money/columns.ts`).
 
+- **A year of buying** (`domains/money/year-spending.ts`, loader `year-spending-file.ts`, screen `app/src/pages/MoneyYear.tsx`): what was bought, never savings, bills or loans, so a closed month gives the same figure as Review. **One source for each day:** Belanja from the first day it holds, card statements only for days it does not cover. Each month is `full`, `part`, `cards` or `none`, and **only `full` months are compared, called usual or judged** (usual from three, a direction from six). Older months pulled from Belanja have no log: they are never closed or scored, and their bills are found from Planning by name and about the price (`markUnlogged`). They do count in Review's “usual”, except a first month that began late.
+- **Cards through the year** (`domains/money/card-year.ts`): statements side by side, by the month they are paid. **What was charged, never what was due**, since paying early makes the amount due small. This is the one series that is whole all year, so its trend can be given: later half against earlier half, everyday buying only, called a change only when chance makes such a gap in at most 1 of 10 ways to split the same months.
+- **On a card and not in Belanja** (`unrecorded`): shown with its total and its list, and never added to what was bought. Rounded amounts, equal parts of a shared bill, planned bills and instalments are taken out first.
+- **A purchase the bank turned into instalments** (bought, refunded in full, then “1/12”) is in no month's total, since its instalments are loans. It is still asked about under Worth it?
+- **What it says about you** (`domains/money/year-portrait.ts`): titles about cards, spending and payments, worked out by script and never by Claude, who may only add a quip. Each has a least amount of history, and the payday line passes a chance test. Add a line only with its figures and its limit.
+- **One shop is one name** (`domains/money/shop.ts`): branch, town and number are cut off, for awards, lists and sorting. A saved rule uses the short name only when no shop of another kind has it in its name.
+
+## A year of life
+
+Life opens on the year (`#/life`, `#/life/2025`), then Goals, Career and Health under it (`#/life/goals/2025`). Old addresses forward (`MOVED` in `App.tsx`). Worked out in `domains/life/`, joined by `life-year-file.ts`, sent by `app/server/yearData.ts`:
+
+- **A missing day is never a zero.** A month needs 15 nights before its sleep is compared (`NIGHTS_FROM`), and which way a year went is judged only on months recorded in both years, while the figures shown are of whole years. Sleep begun by day has no bedtime.
+- **Put by** (`life-years.ts`) is the ringgit accounts at the end of the year. When most of it was last checked in an earlier year it is `stale`: shown with a mark, never compared.
+- **What it says about you** (`life-portrait.ts`): body, work and goals, by script; Claude may only add a quip. Each line has a least amount of history. “A late night is a short night” (`late-nights.ts`) must beat shuffled weeks and hold in the first two thirds and the last third. For a past year it uses only what was known by 31 December of it.
+- **Chapters** (`chapters.ts`): one per employer, roles merged. How long they stayed is told, never what to do next. An internship is not the shortest stay.
+- **How the year felt** is asked in December and January. An older copy of the app refuses a `life.json` that has it: update every Mac first.
+- **Proverbs** (`proverbs.ts`) are Malay sayings with their meaning. No quotes from named people: they are too often credited wrongly.
+
 ## Planning
 
 A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spread) − savings − everyday lines = **Left in this plan**.
@@ -144,7 +164,7 @@ The app is local only: no build or deploy. Every write goes through `app/server/
 **A new screen or Claude view is not done until it reaches the places that tie the app together.** Check each, and say in the report which apply:
 
 - **Dashboard** (`app/server/home.ts`): a Claude view gets a "Claude suggests" line (`Said`, and `KIND_OF` in `UpdateAll.tsx`; a test fails if a refresh kind has none); something with a deadline or season gets a To do task (`yearEnd`, with its date in `due` so it sorts; `domains/home/front.ts`).
-- **Your year** (`app/server/yearData.ts`, `YearInReview.tsx`): anything kept by year gets a short section there with a link to its screen.
+- **Life › Year** (`app/server/yearData.ts`, `app/src/pages/LifeYear.tsx`): anything kept by year gets a short line there with a link to its screen.
 - **Navigation**: a tab in the right row of `App.tsx`, with the App test's tab list; pages that choose a year use the header's `picker-slot`.
 - **About** (`SKILLS` in `About.tsx`, tested) for a new skill, and the related skills (for example `year-review`) told to read the new files.
 
@@ -175,7 +195,7 @@ The Refresh buttons (Review, Planning, Savings, Goals/Career/Health, Dashboard "
 
 - Claude only reads. It replies with JSON; the app adds `schema_version`, `written_on`, `month` and `based_on` itself (Claude's own are overwritten), validates against the same zod schemas the screens read, and saves through `records.ts`. Nothing Claude says is written unless it fits.
 - The prompt is the skill's own `SKILL.md`, read at run time, with a short preamble: no commands, no web search, JSON only. Edit the skill and both ways follow. Skill steps that need a command, the web or a chat reply are skipped in the app.
-- Kinds: `money`, `plan`, `loans`, `tax` (one year, from its own facts), `credit` (needs one confirmed report), `savings`, `life`, `goals_year` (the goals of one other year, from its own facts; a year being planned also reads every earlier year), and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
+- Kinds: `money`, `plan`, `loans`, `tax` (one year, from its own facts), `credit` (needs one confirmed report), `savings`, `life`, `goals_year` (the goals of one other year, from its own facts; a year being planned also reads every earlier year), and `year` (needs at least one closed month of that year; fewer than twelve is shown as part of a year), and `life_year` (a whole year, life and money; needs anything recorded for it). Scripts run first (draft/facts and habits, plan facts, savings facts, life facts, year facts); an attached, unread card statement is read before advice. Public figures are not looked up from the app: that stays a terminal job in `/savings-review`.
 - Runs only on a click, one at a time (shared with the chat), Stop ends it, 8 minutes at most. Never refresh automatically: each run uses the user's Claude plan.
 - **Refresh and Close on Review bring in Belanja first** (`useSyncFirst` in `app/src/syncFirst.ts`): the browser asks for the sync, reloads the figures, then asks for the advice. They stay **two separate runs**; never give the writing run a connector. A pull less than 5 minutes old is not repeated. If it needs a look or fails, `SyncAsk` stops there and the user chooses: save, go on with what is saved, or cancel. Dashboard "Update all" and closing a corrected month do not sync.
 - **Close** is deliberate: confirm first, Belanja is brought in, advice is refreshed if it is missing or older, then `close()`. A closed month is changed only with a reason (the `--revise` path), and its old copy is kept.

@@ -217,7 +217,7 @@ export function Health() {
               Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.
             </p>
           </Card>
-          {data.activity && <Activity activity={data.activity} imported={data.export_upkeep} />}
+          {data.activity && <Activity activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} />}
         </>
       }
       bar={
@@ -229,12 +229,12 @@ export function Health() {
     >
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
       {plan && <Hero plan={plan} />}
-      <LifeViewCard tab="health" data={data} write={write} onSaved={load} />
+      <LifeViewCard tab="health" data={data} write={write} onSaved={load} first />
       {/* On a phone the side column is hidden, so the goal sits here. */}
-      <Card className="mb-4 lg:hidden"><Goal data={data} write={write} /></Card>
-      {data.activity && <div className="mb-4 lg:hidden"><Activity activity={data.activity} imported={data.export_upkeep} /></div>}
+      <Card className="my-4 lg:hidden"><Goal data={data} write={write} /></Card>
+      {data.activity && <div className="mb-4 lg:hidden"><Activity activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} /></div>}
 
-      <Section title="Your line" icon="analysis" first>
+      <Section title="Your line" icon="analysis">
         <Card className="space-y-4">
           <WeighIn data={data} reload={load} />
           <WeightChart weighIns={data.weigh_ins} goal={data.life.health.weight_goal} screening={plan?.screening_kg ?? null} today={data.today} />

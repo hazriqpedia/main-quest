@@ -6,10 +6,11 @@ import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { claudeArgs, type Runner } from './assist.ts'
 import { readLife } from './life.ts'
 import { goalsYearViewSchema } from '../../domains/life/schemas.ts'
+import { writeDemoLife } from '../../domains/life/demo.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { yearViewSchema } from '../../domains/money/schemas.ts'
 import { yearForReview } from '../../domains/money/year.ts'
-import { closedMonths } from '../../domains/money/pipeline.ts'
+import { closedMonths, yearBuying } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { saveStatement } from './records.ts'
 import { closeMonth, jsonIn, readStatements, refresh } from './refresh.ts'
@@ -250,13 +251,27 @@ describe('the one thing that matters most, and the light facts', () => {
 describe('the review of a year', () => {
   const year = { summary: 'A steady year.', went_well: [{ title: 'Kept saving', detail: 'The goal was met most months.' }], for_january: ['Move saving to payday.'] }
 
-  it('is saved for that year, tied to its closed months, when Claude’s answer fits', async () => {
+  it('is saved for that year, tied to its closed months and what was bought, when Claude’s answer fits', async () => {
     runDemo(root)
     await go({ kind: 'year', month: '2026-12' }, saying({ ...year, based_on: 'made-up', year: 1999 }, true))
     const saved = yearViewSchema.parse(JSON.parse(readFileSync(paths.yearView(2026), 'utf8')))
     expect(saved.year).toBe(2026)
-    expect(saved.based_on).toBe(yearForReview(2026, closedMonths(paths)).based_on)
+    expect(saved.based_on).toBe(yearForReview(2026, closedMonths(paths), yearBuying(paths, 2026).basis).based_on)
     expect(existsSync(paths.yearFacts(2026))).toBe(true)
+  })
+
+  it('drops a month, an award or a shop that the facts do not hold', async () => {
+    runDemo(root)
+    const extra = {
+      turns: [{ month: '2026-08', text: 'A calm one.' }, { month: '2026-02', text: 'Nothing is recorded here.' }],
+      fun: [{ id: 'year-calm', quip: 'Well done.' }, { id: 'made-up', quip: 'No such award.' }],
+      shops: [{ merchant: 'No Such Shop', category: 'food' }],
+    }
+    await go({ kind: 'year', month: '2026-12' }, saying({ ...year, ...extra }))
+    const saved = yearViewSchema.parse(JSON.parse(readFileSync(paths.yearView(2026), 'utf8')))
+    expect(saved.turns.map((t) => t.month)).toEqual(['2026-08'])
+    expect(saved.fun.map((f) => f.id)).toEqual(['year-calm'])
+    expect(saved.shops).toEqual([])
   })
 
   it('is not written for a year with no closed month, and Claude is not asked', async () => {
@@ -372,3 +387,22 @@ describe('reading a card statement', () => {
   })
 })
 
+describe('the look back on a whole year', () => {
+  const back = { summary: 'An invented year.', fun: [{ id: 'you-made-up', quip: 'Gone.' }], words: 'win:none', turns: [{ month: '2025-03', text: 'Another year.' }] }
+
+  it('is written from its own facts, stamped by the app, and keeps only what the records hold', async () => {
+    writeDemoLife(paths)
+    const seen: { input?: string } = {}
+    await go({ kind: 'life_year', month: '2026-12' }, fake([init(), result(JSON.stringify({ ...back, year: 1999 }))], seen))
+    const saved = JSON.parse(readFileSync(paths.wholeYearView(2026), 'utf8'))
+    expect(saved).toMatchObject({ year: 2026, summary: 'An invented year.', written_on: '2026-11-15', fun: [], turns: [] })
+    expect(saved.words).toBeUndefined()
+    expect(seen.input).toContain('life-year-2026.facts.json')
+    expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.wholeYearFacts(2026), 'utf8')).based_on)
+  })
+
+  it('is not written for a year to come, or one with nothing in it', async () => {
+    await expect(go({ kind: 'life_year', month: '2027-12' }, saying(back))).rejects.toThrow('2027 has not begun.')
+    await expect(go({ kind: 'life_year', month: '1999-12' }, saying(back))).rejects.toThrow('Nothing is recorded for 1999 yet.')
+  })
+})

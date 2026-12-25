@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { loadHabits } from '../../domains/money/habits-file.ts'
-import { closedMonths } from '../../domains/money/pipeline.ts'
+import { closedMonths, yearBuying } from '../../domains/money/pipeline.ts'
 import { yearForReview } from '../../domains/money/year.ts'
 import { loadMonths } from './dashboardData.ts'
 
@@ -46,7 +46,7 @@ describe('loadMonths', () => {
   it('offers the year once a month is closed, as part of a year until twelve are, and says when its review is out of date', () => {
     const card = () => loadMonths(paths).years['2026']!
     expect(card()).toMatchObject({ year: 2026, months_closed: 4, partial: true, view: null, outdated: false })
-    const view = { schema_version: 1, written_on: '2026-12-01', based_on: yearForReview(2026, closedMonths(paths)).based_on, year: 2026, summary: 'A steady year.' }
+    const view = { schema_version: 1, written_on: '2026-12-01', based_on: yearForReview(2026, closedMonths(paths), yearBuying(paths, 2026).basis).based_on, year: 2026, summary: 'A steady year.' }
     writeFileSync(paths.yearView(2026), JSON.stringify(view))
     expect(card().view?.summary).toBe('A steady year.')
     expect(card().outdated).toBe(false)
