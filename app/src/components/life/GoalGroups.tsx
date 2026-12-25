@@ -1,4 +1,4 @@
-/** A year's goals by part of life, each area once in the margin, all on one calendar. */
+/** A year's goals by part of life, each area once in the margin. */
 import type { ReactNode } from 'react'
 import type { Area, GoalView, LifeData } from '../../../shared.ts'
 import { startYear } from '../../../../core/month.ts'

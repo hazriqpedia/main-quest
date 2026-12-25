@@ -1,5 +1,5 @@
 /**
- * One goal in a line: its tick, where it stands and its year on the calendar. Opening it shows the
+ * One goal in a line: its tick, where it stands and how it moved. Opening it shows the
  * steps, what Claude thinks and everything that can be changed. The same row on Goals, Career and Health.
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
