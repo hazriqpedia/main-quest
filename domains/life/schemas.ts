@@ -9,11 +9,18 @@ const text = z.string().trim().min(1)
 /** One line the user types: a sentence or two at most. */
 const line = z.string().trim().min(1).max(200)
 const id = z.string().min(1)
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/)
 
 /** A goal that follows a figure the app already knows. */
 const linkSchema = z.discriminatedUnion('kind', [
   /** An account reaching an amount, in ringgit or grams. */
-  z.strictObject({ kind: z.literal('account'), account: idSchema, target: z.number().positive() }),
+  z.strictObject({
+    kind: z.literal('account'),
+    account: idSchema,
+    target: z.number().positive(),
+    /** Targets it had before, and the day each was changed. */
+    was: z.array(z.strictObject({ until: z.iso.date(), target: z.number().positive() })).optional(),
+  }),
   z.strictObject({ kind: z.literal('hajj') }),
 ])
 
@@ -38,6 +45,12 @@ export const lifeGoalSchema = z.strictObject({
   let_go: z.literal(true).optional(),
   /** On a goal carried from an earlier year: why it slipped, in the user's words. */
   slipped: line.optional(),
+  /** What to do, in order, and what was done: a step with a date is history and stays. */
+  steps: z.array(z.strictObject({ id, text: line, done_on: z.iso.date().optional(), /** Taken from Claude's plan. */ from: z.literal('claude').optional() })).optional(),
+  /** The month it should be done by, for a goal that follows no figure. */
+  by: month.optional(),
+  /** The day it was written down. Left out on goals from before this was kept. */
+  set_on: z.iso.date().optional(),
 })
 
 const kilograms = z.number().min(30).max(300)
@@ -121,8 +134,8 @@ const check = z.strictObject({
   /** The id of a goal, habit or learning step, or "weight_goal". The app shows its real name. */
   ref: text,
   verdict: z.enum(VERDICTS),
-  /** Where it stands. */
-  now: text,
+  /** Where it stands. The row shows the figures, so this is left out for a goal. */
+  now: text.optional(),
   /** Whether it makes sense, can be done and is healthy. */
   judgement: text,
   next: text.optional(),
@@ -159,12 +172,15 @@ const overall = z.strictObject({
   cheer: text.optional(),
 })
 
+/** What Claude proposes for a goal: a few steps in order, the last being what done looks like, and a month. */
+const plan = { steps: z.array(text).max(5).optional(), by: month.optional() }
+
 /** What Claude thinks of the goals, on the Goals tab. */
 const goalsPart = z.strictObject({
   summary: headline,
   ...depth,
   points,
-  suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text, first_step: text.optional() })).max(4).default([]),
+  suggested: z.array(z.strictObject({ title: text, area: z.enum(AREAS), year, why: text, first_step: text.optional(), ...plan })).max(4).default([]),
 })
 
 /**
@@ -184,7 +200,7 @@ export const goalsYearViewSchema = z.strictObject({
   themes: z.array(z.strictObject({ title: text, why: text })).max(3).default([]),
   /** What to do with each goal the year already has. */
   advice: z
-    .array(z.strictObject({ ref: text, call: z.enum(['keep', 'sharpen', 'shrink', 'someday']), why: text, title: text.optional(), first_step: text.optional() }))
+    .array(z.strictObject({ ref: text, call: z.enum(['keep', 'sharpen', 'shrink', 'someday']), why: text, title: text.optional(), first_step: text.optional(), ...plan }))
     .max(8)
     .default([]),
   /** Asked when the answer would change the draft. Answers are kept under Setup and read next time. */
@@ -236,7 +252,7 @@ export const lifeYearViewSchema = z.strictObject({
   /** How one part of the year bore on another. */
   touch: points,
   /** What happened in a month that stands out. */
-  turns: z.array(z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), text: line })).max(3).default([]),
+  turns: z.array(z.strictObject({ month, text: line })).max(3).default([]),
   /** Lines from the facts it has something to add to. */
   fun: z.array(z.strictObject({ id, quip: z.string().trim().min(1).max(160), /** The line's own words then. Filled in by the app. */ about: z.string().optional() })).max(6).default([]),
   /** Which of the user's own lines to show, by its id. The words always come from the records. */

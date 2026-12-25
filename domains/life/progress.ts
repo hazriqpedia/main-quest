@@ -29,16 +29,19 @@ export interface GoalNumbers {
   reached_by_year_end: boolean | null
 }
 
-export function goalNumbers(goal: GoalView, { today, plan, hajj }: {
+export function goalNumbers(goal: GoalView, { today, plan, hajj, waiting = false }: {
   today: string
   plan: { account_id?: string; amount_rm: number }[]
   /** Planned months to the full Hajj cost, if known. */
   hajj: { months_to_go: number | null } | null
+  /** This month's transfer is planned and not in yet, so the running month still counts. */
+  waiting?: boolean
 }): GoalNumbers | null {
   if (!goal.progress) return null
   const { held, target, unit } = goal.progress
   const remaining = Math.max(target - held, 0)
   const months_left = Math.max((goal.year - Number(today.slice(0, 4))) * 12 + 12 - Number(today.slice(5, 7)), 0)
+  const payments = months_left + (waiting ? 1 : 0)
   // Ringgit transfers do not buy grams, so a gold goal has no planned amount.
   const account = goal.link?.kind === 'account' ? goal.link.account : null
   const planned = unit === 'RM' && account ? Math.round(plan.filter((p) => p.account_id === account).reduce((sum, p) => sum + p.amount_rm, 0) * 100) : null
@@ -49,8 +52,8 @@ export function goalNumbers(goal: GoalView, { today, plan, hajj }: {
     months_left,
     planned_monthly_sen: planned,
     months_at_plan: months,
-    needed_monthly_sen: unit === 'RM' && remaining > 0 && months_left > 0 ? Math.ceil(remaining / months_left) : null,
-    reached_by_year_end: months === null ? (planned === 0 ? false : null) : months <= months_left,
+    needed_monthly_sen: unit === 'RM' && remaining > 0 && payments > 0 ? Math.ceil(remaining / payments) : null,
+    reached_by_year_end: months === null ? (planned === 0 ? false : null) : months <= payments,
   }
 }
 
@@ -94,7 +97,7 @@ export function recently({ today, saved, weigh_ins, goals, learning, wins }: {
   today: string
   saved: { month: string; total_sen: number }[]
   weigh_ins: WeighIn[]
-  goals: { title: string; done_on?: string }[]
+  goals: { title: string; year: number; done_on?: string }[]
   learning: { title: string; done_on?: string }[]
   wins: { date: string; text: string }[]
 }) {
@@ -106,6 +109,8 @@ export function recently({ today, saved, weigh_ins, goals, learning, wins }: {
     return now === undefined || before === undefined ? null : now - before
   }
   const lately = (date: string | undefined) => date !== undefined && day(today) - day(date) <= LATELY_DAYS
+  // A goal typed in years later was not finished on the day it was ticked. Closing a year in January still counts.
+  const inItsYear = (g: { year: number; done_on?: string }) => g.done_on!.slice(0, 4) === String(g.year) || g.done_on!.startsWith(`${g.year + 1}-01`)
   const latest = weigh_ins.at(-1)
   // The last weigh-in at least a fortnight before the latest one.
   const earlier = latest && weigh_ins.filter((w) => day(latest.date) - day(w.date) >= 14).at(-1)
@@ -116,7 +121,7 @@ export function recently({ today, saved, weigh_ins, goals, learning, wins }: {
     recorded_savings_change_3_months_sen: change(3),
     weight_change_kg: latest && compared ? Math.round((latest.kg - compared.kg) * 10) / 10 : null,
     weight_compared_with: compared?.date ?? null,
-    goals_finished: goals.filter((g) => lately(g.done_on)).map((g) => g.title),
+    goals_finished: goals.filter((g) => lately(g.done_on) && inItsYear(g)).map((g) => g.title),
     learning_finished: learning.filter((l) => lately(l.done_on)).map((l) => l.title),
     wins: wins.filter((w) => lately(w.date)).map((w) => w.text),
   }

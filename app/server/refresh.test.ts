@@ -174,7 +174,7 @@ describe('Claude’s answer', () => {
     const block = skill.split('## One other year')[1]!.split('```json')[1]!.split('```')[0]!
     const example = JSON.parse(block.replace('YYYY-MM-DD', '2026-11-15'))
     expect(() => goalsYearViewSchema.parse(example)).not.toThrow()
-    const lists = [example.moved, example.checks, example.points, example.watch, example.suggested, example.next.week, example.history, example.themes, example.advice, example.questions]
+    const lists = [example.checks, example.points, example.watch, example.suggested, example.suggested[0].steps, example.advice[0].steps, example.history, example.themes, example.advice, example.questions]
     for (const list of lists) expect(list?.length).toBeGreaterThan(0)
   })
 

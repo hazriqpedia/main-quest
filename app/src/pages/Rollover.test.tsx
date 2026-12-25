@@ -179,7 +179,7 @@ describe('Start next year', () => {
     expect(stored().goals).toHaveLength(0)
     fireEvent.click(view.getByRole('button', { name: '+ Add to 2027: Invented idea' }))
     await waitFor(() => expect(stored().goals).toHaveLength(1))
-    expect(stored().goals[0]).toMatchObject({ title: 'Invented idea', year: 2027, first_step: 'Invented step.', done: false })
+    expect(stored().goals[0]).toMatchObject({ title: 'Invented idea', year: 2027, steps: [{ text: 'Invented step.', from: 'claude' }], done: false })
     expect(stored().goals[0]).not.toHaveProperty('why')
     await waitFor(() => expect(view.queryByRole('button', { name: /Invented idea/ })).toBeNull())
   })

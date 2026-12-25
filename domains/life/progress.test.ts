@@ -26,6 +26,14 @@ describe('what a goal still needs', () => {
     expect(goalNumbers(linked(300000, 100000, 2032), { today: '2031-04-10', plan, hajj: null })).toMatchObject({ months_left: 20, reached_by_year_end: true })
   })
 
+  it('counts the running month while its transfer is still to come', () => {
+    // On 1 January an on-plan goal has twelve payments ahead, not eleven.
+    const goal = linked(300000, 60000)
+    expect(goalNumbers(goal, { today: '2031-01-01', plan, hajj: null, waiting: true })).toMatchObject({ months_left: 11, months_at_plan: 12, reached_by_year_end: true, needed_monthly_sen: 20000 })
+    // Once it is in, only the later months are left.
+    expect(goalNumbers(linked(300000, 80000), { today: '2031-01-28', plan, hajj: null })).toMatchObject({ months_left: 11, months_at_plan: 11, reached_by_year_end: true })
+  })
+
   it('says nothing is left once reached, and cannot tell without a plan', () => {
     expect(goalNumbers(linked(100000, 100000), { today: '2031-04-10', plan, hajj: null })).toMatchObject({ remaining: 0, months_at_plan: 0, reached_by_year_end: true })
     expect(goalNumbers(linked(300000, 0), { today: '2031-04-10', plan: [], hajj: null })).toMatchObject({ planned_monthly_sen: 0, months_at_plan: null, reached_by_year_end: false })
@@ -58,7 +66,12 @@ describe('what changed lately', () => {
         today: '2031-04-10',
         saved: [{ month: '2031-01', total_sen: 100 }, { month: '2031-03', total_sen: 300 }, { month: '2031-04', total_sen: 450 }],
         weigh_ins: [{ date: '2031-03-01', kg: 90 }, { date: '2031-04-09', kg: 88.5 }],
-        goals: [{ title: 'Done lately', done_on: '2031-04-01' }, { title: 'Long ago', done_on: '2030-01-01' }],
+        goals: [
+          { title: 'Done lately', year: 2031, done_on: '2031-04-01' },
+          { title: 'Long ago', year: 2030, done_on: '2030-01-01' },
+          // Typed in and ticked years later: when it was ticked is not when it was done.
+          { title: 'An old one, ticked in bulk', year: 2027, done_on: '2031-04-02' },
+        ],
         learning: [{ title: 'A step', done_on: '2031-03-20' }],
         wins: [{ date: '2031-04-02', text: 'A win' }],
       }),

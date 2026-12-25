@@ -63,8 +63,8 @@ export function YearDraft({ year, data, write, onDone }: { year: number; data: L
   const theme = themeOf(data.life, year)
   const key = (title: string) => title.trim().toLowerCase()
   const taken = new Set(data.life.goals.filter((g) => g.year === year).flatMap((g) => [key(g.title), ...(g.renamed_from ? [key(g.renamed_from)] : [])]))
-  // The life review can suggest goals for the year too.
-  const all = [...(view?.suggested ?? []), ...(data.view?.goals.suggested ?? [])]
+  // One source at a time: the year's own draft, or the life review's ideas until there is one.
+  const all = view ? view.suggested : (data.view?.goals.suggested ?? [])
   const ideas = all.filter((s, i) => s.year === year && !taken.has(key(s.title)) && all.findIndex((o) => o.year === year && key(o.title) === key(s.title)) === i)
   const full = yearIsFull(data.life.goals, year)
   const advice = (view?.advice ?? []).flatMap((item) => {

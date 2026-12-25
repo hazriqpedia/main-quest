@@ -5,7 +5,7 @@
  */
 import { addMonths } from '../../core/month.ts'
 import type { PlannedEvent } from '../../core/schemas.ts'
-import { MAX_OPEN_GOALS, openGoals, unfinished, type GoalView } from '../life/goals.ts'
+import { MAX_OPEN_GOALS, copyFor, openGoals, unfinished, type GoalView } from '../life/goals.ts'
 import type { Life } from '../life/schemas.ts'
 import { isOnce } from '../money/assemble.ts'
 import type { Account, Setup } from '../money/schemas.ts'
@@ -150,18 +150,10 @@ export function applyRollover(input: RolloverInput, chosen: string[], newId: () 
     .filter((g) => !choiceFor(g.id).done && !choiceFor(g.id).let_go)
     .map((goal): Life['goals'][number] => {
       const slipped = slippedOf(goal.id)
+      // From the record itself: the judged goal also carries what was worked out. Why it matters still
+      // holds, and so do the steps not done yet; the ones done stay with the year they were done in.
       return {
-        id: newId(),
-        year: next,
-        title: goal.title,
-        ...(goal.renamed_from ? { renamed_from: goal.renamed_from } : {}),
-        area: goal.area,
-        done: false,
-        ...(goal.link ? { link: goal.link } : {}),
-        carried_from: goal.carried_from ?? goal.year,
-        // Why it matters still holds; the first step may not, but it is theirs to change.
-        ...(goal.why ? { why: goal.why } : {}),
-        ...(goal.first_step ? { first_step: goal.first_step } : {}),
+        ...copyFor(input.life.goals.find((g) => g.id === goal.id)!, next, newId()),
         ...(slipped ? { slipped } : {}),
         ...(choiceFor(goal.id).someday ? { someday: true as const } : {}),
       }

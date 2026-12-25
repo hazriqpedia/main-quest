@@ -131,7 +131,7 @@ describe('carrying goals into a year of at most five', () => {
 
   it('keeps why it slipped, and the goal’s own why and first step', () => {
     const lines = { why: 'Stay safe near water', first_step: 'Find a class' }
-    const withLines = { ...input, yearGoals: yearGoals.map((g) => (g.id === 'open' ? { ...g, ...lines } : g)) }
+    const withLines = { ...input, life: { ...life, goals: life.goals.map((g) => (g.id === 'open' ? { ...g, ...lines } : g)) }, yearGoals: yearGoals.map((g) => (g.id === 'open' ? { ...g, ...lines } : g)) }
     const next = applyRollover(withLines, ['goal:open'], newId, { 'goal:open': { slipped: '  Classes were full  ' } })
     expect(next.life.goals.at(-1)).toMatchObject({ year: 2027, why: 'Stay safe near water', first_step: 'Find a class', slipped: 'Classes were full', carried_from: 2026 })
     expect(next.life.goals.at(-1)).not.toHaveProperty('someday')
