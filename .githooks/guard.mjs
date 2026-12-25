@@ -287,11 +287,14 @@ function scanFile(path, read, label = path) {
   scanText(label, read(), { lockfile: path === 'package-lock.json' })
 }
 
+/** Dependabot signs its commits with GitHub's public support address. Only that exact line is let through. */
+const BOT_SIGN_OFF = /^Signed-off-by: dependabot\[bot\] <support@github\.com>$/gm
+
 /** Every file and message in the given commits, including content later removed. */
 function scanCommits(range) {
   for (const sha of git('rev-list', ...range).split('\n').filter(Boolean)) {
     const short = sha.slice(0, 7)
-    scanText(`commit ${short} message`, git('log', '-1', '--format=%B', sha).replace(/^Co-Authored-By:.*$/gim, ''))
+    scanText(`commit ${short} message`, git('log', '-1', '--format=%B', sha).replace(/^Co-Authored-By:.*$/gim, '').replace(BOT_SIGN_OFF, ''))
     for (const path of list('diff-tree', '--root', '--no-commit-id', '-r', '-z', '--name-only', '--diff-filter=ACMRT', sha)) {
       const before = problems.length
       scanFile(path, () => git('show', `${sha}:${path}`), `commit ${short} ${path}`)
