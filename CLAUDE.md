@@ -64,7 +64,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
 | `assist/*.json` | Conversations from Ask Claude, with what became of each suggestion | app |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
-| `profile.json` | Birthday, height, weight history, jobs with highlights; not used by scripts | Setup screen |
+| `profile.json` | Name, birthday, height, jobs with highlights, skills; weight history | Setup screen (weight: Health) |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
 | `money/receipts.json` | Receipts inbox: bills and receipts found in email, each waiting, filed into a bill on This month, or dismissed. The scan only adds (`npm run money:scan`) | The receipts scan, This month screen |
 | `money/send-seen.json` | Cards whose statement the user has looked over as it is sent to Claude, with the day | This month |

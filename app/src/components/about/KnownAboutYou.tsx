@@ -1,16 +1,43 @@
-/** Everything Claude has been told, to read, correct or add to. */
+/** Everything Claude has been told, to read, correct or add to. The page loads it once and shares it. */
 import { useState } from 'react'
 import { demo } from '../../api.ts'
 import { field, quiet, secondary, today } from '../../form.ts'
 import { TrashButton } from '../rows.tsx'
 import { Card } from '../ui.tsx'
-import { useAbout } from './useAbout.ts'
+import type { useAbout } from './useAbout.ts'
 
-export function KnownAboutYou() {
-  const { about, save, error } = useAbout()
+type Shared = ReturnType<typeof useAbout>
+
+export function Hajj({ about, save }: Pick<Shared, 'about' | 'save'>) {
+  const [turn, setTurn] = useState<string>()
+  if (!about) return null
+  const saveHajj = (registered: boolean, year: string) => {
+    const number = Number(year)
+    void save((before) => ({
+      ...before,
+      hajj: { registered, ...(registered && number >= 1440 && number <= 1600 ? { turn_hijri: number } : {}) },
+    })).catch(() => undefined)
+  }
+  const year = turn ?? String(about.hajj?.turn_hijri ?? '')
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-300">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" className="size-4 accent-zinc-100" disabled={demo} checked={about.hajj?.registered ?? false} onChange={(e) => saveHajj(e.target.checked, year)} />
+        Registered for Hajj
+      </label>
+      {about.hajj?.registered && (
+        <label className="flex items-center gap-2 text-xs text-zinc-500">
+          Turn (Hijri year)
+          <input inputMode="numeric" aria-label="Hajj turn year" className={`${field} w-20`} value={year} onChange={(e) => setTurn(e.target.value)} onBlur={() => turn !== undefined && saveHajj(true, turn)} />
+        </label>
+      )}
+    </div>
+  )
+}
+
+export function KnownAboutYou({ about, save, error }: Shared) {
   const [editing, setEditing] = useState<string>()
   const [text, setText] = useState('')
-  const [turn, setTurn] = useState<string>()
   if (!about) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
 
   const write = (id: string) => {
@@ -29,29 +56,8 @@ export function KnownAboutYou() {
       <button type="submit" className={secondary} disabled={demo}>Save</button>
     </form>
   )
-  const saveHajj = (registered: boolean, year: string) => {
-    const number = Number(year)
-    void save((before) => ({
-      ...before,
-      hajj: { registered, ...(registered && number >= 1440 && number <= 1600 ? { turn_hijri: number } : {}) },
-    })).catch(() => undefined)
-  }
-  const year = turn ?? String(about.hajj?.turn_hijri ?? '')
-
   return (
     <Card className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-zinc-300">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" className="size-4 accent-zinc-100" disabled={demo} checked={about.hajj?.registered ?? false} onChange={(e) => saveHajj(e.target.checked, year)} />
-          Registered for Hajj
-        </label>
-        {about.hajj?.registered && (
-          <label className="flex items-center gap-2 text-xs text-zinc-500">
-            Turn (Hijri year)
-            <input inputMode="numeric" aria-label="Hajj turn year" className={`${field} w-20`} value={year} onChange={(e) => setTurn(e.target.value)} onBlur={() => turn !== undefined && saveHajj(true, turn)} />
-          </label>
-        )}
-      </div>
       <ul className="divide-y divide-zinc-800/40">
         {about.notes.map((note) => (
           <li key={note.id} className="group py-2">

@@ -1,7 +1,7 @@
-/** The top of the Dashboard: how this month is going, when pay comes, and whether next month fits. */
+/** The top of the Dashboard: how this month is going, and whether next month fits. Payday is on Your month. */
 import type { ReactNode } from 'react'
 import type { HomeData } from '../../../shared.ts'
-import { dayLabel, monthLabel, rm } from '../../format.ts'
+import { monthLabel, rm } from '../../format.ts'
 import { OverTag } from '../ui.tsx'
 
 const nameOf = (month: string) => monthLabel(month).split(' ')[0]!
@@ -13,7 +13,7 @@ function Tile({ title, note, href, figure, over, children }: { title: string; no
         <span className="uppercase tracking-wider">{title}</span>
         {note && <span>{note}</span>}
       </span>
-      <span className="mt-2 flex flex-wrap items-center gap-x-2 text-2xl font-semibold tabular-nums text-zinc-100">
+      <span className="mt-2 flex flex-wrap items-center gap-x-2 text-3xl font-semibold tabular-nums text-zinc-100 sm:text-4xl">
         {figure}
         {over && <OverTag>Over</OverTag>}
       </span>
@@ -34,24 +34,17 @@ function PlannedTile({ month, fit }: { month: string; fit: HomeData['next_month'
 }
 
 export function Answers({ data }: { data: HomeData }) {
-  const { month: { month, story, planned }, payday, next_month: next } = data
+  const { month: { month, story, planned }, next_month: next } = data
   const left = story?.left_sen ?? null
   const spending = story?.left_of === 'spending'
   return (
-    <section aria-label="At a glance" className="mb-8 grid gap-4 lg:grid-cols-3">
+    <section aria-label="At a glance" className="mb-8 grid gap-4 sm:grid-cols-2">
       {story ? (
         <Tile title={nameOf(month)} {...(story.so_far ? { note: 'so far' } : {})} href={`#/review/${month}`} figure={left === null ? '—' : rm(Math.abs(left))} over={story.over_sen !== null}>
           {left === null ? 'Add your pay to see what is left.' : left < 0 ? (spending ? 'more than your spending money' : 'short') : spending ? 'left to spend' : 'left'}
         </Tile>
       ) : (
         <PlannedTile month={month} fit={planned} />
-      )}
-      {payday ? (
-        <Tile title="Next payday" href={`#/month/${payday.date.slice(0, 7)}`} figure={payday.days === 0 ? 'Today' : dayLabel(payday.date)}>
-          {payday.days === 0 ? dayLabel(payday.date) : payday.days === 1 ? 'tomorrow' : `in ${payday.days} days`}
-        </Tile>
-      ) : (
-        <Tile title="Next payday" href="#/setup" figure="—">Set your payday in Setup.</Tile>
       )}
       <PlannedTile month={next.month} fit={next.fit} />
     </section>

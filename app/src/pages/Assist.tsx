@@ -3,8 +3,9 @@ import { Icon } from '../components/icons.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { AskEvent, Conversation, Proposal } from '../../server/assist.ts'
 import { api, demo } from '../api.ts'
+import { notices, tell } from '../claudeRun.ts'
 import { Words } from '../components/assist/Words.tsx'
-import { AREA, ASK_ABOUT } from '../components/life/words.ts'
+import { AREA, ASK_ABOUT, ASK_NOW } from '../components/life/words.ts'
 import { TrashButton } from '../components/rows.tsx'
 import { Card } from '../components/ui.tsx'
 import { field, primary, quiet, secondary } from '../form.ts'
@@ -76,6 +77,7 @@ export function Assist() {
   const stop = useRef<AbortController>(null)
   const end = useRef<HTMLDivElement>(null)
   const busy = asked !== undefined
+  const [permission, setPermission] = useState(notices)
 
   const refresh = useCallback(() => {
     api<{ conversations: Summary[] }>('assist').then((r) => setList(r.conversations)).catch(() => undefined)
@@ -99,20 +101,29 @@ export function Assist() {
     setError(undefined)
     let id = open?.id
     let finished = false
+    let failed = false
     try {
       await stream({ id, message: text.trim() }, controller.signal, (event) => {
         if (event.type === 'start') id = event.id
         else if (event.type === 'text') setAnswer((before) => before + event.text)
         else if (event.type === 'reading') setAnswer('')
-        else if (event.type === 'error') setError(event.error)
+        else if (event.type === 'error') {
+          failed = true
+          setError(event.error)
+        }
         else {
           finished = true
           setOpen(event.conversation)
         }
       })
     } catch (reason) {
-      if (!controller.signal.aborted) setError((reason as Error).message)
+      if (!controller.signal.aborted) {
+        failed = true
+        setError((reason as Error).message)
+      }
     }
+    // Never the question or the answer: a notification can show on a locked screen.
+    if ((finished || failed) && !controller.signal.aborted) tell({ ok: !failed, done: 'Claude has answered.', failed: 'Claude could not answer.', href: '#/ask' })
     // Stopped or failed: show what was kept.
     if (!finished && id) {
       await new Promise((r) => setTimeout(r, 300))
@@ -122,6 +133,21 @@ export function Assist() {
     setAnswer('')
     refresh()
   }
+
+  // Waits a tick: React's development check mounts the page twice, and leaving it stops an answer.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const question = sessionStorage.getItem(ASK_NOW)
+      if (!question) return
+      sessionStorage.removeItem(ASK_NOW)
+      // Nothing can be sent with invented data, so it is left in the box.
+      if (demo) setMessage(question)
+      else void send(question)
+    })
+    return () => window.clearTimeout(timer)
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const decide = async (message: number, index: number, action: 'save' | 'dismiss') => {
     setError(undefined)
@@ -189,13 +215,18 @@ export function Assist() {
 
         <form className="sticky bottom-0 mt-6 bg-[#09090b] pb-3 pt-2" onSubmit={submit}>
           <div className="flex items-end gap-2">
-            <textarea aria-label="Your message" rows={2} maxLength={4000} placeholder="Ask anything about your life review" className={`${field} flex-1 resize-none`} value={message} disabled={demo} onChange={(e) => setMessage(e.target.value)} onKeyDown={keys} />
+            <textarea aria-label="Your message" rows={message.length > 150 ? 6 : 2} maxLength={4000} placeholder="Ask anything about your life review" className={`${field} flex-1 resize-none`} value={message} disabled={demo} onChange={(e) => setMessage(e.target.value)} onKeyDown={keys} />
             {busy ? (
               <button type="button" className={secondary} onClick={() => stop.current?.abort()}>Stop</button>
             ) : (
               <button type="submit" className={primary} disabled={demo || !message.trim()}>Send</button>
             )}
           </div>
+          {busy && permission === 'default' && (
+            <button type="button" className={`${quiet} mt-2`} onClick={() => void Notification.requestPermission().then(setPermission)}>
+              Tell me when it is done
+            </button>
+          )}
           <p className="mt-2 text-xs text-zinc-600">
             {demo ? 'Not available with invented data.' : 'What Claude reads is sent to Anthropic and counts against your Claude plan. It cannot change anything unless you tap Save.'}
           </p>

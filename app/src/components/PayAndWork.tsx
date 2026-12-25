@@ -1,11 +1,11 @@
-/** Pay and jobs as lines you read; tap one to change it. History stays folded. */
+/** Pay, and jobs, as lines you read; tap one to change it. History stays folded. */
 import type { ReactNode } from 'react'
 import type { Plan, Setup } from '../../shared.ts'
 import { field, quiet, shortMonth } from '../form.ts'
 import { formatRm } from '../format.ts'
 import { MoneyInput } from './MoneyInput.tsx'
 import { MonthInput } from './MonthInput.tsx'
-import { TrashButton } from './rows.tsx'
+import { Entry } from './Entry.tsx'
 import { Card, Tag } from './ui.tsx'
 
 export type Reason = NonNullable<Setup['pay'][number]['reason']>
@@ -37,67 +37,36 @@ const money = (text: string) => {
 }
 const labelled = 'block text-xs text-zinc-500'
 
-/** One readable line with delete on hover, and its editor underneath when open. */
-function Entry({ title, detail, end, open, onToggle, onRemove, removeLabel, children }: {
-  title: string
-  detail: string
-  end?: ReactNode
-  open: boolean
-  onToggle: () => void
-  onRemove: () => void
-  removeLabel: string
-  children: ReactNode
-}) {
-  return (
-    <div className={`rounded-lg ${open ? 'bg-zinc-900' : ''}`}>
-      <div className="group flex items-center gap-1 rounded-lg hover:bg-zinc-900">
-        <button type="button" aria-expanded={open} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 px-2 py-1.5 text-left" onClick={onToggle}>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm text-zinc-200">{title}</span>
-            {detail && <span className="block truncate text-xs text-zinc-500">{detail}</span>}
-          </span>
-          <span className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-zinc-500">{end}</span>
-        </button>
-        <TrashButton label={removeLabel} onClick={onRemove} />
-      </div>
-      {open && (
-        <div className="space-y-3 px-2 pb-3 pt-1">
-          {children}
-          <div className="text-right">
-            <button type="button" className={quiet} onClick={onToggle}>Done</button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
+const history = (label: string, children: ReactNode) => (
+  <details>
+    <summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500 hover:text-zinc-300">{label}</summary>
+    <div className="mt-1">{children}</div>
+  </details>
+)
+
+interface Shared {
+  month: string
+  openRow: string | undefined
+  setOpenRow: (key: string | undefined) => void
+  newKey: () => string
 }
 
-export function WorkAndPay({ month, payday, onPayday, pay, onPay, jobs, onJobs, plan, openRow, setOpenRow, newKey }: {
-  month: string
+export function PayCard({ month, payday, onPayday, pay, onPay, plan, openRow, setOpenRow, newKey }: Shared & {
   payday: string
   onPayday: (text: string) => void
   pay: PayRow[]
   onPay: (rows: PayRow[]) => void
-  jobs: JobRow[]
-  onJobs: (rows: JobRow[]) => void
   plan: Plan | null
-  openRow: string | undefined
-  setOpenRow: (key: string | undefined) => void
-  newKey: () => string
 }) {
   const info = new Map(plan?.pay.map((p) => [p.from, p]))
   const changePay = (key: string, next: Partial<PayRow>) => onPay(pay.map((p) => (p.key === key ? { ...p, ...next } : p)))
-  const changeJob = (key: string, next: Partial<JobRow>) => onJobs(jobs.map((j) => (j.key === key ? { ...j, ...next } : j)))
   const toggle = (key: string) => setOpenRow(openRow === key ? undefined : key)
 
-  // Only the pay in force (and anything upcoming) and current jobs stay in view.
+  // Only the pay in force (and anything upcoming) stays in view.
   const newestFirst = [...pay].sort((a, b) => (b.from || '9').localeCompare(a.from || '9'))
   const currentFrom = pay.map((p) => p.from).filter((from) => from && from <= month).sort().at(-1)
   const recentPay = newestFirst.filter((p) => p.fresh || !currentFrom || p.from >= currentFrom)
   const pastPay = newestFirst.filter((p) => !recentPay.includes(p))
-  const byStart = [...jobs].sort((a, b) => (b.from || '9').localeCompare(a.from || '9'))
-  const recentJobs = byStart.filter((j) => j.fresh || !j.to)
-  const pastJobs = byStart.filter((j) => !recentJobs.includes(j))
 
   const payEntry = (p: PayRow, past: boolean) => {
     const found = info.get(p.from)
@@ -151,6 +120,45 @@ export function WorkAndPay({ month, payday, onPayday, pay, onPay, jobs, onJobs, 
     )
   }
 
+  const toCheck = pastPay.filter((p) => p.check).length
+
+  return (
+    <Card className="px-2 py-3">
+      <div className="flex items-center justify-end">
+        <label className="flex items-center gap-1 text-xs text-zinc-500">
+          Paid on day
+          <input inputMode="numeric" aria-label="Payday" placeholder="25" className="w-9 rounded-md border border-transparent bg-transparent text-center text-xs text-zinc-300 hover:border-zinc-800 focus:border-zinc-500" value={payday} onChange={(e) => onPayday(e.target.value)} />
+        </label>
+      </div>
+      {recentPay.map((p) => payEntry(p, false))}
+      {pastPay.length > 0 && history(`Pay history · ${pastPay.length}${toCheck ? ` · ${toCheck} to check the month` : ''}`, pastPay.map((p) => payEntry(p, true)))}
+      <button
+        type="button"
+        className={`${quiet} px-2 py-1`}
+        onClick={() => {
+          const key = newKey()
+          onPay([{ key, from: month, net: '', gross: '', reason: '', check: false, fresh: true }, ...pay])
+          setOpenRow(key)
+        }}
+      >
+        + Pay change
+      </button>
+
+    </Card>
+  )
+}
+
+export function JobsCard({ month, jobs, onJobs, openRow, setOpenRow, newKey }: Shared & {
+  jobs: JobRow[]
+  onJobs: (rows: JobRow[]) => void
+}) {
+  const changeJob = (key: string, next: Partial<JobRow>) => onJobs(jobs.map((j) => (j.key === key ? { ...j, ...next } : j)))
+  const toggle = (key: string) => setOpenRow(openRow === key ? undefined : key)
+
+  const byStart = [...jobs].sort((a, b) => (b.from || '9').localeCompare(a.from || '9'))
+  const recentJobs = byStart.filter((j) => j.fresh || !j.to)
+  const pastJobs = byStart.filter((j) => !recentJobs.includes(j))
+
   const jobEntry = (j: JobRow) => {
     const range = [j.from ? shortMonth(j.from) : '', j.to ? shortMonth(j.to) : 'now'].filter(Boolean).join(' – ')
     const title = [j.role, j.employer].filter(Boolean).join(' · ') || 'New job'
@@ -198,39 +206,8 @@ export function WorkAndPay({ month, payday, onPayday, pay, onPay, jobs, onJobs, 
     )
   }
 
-  const history = (label: string, children: ReactNode) => (
-    <details>
-      <summary className="cursor-pointer px-2 py-1 text-xs text-zinc-500 hover:text-zinc-300">{label}</summary>
-      <div className="mt-1">{children}</div>
-    </details>
-  )
-  const heading = 'px-2 text-[10px] uppercase tracking-wider text-zinc-500'
-  const toCheck = pastPay.filter((p) => p.check).length
-
   return (
     <Card className="px-2 py-3">
-      <div className="flex items-center justify-between">
-        <h3 className={heading}>Pay</h3>
-        <label className="flex items-center gap-1 text-xs text-zinc-500">
-          Paid on day
-          <input inputMode="numeric" aria-label="Payday" placeholder="25" className="w-9 rounded-md border border-transparent bg-transparent text-center text-xs text-zinc-300 hover:border-zinc-800 focus:border-zinc-500" value={payday} onChange={(e) => onPayday(e.target.value)} />
-        </label>
-      </div>
-      {recentPay.map((p) => payEntry(p, false))}
-      {pastPay.length > 0 && history(`Pay history · ${pastPay.length}${toCheck ? ` · ${toCheck} to check the month` : ''}`, pastPay.map((p) => payEntry(p, true)))}
-      <button
-        type="button"
-        className={`${quiet} px-2 py-1`}
-        onClick={() => {
-          const key = newKey()
-          onPay([{ key, from: month, net: '', gross: '', reason: '', check: false, fresh: true }, ...pay])
-          setOpenRow(key)
-        }}
-      >
-        + Pay change
-      </button>
-
-      <h3 className={`${heading} mt-3 border-t border-zinc-800/50 pt-3`}>Job</h3>
       {recentJobs.map(jobEntry)}
       {pastJobs.length > 0 && history(`Earlier jobs · ${pastJobs.length}`, pastJobs.map(jobEntry))}
       <button

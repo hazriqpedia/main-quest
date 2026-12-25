@@ -3,45 +3,37 @@
  * when, and what is coming. The rest lives on its own page, one tap away.
  */
 import { useCallback, useEffect, useState } from 'react'
+import { dayLine } from '../../../domains/home/front.ts'
 import type { HomeData } from '../../shared.ts'
 import { api } from '../api.ts'
 import { FunLineCard } from '../components/FunFact.tsx'
 import { Ahead } from '../components/home/Ahead.tsx'
 import { Answers } from '../components/home/Answers.tsx'
 import { BigPicture } from '../components/home/BigPicture.tsx'
+import { Greeting } from '../components/home/Greeting.tsx'
 import { Stand } from '../components/home/Stand.tsx'
 import { Suggests } from '../components/home/Suggests.tsx'
-import { Todo } from '../components/home/Todo.tsx'
+import { MainPoint, Todo } from '../components/home/Todo.tsx'
 import { WithAside } from '../components/Layout.tsx'
-import { RefreshLine } from '../components/RefreshLine.tsx'
-import { Card, Fold } from '../components/ui.tsx'
-import { shortDate } from '../format.ts'
+import { PageFooter, PageHeader, type PageScore } from '../components/Page.tsx'
+import { Card } from '../components/ui.tsx'
+import { YourMonth } from '../components/YourMonth.tsx'
+import { monthLabel } from '../format.ts'
 
-function LastUpdated({ upkeep }: { upkeep: HomeData['upkeep'] }) {
-  const latest = upkeep.flatMap((u) => (u.last ? [u.last] : [])).sort().at(-1)
-  return (
-    <Fold title="When each was last updated" found={latest ? `latest ${shortDate(latest)}` : 'nothing yet'}>
-      <dl className="max-w-md space-y-1 text-xs">
-        {upkeep.map((item) => (
-          <div key={item.id} className="flex justify-between gap-3">
-            <dt className="text-zinc-400">
-              {item.href ? (
-                <a href={item.href} className="hover:text-zinc-200" aria-label={`Open ${item.title}`}>
-                  {item.title} <span aria-hidden>›</span>
-                </a>
-              ) : (
-                item.title
-              )}
-            </dt>
-            <dd className="tabular-nums text-zinc-500">
-              {item.last ? shortDate(item.last) : 'Not yet'}
-              {item.next && <span> · next {shortDate(item.next)}</span>}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </Fold>
-  )
+const nameOf = (month: string) => monthLabel(month).split(' ')[0]!
+
+const longDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** The latest closed month's score, explained on its Review. */
+function scoreOf({ month_score: score, good }: HomeData): PageScore | undefined {
+  if (!score) return undefined
+  const change = score.delta !== null && score.before_month ? (score.about_same ? 'about the same' : `${score.delta > 0 ? 'up' : 'down'} ${Math.abs(score.delta)}`) : null
+  return {
+    value: score.score,
+    total: 100,
+    words: [`${nameOf(score.month)} score`, good?.about === 'score' ? 'your best yet' : change].filter(Boolean).join(' · '),
+    onOpen: () => { window.location.hash = `#/review/${score.month}` },
+  }
 }
 
 export function Dashboard() {
@@ -55,11 +47,17 @@ export function Dashboard() {
   if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
 
-  const { view } = data
-  const asking = view?.questions.length ?? 0
+  const focus = data.view?.overall.focus
   return (
     <>
-      <h1 className="sr-only">Dashboard</h1>
+      <PageHeader score={scoreOf(data)}>
+        <p className="text-sm text-zinc-400">{longDay(data.today)}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:pr-52 sm:text-5xl">
+          <Greeting hello={data.hello} />
+        </h1>
+        <p className="mt-2 text-sm text-zinc-400 sm:pr-52">{dayLine(data.todo)}</p>
+        {focus && <MainPoint focus={focus} />}
+      </PageHeader>
       {data.problems.length > 0 && (
         <Card className="mb-4 whitespace-pre-wrap text-xs text-zinc-400">Some of this could not be read:{'\n'}{data.problems.join('\n')}</Card>
       )}
@@ -68,6 +66,7 @@ export function Dashboard() {
         flow
         aside={
           <>
+            <YourMonth {...data.dates} today={data.today} askPayday />
             <Ahead months={data.ahead} />
             <Stand data={data} />
             {data.fun && <FunLineCard fact={data.fun} />}
@@ -77,18 +76,9 @@ export function Dashboard() {
         <Todo data={data} onImported={setData} />
         <Suggests data={data} onDone={load} />
       </WithAside>
-      <div className="mt-8 border-t border-zinc-800/50">
-        {view ? (
-          <Fold title="Claude’s full view" icon="ai" found={`written ${shortDate(view.written_on)}${view.older ? ', older than your records' : ''}${asking > 0 ? ` · ${asking} question${asking === 1 ? '' : 's'} for you` : ''}`}>
-            <BigPicture view={view} onSaved={load} />
-          </Fold>
-        ) : (
-          <div className="border-b border-zinc-800/50 py-3">
-            <RefreshLine kind="life" exists={false} changed={false} subject="a view of everything" onDone={load} />
-          </div>
-        )}
-        <LastUpdated upkeep={data.upkeep} />
-      </div>
+      <PageFooter>
+        <BigPicture view={data.view} onSaved={load} />
+      </PageFooter>
     </>
   )
 }

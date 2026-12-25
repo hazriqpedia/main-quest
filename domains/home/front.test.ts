@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aheadByMonth, goodNews, repeats, splitTodo, todoList, type Todo } from './front.ts'
+import { aheadByMonth, goodNews, repeats, splitTodo, todoList, type Todo, dayLine, type TodoItem } from './front.ts'
 
 // All invented.
 const todo = (id: string, due: string | null = null, more: Partial<Todo> = {}): Todo => ({ id, title: id, detail: null, href: null, due, ...more })
@@ -18,12 +18,14 @@ describe('one list of things to do', () => {
     expect(soon).toMatchObject({ late: false, days: 1 })
   })
 
-  it('shows five and folds the rest, but never a bill or something late', () => {
-    const near = ['a', 'b', 'c', 'd', 'e'].map((id) => todo(id, '2031-04-12'))
-    const { shown, rest } = splitTodo(todoList([...near, todo('bills', null, { keep: true }), todo('cv')], '2031-04-10'))
-    expect(ids(shown)).toEqual(['a', 'b', 'c', 'd', 'e', 'bills'])
-    expect(ids(rest)).toEqual(['cv'])
-    const late = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => todo(id, '2031-04-01'))
+  it('shows up to ten whole, and cuts a longer list without folding a bill or something late', () => {
+    const near = (count: number) => Array.from({ length: count }, (_, i) => todo(`n${i}`, '2031-04-12'))
+    expect(splitTodo(todoList(near(10), '2031-04-10')).rest).toEqual([])
+    const { shown, rest } = splitTodo(todoList([...near(10), todo('bills', null, { keep: true }), todo('cv')], '2031-04-10'))
+    expect(shown).toHaveLength(9)
+    expect(ids(shown)).toContain('bills')
+    expect(ids(rest)).toEqual(['n8', 'n9', 'cv'])
+    const late = Array.from({ length: 12 }, (_, i) => todo(`l${i}`, '2031-04-01'))
     expect(splitTodo(todoList(late, '2031-04-10')).rest).toEqual([])
   })
 })
@@ -71,5 +73,15 @@ describe('repeats', () => {
     expect(repeats('Paint the garden fence green this weekend', 'Paint the garden fence while it is dry')).toBe(true)
     expect(repeats('Paint the garden fence green', 'Borrow a ladder this weekend')).toBe(false)
     expect(repeats('Go on', 'Go on')).toBe(false)
+  })
+})
+
+describe('the line under the greeting', () => {
+  const item = (days: number | null): TodoItem => ({ id: 'x', title: 'x', detail: null, href: null, due: null, days, late: days !== null && days < 0 })
+  it('counts what is overdue and due within a week', () => {
+    expect(dayLine([])).toBe('Nothing to do. You are up to date.')
+    expect(dayLine([item(-1), item(3), item(30)])).toBe('1 thing overdue, 1 due within a week.')
+    expect(dayLine([item(2), item(3)])).toBe('2 things due within a week.')
+    expect(dayLine([item(null), item(30)])).toBe('2 things to do, nothing pressing.')
   })
 })

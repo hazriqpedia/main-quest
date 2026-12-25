@@ -51,7 +51,8 @@ beforeEach(() => {
     else if (pathname === '/api/about') {
       if (options?.method === 'PUT') saveAbout(paths, sent.value, sent.version)
       body = loadAbout(paths)
-    } else throw new Error(`Unexpected request ${pathname}`)
+    } else if (pathname === '/api/home') body = { upkeep: [{ id: 'backup', title: 'Backup', last: null, next: null, href: null }] }
+    else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
 })
@@ -74,10 +75,10 @@ const type = (label: string, value: string) => {
 
 async function open() {
   render(<Setup month="2026-11" />)
-  await screen.findByRole('heading', { name: 'Work and pay' })
+  await screen.findByRole('heading', { name: 'Work' })
 }
 
-describe('Setup: work and pay', () => {
+describe('Setup: pay and work', () => {
   it('reads as text: no fields until a line is tapped', async () => {
     await open()
     expect(line(/RM 4,000\.00 take-home/)).toBeTruthy()
@@ -171,13 +172,48 @@ describe('Setup: what Claude knows', () => {
 })
 
 describe('Setup: how pay is shared', () => {
-  it('sets the split here, and only saves one that adds up to 100', async () => {
+  it('reads as a bar until changed, and only saves a split that adds up to 100', async () => {
     await open()
-    expect(screen.getByRole('heading', { name: 'How your pay is shared' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Pay split' })).toBeTruthy()
+    expect(screen.queryByRole('textbox', { name: 'needs percent' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
     type('needs percent', '60')
     await waitFor(() => expect(screen.getAllByText(/adds up to 110%/).length).toBeGreaterThan(0), SAVED)
     expect(setupFile().budget?.needs).not.toBe(60)
     type('wants percent', '20')
     await waitFor(() => expect(setupFile().budget).toEqual({ needs: 60, wants: 20, savings: 20 }), SAVED)
+  })
+})
+
+describe('Setup: the page', () => {
+  const profile = () => JSON.parse(readFileSync(paths.profile, 'utf8'))
+
+  it('greets by name once one is typed, and keeps the weight history', async () => {
+    const before = { ...profile(), weight: [{ date: '2031-03-07', kg: 70 }] }
+    writeFileSync(paths.profile, JSON.stringify(before))
+    await open()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^(Hello there|Payday)\.$/)
+    expect(screen.queryByLabelText(/Weight/)).toBeNull()
+    type('Name', 'Sam')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Sam.')
+    await waitFor(() => expect(profile().about.name).toBe('Sam'), SAVED)
+    expect(profile().weight).toEqual(before.weight)
+  })
+
+  it('lists what is missing, and drops an item once it is filled in', async () => {
+    await open()
+    const todo = () => within(screen.getByRole('region', { name: 'To do' }))
+    expect(todo().getByText('Add your birthday')).toBeTruthy()
+    expect(await todo().findByText('A backup is due')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Birthday'), { target: { value: '1990-06-15' } })
+    expect(todo().queryByText('Add your birthday')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Your card' }).textContent).toContain('LV ')
+  })
+
+  it('answers the money check-up here, into the same file as the score', async () => {
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: /Money check-up.*0 of 6/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /pay your bills on time/ })).getByRole('button', { name: 'All of them' }))
+    await waitFor(() => expect(JSON.parse(readFileSync(paths.about, 'utf8')).score.bills).toBe(100))
   })
 })

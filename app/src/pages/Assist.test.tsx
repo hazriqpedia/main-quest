@@ -5,6 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { TextDecoderStream } from 'node:stream/web'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { applyProposal, ask, listConversations, readConversation, type Runner } from '../../server/assist.ts'
@@ -73,5 +74,40 @@ describe('Ask Claude', () => {
     await waitFor(() => expect(JSON.parse(readFileSync(paths.life, 'utf8')).learning[0].title).toBe('Invented step'))
     expect(await screen.findByText('Saved ✓')).toBeTruthy()
     expect(screen.getByText(/sent to Anthropic/)).toBeTruthy()
+  })
+
+  it('sends a question started elsewhere as soon as it opens, and only once', async () => {
+    sessionStorage.setItem('main-quest-ask-now', 'Explain the invented point')
+    render(
+      <StrictMode>
+        <Assist />
+      </StrictMode>,
+    )
+    expect(await screen.findByText('idea')).toBeTruthy()
+    expect(sessionStorage.getItem('main-quest-ask-now')).toBeNull()
+    expect(listConversations(paths)).toHaveLength(1)
+  })
+
+  it('tells someone looking elsewhere that the answer is ready, without saying what it is', async () => {
+    const shown: string[] = []
+    vi.stubGlobal('Notification', class {
+      static permission = 'granted'
+      constructor(title: string) {
+        shown.push(title)
+      }
+      close() {}
+    })
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    render(<Assist />)
+    fireEvent.click(screen.getByRole('button', { name: 'Am I ready if I got laid off?' }))
+    await screen.findByText('idea')
+    expect(shown).toEqual([])
+
+    focus.mockReturnValue(false)
+    fireEvent.change(screen.getByLabelText('Your message'), { target: { value: 'Another invented question' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(shown).toEqual(['Claude has answered.']))
+    expect(document.title).toBe('✓ Ready · main-quest')
+    focus.mockRestore()
   })
 })

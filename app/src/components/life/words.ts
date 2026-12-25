@@ -30,3 +30,5 @@ export const AREA_STATUS = { strong: 'Strong', steady: 'Steady', needs_care: 'Ne
 
 /** Where the chat picks up a question started elsewhere. */
 export const ASK_ABOUT = 'main-quest-ask'
+/** A whole question started elsewhere, sent as soon as the chat opens. */
+export const ASK_NOW = 'main-quest-ask-now'

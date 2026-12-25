@@ -41,6 +41,8 @@ const looseRows = z.array(z.record(z.string(), z.unknown())).optional()
 export const profileSchema = z.strictObject({
   schema_version: z.literal(SCHEMA_VERSION),
   about: z.strictObject({
+    /** What the app calls you. */
+    name: z.string().trim().min(1).optional(),
     birthday: z.iso.date().optional(),
     height_cm: z.number().positive().max(300).optional(),
   }),

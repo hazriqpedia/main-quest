@@ -22,7 +22,7 @@ const names = (element: HTMLElement) => within(element).getAllByRole('link').map
 describe('header', () => {
   it('has areas on the first row and the Finance pages on the second', async () => {
     await open('#/about')
-    expect(names(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Dashboard', 'Life', 'Finance', 'Ask Claude', 'Setup', 'About'])
+    expect(names(screen.getByRole('navigation', { name: 'Main' }))).toEqual(['Dashboard', 'Life', 'Finance', 'Ask Claude', 'Setup'])
     expect(screen.queryByRole('navigation', { name: 'Finance' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
     expect(screen.getByText('Made with <3 in KL by @Hazriq')).toBeTruthy()

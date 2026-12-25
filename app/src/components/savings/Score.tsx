@@ -2,28 +2,12 @@
 import { useState } from 'react'
 import { SCORE_QUESTIONS } from '../../../../domains/money/health.ts'
 import type { Health, ScoreQuestion } from '../../../shared.ts'
-import { demo } from '../../api.ts'
-import { quiet, toggleOff, toggleOn } from '../../form.ts'
+import { quiet } from '../../form.ts'
+import { Ask } from '../about/Ask.tsx'
 import { useAbout } from '../about/useAbout.ts'
 import { XpBar } from '../ui.tsx'
 
 type Factor = Health['factors'][number]
-
-function Ask({ id, value, onPick }: { id: ScoreQuestion; value: number | null; onPick: (value: number) => void }) {
-  const { question, options } = SCORE_QUESTIONS[id]
-  return (
-    <div role="group" aria-label={question}>
-      <p className="text-sm text-zinc-300">{question}</p>
-      <div className="mt-1 flex flex-wrap gap-1.5">
-        {options.map(([label, points]) => (
-          <button key={label} type="button" disabled={demo} aria-pressed={value === points} className={value === points ? toggleOn : toggleOff} onClick={() => onPick(points)}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
 
 function Part({ factor, onPick }: { factor: Factor; onPick: (id: ScoreQuestion, value: number) => void }) {
   const [changing, setChanging] = useState(false)

@@ -466,3 +466,21 @@ The user on the running year: ugly, and the months do not fit the product, while
   - The guard passes again, so a new warning means something. It also looks for card, account and phone numbers and key files.
   - A second backup place can be named; a backup then counts only when it is in both.
   - New files are readable by one account only.
+
+## 2026-12-25 (Setup moved to design 2.0)
+
+- **Setup holds facts and targets; Planning holds what you intend to spend.** Two groups, Money (pay, cards, split) then You (work, about you, money check-up, notes for Claude).
+- **No Claude view on Setup** (confirmed): it holds inputs, and other screens already judge them.
+- **A greeting is the large words**, with an optional name (`profile.about.name`). No score in the corner: there is no fair one.
+- **The side column** is To do (what is missing), the month's pay, statement and due dates, and Your card (the user wanted something fun). It replaces the list of section links.
+- **Gathered here:** the six money check-up answers (also still on Savings), sources and backup, and Help (About left the top bar).
+- **Weight today left Setup** (Health records it). **Height stayed**, against the roadmap: it is a fixed fact about you. The Hajj amount kept stays on Savings (not chosen).
+- **Your month is on the Dashboard too** (the user liked it). It replaced the Next payday tile, so payday is said once.
+
+## 2026-12-25 (Dashboard moved to design 2.0)
+
+- **A greeting with a wave is the large words** (the user's idea), with the month score in the corner.
+- **It may be widget-like:** this month and next month stay as two tiles.
+- **Bigger where it matters:** dated to-dos, the first suggestion and Claude's parts of life are large; the rest stay rows.
+- **Claude's view is open, with a spotlight and tabs.** “When each was last updated” left for Setup.
+- **Ask Claude to explain more sends by itself** (the user's choice). One tap uses the plan and sends to Anthropic; the chat page still says what is sent. A question started from a goal still waits to be finished.
