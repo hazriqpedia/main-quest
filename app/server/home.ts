@@ -98,9 +98,9 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const creditAsked = credit?.view.view?.tries[0] ?? credit?.view.view?.questioning[0]
   say('Credit', '#/credit', creditAsked && { title: creditAsked.title, detail: 'detail' in creditAsked ? creditAsked.detail : creditAsked.gives }, credit?.view.outdated ?? false)
   say('Savings', '#/savings', savings?.view?.points[0], savings?.view_outdated ?? false)
-  say('Goals', '#/life', life?.view?.goals.points[0], life?.view_outdated ?? false)
-  say('Career', '#/career', life?.view?.career.points[0], life?.view_outdated ?? false)
-  say('Health', '#/health', life?.view?.health.points[0], life?.view_outdated ?? false)
+  say('Goals', '#/life/goals', life?.view?.goals.points[0], life?.view_outdated ?? false)
+  say('Career', '#/life/career', life?.view?.career.points[0], life?.view_outdated ?? false)
+  say('Health', '#/life/health', life?.view?.health.points[0], life?.view_outdated ?? false)
 
   const year = Number(today.slice(0, 4))
   const goalsOf = (wanted: number) => {
@@ -172,7 +172,11 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   // The turn of the year: a look back, and what to carry over. Tasks, so they sit with what needs doing.
   const yearEnd: Todo[] = []
   const back = lookBackYear(today)
-  if (back !== null) yearEnd.push({ id: 'look_back', title: `Look back on ${back}`, detail: 'How the year went: money, goals and what you did.', href: `#/year/${back}`, due: null })
+  if (back !== null) yearEnd.push({ id: 'look_back', title: `Look back on ${back}`, detail: 'How the year went: money, goals and what you did.', href: `#/life/${back}`, due: null })
+  const starts = startYear(today)
+  if (starts !== null) {
+    yearEnd.push({ id: 'money_year', title: `See what ${starts - 1} was spent on`, detail: 'Say which big buys were worth it, and leave yourself a note for next December.', href: `#/money-year/${starts - 1}`, due: null })
+  }
   // The last two months of the year are when a relief can still be used; in January, the records are gathered for filing.
   const taxYear = Number(today.slice(5, 7)) >= 11 ? year : Number(today.slice(5, 7)) === 1 ? year - 1 : null
   if (taxYear !== null) {
@@ -195,7 +199,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       due: taxYear === year ? `${taxYear}-12-31` : null,
     })
   }
-  const starting = startYear(today)
+  const starting = starts
   if (starting !== null) {
     const rollover = attempt(() => readRollover(paths, starting - 1, now))
     const left = rollover ? rollover.items.length : null
@@ -220,8 +224,8 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
 
   /** Where each can be brought up to date. Backups run in Terminal, so they have no screen. */
   const opens: Record<Upkeep['id'], string | null> = {
-    health_export: '#/health',
-    life_review: '#/life',
+    health_export: '#/life/health',
+    life_review: '#/life/goals',
     savings_review: '#/savings',
     plan_review: '#/planning',
     credit_report: '#/credit',
@@ -232,7 +236,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   }
   const kept = upkeep({
     today,
-    health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths) } : null,
+    health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths), folder: activity.source_folder } : null,
     lifeReview: life?.view?.written_on ?? null,
     savingsReview: savings?.view?.written_on ?? null,
     ...(setup ? { planReview: plan.view?.written_on ?? null } : {}),
@@ -255,7 +259,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     .map((item): Todo => ({ id: item.id, title: item.title, detail: `${said(item)}. ${item.how}`, href: item.href, due: item.next ?? null, ...(item.ready ? { ready: true } : {}) }))
   const groundwork = (life?.readiness.checks ?? [])
     .filter((c) => !c.done && TO_DO_CHECKS.has(c.id))
-    .map((c): Todo => ({ id: c.id, title: c.label, detail: c.detail, href: '#/career', due: null }))
+    .map((c): Todo => ({ id: c.id, title: c.label, detail: c.detail, href: '#/life/career', due: null }))
 
   const goals = [goalsOf(year), Number(today.slice(5, 7)) >= 11 ? goalsOf(year + 1) : null].filter((g) => g !== null)
   const next = addMonths(month, 1)

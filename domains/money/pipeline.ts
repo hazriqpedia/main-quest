@@ -32,6 +32,7 @@ import { loadHabits } from './habits-file.ts'
 import { funFacts } from './funfacts.ts'
 import { scoreFacts, scoreMonths, yearScoreFacts, yearScoreView } from './score.ts'
 import { yearForReview } from './year.ts'
+import { loadYearSpending, readYearAnswers, reviewBasis, spendingFacts } from './year-spending-file.ts'
 import {
   aboutSchema,
   accountsFileSchema,
@@ -331,16 +332,38 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   return result
 }
 
-/** A year looked back on, for the year review. */
-export function writeYearFacts(paths: DataPaths, year: number) {
+/** Every month entered: closed ones as saved, open ones worked out fresh. One that cannot be read is left out. */
+function enteredMonths(paths: DataPaths, now: Date): (DraftMonth | ClosedMonth)[] {
   const closed = closedMonths(paths)
-  const base = yearForReview(year, closed)
+  const open = monthLogs(paths).flatMap((log) => {
+    if (closed.some((c) => c.month === log.month)) return []
+    try {
+      return [preview(paths, log.month, now)]
+    } catch {
+      return []
+    }
+  })
+  return [...closed, ...open].sort((a, b) => a.month.localeCompare(b.month))
+}
+
+/** What was bought in a year, what the user said about it, and what a review of it rests on. `months` saves working them out twice. */
+export function yearBuying(paths: DataPaths, year: number, now = new Date(), months = enteredMonths(paths, now)) {
+  const spending = loadYearSpending(paths, year, months, now)
+  const answers = readYearAnswers(paths, year)
+  return { spending, answers, basis: reviewBasis(spending, answers) }
+}
+
+/** A year looked back on, for the year review. */
+export function writeYearFacts(paths: DataPaths, year: number, now = new Date()) {
+  const closed = closedMonths(paths)
+  const { spending, answers, basis } = yearBuying(paths, year, now)
+  const base = yearForReview(year, closed, basis)
   const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
   const scored = scoreMonths(closed, accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
   const view = yearScoreView(year, Object.values(scored.views).map((v) => v.score))
   // Added after `based_on` is worked out, so a review is not marked out of date by the score alone.
-  const result = { ...base, score: view ? yearScoreFacts(view) : null }
+  const result = { ...base, score: view ? yearScoreFacts(view) : null, spending: spendingFacts(spending, answers) }
   writeJson(paths.yearFacts(year), result)
   return result
 }

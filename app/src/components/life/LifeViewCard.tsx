@@ -1,16 +1,15 @@
 /**
- * What Claude thinks about the tab you are on: the headline, what has moved, each goal judged,
- * and what to do next. Extras are folded. Suggestions are added only when you tap them.
+ * What Claude thinks about the tab you are on: the summary, always in view, then tabs for each goal judged,
+ * what to do next and the rest. Suggestions are added only when you tap them.
  */
-import type { ReactNode } from 'react'
 import { addSuggested } from '../../../../domains/life/goals.ts'
 import type { Life, LifeData } from '../../../shared.ts'
-import { quiet } from '../../form.ts'
 import { Questions } from '../about/Questions.tsx'
 import { RefreshLine } from '../RefreshLine.tsx'
-import { Card, Tag } from '../ui.tsx'
+import { Tabs, type Tab } from '../Tabs.tsx'
+import { Card, Section, Tag } from '../ui.tsx'
 import { Checks, known } from './Checks.tsx'
-import { Cheer, Next, Part, Points, hasNext } from './ViewParts.tsx'
+import { Cheer, Next, Points, hasNext } from './ViewParts.tsx'
 import { Suggestion } from './Suggestion.tsx'
 import type { Write } from './useLife.ts'
 import { AREA } from './words.ts'
@@ -23,25 +22,9 @@ const NOT_ADVICE = {
   health: 'Not medical advice. A doctor can set targets that suit you.',
 }
 
-const SKIP = { goals: 'your goals', career: 'your plan', health: 'your tracking' }
+const IDEAS = { goals: 'Goals you could add', career: 'Steps you could take', health: 'Habits you could try' }
 
-/** The view can be long; this goes to what you came to tick. Not a link: the address holds the page. */
-function skipPast(section: Element) {
-  const header = parseFloat(getComputedStyle(document.documentElement).fontSize) * 7
-  window.scrollTo({ top: section.getBoundingClientRect().bottom + window.scrollY - header, behavior: 'smooth' })
-}
-
-function Fold({ title, count, open, children }: { title: string; count: number; open?: boolean; children: ReactNode }) {
-  if (!count) return null
-  return (
-    <details className="border-t border-zinc-800/50 pt-3" open={open}>
-      <summary className="cursor-pointer text-sm text-zinc-300 hover:text-zinc-100">{title} · {count}</summary>
-      <ul className="mt-3 space-y-3">{children}</ul>
-    </details>
-  )
-}
-
-export function LifeViewCard({ tab, data, write, onSaved, year }: { tab: LifeTab; data: LifeData; write: Write; onSaved: () => void; year?: number }) {
+export function LifeViewCard({ tab, data, write, onSaved, year, first = false }: { tab: LifeTab; data: LifeData; write: Write; onSaved: () => void; year?: number; first?: boolean }) {
   const { life } = data
   // Another year has a view of its own, only about its goals: never this year's, which would mislead.
   const elsewhere = tab === 'goals' && year !== undefined && year !== Number(data.today.slice(0, 4))
@@ -53,130 +36,85 @@ export function LifeViewCard({ tab, data, write, onSaved, year }: { tab: LifeTab
   const add = (change: (before: Life) => Life) => void write(change).catch(() => undefined)
   const has = (list: { title: string }[], title: string) => list.some((x) => x.title.toLowerCase() === title.toLowerCase())
 
-  // A year with no goals yet is where the suggestions matter most, so they show open.
   const empty = year !== undefined && !life.goals.some((g) => g.year === year && !g.someday)
   const goals = (other ? other.view : view?.goals)?.suggested.filter((s) => !has(life.goals.filter((g) => g.year === s.year), s.title)) ?? []
   const steps = view?.career.learning.filter((s) => !has(life.learning, s.title)) ?? []
   const habits = view?.health.habits.filter((s) => !has(life.health.habits, s.title)) ?? []
 
+  const tabs: Tab[] = []
+  const group = (id: string, title: string, count: number, content: Tab['content']) => {
+    if (count > 0) tabs.push({ id, title, count, content })
+  }
+  if (part) {
+    const watch = [...part.points, ...part.watch]
+    group('checked', 'Checked', checks.length, <Checks checks={checks} life={life} />)
+    if (hasNext(part.next)) tabs.push({ id: 'next', title: 'What to do next', content: <Next next={part.next} /> })
+    group('moved', 'What has moved', part.moved.length, <Points points={part.moved} />)
+    group('knowing', 'Worth knowing', watch.length, <Points points={watch} />)
+    if (tab === 'career') group('well', 'Doing well', view!.career.doing_well.length, <Points points={view!.career.doing_well} />)
+    const ideas = tab === 'goals'
+      ? goals.map((s) => (
+          <Suggestion
+            key={`${s.year}-${s.title}`}
+            title={<>{s.title} <Tag>{AREA[s.area]}</Tag></>}
+            why={s.why}
+            firstStep={s.first_step}
+            action={`+ Add to ${s.year}: ${s.title}`}
+            onAdd={() => add((l) => addSuggested(l, s, crypto.randomUUID()).life)}
+          />
+        ))
+      : tab === 'career'
+        ? steps.map((s) => (
+            <Suggestion
+              key={s.title}
+              title={s.title}
+              why={s.why}
+              action={`+ Add to my plan: ${s.title}`}
+              onAdd={() => add((l) => ({ ...l, learning: [...l.learning, { id: crypto.randomUUID(), title: s.title, done: false }] }))}
+            />
+          ))
+        : habits.map((s) => (
+            <Suggestion
+              key={s.title}
+              title={<>{s.title} <span className="text-xs text-zinc-500">{s.per_week}× a week</span></>}
+              why={s.why}
+              action={`+ Add habit: ${s.title}`}
+              onAdd={() => add((l) => ({ ...l, health: { ...l.health, habits: [...l.health.habits, { id: crypto.randomUUID(), title: s.title, per_week: s.per_week, done: [] }] } }))}
+            />
+          ))
+    group('ideas', IDEAS[tab], ideas.length, <ul className="space-y-3">{ideas}</ul>)
+    // A year with no goals yet is where the ideas matter most, so they come first.
+    if (empty) tabs.sort((a, b) => Number(b.id === 'ideas') - Number(a.id === 'ideas'))
+  }
+
   return (
-    <section aria-label="Claude’s view" className="mb-6">
-      <Card className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
-            Claude’s view
-          </p>
-          {part && (
-            <button type="button" className={quiet} onClick={(e) => skipPast(e.currentTarget.closest('section')!)}>
-              Skip to {SKIP[tab]} ↓
-            </button>
-          )}
-        </div>
-        {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
-        {other && !other.can_write ? (
-          <p className="text-xs text-zinc-500">Not enough recorded for {year} to look at yet. Add its goals or what happened, then ask Claude.</p>
-        ) : other ? (
-          <RefreshLine kind="goals_year" month={`${year}-01`} exists={Boolean(part)} written={other.view?.written_on} changed={other.outdated} subject={`a view of the goals of ${year}`} onDone={onSaved} />
-        ) : (
-          <RefreshLine kind="life" exists={Boolean(part)} written={view?.written_on} changed={data.view_outdated} subject="a view of your goals, career and health" onDone={onSaved} />
-        )}
+    <Section title="Claude’s view" icon="analysis" label="Claude’s view" first={first}>
+      <Card className="p-5">
+        {data.problem && <p className="mb-3 whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
         {part && (
           <>
-            <p className="text-base leading-relaxed text-zinc-100">{part.summary}</p>
-            {part.cheer && <Cheer>{part.cheer}</Cheer>}
-            {part.moved.length > 0 && (
-              <Part title="What has moved">
-                <Points points={part.moved} />
-              </Part>
-            )}
-            {checks.length > 0 && (
-              <Part title={tab === 'health' ? 'Your goals and habits, checked' : 'Your goals, checked'}>
-                <Checks checks={checks} life={life} />
-              </Part>
-            )}
-            {hasNext(part.next) && (
-              <Part title="What to do next">
-                <Next next={part.next} />
-              </Part>
-            )}
-            <Fold title="Worth knowing" count={part.points.length}>
-              {part.points.map((p) => (
-                <li key={p.title} className="text-sm leading-relaxed">
-                  <span className="block text-zinc-200">{p.title}</span>
-                  <span className="text-zinc-500">{p.detail}</span>
-                </li>
-              ))}
-            </Fold>
-            <Fold title="Watch out for" count={part.watch.length}>
-              {part.watch.map((p) => (
-                <li key={p.title} className="text-sm leading-relaxed">
-                  <span className="block text-zinc-200">{p.title}</span>
-                  <span className="text-zinc-500">{p.detail}</span>
-                </li>
-              ))}
-            </Fold>
-
-            {tab === 'goals' && (
-              <Fold title="Goals you could add" count={goals.length} open={empty}>
-                {goals.map((s) => (
-                  <Suggestion
-                    key={`${s.year}-${s.title}`}
-                    title={<>{s.title} <Tag>{AREA[s.area]}</Tag></>}
-                    why={s.why}
-                    firstStep={s.first_step}
-                    action={`+ Add to ${s.year}: ${s.title}`}
-                    onAdd={() => add((l) => addSuggested(l, s, crypto.randomUUID()).life)}
-                  />
-                ))}
-              </Fold>
-            )}
-            {tab === 'career' && (
-              <>
-                <Fold title="Learning steps you could take" count={steps.length}>
-                  {steps.map((s) => (
-                    <Suggestion
-                      key={s.title}
-                      title={s.title}
-                      why={s.why}
-                      action={`+ Add to my plan: ${s.title}`}
-                      onAdd={() => add((l) => ({ ...l, learning: [...l.learning, { id: crypto.randomUUID(), title: s.title, done: false }] }))}
-                    />
-                  ))}
-                </Fold>
-                <Fold title="Doing well" count={view!.career.doing_well.length}>
-                  {view!.career.doing_well.map((p) => (
-                    <li key={p.title} className="text-sm leading-relaxed">
-                      <span className="block text-zinc-200">{p.title}</span>
-                      <span className="text-zinc-500">{p.detail}</span>
-                    </li>
-                  ))}
-                </Fold>
-              </>
-            )}
-            {tab === 'health' && (
-              <Fold title="Habits you could try" count={habits.length}>
-                {habits.map((s) => (
-                  <Suggestion
-                    key={s.title}
-                    title={<>{s.title} <span className="text-xs text-zinc-500">{s.per_week}× a week</span></>}
-                    why={s.why}
-                    action={`+ Add habit: ${s.title}`}
-                    onAdd={() => add((l) => ({ ...l, health: { ...l.health, habits: [...l.health.habits, { id: crypto.randomUUID(), title: s.title, per_week: s.per_week, done: [] }] } }))}
-                  />
-                ))}
-              </Fold>
-            )}
-
+            <p className="max-w-4xl text-sm leading-relaxed text-zinc-300">{part.summary}</p>
+            {part.cheer && <div className="mt-3"><Cheer>{part.cheer}</Cheer></div>}
+            <div className="mt-3"><Tabs key={empty ? 'ideas' : 'checked'} label="Claude’s view" tabs={tabs} /></div>
             {questions.length > 0 && (
-              <div className="border-t border-zinc-800/50 pt-4">
-                <h3 className="mb-2 text-sm font-medium text-zinc-100">Claude is asking</h3>
+              <div className="mt-6 border-t border-zinc-800/50 pt-4">
+                <h3 className="mb-2 text-xs uppercase tracking-wider text-zinc-500">Claude is asking</h3>
                 <Questions questions={questions} onSaved={onSaved} />
               </div>
             )}
           </>
         )}
-        <p className="text-[10px] text-zinc-600">{NOT_ADVICE[tab]}</p>
+        <div className={part ? 'mt-5 border-t border-zinc-800/50 pt-3' : ''}>
+          {other && !other.can_write ? (
+            <p className="text-xs text-zinc-500">Not enough recorded for {year} to look at yet. Add its goals or what happened, then ask Claude.</p>
+          ) : other ? (
+            <RefreshLine kind="goals_year" month={`${year}-01`} exists={Boolean(part)} written={other.view?.written_on} changed={other.outdated} subject={`a view of the goals of ${year}`} onDone={onSaved} />
+          ) : (
+            <RefreshLine kind="life" exists={Boolean(part)} written={view?.written_on} changed={data.view_outdated} subject="a view of your goals, career and health" onDone={onSaved} />
+          )}
+          <p className="mt-1.5 text-[10px] text-zinc-600">{NOT_ADVICE[tab]}</p>
+        </div>
       </Card>
-    </section>
+    </Section>
   )
 }

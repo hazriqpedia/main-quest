@@ -26,6 +26,7 @@
     "money:plan": "node --disable-warning=ExperimentalWarning domains/money/cli.ts plan",
     "life:facts": "node --disable-warning=ExperimentalWarning domains/life/cli.ts",
     "life:health": "node --disable-warning=ExperimentalWarning domains/life/health-cli.ts",
+    "life:year": "node --disable-warning=ExperimentalWarning domains/life/year-cli.ts",
     "backup": "node --disable-warning=ExperimentalWarning core/backup-cli.ts backup",
     "restore": "node --disable-warning=ExperimentalWarning core/backup-cli.ts restore",
     "money:close": "node --disable-warning=ExperimentalWarning domains/money/cli.ts close",

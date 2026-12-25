@@ -99,6 +99,9 @@ Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-
  */
 export const RAW_FOLDER_RULE = 'Read(money/raw/**)'
 
+/** The user's note to next year is sealed, from Claude too. The rest of that file is in the year's facts. The second is its earlier copies. */
+export const SEALED_NOTE_RULES = ['Read(money/year-[0-9][0-9][0-9][0-9].json)', 'Read(history/money-year-[0-9][0-9][0-9][0-9].[0-9]*.json)']
+
 export function claudeArgs(system = SYSTEM, { allowRaw = false, model = MODEL }: { allowRaw?: boolean; model?: string } = {}): string[] {
   return [
     '-p',
@@ -109,7 +112,7 @@ export function claudeArgs(system = SYSTEM, { allowRaw = false, model = MODEL }:
     '--permission-prompts', 'none',
     '--no-session-persistence',
     '--disable-slash-commands',
-    ...(allowRaw ? [] : ['--disallowed-tools', RAW_FOLDER_RULE]),
+    '--disallowed-tools', ...(allowRaw ? [] : [RAW_FOLDER_RULE]), ...SEALED_NOTE_RULES,
     '--add-dir', REFERENCE,
     '--model', model,
     '--output-format', 'stream-json',

@@ -9,23 +9,24 @@ import { About } from './pages/About.tsx'
 import { Assist } from './pages/Assist.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
 import { Life } from './pages/Life.tsx'
+import { LifeYear } from './pages/LifeYear.tsx'
 import { Loans } from './pages/Loans.tsx'
 import { Planning } from './pages/Planning.tsx'
 import { Review } from './pages/Review.tsx'
 import { Rollover } from './pages/Rollover.tsx'
 import { Savings } from './pages/Savings.tsx'
+import { MoneyYear } from './pages/MoneyYear.tsx'
 import { Tax } from './pages/Tax.tsx'
 import { Credit } from './pages/Credit.tsx'
 import { Setup } from './pages/Setup.tsx'
 import { MonthForm } from './pages/ThisMonth.tsx'
-import { YearInReview } from './pages/YearInReview.tsx'
 
 /** The second row: the pages within each area. */
 const LIFE = [
-  ['life', 'Goals'],
-  ['career', 'Career'],
-  ['health', 'Health'],
-  ['year', 'Your year'],
+  ['life', 'Year'],
+  ['life/goals', 'Goals'],
+  ['life/career', 'Career'],
+  ['life/health', 'Health'],
 ] as const
 const FINANCE = [
   ['month', 'This month'],
@@ -34,9 +35,10 @@ const FINANCE = [
   ['loans', 'Loans'],
   ['tax', 'Tax'],
   ['credit', 'Credit'],
+  ['money-year', 'Year'],
 ] as const
-type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'year' | 'rollover' | 'ask' | 'setup' | 'about'
-const PAGES: string[] = ['life', 'career', 'health', 'month', 'planning', 'review', 'year', 'rollover', 'savings', 'loans', 'tax', 'credit', 'ask', 'setup', 'about']
+type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'rollover' | 'ask' | 'setup' | 'about'
+const PAGES: string[] = ['life', 'life/goals', 'life/career', 'life/health', 'month', 'planning', 'review', 'rollover', 'savings', 'loans', 'tax', 'credit', 'money-year', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -46,13 +48,32 @@ function startingMonth() {
   return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
 }
 
-/** #/ (Dashboard), #/life, #/life/2026, #/career, #/health, #/month/2026-11, #/planning, #/review/2026-11, #/year/2026, #/rollover, #/savings, #/loans, #/tax, #/tax/2026, #/credit, #/ask, #/setup, #/about */
+/** Where a page moved to, so an old link or bookmark still opens it. */
+const MOVED: Record<string, string> = { year: 'life', career: 'life/career', health: 'life/health' }
+/** Pages that show one year, named in the address. */
+const YEARLY: string[] = ['life', 'life/goals', 'tax', 'money-year']
+
+/**
+ * #/ (Dashboard), #/life, #/life/2026, #/life/goals, #/life/goals/2027, #/life/career, #/life/health,
+ * #/month/2026-11, #/planning, #/review/2026-11, #/rollover, #/savings, #/loans, #/tax, #/tax/2026, #/credit,
+ * #/money-year/2026, #/ask, #/setup, #/about
+ */
 function readHash(): { page: Page; month: string | undefined; year: number | undefined } {
-  const [page, rest] = window.location.hash.replace(/^#\/?/, '').split('/')
+  const parts = window.location.hash.replace(/^#\/?/, '').split('/')
+  const nested = parts.slice(0, 2).join('/')
+  const page = parts.length > 1 && PAGES.includes(nested) ? nested : (parts[0] ?? '')
+  const rest = parts[page.includes('/') ? 2 : 1]
+  const year = rest && /^\d{4}$/.test(rest) ? Number(rest) : undefined
+  // A year still to come has goals to plan, and nothing to look back on.
+  const to = MOVED[page] ?? (page === 'life' && year !== undefined && year > Number(today().slice(0, 4)) ? 'life/goals' : undefined)
+  if (to) {
+    window.history.replaceState(null, '', `#/${to}${year === undefined ? '' : `/${year}`}`)
+    return readHash()
+  }
   return {
-    page: page && PAGES.includes(page) ? (page as Page) : 'home',
+    page: PAGES.includes(page) ? (page as Page) : 'home',
     month: rest && isMonth(rest) ? rest : undefined,
-    year: (page === 'year' || page === 'life' || page === 'tax') && rest && /^\d{4}$/.test(rest) ? Number(rest) : undefined,
+    year: YEARLY.includes(page) ? year : undefined,
   }
 }
 
@@ -87,10 +108,10 @@ export function App() {
   const monthly = route.page === 'month' || route.page === 'review'
   // Review has no tab of its own: it is opened from This month.
   const tab = route.page === 'review' ? 'month' : route.page
-  const finance = monthly || route.page === 'savings' || route.page === 'planning' || route.page === 'loans' || route.page === 'tax' || route.page === 'credit'
-  const lifePage = route.page === 'life' || route.page === 'career' || route.page === 'health' ? route.page : null
-  // Your year looks across money and life; it sits with Life, where the year's goals are.
-  const lifeArea = Boolean(lifePage) || route.page === 'year'
+  const finance = monthly || route.page === 'savings' || route.page === 'planning' || route.page === 'loans' || route.page === 'tax' || route.page === 'credit' || route.page === 'money-year'
+  const lifePage = route.page === 'life/goals' ? 'goals' : route.page === 'life/career' ? 'career' : route.page === 'life/health' ? 'health' : null
+  // Starting the next year is opened from Life, and leads back to it.
+  const lifeArea = Boolean(lifePage) || route.page === 'life' || route.page === 'rollover'
   const area = finance ? 'Finance' : lifeArea ? 'Life' : null
   const link = (active: boolean) => (active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-200')
 
@@ -137,7 +158,7 @@ export function App() {
                 ))}
               </nav>
               {monthly && <MonthPicker month={month} thisMonth={THIS_MONTH} states={states} onChange={changeMonth} />}
-              {(route.page === 'life' || route.page === 'tax') && <div id="picker-slot" />}
+              {YEARLY.includes(route.page) && <div id="picker-slot" />}
             </div>
           </div>
         )}
@@ -154,11 +175,12 @@ export function App() {
         {route.page === 'setup' && <Setup month={THIS_MONTH} />}
         {route.page === 'about' && <About />}
         {route.page === 'rollover' && <Rollover />}
-        {route.page === 'year' && <YearInReview key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
+        {route.page === 'life' && <LifeYear key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
         {route.page === 'savings' && <Savings />}
         {route.page === 'loans' && <Loans month={THIS_MONTH} />}
         {route.page === 'credit' && <Credit />}
         {route.page === 'tax' && <Tax key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
+        {route.page === 'money-year' && <MoneyYear key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
         {route.page === 'planning' && <Planning month={THIS_MONTH} />}
         {lifePage && <Life key={lifePage} page={lifePage} year={route.year} />}
         {route.page === 'review' && (

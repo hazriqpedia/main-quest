@@ -1,13 +1,23 @@
 /** What has not been updated for a while, and when it last was. Pure. */
 import { DRILL_EVERY_MONTHS, dueAfter } from '../../core/backup-due.ts'
+import { startYear } from '../../core/month.ts'
 
 /** A month between health exports and reviews. */
 export const DUE_DAYS = 30
+/** In December and January the year is being looked back on, so its health records should reach its end. */
+const YEAR_END_DAYS = 14
+
+/** A folder as Finder names it, not as the disk does. */
+export function folderName(path: string): string {
+  const [, inCloud] = path.split('/com~apple~CloudDocs')
+  const parts = (inCloud ?? path).split('/').filter(Boolean)
+  return (inCloud === undefined ? parts.slice(-2) : ['iCloud Drive', ...parts]).join(' › ')
+}
 
 export interface UpkeepInput {
   today: string
-  /** Null when Apple Health was never imported. `newer`: an export is waiting in the folder. */
-  health: { through: string; imported_on: string; newer: boolean } | null
+  /** Null when Apple Health was never imported. `newer`: an export is waiting in `folder`, the one used last time. */
+  health: { through: string; imported_on: string; newer: boolean; folder: string } | null
   lifeReview: string | null
   savingsReview: string | null
   /** Absent before there is anything to plan. */
@@ -35,7 +45,7 @@ export interface Upkeep {
 }
 
 const since = (date: string, today: string) => (Date.parse(today) - Date.parse(date)) / 86_400_000
-const old = (date: string | null, today: string) => date === null || since(date, today) >= DUE_DAYS
+const old = (date: string | null, today: string, days = DUE_DAYS) => date === null || since(date, today) >= days
 
 export function upkeep({ today, health, lifeReview, savingsReview, planReview, credit, money, balances, backup }: UpkeepInput): Upkeep[] {
   const list: Upkeep[] = []
@@ -44,11 +54,11 @@ export function upkeep({ today, health, lifeReview, savingsReview, planReview, c
       id: 'health_export',
       title: 'Apple Health',
       last: health.imported_on,
-      due: health.newer || old(health.through, today),
+      due: health.newer || old(health.through, today, startYear(today) === null ? DUE_DAYS : YEAR_END_DAYS),
       ...(health.newer ? { ready: true } : {}),
       how: health.newer
         ? 'A newer export is in your folder.'
-        : 'On your iPhone: Health, your picture, Export All Health Data. Save it to the same folder.',
+        : `On your iPhone: Health, your picture, Export All Health Data. Save it to ${folderName(health.folder)}.`,
     })
   }
   list.push(

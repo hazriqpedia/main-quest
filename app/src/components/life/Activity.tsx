@@ -2,8 +2,11 @@
 import { useState } from 'react'
 import type { ActivityPeriod, ActivitySummary } from '../../../../domains/life/activity.ts'
 import type { Upkeep } from '../../../shared.ts'
+import { demo } from '../../api.ts'
+import { quiet, secondary } from '../../form.ts'
 import { shortDate } from '../../format.ts'
 import { Card } from '../ui.tsx'
+import { useHealthImport } from './useHealthImport.ts'
 
 const sleep = (hours: number) => {
   const minutes = Math.round(hours * 60)
@@ -54,7 +57,36 @@ function Bars({ title, weeks, value, say }: {
   )
 }
 
-export function Activity({ activity, imported }: { activity: ActivitySummary; imported: Upkeep | undefined }) {
+/** How to bring in newer days, always in reach: the export starts on the phone, and the app reads the file after. */
+function NewExport({ through, imported, folder, reload }: { through: string; imported: Upkeep | undefined; folder: string | null; reload: () => void }) {
+  const { reading, failed, read, label } = useHealthImport(reload)
+  const [looked, setLooked] = useState(false)
+  return (
+    <div className="space-y-2 border-t border-zinc-800/50 pt-3 text-xs text-zinc-400">
+      <p className={imported?.due ? 'text-zinc-100' : 'text-zinc-300'}>
+        {imported?.ready ? 'A newer export is in your folder.' : imported?.due ? 'Time for a new export.' : `Bring in days after ${shortDate(through)}`}
+      </p>
+      {imported?.ready ? (
+        <button type="button" className={secondary} disabled={demo || reading} onClick={() => void read()}>{label}</button>
+      ) : (
+        <>
+          <ol className="list-decimal space-y-1 pl-4 leading-relaxed">
+            <li>On your iPhone, open Health, tap your picture, then Export All Health Data.</li>
+            <li>Save the zip to {folder ?? 'the folder used last time'}.</li>
+            <li>
+              When it is on this Mac,{' '}
+              <button type="button" className={`${quiet} underline underline-offset-4`} disabled={demo} onClick={() => { setLooked(true); reload() }}>look for it</button>.
+            </li>
+          </ol>
+          {looked && <p role="status" className="text-zinc-300">Nothing newer in the folder yet. iCloud can take a few minutes.</p>}
+        </>
+      )}
+      {failed && <p role="alert" className="text-zinc-300">Not imported: {failed}</p>}
+    </div>
+  )
+}
+
+export function Activity({ activity, imported, folder, reload }: { activity: ActivitySummary; imported: Upkeep | undefined; folder: string | null; reload: () => void }) {
   const columns = [
     { name: 'Last 4 weeks', period: activity.last },
     { name: '4 before', period: activity.before },
@@ -85,11 +117,7 @@ export function Activity({ activity, imported }: { activity: ActivitySummary; im
         )}
         <Bars title="Walking" weeks={activity.weeks} value={(w) => w.walk_min} say={(n) => `${n} min`} />
         <Bars title="Sleep" weeks={activity.weeks} value={(w) => w.sleep_hours} say={sleep} />
-        {imported?.due && (
-          <p className="border-t border-zinc-800/50 pt-3 text-xs text-zinc-200">
-            Time for a new export. {imported.how} {imported.ready && <a href="#/" className="underline underline-offset-4">Import it from the Dashboard</a>}
-          </p>
-        )}
+        <NewExport through={activity.through} imported={imported} folder={folder} reload={reload} />
         <p className="text-[10px] text-zinc-600">
           Records up to {shortDate(activity.through)}{imported?.last && `, imported ${shortDate(imported.last)}`}. A ring or watch estimates; it is not a medical reading.
         </p>

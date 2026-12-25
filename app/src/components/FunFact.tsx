@@ -6,7 +6,7 @@ import { Card } from './ui.tsx'
 const PER_PAGE = 2
 
 /** Two at a time, with the rest a tap away. Every page keeps its place, so the card never changes height. */
-export function FunFacts({ facts }: { facts: FunLine[] }) {
+export function FunFacts({ facts, title = 'Insights' }: { facts: FunLine[]; title?: string }) {
   const [at, setAt] = useState(0)
   if (facts.length === 0) return null
   const pages = Array.from({ length: Math.ceil(facts.length / PER_PAGE) }, (_, i) => facts.slice(i * PER_PAGE, (i + 1) * PER_PAGE))
@@ -17,7 +17,7 @@ export function FunFacts({ facts }: { facts: FunLine[] }) {
     <section aria-labelledby="fun">
       <Card className="p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 id="fun" className="text-xs uppercase tracking-wider text-zinc-500">Insights</h2>
+          <h2 id="fun" className="text-xs uppercase tracking-wider text-zinc-500">{title}</h2>
           {pages.length > 1 && (
             <div className="flex items-center gap-1">
               <button type="button" className={arrow} aria-label="Previous insights" onClick={() => turn(-1)}>‹</button>

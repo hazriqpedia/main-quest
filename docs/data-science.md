@@ -96,8 +96,8 @@ Start from a decision the user faces. If an analysis changes no decision, it is 
 | Did last month's advice work? | Repeat, shrink or drop | Outcome tap + did the figure move? | Advice ledger | Review, first line |
 | When will I reach this goal? | Save more, or move the date | Range from the real saving pace, not only the plan | 6 months of ticked savings | Goals, Savings |
 | How long would money last? | Emergency money target | Runway at a normal, a lean and a heavy month | 6 months | Safety net |
-| Is it me, or prices? | Stop self-blame, or change habits | Own category change beside official price change | 12 months + public CPI | Your year |
-| What goes with my good weeks? | One habit to protect | Registered questions only (section 6) | 26+ shared weeks | Health, Your year |
+| Is it me, or prices? | Stop self-blame, or change habits | Own category change beside official price change | 12 months + public CPI | Life › Year |
+| What goes with my good weeks? | One habit to protect | Registered questions only (section 6) | 26+ shared weeks | Health, Life › Year |
 | What size of goal do I finish? | Set fewer, better goals | Counts by size, area, and whether it had a first step | Goals recorded **when set** | Start of a year |
 | Is a price creeping up? | Cancel or renegotiate | Same payee, step change in amount | 3 charges | Plan |
 
@@ -207,7 +207,7 @@ Days that resemble their neighbours count for less, so real limits are worse. **
 
 | # | Question | Grain | Ready when |
 |---|---|---|---|
-| H1 | Does a later bedtime cost sleep, and how much per hour? | Night | One year of nights |
+| H1 | Does a later bedtime cost sleep, and how much per hour? **Built 2026-12-25** (`late-nights.ts`): shown on Life › Year only when it holds in the earlier and the later nights, beyond shuffled weeks | Night | One year of nights |
 | H2 | Are irregular bedtimes followed by fewer walking days? | Week | Steps imported |
 | H3 | Do more active weeks come with a lower resting heart rate later? | Week, lag 1 to 4 | Both imported |
 | H4 | After short nights, is there more food delivery or impulse buying? | Day, next day | 180 shared days with subcategory |

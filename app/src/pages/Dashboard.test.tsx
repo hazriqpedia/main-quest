@@ -109,8 +109,8 @@ describe('Dashboard', () => {
   it('links each upkeep line to where it is brought up to date', async () => {
     render(<Dashboard />)
     await list()
-    expect(screen.getByRole('link', { name: 'Open Life review' }).getAttribute('href')).toBe('#/life')
-    expect(screen.getByRole('link', { name: 'Open Apple Health' }).getAttribute('href')).toBe('#/health')
+    expect(screen.getByRole('link', { name: 'Open Life review' }).getAttribute('href')).toBe('#/life/goals')
+    expect(screen.getByRole('link', { name: 'Open Apple Health' }).getAttribute('href')).toBe('#/life/health')
   })
 
   it('shows the last and next backup, and warns once the next one is late', async () => {
@@ -202,10 +202,10 @@ describe('Dashboard', () => {
   it('puts savings, how long money lasts and this year’s goals together, each opening its page', async () => {
     render(<Dashboard />)
     const stand = within(await screen.findByRole('region', { name: 'How you stand' }))
-    expect(stand.getByRole('link', { name: 'If pay stopped' }).getAttribute('href')).toBe('#/career')
+    expect(stand.getByRole('link', { name: 'If pay stopped' }).getAttribute('href')).toBe('#/life/career')
     const goals = stand.getByRole('link', { name: `Goals ${new Date().getFullYear()}` })
     expect(goals.textContent).toMatch(/0 of 1 done\d+% of the year gone/)
-    expect(goals.getAttribute('href')).toBe('#/life')
+    expect(goals.getAttribute('href')).toBe('#/life/goals')
   })
 
   it('leads Savings with real figures, not a caption that reaches back for years', async () => {
@@ -228,11 +228,11 @@ describe('Dashboard', () => {
   it('invites a look back on the year in November, December and January, and not before', async () => {
     at('2026-12-05')
     const { unmount } = render(<Dashboard />)
-    expect((await screen.findByRole('link', { name: 'Look back on 2026' })).getAttribute('href')).toBe('#/year/2026')
+    expect((await screen.findByRole('link', { name: 'Look back on 2026' })).getAttribute('href')).toBe('#/life/2026')
     unmount()
     at('2027-01-10')
     const january = render(<Dashboard />)
-    expect((await screen.findByRole('link', { name: 'Look back on 2026' })).getAttribute('href')).toBe('#/year/2026')
+    expect((await screen.findByRole('link', { name: 'Look back on 2026' })).getAttribute('href')).toBe('#/life/2026')
     january.unmount()
     at('2026-06-10')
     render(<Dashboard />)
@@ -271,7 +271,7 @@ describe('Dashboard', () => {
     at('2026-12-05')
     render(<Dashboard />)
     const link = await screen.findByRole('link', { name: 'Goals 2027' })
-    expect(link.getAttribute('href')).toBe('#/life/2027')
+    expect(link.getAttribute('href')).toBe('#/life/goals/2027')
     expect(link.textContent).toContain('0 of 1 done')
     expect(screen.queryByRole('link', { name: 'Start 2027' })).toBeNull()
   })

@@ -5,6 +5,7 @@ import { runDemo } from '../../domains/money/demo.ts'
 import { loadMonths } from './dashboardData.ts'
 import { applyRolloverFiles, readRollover } from './rollover.ts'
 import { readYear } from './yearData.ts'
+import { readMoneyYear, saveMoneyYear } from './moneyYear.ts'
 import { importHealth } from '../../domains/life/health-import.ts'
 import { readHome } from './home.ts'
 import { lookDeeper } from './loanLook.ts'
@@ -37,9 +38,10 @@ import { decideReceipt, readReceiptsFor } from './receipts.ts'
 import { checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
-const MAX_BODY = 2 * 1024 * 1024
+const MB = 2 ** 20
+const MAX_BODY = 2 * MB
 /** A bank statement sent as text is about a third larger than the file. */
-const MAX_STATEMENT = 15 * 1024 * 1024
+const MAX_STATEMENT = 15 * MB
 let importing = false
 /** One answer at a time: each one uses your Claude plan. */
 let answering = false
@@ -69,6 +71,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   POST /api/assist-proposal | assist-delete
  *   GET  /api/dashboard            closed months and drafts
  *   GET  /api/year?year=           one year looked back on: money, goals, learning, wins, weight
+ *   GET  /api/money-year?year=     one year of buying, with Claude's view of it; PUT answers one thing: {worth: {key, worth_it}} or {note}, version
  *   GET  /api/rollover?year=       what starting the next year would carry over; writes nothing
  *   POST /api/rollover             apply the chosen items: {year, ids}
  *   GET  /api/records?month=       what the screens edit
@@ -110,7 +113,7 @@ export function localApi(): Plugin {
           const demo = url.searchParams.get('data') === 'fixtures'
           const month = url.searchParams.get('month') ?? ''
           const route = `${request.method} ${url.pathname}`
-          if (demo) runDemo(DEMO, { loans: true })
+          if (demo) runDemo(DEMO, { loans: true, life: true })
           const paths = demo ? dataPaths(DEMO) : dataPaths()
 
           if (route === 'GET /dashboard') {
@@ -119,8 +122,9 @@ export function localApi(): Plugin {
           if (route === 'GET /year') {
             const year = Number(url.searchParams.get('year'))
             if (!Number.isInteger(year) || year < 1950 || year > 2100) return send(400, { error: 'Give a year, like ?year=2026.' })
-            return send(200, readYear(paths, year))
+            return send(200, readYear(paths, year, demo ? new Date(2026, 9, 31) : undefined))
           }
+          if (route === 'GET /money-year') return send(200, readMoneyYear(paths, Number(url.searchParams.get('year')), demo ? new Date(2026, 9, 31) : undefined))
           if (route === 'GET /rollover') {
             const asked = url.searchParams.get('year')
             if (asked !== null && !/^\d{4}$/.test(asked)) return send(400, { error: 'Give a year, like ?year=2026.' })
@@ -280,6 +284,11 @@ export function localApi(): Plugin {
             const year = Number(url.searchParams.get('year'))
             saveTax(paths, year, body.value, body.version)
             return send(200, readTax(paths, year))
+          }
+          if (route === 'PUT /money-year') {
+            const year = Number(url.searchParams.get('year'))
+            saveMoneyYear(paths, year, body)
+            return send(200, readMoneyYear(paths, year))
           }
           if (route === 'PUT /about') {
             saveAbout(paths, body.value, body.version)

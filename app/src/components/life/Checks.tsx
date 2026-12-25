@@ -30,20 +30,17 @@ export function Checks({ checks, life }: { checks: Check[]; life: Life }) {
             </p>
             <p className="text-zinc-500">{check.now}</p>
             <p className="text-zinc-300">{check.judgement}</p>
-            {check.next && (
-              <p className="text-zinc-200">
-                <span className="text-zinc-500">Next: </span>
-                {check.next}
-              </p>
-            )}
-            <a
-              href="#/ask"
-              aria-label={`Ask about ${name}`}
-              className="inline-block text-xs text-zinc-500 hover:text-zinc-200"
-              onClick={() => sessionStorage.setItem(ASK_ABOUT, `About “${name}”: `)}
-            >
-              Ask about this →
-            </a>
+            <p className="flex items-baseline justify-between gap-4 text-zinc-200">
+              <span>{check.next && <><span className="text-zinc-500">Next: </span>{check.next}</>}</span>
+              <a
+                href="#/ask"
+                aria-label={`Ask about ${name}`}
+                className="shrink-0 text-xs text-zinc-500 hover:text-zinc-200"
+                onClick={() => sessionStorage.setItem(ASK_ABOUT, `About “${name}”: `)}
+              >
+                Ask →
+              </a>
+            </p>
           </li>
         )
       })}

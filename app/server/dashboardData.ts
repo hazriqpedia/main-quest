@@ -8,7 +8,7 @@ import type { DataPaths } from '../../core/paths.ts'
 import { fillFun, funFacts } from '../../domains/money/funfacts.ts'
 import { loadHabits } from '../../domains/money/habits-file.ts'
 import { transfersFrom } from '../../domains/money/accounts.ts'
-import { monthLogs, preview, scoreSettings } from '../../domains/money/pipeline.ts'
+import { monthLogs, preview, scoreSettings, yearBuying } from '../../domains/money/pipeline.ts'
 import { scoreMonths, type ScoreView } from '../../domains/money/score.ts'
 import type { RegularPayments } from '../../domains/money/regular.ts'
 import type { Check } from '../../domains/money/checks.ts'
@@ -173,7 +173,13 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   const years: Record<string, YearCard> = {}
   const closedOnly = months.filter((m): m is Extract<MonthView, { status: 'closed' }> => m.status === 'closed')
   for (const year of new Set(closedOnly.map((m) => Number(m.month.slice(0, 4))))) {
-    const facts = yearForReview(year, closedOnly)
+    let basis: unknown = null
+    try {
+      basis = yearBuying(paths, year, now, months).basis
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+    const facts = yearForReview(year, closedOnly, basis)
     if (!facts.enough) continue
     years[year] = yearCard(paths, facts, problems)
   }

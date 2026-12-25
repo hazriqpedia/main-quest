@@ -13,7 +13,8 @@ const CHOICES = CATEGORIES.filter((c) => c !== 'other')
 const known = (category: string | null | undefined) => CHOICES.find((c) => c === category)
 
 export function ShopSorter({ month, suggested, version, onSaved }: {
-  month: MonthView
+  /** `match`: the texts to remember for a shop with several branches. Without it, its name. */
+  month: { unmatched_merchants: (MonthView['unmatched_merchants'][number] & { match?: string[] })[] }
   suggested: Narrative['shops']
   version: string | null
   onSaved: () => Promise<unknown>
@@ -31,7 +32,7 @@ export function ShopSorter({ month, suggested, version, onSaved }: {
 
   const save = async () => {
     try {
-      await api('shops', { method: 'PUT', body: { value: ready.map((s) => ({ match: s.merchant, category: categoryOf(s.merchant) })), version } })
+      await api('shops', { method: 'PUT', body: { value: ready.flatMap((s) => (s.match ?? [s.merchant]).map((match) => ({ match, category: categoryOf(s.merchant) }))), version } })
       await onSaved()
       setError(undefined)
     } catch (reason) {

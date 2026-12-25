@@ -204,7 +204,34 @@ export const yearViewSchema = z.strictObject({
   /** Reliefs worth checking, from the public figures only. */
   tax: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
   questions: z.array(z.string().min(1)).max(3).default([]),
+  /** What happened in a month that stands out, shown under the year's graph. */
+  turns: z.array(z.strictObject({ month: monthSchema, text: z.string().trim().min(1).max(200) })).max(3).default([]),
+  /** Awards from the facts it has something to add to. */
+  fun: z.array(z.strictObject({ id: z.string().min(1), quip: z.string().trim().min(1).max(160), /** The award's own words then. Filled in by the app. */ about: z.string().optional() })).max(8).default([]),
+  /** Suggested categories for shops that have none; saved only when the user agrees. */
+  shops: z.array(z.strictObject({ merchant: z.string().min(1), category: z.string().min(1).nullable() })).default([]),
 })
+
+/** The user's own words on a year. The note is for them alone: it is never put in the facts Claude reads. */
+export const yearAnswersSchema = z.strictObject({
+  schema_version: version,
+  year: z.number().int().min(2000).max(2100),
+  worth: z
+    .array(
+      z.strictObject({
+        key: z.string().min(1),
+        date: z.iso.date(),
+        merchant: z.string().min(1),
+        amount_sen: sen,
+        worth_it: z.boolean(),
+        on: z.iso.date(),
+      }),
+    )
+    .refine((list) => new Set(list.map((w) => w.key)).size === list.length, 'a purchase is answered twice')
+    .default([]),
+  note: z.strictObject({ text: z.string().trim().min(1).max(600), written_on: z.iso.date() }).optional(),
+})
+export type YearAnswers = z.infer<typeof yearAnswersSchema>
 
 const planPoints = z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) }))
 

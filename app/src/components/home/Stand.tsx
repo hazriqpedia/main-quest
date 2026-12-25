@@ -66,7 +66,7 @@ export function Stand({ data }: { data: HomeData }) {
             <Row
               key={g.year}
               label={`Goals ${g.year}`}
-              href={g.year === thisYear ? '#/life' : `#/life/${g.year}`}
+              href={g.year === thisYear ? '#/life/goals' : `#/life/goals/${g.year}`}
               care={g.year === thisYear && g.done < g.total && care('Goals')}
               notes={[g.year === thisYear && g.done < g.total && `${g.year_gone_pct}% of the year gone`]}
             >
@@ -76,7 +76,7 @@ export function Stand({ data }: { data: HomeData }) {
           {health && health.weight_kg !== null && (
             <Row
               label="Health"
-              href="#/health"
+              href="#/life/health"
               care={care('Health')}
               notes={[health.trend && `${health.trend.change_kg === 0 ? 'No change' : `${health.trend.change_kg > 0 ? '+' : '−'}${Math.abs(health.trend.change_kg)} kg`} in ${health.trend.weeks} weeks`]}
             >
@@ -84,7 +84,7 @@ export function Stand({ data }: { data: HomeData }) {
             </Row>
           )}
           {cushion && (
-            <Row label="If pay stopped" href="#/career" notes={[cushion.regular_only && 'counting regular payments only']}>
+            <Row label="If pay stopped" href="#/life/career" notes={[cushion.regular_only && 'counting regular payments only']}>
               {cushion.months} months
             </Row>
           )}

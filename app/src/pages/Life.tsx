@@ -18,7 +18,7 @@ import { Card, Section, XpBar } from '../components/ui.tsx'
 import { primary, quiet, shortMonth, today } from '../form.ts'
 import { rm, shortDate } from '../format.ts'
 
-export type LifePage = 'life' | 'career' | 'health'
+export type LifePage = 'goals' | 'career' | 'health'
 
 function Shell({ data, aside, bar, children }: { data: LifeData; aside: ReactNode; bar: ReactNode; children: ReactNode }) {
   return (
@@ -67,11 +67,26 @@ function Goals({ year: asked }: { year: number | undefined }) {
   const snapshot = data.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
   const y = years.find((candidate) => candidate.year === year)!
   const go = (next: number) => {
-    window.location.hash = next === now ? '#/life' : `#/life/${next}`
+    window.location.hash = next === now ? '#/life/goals' : `#/life/goals/${next}`
   }
   // Unfinished goals from before are one tap away, not a pile on this page.
   const behind = year >= now ? years.filter((o) => o.year < now && unfinished(o.goals, data.life.goals).length > 0) : []
   const behindCount = behind.reduce((total, o) => total + unfinished(o.goals, data.life.goals).length, 0)
+
+  // Your own goals come first; Claude leads only in a year that has none yet.
+  const claude = (
+    <div className="mb-6">
+      {year <= now && <LifeViewCard tab="goals" data={data} write={write} onSaved={load} year={year} first />}
+      {year > now || startYear(data.today) === year ? (
+        <YearDraft year={year} data={data} write={write} onDone={load} />
+      ) : year === now && data.year_views[year]?.view ? (
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Your {year} draft from Claude</summary>
+          <div className="mt-2"><YearDraft year={year} data={data} write={write} onDone={load} /></div>
+        </details>
+      ) : null}
+    </div>
+  )
 
   return (
     <Shell
@@ -80,15 +95,7 @@ function Goals({ year: asked }: { year: number | undefined }) {
       bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">{year}</span><span>{y.done} of {y.total} goals done</span></div>}
     >
       <YearPicker year={year} now={now} choices={years.map((o) => ({ year: o.year, done: o.done, total: o.total }))} onChange={go} />
-      {year <= now && <LifeViewCard tab="goals" data={data} write={write} onSaved={load} year={year} />}
-      {year > now || startYear(data.today) === year ? (
-        <YearDraft year={year} data={data} write={write} onDone={load} />
-      ) : year === now && data.year_views[year]?.view ? (
-        <details className="mb-6">
-          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Your {year} draft from Claude</summary>
-          <div className="mt-2"><YearDraft year={year} data={data} write={write} onDone={load} /></div>
-        </details>
-      ) : null}
+      {y.total === 0 && claude}
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
       <section aria-label={String(year)} className="mb-6">
         <h2 className="mb-2 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">
@@ -129,6 +136,7 @@ function Goals({ year: asked }: { year: number | undefined }) {
           )}
         </Card>
       </section>
+      {y.total > 0 && claude}
       <details className="mb-6" open={data.someday.length > 0 && year > now}>
         <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Someday · {data.someday.length}</summary>
         <Card className="mt-2 py-3">
@@ -143,7 +151,7 @@ function Ready({ data, write }: { data: LifeData; write: Write }) {
   const r = data.readiness
   const months = (value: number | null) => (value === null ? '–' : `${value} months`)
   return (
-    <Section title="Ready if your pay stopped" icon="flags" first>
+    <Section title="Ready if your pay stopped" icon="flags">
       <Card className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
           <Figure large label="At your usual spending" value={months(r.months_usual)} />
@@ -204,7 +212,7 @@ function Career() {
       }
       bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">Money would last</span><span>{data.readiness.months_usual ?? '–'} months</span></div>}
     >
-      <LifeViewCard tab="career" data={data} write={write} onSaved={load} />
+      <LifeViewCard tab="career" data={data} write={write} onSaved={load} first />
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
       <Ready data={data} write={write} />
 

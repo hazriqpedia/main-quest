@@ -53,6 +53,12 @@ export const healthSchema = z.strictObject({
     .default([]),
 })
 
+/** The parts of life rated once a year, in the order they are asked. */
+export const FELT_PARTS = ['work', 'money', 'health', 'people', 'faith', 'growth', 'rest', 'home'] as const
+
+/** How a year felt, in the user's own taps. Never added up into a score. */
+const feltSchema = z.strictObject({ year, on: z.iso.date(), parts: z.partialRecord(z.enum(FELT_PARTS), z.number().int().min(1).max(5)) })
+
 const minutes = z.number().int().min(1).max(1440).optional()
 
 /** `data/health.json`: daily totals from an Apple Health export. The export itself is not kept. */
@@ -89,6 +95,8 @@ export const lifeSchema = z.strictObject({
   health: healthSchema.default({ habits: [] }),
   /** A word or a line for each year, set when the year starts. */
   themes: z.array(z.strictObject({ year, text: line })).default([]),
+  /** Left out until the first answer, so a file without one reads and hashes as it did. */
+  felt: z.array(feltSchema).refine((list) => new Set(list.map((f) => f.year)).size === list.length, 'a year is answered twice').optional(),
 })
 
 const point = z.strictObject({ title: text, detail: text })
@@ -201,6 +209,33 @@ export const lifeViewSchema = z.strictObject({
   questions: z.array(z.strictObject({ tab: z.enum(['overall', 'goals', 'career', 'health']), text })).max(8).default([]),
 })
 
+/**
+ * What Claude makes of a whole year, life and money together. The same shape as the money review of a
+ * year, with how the parts bear on each other.
+ */
+export const lifeYearViewSchema = z.strictObject({
+  schema_version: z.literal(1),
+  written_on: z.iso.date(),
+  based_on: z.string(),
+  year,
+  summary: text,
+  went_well: points,
+  to_change: points,
+  /** Small things to do next. */
+  next: z.array(text).max(3).default([]),
+  /** How one part of the year bore on another. */
+  touch: points,
+  /** What happened in a month that stands out. */
+  turns: z.array(z.strictObject({ month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), text: line })).max(3).default([]),
+  /** Lines from the facts it has something to add to. */
+  fun: z.array(z.strictObject({ id, quip: z.string().trim().min(1).max(160), /** The line's own words then. Filled in by the app. */ about: z.string().optional() })).max(6).default([]),
+  /** Which of the user's own lines to show, by its id. The words always come from the records. */
+  words: id.optional(),
+  questions: z.array(text).max(3).default([]),
+})
+
+export type Felt = z.infer<typeof feltSchema>
+export type LifeYearView = z.infer<typeof lifeYearViewSchema>
 export type Life = z.infer<typeof lifeSchema>
 export type Activity = z.infer<typeof activitySchema>
 export type LifeGoal = z.infer<typeof lifeGoalSchema>

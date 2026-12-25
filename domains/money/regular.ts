@@ -55,7 +55,9 @@ export const TAP = /^AP\s/
 /** Words that name a kind of payment, not who it is paid to. */
 const COMMON = new Set(['insurance', 'personal', 'accident', 'loan', 'care', 'direct', 'critical', 'illness', 'life', 'medical', 'premium', 'malaysia', 'berhad', 'online', 'internet', 'phone', 'water', 'electricity', 'mobile', 'plan', 'payment', 'monthly', 'the', 'and', 'com', 'one', 'card'])
 
-const wordsOf = (text: string) => (text.toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3 && /[a-z]/.test(w) && !COMMON.has(w))
+/** Banks write the company in full where people write its initials. */
+const IN_FULL: [RegExp, string][] = [[/tenaga nasional/g, 'tnb']]
+const wordsOf = (text: string) => (IN_FULL.reduce((said, [full, short]) => said.replace(full, short), text.toLowerCase()).match(/[a-z0-9]+/g) ?? []).filter((w) => w.length >= 3 && /[a-z]/.test(w) && !COMMON.has(w))
 /** "Demo" names "DEMOTV": banks run names together. Short words must stand alone. */
 export const names = (bill: string, description: string) => {
   const said = wordsOf(description)
@@ -98,6 +100,13 @@ function pair(charges: Charge[], plan: Commitment[]) {
     used.add(charge)
   }
   return { found, left: charges.filter((charge) => !used.has(charge)) }
+}
+
+/** The charges that are planned payments or a pay-later repayment, so they are not shopping. For a statement of any age. */
+export function billCharges(charges: Charge[], plan: Commitment[]): Set<Charge> {
+  const later = charges.filter((c) => PAY_LATER.test(c.description))
+  const { found } = pair(charges.filter((c) => !PAY_LATER.test(c.description)), plan)
+  return new Set([...later, ...[...found.values()].map((f) => f.charge)])
 }
 
 /** Null when no statement paid in the month has been read. */

@@ -101,7 +101,7 @@ describe('Start next year', () => {
     await waitFor(() => expect(within(year).getByText('Invented open goal')).toBeTruthy())
     expect(within(year).getByText(/1 of 5 open goals/)).toBeTruthy()
     expect(screen.queryByRole('group', { name: /What happens to/ })).toBeNull()
-    expect(screen.getByRole('link', { name: 'See your 2027 goals' }).getAttribute('href')).toBe('#/life/2027')
+    expect(screen.getByRole('link', { name: 'See your 2027 goals' }).getAttribute('href')).toBe('#/life/goals/2027')
   })
 
   it('ticks a goal done after all, and lets another go with the reason, without copying either', async () => {

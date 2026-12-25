@@ -17,6 +17,8 @@ export interface ActivityDay {
 /** Less than this in a night usually means the ring or watch was not worn. */
 const SHORTEST_NIGHT = 120
 const WALK_DAY = 30
+/** The least advised for adults (docs/reference/activity.md). */
+export const PUBLIC_SLEEP_HOURS = 7
 
 export type Follows = { kind: 'walk'; minutes: number } | { kind: 'strength' } | null
 

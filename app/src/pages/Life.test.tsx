@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** The real Life screens against the real save service, on a throwaway copy of invented data. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -55,7 +55,7 @@ afterEach(() => {
 
 const stored = () => JSON.parse(readFileSync(paths.life, 'utf8'))
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
-async function open(page: LifePage = 'life', at?: number) {
+async function open(page: LifePage = 'goals', at?: number) {
   render(<Life page={page} year={at} />)
   await screen.findByRole('region', page === 'health' ? { name: 'x' } : { name: 'Claude’s view' }).catch(() => undefined)
 }
@@ -73,17 +73,17 @@ describe('Life: goals', () => {
   it('moves between years like months, and lists the years to pick from', async () => {
     await open()
     fireEvent.click(screen.getByRole('button', { name: 'Next year' }))
-    expect(window.location.hash).toBe(`#/life/${year + 1}`)
+    expect(window.location.hash).toBe(`#/life/goals/${year + 1}`)
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${year}`) }))
     const list = within(screen.getByRole('dialog', { name: 'Choose a year' }))
     expect(list.getByRole('button', { name: new RegExp(`${year - 1}`) })).toBeTruthy()
     fireEvent.click(list.getByRole('button', { name: new RegExp(`${year - 1}`) }))
-    expect(window.location.hash).toBe(`#/life/${year - 1}`)
+    expect(window.location.hash).toBe(`#/life/goals/${year - 1}`)
     window.location.hash = ''
   })
 
   it('shows a past year on its own, with its unfinished goals', async () => {
-    await open('life', year - 1)
+    await open('goals', year - 1)
     expect(screen.getByRole('region', { name: String(year - 1) }).textContent).toContain('See the sea')
     expect(screen.queryByText('Fill the fund')).toBeNull()
     expect((screen.getByRole('button', { name: 'Previous year' }) as HTMLButtonElement).disabled).toBe(true)
@@ -141,7 +141,7 @@ describe('Life: goals', () => {
   })
 
   it('carries an unfinished goal into this year', async () => {
-    await open('life', year - 1)
+    await open('goals', year - 1)
     fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))
     await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, carried_from: year - 1, done: false }))
   })
@@ -150,7 +150,7 @@ describe('Life: goals', () => {
     const life = stored()
     life.goals.push({ id: 'c', year, title: 'See the sea', area: 'travel', done: false, carried_from: year - 1, someday: true })
     writeFileSync(paths.life, JSON.stringify(life))
-    await open('life', year - 1)
+    await open('goals', year - 1)
     await screen.findByRole('checkbox', { name: 'See the sea done' })
     expect(screen.queryByRole('button', { name: `Carry to ${year}` })).toBeNull()
   })
@@ -160,7 +160,7 @@ describe('Life: goals', () => {
     life.goals.find((g: { id: string }) => g.id === 'b').slipped = 'Invented old reason'
     for (const n of [1, 2, 3, 4]) life.goals.push({ id: `f${n}`, year, title: `Invented ${n}`, area: 'other', done: false })
     writeFileSync(paths.life, JSON.stringify(life))
-    await open('life', year - 1)
+    await open('goals', year - 1)
     fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))
     await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, someday: true }))
     expect(stored().goals.at(-1)).not.toHaveProperty('slipped')
@@ -261,7 +261,7 @@ const writeView = () =>
 describe('Life: each year has its own view', () => {
   it('says so when another year has none yet, and never shows this year’s view there', async () => {
     writeView()
-    await open('life', year - 1)
+    await open('goals', year - 1)
     const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
     expect(view.getByText('Nothing written yet.')).toBeTruthy()
     expect(view.getByRole('button', { name: `Write a view of the goals of ${year - 1}` })).toBeTruthy()
@@ -272,14 +272,14 @@ describe('Life: each year has its own view', () => {
     writeFileSync(paths.lifeYearView(year - 1), JSON.stringify({
       schema_version: 1, written_on: '2026-11-01', based_on: 'x', year: year - 1, summary: 'Invented look back.', points: [], suggested: [],
     }))
-    await open('life', year - 1)
+    await open('goals', year - 1)
     const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
     expect(view.getByText('Invented look back.')).toBeTruthy()
     expect(view.getByText(/Things have changed since/)).toBeTruthy()
   })
 
   it('offers a draft of next year before anything is recorded for it', async () => {
-    await open('life', year + 1)
+    await open('goals', year + 1)
     const view = within(screen.getByRole('region', { name: `Claude’s view of ${year + 1}` }))
     expect(view.getByRole('button', { name: `Draft my ${year + 1} with Claude` })).toBeTruthy()
     expect(screen.queryByText(/Not enough recorded/)).toBeNull()
@@ -288,7 +288,7 @@ describe('Life: each year has its own view', () => {
 
 describe('Life: Claude’s view on each tab', () => {
   it.each([
-    ['life', 'Invented goals view.', 'Goals question?'],
+    ['goals', 'Invented goals view.', 'Goals question?'],
     ['career', 'Invented career view.', 'Career question?'],
     ['health', 'Invented health view.', 'Health question?'],
   ] as const)('shows what belongs to %s, and only that', async (page, summary, question) => {
@@ -301,6 +301,14 @@ describe('Life: Claude’s view on each tab', () => {
     for (const other of ['Goals question?', 'Career question?', 'Health question?'].filter((q) => q !== question)) {
       expect(view.queryByText(other)).toBeNull()
     }
+  })
+
+  it('keeps the summary in view and the rest in tabs, below the goals themselves', async () => {
+    writeView()
+    await open()
+    const view = await screen.findByRole('region', { name: 'Claude’s view' })
+    expect(within(view).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Worth knowing1', 'Goals you could add1'])
+    expect(thisYear().compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('adds a suggested goal to its year, and a suggested habit', async () => {
@@ -414,6 +422,36 @@ describe('Life: Apple Health', () => {
     expect(screen.getAllByRole('region', { name: 'From Apple Health' }).length).toBeGreaterThan(0)
     expect(screen.getAllByText('88.4').length).toBeGreaterThan(0)
     expect(stored().health.habits[0].done).toEqual([])
+  })
+
+  it('says how to bring in newer days even when none is due, and imports a waiting export from here', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'main-quest-exports-'))
+    const zip = join(folder, 'new.zip')
+    const activity = (through: string) => writeFileSync(paths.activity, JSON.stringify({ schema_version: 1, source_folder: folder, source_modified: Date.now(), imported_on: through, through, days: [{ date: through, walk_min: 41 }], weigh_ins: [] }))
+    const before = vi.mocked(fetch)
+    const posted: string[] = []
+    vi.stubGlobal('fetch', async (url: string, options?: { method?: string }) => {
+      if (!url.includes('health-import')) return before(url, options as RequestInit)
+      posted.push(url)
+      activity(day(0))
+      rmSync(zip)
+      return { ok: true, status: 200, json: async () => ({}) }
+    })
+    activity(day(2))
+    await open('health')
+    const card = () => within(screen.getAllByRole('region', { name: 'From Apple Health' })[0]!)
+    await waitFor(() => expect(card().getByText(/^Bring in days after/)).toBeTruthy())
+    expect(card().getByText(/Export All Health Data/)).toBeTruthy()
+    fireEvent.click(card().getByRole('button', { name: 'look for it' }))
+    expect(card().getByRole('status').textContent).toContain('Nothing newer')
+
+    writeFileSync(zip, 'x')
+    utimesSync(zip, new Date(), new Date(Date.now() + 60_000))
+    fireEvent.click(card().getByRole('button', { name: 'look for it' }))
+    fireEvent.click(await card().findByRole('button', { name: 'Import it' }))
+    await waitFor(() => expect(card().getByText(/^Bring in days after/)).toBeTruthy())
+    expect(posted).toHaveLength(1)
+    rmSync(folder, { recursive: true, force: true })
   })
 })
 

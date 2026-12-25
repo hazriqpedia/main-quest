@@ -2,9 +2,10 @@
 import { useState } from 'react'
 import { splitTodo } from '../../../../domains/home/front.ts'
 import type { HomeData } from '../../../shared.ts'
-import { api, demo } from '../../api.ts'
+import { demo } from '../../api.ts'
 import { quiet, secondary } from '../../form.ts'
 import { dayLabel } from '../../format.ts'
+import { useHealthImport } from '../life/useHealthImport.ts'
 import { Card, Section } from '../ui.tsx'
 
 type Item = HomeData['todo'][number]
@@ -32,21 +33,9 @@ function MainPoint({ focus }: { focus: { title: string; detail: string } }) {
 }
 
 export function Todo({ data, onImported }: { data: HomeData; onImported: (next: HomeData) => void }) {
-  const [reading, setReading] = useState(false)
-  const [failed, setFailed] = useState<string>()
+  const { reading, failed, read, label } = useHealthImport(onImported)
   const { shown, rest } = splitTodo(data.todo)
   const focus = data.view?.overall.focus
-
-  const read = async () => {
-    setReading(true)
-    setFailed(undefined)
-    try {
-      onImported(await api<HomeData>('health-import', { method: 'POST' }))
-    } catch (reason) {
-      setFailed((reason as Error).message)
-    }
-    setReading(false)
-  }
 
   const row = (item: Item) => (
     <li key={item.id} className="flex items-baseline justify-between gap-4 py-2.5 text-sm">
@@ -60,7 +49,7 @@ export function Todo({ data, onImported }: { data: HomeData; onImported: (next: 
       </span>
       {item.ready ? (
         <button type="button" className={`${secondary} shrink-0`} disabled={demo || reading} onClick={() => void read()}>
-          {reading ? 'Reading… about a minute' : 'Import it'}
+          {label}
         </button>
       ) : (
         <Due item={item} />

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { dataPaths } from '../../core/paths.ts'
 import type { z } from 'zod'
 import type { narrativeSchema } from '../../core/schemas.ts'
+import { writeDemoLife } from '../life/demo.ts'
 import { loansBasis } from './loans-facts.ts'
 import { planBasis } from './plan-facts.ts'
 import { close, draft, init } from './pipeline.ts'
@@ -76,7 +77,7 @@ const DEMO_LOANS = [
 ] as const
 
 /** Closes four months and returns the last. With `loans`, the demo also owes a few invented ones. */
-export function runDemo(target: string, options: { loans?: boolean } = {}): ClosedMonth {
+export function runDemo(target: string, options: { loans?: boolean; life?: boolean } = {}): ClosedMonth {
   // Never reads MAIN_QUEST_DATA: the folder removed here is only ever the demo's own.
   const paths = dataPaths(target)
   rmSync(paths.base, { recursive: true, force: true })
@@ -92,6 +93,7 @@ export function runDemo(target: string, options: { loans?: boolean } = {}): Clos
     const plain = readJson(paths.setup, setupSchema)
     writeJson(paths.setup, { ...plain, commitments: [...plain.commitments, ...DEMO_LOANS] })
   }
+  if (options.life) writeDemoLife(paths)
   const setup = readJson(paths.setup, setupSchema)
   writeJson(paths.planView, { ...PLAN_VIEW, based_on: planBasis(setup, '2026-10') })
   writeJson(paths.loansView, { ...LOANS_VIEW, based_on: loansBasis(setup, '2026-10') })

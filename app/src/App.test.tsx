@@ -35,8 +35,9 @@ describe('header', () => {
   })
 
   it('has its own second row for Life', async () => {
-    await open('#/career')
-    expect(names(screen.getByRole('navigation', { name: 'Life' }))).toEqual(['Goals', 'Career', 'Health', 'Your year'])
+    await open('#/life/career')
+    expect(names(screen.getByRole('navigation', { name: 'Life' }))).toEqual(['Year', 'Goals', 'Career', 'Health'])
+    expect(screen.getByRole('link', { name: 'Career' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
   })
@@ -54,10 +55,32 @@ describe('header', () => {
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
   })
 
-  it('opens Your year from the Life row, and keeps Life lit there', async () => {
-    await open('#/year/2025')
-    expect(screen.getByRole('link', { name: 'Your year' }).getAttribute('href')).toBe('#/year')
-    expect(screen.getByRole('link', { name: 'Your year' }).getAttribute('aria-current')).toBe('page')
+  it('opens Life on the year, with a place for the year picker', async () => {
+    await open('#/life/2025')
+    expect(screen.getByRole('link', { name: 'Year' }).getAttribute('href')).toBe('#/life')
+    expect(screen.getByRole('link', { name: 'Year' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
+    expect(document.getElementById('picker-slot')).toBeTruthy()
+  })
+
+  it.each([
+    ['#/year', '#/life'],
+    ['#/year/2025', '#/life/2025'],
+    ['#/career', '#/life/career'],
+    ['#/health', '#/life/health'],
+    // Nothing to look back on yet, so a year to come opens on its goals.
+    ['#/life/2199', '#/life/goals/2199'],
+  ])('forwards %s to %s, without a step to come back through', async (old, now) => {
+    window.location.hash = old
+    const steps = window.history.length
+    await open(old)
+    expect(window.location.hash).toBe(now)
+    expect(window.history.length).toBe(steps)
+    expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
+  })
+
+  it('keeps Life lit while the next year is being started', async () => {
+    await open('#/rollover')
     expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
   })
 
@@ -78,7 +101,7 @@ describe('header', () => {
 
   it('shows the second row with the month picker inside Finance', async () => {
     await open('#/review/2026-09')
-    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings', 'Loans', 'Tax', 'Credit'])
+    expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings', 'Loans', 'Tax', 'Credit', 'Year'])
     // Review is opened from This month, so that tab stays lit.
     expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('true')
     expect(screen.getByRole('link', { name: '← This month' }).getAttribute('href')).toBe('#/month/2026-09')

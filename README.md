@@ -65,7 +65,7 @@ To get files back: `npm run restore -- ~/Backups/main-quest/<file>.mqbackup --to
 4. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. It is a checklist: the side column shows what is still to pay, money in and out, and savings against your target, with a link to Review. There is no save button.
 5. **Any time,** in Claude Code: `/money-close YYYY-MM`. Claude writes personal advice that appears on **Review**, even for the month so far (labelled preview). After the month ends it also saves the month for good.
 
-Every month after that is steps 4 and 5. **Review** tells you how the month went, with a **Month score** out of 100: what changed since last month and why, and what would raise it. The Dashboard shows the latest score and **Your year** averages them. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
+Every month after that is steps 4 and 5. **Review** tells you how the month went, with a **Month score** out of 100: what changed since last month and why, and what would raise it. The Dashboard shows the latest score and **Life** › Year averages them. **Year**, the last tab in Finance, shows what a whole year was spent on, and can fetch the months before you began from Belanja or old card statements. Move between months with the arrows at the top, by clicking the month, or with the `[` and `]` keys.
 
 ### What is filled in for you
 
@@ -122,9 +122,9 @@ The app opens on the **Dashboard**. Three tiles say how this month is going, whe
 
 ### Life
 
-**Life** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.
+**Life** opens on your year, life and money together: what went up and down, month by month, every night, your work as a journey, and your years side by side. `/life-year-review` writes Claude's look back on it. **Goals** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.
 
-**Apple Health:** on the iPhone, Health > your picture > Export All Health Data, and save the zip to one folder. Import it once with `npm run life:health -- "<that folder>"`; after that, save newer exports there and run `/life-review`. Only workouts, sleep and weight are read, as daily totals. Walk and strength habits then tick themselves.
+**Apple Health:** on the iPhone, Health > your picture > Export All Health Data, and save the zip to one folder. Import it once with `npm run life:health -- "<that folder>"`; after that, save newer exports there and press **Import it** on Health or the Dashboard, which asks for one after 30 days (14 in December and January). Only workouts, sleep and weight are read, as daily totals. Walk and strength habits then tick themselves.
 
 ## How money is counted
 
@@ -195,6 +195,7 @@ Run `npm run guard` to audit every file and the whole history, including branche
 | `npm run money:receipts -- check` | Check the receipts inbox reads correctly |
 | `npm run life:health -- "<zip or folder>"` | Take daily totals from an Apple Health export; later runs need no path |
 | `npm run life:facts` | Work out the facts for the life review |
+| `npm run life:year -- YYYY` | Work out a whole year, life and money together |
 | `npm run money:close -- YYYY-MM` | Write the month once, after it has ended (needs the analysis from `/money-close`) |
 | `npm run money:close -- YYYY-MM --revise "why"` | Correct a closed month, keeping the old copy |
 | `npm run setup` / `npm run doctor` | Prepare a computer / check its data folder, hooks, guard and backups |
@@ -229,7 +230,7 @@ Run `npm run guard` to audit every file and the whole history, including branche
 |---|---|
 | `app/` | The screens and the local save service |
 | `core/`, `domains/money/` | Scripts and schemas |
-| `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `merchant-rules`, `life-events`, `design-review` |
+| `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `life-year-review`, `merchant-rules`, `life-events`, `design-review` |
 | `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
 | `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Data science](docs/data-science.md) |

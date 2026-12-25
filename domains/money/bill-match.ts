@@ -37,3 +37,26 @@ export function markBills(rows: Categorized[], bills: CountedBill[]): Categorize
     return { ...row, commitmentId: bill.id, unmatched: false }
   })
 }
+
+/** Past prices drift a little from what Planning says today. */
+const NEAR = 0.05
+
+/**
+ * The same, for a month that was never entered here, so what was paid is not known: only what Planning
+ * says now. A row is a bill when it names one and is close to its amount, or the bill varies.
+ */
+export function markUnlogged(rows: Categorized[], bills: { id: string; name: string; amount_sen: number; variable: boolean }[]): Categorized[] {
+  const taken = new Set(rows.flatMap((row) => (row.commitmentId ? [row.commitmentId] : [])))
+  return rows.map((row) => {
+    if (row.commitmentId || row.amountSen <= 0) return row
+    const bill = bills.find(
+      (b) =>
+        !taken.has(b.id) &&
+        (b.variable || Math.abs(row.amountSen - b.amount_sen) <= b.amount_sen * NEAR) &&
+        [row.merchant, row.subcategory ?? ''].some((text) => names(text, b.name)),
+    )
+    if (!bill) return row
+    taken.add(bill.id)
+    return { ...row, commitmentId: bill.id, unmatched: false }
+  })
+}

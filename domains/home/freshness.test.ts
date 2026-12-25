@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { upkeep, type UpkeepInput } from './freshness.ts'
+import { folderName, upkeep, type UpkeepInput } from './freshness.ts'
 
 const input: UpkeepInput = {
   today: '2031-04-10',
-  health: { through: '2031-03-01', imported_on: '2031-03-01', newer: false },
+  health: { through: '2031-03-01', imported_on: '2031-03-01', newer: false, folder: '/invented/exports' },
   lifeReview: '2031-04-01',
   savingsReview: null,
   money: { month: '2031-03', entered: true, closed: false, reviewed: '2031-03-15' },
@@ -14,7 +14,18 @@ const by = (changes: Partial<UpkeepInput> = {}) => Object.fromEntries(upkeep({ .
 describe('what is due for an update', () => {
   it('asks for a new health export after a month, and says when the last one was', () => {
     expect(by().health_export).toMatchObject({ due: true, last: '2031-03-01' })
-    expect(by({ health: { through: '2031-04-01', imported_on: '2031-04-01', newer: false } }).health_export).toMatchObject({ due: false })
+    expect(by({ health: { through: '2031-04-01', imported_on: '2031-04-01', newer: false, folder: '/invented/exports' } }).health_export).toMatchObject({ due: false })
+  })
+
+  it('asks after two weeks in December and January, so the year is whole when it is looked back on', () => {
+    const due = (today: string, through: string) => by({ today, health: { through, imported_on: through, newer: false, folder: '/invented/exports' } }).health_export!.due
+    expect([due('2031-12-20', '2031-12-06'), due('2031-12-20', '2031-12-07'), due('2032-01-31', '2032-01-17'), due('2032-02-01', '2032-01-10')]).toEqual([true, false, true, false])
+  })
+
+  it('names the folder as Finder does', () => {
+    expect(folderName('/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Papers/Health')).toBe('iCloud Drive › Papers › Health')
+    expect(folderName('/Users/someone/Exports/Health')).toBe('Exports › Health')
+    expect(by().health_export!.how).toContain('Save it to invented › exports.')
   })
 
   it('does not nag about Apple Health if it was never used', () => {
@@ -22,7 +33,7 @@ describe('what is due for an update', () => {
   })
 
   it('offers a newer export that is already in the folder', () => {
-    const waiting = by({ health: { through: '2031-04-01', imported_on: '2031-04-01', newer: true } }).health_export!
+    const waiting = by({ health: { through: '2031-04-01', imported_on: '2031-04-01', newer: true, folder: '/invented/exports' } }).health_export!
     expect(waiting).toMatchObject({ due: true, ready: true })
   })
 

@@ -206,7 +206,7 @@ export function Tax({ year }: { year: number }) {
             <a href={data.source.reliefs} className="text-zinc-300 underline" target="_blank" rel="noreferrer">relief list</a> and{' '}
             <a href={data.source.donations} className="text-zinc-300 underline" target="_blank" rel="noreferrer">gifts page</a>, read on {data.source.read_on}. The list changes most years{summary.exact ? '' : `, and ${year}’s has not been read: the ${summary.ya} list stands in`}. Reliefs that depend on who you are (yourself, spouse, children, a disabled person) are not tracked here. Filing dates and tax rates are not on those pages, so this does not say what you owe. Not tax advice: confirm on LHDN’s site.
           </p>
-          <p className="mt-3 text-xs"><a href={`#/year/${year}`} className="text-zinc-300 underline">Your {year}</a>: the whole year in one place.</p>
+          <p className="mt-3 text-xs"><a href={`#/life/${year}`} className="text-zinc-300 underline">Your {year}</a>: the whole year in one place.</p>
         </fieldset>
       </WithAside>
     </>

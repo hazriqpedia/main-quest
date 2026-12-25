@@ -121,7 +121,7 @@ function TheYear({ next, applied, focus }: { next: number; applied: number; focu
       )}
       {goals.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <a href={`#/life/${next}`} className={secondary}>See your {next} goals</a>
+          <a href={`#/life/goals/${next}`} className={secondary}>See your {next} goals</a>
           <span className="text-xs text-zinc-500">
             {next} has {open} open {open === 1 ? 'goal' : 'goals'}{theme ? ` and a theme` : ''}. You can change them any time.
           </span>

@@ -6,7 +6,7 @@ import { readJson } from '../../core/files.ts'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { reviewSchema } from '../../core/schemas.ts'
 import { runDemo } from './demo.ts'
-import { close, closedMonths, draft, facts, init, rebuildState, writeYearFacts } from './pipeline.ts'
+import { close, closedMonths, draft, facts, init, rebuildState, writeYearFacts, yearBuying } from './pipeline.ts'
 import { yearForReview } from './year.ts'
 import { stateSchema } from './schemas.ts'
 
@@ -528,6 +528,6 @@ describe('the score in the facts for Claude', () => {
     runDemo(root)
     const written = writeYearFacts(paths, 2026)
     expect(written.score).toMatchObject({ year: 2026, months_scored: 4, partial: true, change: null })
-    expect(written.based_on).toBe(yearForReview(2026, closedMonths(paths)).based_on)
+    expect(written.based_on).toBe(yearForReview(2026, closedMonths(paths), yearBuying(paths, 2026).basis).based_on)
   })
 })
