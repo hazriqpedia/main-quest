@@ -16,7 +16,7 @@ export function ShopSorter({ month, suggested, version, onSaved }: {
   month: MonthView
   suggested: Narrative['shops']
   version: string | null
-  onSaved: () => Promise<void>
+  onSaved: () => Promise<unknown>
 }) {
   const [chosen, setChosen] = useState<Record<string, string>>({})
   const [open, setOpen] = useState<string>()

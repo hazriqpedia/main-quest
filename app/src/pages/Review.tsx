@@ -19,7 +19,8 @@ import { RegularPayments } from '../components/RegularPayments.tsx'
 import { StatementCheck } from '../components/StatementCheck.tsx'
 import { Card, OverTag, SAVED_TARGET, Section, Tag } from '../components/ui.tsx'
 import { today } from '../form.ts'
-import { monthLabel, rm } from '../format.ts'
+import { dayLabel, monthLabel, rm } from '../format.ts'
+import type { SyncFirst } from '../syncFirst.ts'
 
 /** Greys only; the key under the bar names each part. */
 const SHADE = { 'Credit cards': 'bg-zinc-100', 'Paid from bank': 'bg-zinc-400', Savings: 'bg-zinc-600', Left: 'bg-zinc-800' }
@@ -168,9 +169,15 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
   history: MonthView[]
   advice: Written | undefined
   version: string | null
-  reload: () => Promise<void>
+  reload: () => Promise<DashboardData>
 }) {
   const open = view.status === 'draft'
+  const synced = open ? view.belanja_sync : null
+  const sync: SyncFirst = {
+    month: view.month,
+    synced,
+    onSynced: async () => (await reload()).advice[view.month]?.outdated === false,
+  }
   const over = story.over_sen !== null
   const coming = view.upcoming_events.slice(0, 3)
   const checks = regular || statements.some((s) => s.attached)
@@ -179,11 +186,12 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
 
   const body = (
     <>
-      <p className="flex items-center gap-2 text-sm text-zinc-500">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-500">
         {monthLabel(view.month)}
         {open && <Tag>preview</Tag>}
         {over && <OverTag>Over</OverTag>}
         {open && <span className="text-xs">can still change</span>}
+        {synced && <span className="text-xs">Belanja counted through {dayLabel(synced.through)}</span>}
       </p>
       <h1 className="mt-1 text-2xl font-semibold leading-snug text-zinc-100">{story.headline}</h1>
       <WherePayWent view={view} story={story} statements={statements} />
@@ -201,7 +209,7 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
         </div>
       </Section>
 
-      <Advice month={view} advice={advice} onRefreshed={() => void reload()} />
+      <Advice month={view} advice={advice} sync={sync} onRefreshed={() => void reload()} />
 
       {(flags.length > 0 || others > 0 || checks || !over) && (
         <Section title="To check" icon="flags" label="To check">
@@ -222,7 +230,7 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
       )}
 
       {open && view.month < today().slice(0, 7) && (
-        <CloseMonth month={view.month} adviceIsCurrent={Boolean(advice) && !advice!.outdated} onDone={() => void reload()} />
+        <CloseMonth month={view.month} adviceIsCurrent={Boolean(advice) && !advice!.outdated} sync={sync} onDone={() => void reload()} />
       )}
       {/* Figures or advice can be redone for a closed month too, with a reason, and the old version is kept. */}
       {!open && <CloseMonth month={view.month} correcting adviceIsCurrent={false} onDone={() => void reload()} />}
@@ -255,7 +263,10 @@ export function Review({ month }: { month: string }) {
   const [data, setData] = useState<DashboardData>()
   const [error, setError] = useState<string>()
 
-  const load = useCallback(() => api<DashboardData>('dashboard').then(setData), [])
+  const load = useCallback(() => api<DashboardData>('dashboard').then((fresh) => {
+    setData(fresh)
+    return fresh
+  }), [])
   useEffect(() => {
     load().catch((reason: Error) => setError(reason.message))
   }, [load])

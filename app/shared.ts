@@ -245,9 +245,12 @@ export type Summary = ClosedMonth['totals'] & {
   checklist: Checklist
 }
 
-/** What pulling a month from Belanja found. `changed` and `new` wait for the person to confirm; the others are already recorded. */
+/**
+ * What pulling a month from Belanja found. `changed` and `new` wait for the person to confirm; the others are already
+ * recorded. `added` is only for a pull asked to save by itself, when it does nothing but add purchases.
+ */
 export interface BelanjaSyncResult {
-  state: 'new' | 'changed' | 'unchanged' | 'empty'
+  state: 'new' | 'changed' | 'added' | 'unchanged' | 'empty'
   month: string
   /** The last day Belanja counted. */
   through: string
@@ -279,7 +282,7 @@ export interface BelanjaSyncResult {
     /** Some open IOUs were not listed. */
     ious_incomplete: boolean
   }
-  /** Present once recorded (state `unchanged` or `empty`). */
+  /** Present once recorded (state `added`, `unchanged` or `empty`). */
   summary?: Summary | null
   problem?: string | null
 }

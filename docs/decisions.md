@@ -326,3 +326,15 @@ A purchase on SPayLater’s 1-month plan could not be entered: the due date was 
 - **A statement line is matched by amount and shop first, on every card, and by amount alone only after that.** Lines were taken in date order, so an unrelated charge of the same amount a day earlier could take a purchase, and the right shop was then called missing.
 - **Matches by amount alone are listed** as “Same amount, different name” in the statement check (the user’s choice), with what was recorded. They are still needed: people name a purchase their own way.
 - **No list of shop nicknames and no looser likeness.** Shops in one mall share words, and a wrong match hides a missing purchase.
+
+## 2026-12-25 (Review brings in Belanja by itself)
+
+Once the bills are paid, the user reads Review and has no other reason to open This month, but the sync button was only there. Advice could be written from old spending without saying so.
+
+- **Refresh on Review syncs first, then writes** (the user's idea, chosen over a second sync button on Review). Two buttons would have to be pressed in the right order. The figures update as soon as the pull is saved, before the advice.
+- **Close does the same,** so a month is not locked without its last days of purchases. This was on the “left for later” list of 2026-12-12.
+- **New purchases are saved without asking; anything else still asks** (agreed with the user). A purchase dropped or edited, a total that is not Belanja's own, or an export dropped in by hand stops and shows the changes. Asking every time would have undone the point.
+- **A failed pull does not block.** The reason is shown, and the user can try again or go on with what is saved.
+- **Still two runs.** The one that reaches Belanja cannot read the records, and the one that writes has no connector.
+- **Closing a corrected month again does not sync:** it could change figures the reason says nothing about. This month has the button for that.
+- **Still on a click only,** and not repeated within five minutes. This month keeps its button, beside the CSV drop.

@@ -7,7 +7,10 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { BELANJA_FIND, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
+import type { Runner } from '../../server/assist.ts'
+import { syncMonth } from '../../server/belanjaSync.ts'
 import { loadMonths } from '../../server/dashboardData.ts'
 import { markChecked } from '../../server/checked.ts'
 import { saveShops } from '../../server/records.ts'
@@ -331,35 +334,62 @@ describe('Review', () => {
     expect(advice.queryByText(/Claude Code/)).toBeNull()
   })
 
-  it('refreshes the advice from a button, with no terminal', async () => {
-    const asked: { url: string; body: string }[] = []
+  /** What Belanja would send for October: one invented purchase, fetched by the real sync. */
+  const october: Runner = async function* () {
+    const call = (id: string, name: string, input: object) => ({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } })
+    const out = (id: string, value: object) => ({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: JSON.stringify(value) }] } })
+    const range = { start: '2026-10-01', end: '2026-10-31' }
+    yield* [
+      { type: 'system', subtype: 'init', tools: ['ToolSearch'] },
+      call('f', BELANJA_FIND, { start_date: range.start }),
+      out('f', { transactions: [{ id: 'o1', date: '2026-10-30', type: 'expense', amount: 21.17, category_id: 'food', note: 'Kedai Contoh' }], has_more: false }),
+      call('s', BELANJA_SUMMARY, {}),
+      out('s', { spending: 21.17, entries: 1, ...range }),
+      { type: 'result', is_error: false, result: 'done' },
+    ].map((event) => JSON.stringify(event))
+  }
+  /** The page's own server, with Belanja and Claude played by the test. */
+  const serve = (asked: { path: string; body: object }[], refreshed: { status: number; body: object }) => {
     const earlier = fetch
     vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
-      if (new URL(url, 'http://localhost').pathname === '/api/refresh') {
-        asked.push({ url, body: options!.body! })
-        return { ok: true, status: 200, json: async () => ({ kind: 'money' }) }
-      }
-      return earlier(url, options)
+      const path = new URL(url, 'http://localhost').pathname
+      if (path !== '/api/belanja-sync' && path !== '/api/refresh') return earlier(url, options)
+      const body = JSON.parse(options!.body!)
+      asked.push({ path, body })
+      if (path === '/api/refresh') return { ok: refreshed.status === 200, status: refreshed.status, json: async () => refreshed.body }
+      const result = await syncMonth(paths, body, new AbortController().signal, october, new Date(2026, 10, 5))
+      return { ok: true, status: 200, json: async () => result }
     })
+  }
+
+  it('brings in the latest from Belanja, then refreshes the advice, from one button', async () => {
+    const asked: { path: string; body: object }[] = []
+    serve(asked, { status: 200, body: { kind: 'money' } })
     reopen()
-    await open('2026-10')
+    rmSync(paths.csv('2026-10'), { force: true })
+    const page = await open('2026-10')
+    expect(page.textContent).not.toContain('Belanja counted through')
     fireEvent.click(within(screen.getByRole('region', { name: 'Claude’s advice' })).getByRole('button', { name: 'Refresh' }))
 
-    await waitFor(() => expect(asked).toHaveLength(1))
-    expect(JSON.parse(asked[0]!.body)).toEqual({ kind: 'money', month: '2026-10' })
+    await waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked).toEqual([
+      { path: '/api/belanja-sync', body: { month: '2026-10', save_new: true } },
+      { path: '/api/refresh', body: { kind: 'money', month: '2026-10' } },
+    ])
+    expect(readFileSync(paths.csv('2026-10'), 'utf8')).toContain('Kedai Contoh')
+    expect(await screen.findByText('Belanja counted through 31 Oct')).toBeTruthy()
+    expect(await screen.findByText(/Added 1 purchase from Belanja/)).toBeTruthy()
   })
 
-  it('shows the reason when Claude could not write it', async () => {
-    const earlier = fetch
-    vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
-      if (new URL(url, 'http://localhost').pathname === '/api/refresh') return { ok: false, status: 502, json: async () => ({ error: 'That took too long.' }) }
-      return earlier(url, options)
-    })
+  it('shows the reason when Claude could not write it, with the purchases kept', async () => {
+    serve([], { status: 502, body: { error: 'That took too long.' } })
     reopen()
+    rmSync(paths.csv('2026-10'), { force: true })
     await open('2026-10')
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('That took too long.')
+    expect(readFileSync(paths.csv('2026-10'), 'utf8')).toContain('Kedai Contoh')
   })
 
   it('puts the most important point first, sized from the facts, with the extras folded', async () => {

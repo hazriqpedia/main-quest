@@ -324,6 +324,16 @@ export function diffRows(current: Transaction[] | null, next: Transaction[]): Di
   return { added, removed: [...have.values()].reduce((a, b) => a + b, 0), unchanged }
 }
 
+/**
+ * Whether a pull may be saved without asking: it only adds purchases, its total is Belanja's own, and
+ * the file it would replace is an earlier pull. An export the person dropped in, or one that cannot be
+ * read, is theirs to replace; so is anything dropped or edited, which shows here as a removal.
+ */
+export function onlyAdds(existing: string | null, current: Transaction[] | null, diff: Diff, checked: Check): boolean {
+  if (!checked.matches || diff.removed > 0) return false
+  return existing === null || (current !== null && existing.split('\n', 1)[0] === HEADER.join(','))
+}
+
 /** The purchases a CSV holds, or null for no file. */
 export const purchasesIn = (csv: string | null): Transaction[] | null => (csv === null ? null : parseBelanja(csv))
 
