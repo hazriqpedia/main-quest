@@ -26,28 +26,9 @@ Follow `CLAUDE.md`. Argument: a month as `YYYY-MM`. With none, use the last cale
 npm run money:statement -- YYYY-MM
 ```
 
-Statements are attached on This month, under the month they are **paid**. For each card with a `pdf` and no `check`:
+Statements are attached on This month, under the month they are **paid**. **Never open the PDF**: it holds a name, address and card number. For each card with a `pdf` and no `check`, ask the user to press **Read it** on that card in This month, then run the command again. The app hides the private parts on the Mac first and copies the lines.
 
-1. Read the PDF.
-2. Write the file named in `write_lines_to`:
-
-```json
-{
-  "schema_version": 1,
-  "source_sha": "<source_sha from the command>",
-  "previous_balance_rm": 0,
-  "total_due_rm": 0,
-  "lines": [{ "date": "YYYY-MM-DD", "description": "as printed", "amount_rm": 0, "kind": "purchase" }]
-}
-```
-
-- Every transaction line: charges positive; payments and refunds negative. `kind`: `purchase`, `fee` (interest, late, annual, tax on the card), `payment`, `refund`.
-- Use the transaction date when shown, with the year from the statement date.
-- `total_due_rm` is the statement's new balance; `previous_balance_rm` the balance it started from.
-- **Never copy the name, address, card or account numbers** into this file or the chat.
-- **Buy now, pay later:** a line like SPAYLATER REPAYMENT, ATOME or GRAB PAYLATER is the provider's one repayment for every plan due that month, not a single purchase. Keep it as `purchase` and copy the description as printed. Instalment lines such as `15/24 INSTALMENT` are `purchase` too.
-
-3. Run the command again. `read_ok` must be true (previous balance plus every line equals the total). If it is not, read the PDF again for a missed or misread line. Never change an amount to make it fit; if it still does not, say so.
+`read_ok` must be true (previous balance plus every line equals the total). If it is not, ask the user to press **Read it again**, or to type the total. Never change an amount to make it fit; if it still does not, say so. If the user would rather not have it read, go on without the check and say it is missing.
 
 ## 3. Numbers
 

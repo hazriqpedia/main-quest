@@ -4,12 +4,13 @@
  * the reviews and Ask Claude. The PDF itself stays in the data folder and nothing opens it again.
  */
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import type { CreditData } from '../../shared.ts'
+import type { CreditData, SentPreview } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { ReportChart } from '../components/credit/ReportChart.tsx'
 import { BandScale, Meter } from '../components/credit/Scales.tsx'
 import { SaveLine, WithAside } from '../components/Layout.tsx'
 import { PlanViewCard, type Look } from '../components/planning/PlanViewCard.tsx'
+import { SentText } from '../components/SentText.tsx'
 import { Card } from '../components/ui.tsx'
 import { field, primary, quiet, secondary } from '../form.ts'
 import { monthLabel, rm, shortDate } from '../format.ts'
@@ -55,6 +56,7 @@ export function Credit() {
   const [busy, setBusy] = useState('')
   const [date, setDate] = useState('')
   const [file, setFile] = useState<File>()
+  const [toSend, setToSend] = useState<{ date: string; preview: SentPreview }>()
   const stop = useRef<AbortController>(undefined)
 
   const load = useCallback(() => {
@@ -96,7 +98,16 @@ export function Credit() {
       return next
     })
   }
-  const read = (on: string) => run('reading', (signal) => api<CreditData>('read-credit', { method: 'POST', body: { date: on }, signal }))
+  // Shown every time: there is about one report a year, and it is the most private thing here.
+  const preview = (on: string) =>
+    run('preparing', async (signal) => {
+      setToSend({ date: on, preview: await api<SentPreview>('credit-preview', { method: 'POST', body: { date: on }, signal }) })
+      return data
+    })
+  const read = (on: string) => {
+    setToSend(undefined)
+    void run('reading', (signal) => api<CreditData>('read-credit', { method: 'POST', body: { date: on, seen: true }, signal }))
+  }
 
   const looks: Look[] = []
   if (unconfirmed.length) looks.push({ code: 'confirm', message: `The report of ${shortDate(unconfirmed[0]!.report_date)} is read but not confirmed. Look over its figures against the report, then confirm.` })
@@ -267,7 +278,7 @@ export function Credit() {
               {figures(r)}
               <div className="mt-4 flex flex-wrap items-center gap-3">
                 <button type="button" className={primary} disabled={busy !== '' || r.problems.length > 0} onClick={() => void write(data.reports.map((x) => (x.id === r.id ? { ...x, confirmed: true } : x)), 'Confirmed')}>These match the report</button>
-                <button type="button" className={secondary} disabled={busy !== ''} onClick={() => void read(r.report_date)}>Read again</button>
+                <button type="button" className={secondary} disabled={busy !== ''} onClick={() => void preview(r.report_date)}>Read again</button>
                 <button type="button" className={quiet} disabled={busy !== ''} onClick={() => { if (window.confirm('Remove these figures? The PDF stays attached.')) void write(data.reports.filter((x) => x.id !== r.id), 'Removed') }}>Remove</button>
               </div>
             </Card>
@@ -419,10 +430,12 @@ export function Credit() {
           {data.waiting.map((on) => (
             <div key={on} className="mb-3 flex flex-wrap items-center gap-3 text-sm text-zinc-300">
               <span>Report of {shortDate(on)} attached, not read yet.</span>
-              <button type="button" className={secondary} disabled={busy !== ''} onClick={() => void read(on)}>Read it</button>
+              <button type="button" className={secondary} disabled={busy !== ''} onClick={() => void preview(on)}>Read it</button>
               <button type="button" className={quiet} disabled={busy !== ''} onClick={() => { if (window.confirm('Remove the attached report?')) void run('removing', () => api<CreditData>('credit-pdf-remove', { method: 'POST', body: { date: on } })) }}>Remove</button>
             </div>
           ))}
+          {toSend && <div className="mb-3"><SentText preview={toSend.preview} onSend={() => read(toSend.date)} onClose={() => setToSend(undefined)} /></div>}
+          {busy === 'preparing' && <p role="status" className="mb-3 text-xs text-zinc-500">Taking out what is private, on this Mac.</p>}
           {busy === 'reading' && (
             <p role="status" className="mb-3 flex flex-wrap items-center gap-3 text-xs text-zinc-500">
               <span>Claude is reading the report. About a minute.</span>
@@ -438,7 +451,7 @@ export function Credit() {
             <button type="button" className={secondary} disabled={!file || !date || busy !== ''} onClick={attach}>{busy === 'attaching' ? 'Attaching…' : 'Attach'}</button>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-            The PDF holds your name, IC number and address. It stays in your records folder and is opened once, when Claude reads it. Only figures are kept: no name, IC number, address or report number. Not credit advice.
+            The PDF holds your name, IC number and address. It stays in your records folder and is never sent. Your Mac takes the figures out of it, shows you what will go, and Claude reads only that. Not credit advice.
           </p>
         </section>
         <p className="mt-3 text-xs"><a href="#/loans" className="text-zinc-300 underline">Loans</a>: the same debts, as you plan to pay them.</p>

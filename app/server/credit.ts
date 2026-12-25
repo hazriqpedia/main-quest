@@ -127,15 +127,19 @@ export function removeCreditPdf(paths: DataPaths, date: unknown) {
   rmSync(paths.creditPdf(day), { force: true })
 }
 
-/** Whether any of these words holds a term the user keeps private (private-terms.txt in the data folder). */
-export function findPrivate(paths: DataPaths, words: string[]): boolean {
+/** A line that starts so is hidden from Claude but not looked for by the git guard: for a name that is public in the repo anyway. */
+const CLAUDE_ONLY = /^claude only:\s*/i
+
+/** The words the user keeps private, one a line in `private-terms.txt` in the data folder. */
+export function privateTerms(paths: DataPaths): string[] {
   const file = join(paths.base, 'private-terms.txt')
-  if (!existsSync(file)) return false
-  const terms = readFileSync(file, 'utf8')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line && !line.startsWith('#'))
-    .map((term) => term.toLowerCase())
+  if (!existsSync(file)) return []
+  return readFileSync(file, 'utf8').split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#')).map((line) => line.replace(CLAUDE_ONLY, '')).filter(Boolean)
+}
+
+/** Whether any of these words holds a term the user keeps private. */
+export function findPrivate(paths: DataPaths, words: string[]): boolean {
+  const terms = privateTerms(paths).map((term) => term.toLowerCase())
   const text = words.join('\n').toLowerCase()
   return terms.some((term) => text.includes(term))
 }

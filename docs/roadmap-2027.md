@@ -383,7 +383,7 @@ The design is sound: no run holds private data, untrusted text and a way out at 
 
 - Git hooks on commit, commit message and push, with checks read from the data folder at run time: figures, names of people, employers and shops, and private terms. `npm run guard` audits every file (untracked ones too) and the whole history, and says so when there was no data folder to compare with.
 - Writes are accepted only from the app itself, as JSON (`checkWrite`). Vite's host check (against DNS rebinding) runs before the API, because Vite 8 installs it ahead of plugin middleware (confirmed in 8.4). `fs.deny` stops `.env` and the data folder from being served as files.
-- Claude runs: restricted flags, every tool checked as it starts, one run at a time in the app, time limits and Stop, no links or images in answers, `money/raw/` blocked except for the two reading steps, schemas with no identity fields, filters for 12-digit numbers and private terms, and no built-in tool that can send or schedule in the runs that use a connector.
+- Claude runs: restricted flags, every tool checked as it starts, one run at a time in the app, time limits and Stop, no links or images in answers, `money/raw/` always blocked (PDFs are masked on the Mac and sent as text), schemas with no identity fields, filters for 12-digit numbers and private terms, and no built-in tool that can send or schedule in the runs that use a connector.
 - The server refuses to start with a missing data folder, `npm run doctor` finds clashes and files still downloading, and tests switch `.env` off.
 
 ### Where things should live

@@ -1,0 +1,63 @@
+// Reads the words of a PDF and where they are, on this Mac only. Run by core/pdf-text.ts with osascript.
+// A page with its own text is read with PDFKit; a page that is a picture, with Vision's text recognition.
+// Prints one JSON object. Positions are parts of the page, from its top left corner.
+ObjC.import('Quartz')
+ObjC.import('Vision')
+ObjC.import('AppKit')
+
+const BOX = $.kPDFDisplayBoxMediaBox
+/** Fewer letters than this on a page means its words are drawn, not written. */
+const FEWEST = 40
+
+function written(page, size) {
+  const all = page.selectionForRect(size)
+  if (all.isNil()) return []
+  const lines = all.selectionsByLine
+  const words = []
+  for (let i = 0; i < Number(lines.count); i++) {
+    const line = lines.objectAtIndex(i)
+    if (line.string.isNil()) continue
+    const at = line.boundsForPage(page)
+    words.push({
+      text: line.string.js,
+      x: (at.origin.x - size.origin.x) / size.size.width,
+      y: 1 - (at.origin.y - size.origin.y + at.size.height / 2) / size.size.height,
+      h: at.size.height / size.size.height,
+    })
+  }
+  return words
+}
+
+function recognised(page, size) {
+  const picture = page.thumbnailOfSizeForBox($.NSMakeSize(size.size.width * 2, size.size.height * 2), BOX)
+  const handler = $.VNImageRequestHandler.alloc.initWithDataOptions(picture.TIFFRepresentation, $.NSDictionary.dictionary)
+  const request = $.VNRecognizeTextRequest.alloc.init
+  request.recognitionLevel = 0
+  // Shop names are not dictionary words, and figures must never be "corrected".
+  request.usesLanguageCorrection = false
+  request.automaticallyDetectsLanguage = false
+  request.recognitionLanguages = $(['en-US'])
+  if (!handler.performRequestsError($([request]), null) || request.results.isNil()) throw new Error('recognition failed')
+  const words = []
+  for (let i = 0; i < Number(request.results.count); i++) {
+    const found = request.results.objectAtIndex(i)
+    const at = found.boundingBox
+    words.push({ text: found.topCandidates(1).objectAtIndex(0).string.js, x: at.origin.x, y: 1 - (at.origin.y + at.size.height / 2), h: at.size.height })
+  }
+  return words
+}
+
+function run(args) {
+  const file = $.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(args[0]))
+  if (file.isNil()) return JSON.stringify({ problem: 'unreadable' })
+  if (file.isLocked) return JSON.stringify({ problem: 'locked' })
+  const pages = []
+  for (let i = 0; i < Number(file.pageCount); i++) {
+    const page = file.pageAtIndex(i)
+    const size = page.boundsForBox(BOX)
+    const words = written(page, size)
+    const enough = words.reduce((sum, w) => sum + w.text.trim().length, 0) >= FEWEST
+    pages.push(enough ? { from: 'text', words } : { from: 'picture', words: recognised(page, size) })
+  }
+  return JSON.stringify({ pages })
+}

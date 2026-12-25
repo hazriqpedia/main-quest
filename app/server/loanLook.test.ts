@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { TOOLS, type Runner } from './assist.ts'
+import { type Runner } from './assist.ts'
 import { checkLook, loanRecords, lookDeeper } from './loanLook.ts'
 
 let root: string
@@ -21,7 +21,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 const never = new AbortController().signal
 const answering = (answer: object, seen: { input?: string; args?: string[] } = {}): Runner => async function* (options) {
   Object.assign(seen, options)
-  yield JSON.stringify({ type: 'system', subtype: 'init', tools: TOOLS, mcp_servers: [] })
+  yield JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] })
   yield JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify(answer) })
 }
 
@@ -56,7 +56,7 @@ describe('what Claude says is checked', () => {
 })
 
 describe('the run', () => {
-  it('sends every kind of record, with the largest model and reading tools only, and writes nothing', async () => {
+  it('sends every kind of record, with the largest model and no tools, and writes nothing', async () => {
     const before = readFileSync(paths.setup, 'utf8')
     const seen: { input?: string; args?: string[] } = {}
     const id = loanRecords(paths, '2026-10').find((r) => r.line.includes('Contoh Pay'))!.id
@@ -64,7 +64,7 @@ describe('the run', () => {
     expect(found.loans).toMatchObject([{ name: 'Contoh Pay plan', amount_sen: 2725 }])
     for (const kind of ['listed loan:', 'other regular payment:', 'Belanja:', 'email receipt:', 'credit report']) expect(seen.input).toContain(kind)
     expect(seen.args![seen.args!.indexOf('--model') + 1]).toBe('opus')
-    expect(seen.args).toContain('--disallowed-tools')
+    expect(seen.args![seen.args!.indexOf('--tools') + 1]).toBe('')
     expect(readFileSync(paths.setup, 'utf8')).toBe(before)
   })
 

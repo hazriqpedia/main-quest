@@ -12,6 +12,7 @@ import { readJson } from '../../core/files.ts'
 import { addMonths, isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { PLAIN_WORDS } from '../../core/plain.ts'
+import { hideInRecord } from '../../domains/money/redact.ts'
 import { purchasesOf } from '../../domains/money/habits-file.ts'
 import { loanScan, LOOK_BACK } from '../../domains/money/loan-scan-file.ts'
 import type { NewLoan } from '../../domains/money/loan-scan.ts'
@@ -19,7 +20,8 @@ import { readAbout } from '../../domains/money/pipeline.ts'
 import { creditFileSchema, receiptsFileSchema, setupSchema } from '../../domains/money/schemas.ts'
 import { readStatements } from '../../domains/money/statement-file.ts'
 import { runClaude, type Runner } from './assist.ts'
-import { answerFrom, checked, invalidAnswer, jsonIn } from './refresh.ts'
+import { privateTerms } from './credit.ts'
+import { answerFromText, checked, invalidAnswer, jsonIn } from './refresh.ts'
 import { RequestError } from './records.ts'
 
 /** Joining small clues across many records is worth the largest model, and it runs only when asked. */
@@ -141,6 +143,6 @@ export async function lookDeeper(paths: DataPaths, request: { month?: unknown },
   if (!month) throw new RequestError(400, 'Choose a month.')
   const records = loanRecords(paths, month)
   const input = `It is ${month}. The records:\n\n${records.map((r) => `${r.id}. ${r.line.replace(/\s+/g, ' ')}`).join('\n')}`
-  const answer = await answerFrom(run, { system: SYSTEM, cwd: paths.base, input, signal, model: MODEL })
+  const answer = await answerFromText(run, { system: SYSTEM, input: hideInRecord(input, privateTerms(paths)), signal, model: MODEL })
   return checkLook(invalidAnswer(() => jsonIn(answer)), records)
 }

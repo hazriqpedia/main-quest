@@ -446,3 +446,16 @@ The user on the running year: ugly, and the months do not fit the product, while
 - **Career says each thing once.** How long money would last was there three times. Instalments that end are on Loans, not Career; Claude still gets them for the layoff question.
 - **2026-12-25, savings figures counted honestly.** A saving ticked in a later month goes before that month's balance check when the check was made after payday and had risen by at least as much, and a tick saved without a time is no longer stamped later. EPF "earned" with no February or March in between is asked again. The total's change is measured from the earliest month of the last year in which at least 90% of the money had been checked in the six months before, on Savings and the Dashboard, and the Dashboard no longer forecasts when the next round figure arrives. Month scores are worked out from these records, so a past month can move a little; the formula and weights are unchanged.
 - **2026-12-25, Savings shows the money first** (one provider's total could not be seen). Accounts are grouped by where they are held, with a switch to what they are for (replaces sectioned by purpose); an account gains an optional `provider`, and an older copy of the app refuses a file that has one, so update every Mac before saying where accounts are held. Claude's view moved below the accounts, in tabs with spotlights, balanced and hiding nothing; one line of it stays at the top. The purpose tag is unchanged and still drives the scores and what counts as reachable.
+
+## 2026-12-25 (Statements are masked before Claude reads them)
+
+- **The PDF no longer goes to Claude** (the user asked what happens to a statement, and whether it should be masked). Before, Read it sent the whole file, with name, address and card or IC number. Now macOS reads it on the computer, only the needed rows are kept, private parts are hidden, and a last check refuses to send if anything is left.
+- **Keep-list, not block-list:** a row goes only if it is known to be needed. A new kind of advert or address line is dropped by itself.
+- **No fallback to the file.** When the text cannot be read or masked, the user types the total.
+- **The first statement of each card and every credit report are shown first,** as banks lay theirs out differently.
+- **`/money-close` in the terminal no longer opens the PDF;** it asks for the button. One path means one place to keep safe.
+- **The original PDFs stay** in the data folder, never in the repo.
+- **macOS only for this step.** Everything else works elsewhere; there, the total is typed.
+- **The same for everything Claude reads** (the user asked that every document go through it). Checking found that chat and reviews could still open old PDF copies in `history/` and the list of private terms. The app now gives each run a masked, temporary copy of the saved records instead of the data folder, so a new kind of file is out by itself.
+- **Figures on the private list are not hidden from Claude.** They guard git; hidden, the reviews would have no figures to work with.
+- **Names on the private list are hidden everywhere,** a company's too, so advice speaks of the job and not the company.

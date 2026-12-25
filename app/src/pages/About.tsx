@@ -39,7 +39,7 @@ export const SKILLS = [
   {
     name: 'credit-review',
     what: 'Looks over the credit reports you bought: the score and what is moving it, how much of each card’s limit is used, what each loan says, whether the report matches your records, and whether a new report is due.',
-    makes: 'Claude’s view on Credit, with things to try and questions to answer. The original PDF is never reopened.',
+    makes: 'Claude’s view on Credit, with things to try and questions to answer. It never opens the PDF.',
     when: 'After attaching a new report, about once a year.',
   },
   {

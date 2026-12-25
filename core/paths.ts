@@ -70,6 +70,8 @@ export function dataPaths(root = configuredDataFolder()) {
     receipts: join(money, 'receipts.json'),
     /** Checks on Review the user looked at and found fine, by month. */
     checked: join(money, 'checked.json'),
+    /** Cards whose statement the user has looked over as it is sent to Claude, and when. */
+    sendSeen: join(money, 'send-seen.json'),
     state: join(base, 'state.json'),
     log: (month: string) => join(logs, `${month}.json`),
     csv: (month: string) => join(money, 'raw', 'belanja', `${month}.csv`),

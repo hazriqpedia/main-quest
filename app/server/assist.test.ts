@@ -48,11 +48,13 @@ describe('the chat is locked down', () => {
     expect(args).not.toMatch(/dangerously|bypass|--mcp-config /)
   })
 
-  it('runs inside the data folder', async () => {
+  it('runs in a masked copy, never in the data folder, and hides private terms in what is typed', async () => {
+    writeFileSync(join(paths.base, 'private-terms.txt'), 'Zzyzx\n')
     const seen: { cwd?: string; input?: string } = {}
-    await send('Hello there', fake([init(), result('Hi.')], seen))
-    expect(seen.cwd).toBe(paths.base)
-    expect(seen.input).toContain('Hello there')
+    await send('Hello there from Zzyzx', fake([init(), result('Hi.')], seen))
+    expect(seen.cwd!.startsWith(paths.base)).toBe(false)
+    expect(existsSync(seen.cwd!)).toBe(false)
+    expect(seen.input).toContain('Hello there from •••')
   })
 
   it('stops if Claude starts with any other tool', async () => {

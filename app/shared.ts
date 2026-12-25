@@ -426,4 +426,10 @@ export interface HomeData {
   problems: string[]
 }
 
+/** An attached PDF as it would be sent to Claude: what was kept, and how much of the page that is. */
+export interface SentPreview {
+  text: string
+  rows: number
+  kept: number
+}
 export type { CardStatement }

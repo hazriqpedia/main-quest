@@ -12,7 +12,9 @@ import { readRecords, saveLog, saveStatement, summarise } from '../../server/rec
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
 import type { Runner } from '../../server/assist.ts'
-import { readStatements } from '../../server/refresh.ts'
+import type { PdfReader } from '../../../core/pdf-text.ts'
+import { markLookedOver } from '../../server/documents.ts'
+import { previewStatement, readStatements } from '../../server/refresh.ts'
 import { applySync, forgetPending, syncMonth } from '../../server/belanjaSync.ts'
 import { BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
 import { decideReceipt, readReceiptsFor } from '../../server/receipts.ts'
@@ -26,6 +28,8 @@ let paths: DataPaths
 let belanja: Runner
 /** What reading a statement will say. */
 let reader: Runner
+/** What the Mac finds on the invented page. */
+const page: PdfReader = async () => [{ from: 'text', words: ['PUAN CONTOH BINTI REKAAN', '20 OCT CONTOH MART 267.50', 'Total balance 267.50'].map((text, i) => ({ text, x: 0.1, y: (i + 1) / 50, h: 0.01 })) }]
 const SYNC_NOW = new Date(2026, 10, 15)
 
 const pulled = (entries: object[], spending: number, entriesCount = entries.length, owed: object[] = []): Runner =>
@@ -69,7 +73,9 @@ beforeEach(() => {
       }
       body = { statements: statementsOf(paths, month) }
     } else if (pathname === '/api/read-statement') {
-      body = await readStatements(paths, JSON.parse(options!.body!), new AbortController().signal, reader)
+      body = await readStatements(paths, JSON.parse(options!.body!), new AbortController().signal, reader, page)
+    } else if (pathname === '/api/statement-preview') {
+      body = await previewStatement(paths, JSON.parse(options!.body!), new AbortController().signal, page)
     } else if (pathname === '/api/belanja-sync' || pathname === '/api/belanja-sync/apply') {
       const sent = JSON.parse(options!.body!)
       try {
@@ -313,7 +319,7 @@ describe('This month: card statement', () => {
   /** A reading of one invented purchase, which waits until it is let go. */
   const reading = (total: number, wait: Promise<void> = Promise.resolve()): Runner =>
     async function* () {
-      yield JSON.stringify({ type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] })
+      yield JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] })
       await wait
       yield JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify({
         previous_balance_rm: 0,
@@ -322,8 +328,9 @@ describe('This month: card statement', () => {
       }) })
     }
   const box = (label = 'Demo card statement') => screen.getByRole<HTMLInputElement>('textbox', { name: label })
-  const attachAndRead = async () => {
+  const attachAndRead = async (seenBefore = true) => {
     saveStatement(paths, '2026-11', 'demo-card', Buffer.from('%PDF-1.7\ninvented').toString('base64'))
+    if (seenBefore) markLookedOver(paths, 'demo-card')
     await open()
     fireEvent.click(await screen.findByRole('button', { name: /^Read it and/ }))
   }
@@ -335,6 +342,21 @@ describe('This month: card statement', () => {
     expect(screen.getByText(/Statement total RM 267.50, as entered/)).toBeTruthy()
     await waitFor(() => expect(log().card_statements).toEqual([{ card_id: 'demo-card', amount_rm: 267.5 }]), SAVED)
     expect(log().settled).not.toContain('demo-card')
+  })
+
+  it('shows the first statement of a card before it goes, without the name, and sends it only on a yes', async () => {
+    reader = reading(267.5)
+    await attachAndRead(false)
+    const shown = await screen.findByRole('region', { name: 'What will be sent to Claude' })
+    expect(shown.textContent).toContain('20 OCT CONTOH MART 267.50')
+    expect(shown.textContent).not.toContain('REKAAN')
+    expect(box().value).toBe('')
+    fireEvent.click(within(shown).getByRole('button', { name: 'Do not send' }))
+    expect(screen.queryByRole('region', { name: 'What will be sent to Claude' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /^Read it and/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Send to Claude' }))
+    await waitFor(() => expect(box().value).toBe('267.50'))
   })
 
   it('keeps what was typed elsewhere while it was being read', async () => {

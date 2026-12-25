@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
+import type { PdfReader } from '../../core/pdf-text.ts'
 import { claudeArgs, type Runner } from './assist.ts'
 import { readLife } from './life.ts'
 import { goalsYearViewSchema } from '../../domains/life/schemas.ts'
@@ -13,7 +14,8 @@ import { yearForReview } from '../../domains/money/year.ts'
 import { closedMonths, yearBuying } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { saveStatement } from './records.ts'
-import { closeMonth, jsonIn, readStatements, refresh } from './refresh.ts'
+import { markLookedOver } from './documents.ts'
+import { closeMonth, jsonIn, previewStatement, readStatements, refresh } from './refresh.ts'
 
 let root: string
 let paths: DataPaths
@@ -52,10 +54,11 @@ describe('what Claude is allowed to do', () => {
     }
   })
 
-  it('works inside the records folder and is given the skill’s own words', async () => {
+  it('works in a masked copy of the records and is given the skill’s own words', async () => {
     const seen: { args?: string[]; cwd?: string } = {}
     await go({ kind: 'plan' }, fake([init(), result(JSON.stringify(plan))], seen))
-    expect(seen.cwd).toBe(paths.base)
+    expect(seen.cwd!.startsWith(paths.base)).toBe(false)
+    expect(existsSync(seen.cwd!)).toBe(false)
     const prompt = seen.args![seen.args!.indexOf('--system-prompt') + 1]!
     expect(prompt).toContain('Plan review')
     expect(prompt).toContain('reply with ONLY the JSON')
@@ -319,11 +322,11 @@ describe('closing a month', () => {
 
 describe('reading a card statement', () => {
   const pdf = Buffer.from('%PDF-1.7\ninvented').toString('base64')
-  const lines = (total: number) => ({
+  const lines = (total: number, description = 'CONTOH MART') => ({
     previous_balance_rm: 0,
     total_due_rm: total,
     lines: [
-      { date: '2026-10-01', description: 'CONTOH MART', amount_rm: 195, kind: 'purchase' },
+      { date: '2026-10-01', description, amount_rm: 195, kind: 'purchase' },
       { date: '2026-10-20', description: 'UNRECORDED PLACE', amount_rm: 72.5, kind: 'purchase' },
     ],
   })
@@ -332,57 +335,111 @@ describe('reading a card statement', () => {
     saveStatement(paths, '2026-10', 'demo-card', pdf)
   }
   const never = new AbortController().signal
+  /** What the Mac reads on the invented page: who it is for, then the transactions. */
+  const CARD = ['4000', '1234', '5678', '9010'].join(' ')
+  const page = (...rows: string[]): PdfReader => async () => [{ from: 'text', words: rows.map((text, i) => ({ text, x: 0.1, y: (i + 1) / 50, h: 0.01 })) }]
+  const read = page('PUAN CONTOH BINTI REKAAN', '12 JALAN REKAAN 50000', `Card Number ${CARD}`, '01 OCT CONTOH MART 195.00', '20 OCT UNRECORDED PLACE 72.50', 'Total balance due 267.50')
+  const nothing = [init([])]
+  const says = (value: object) => fake([...nothing, result(JSON.stringify(value))])
+  const card = { month: '2026-10', card: 'demo-card' }
+  const lookOver = () => markLookedOver(paths, 'demo-card')
 
-  it('keeps the lines when they add up, tied to the file they came from, and gives the check', async () => {
+  it('sends only the rows it needs, to a Claude with no tools in an empty folder', async () => {
     attach()
-    const seen: { input?: string; cwd?: string } = {}
-    expect(await readStatements(paths, { month: '2026-10' }, never, fake([init(), result(JSON.stringify(lines(267.5)))], seen))).toEqual({ read: 1 })
-    expect(seen.input).toContain('money/raw/statements/2026-10-demo-card.pdf')
+    const seen: { input?: string; cwd?: string; args?: string[] } = {}
+    expect(await readStatements(paths, { ...card, seen: true }, never, fake([...nothing, result(JSON.stringify(lines(267.5)))], seen), read)).toEqual({ read: 1 })
+    expect(seen.input).toContain('01 OCT CONTOH MART 195.00')
+    expect(seen.input).toContain('267.50')
+    expect(seen.input).not.toMatch(/PUAN|REKAAN|JALAN|50000|9010|\.pdf/)
+    expect(seen.args![seen.args!.indexOf('--tools') + 1]).toBe('')
+    expect(seen.args).not.toContain('--add-dir')
+    expect(seen.cwd!.startsWith(paths.base)).toBe(false)
+    expect(existsSync(seen.cwd!)).toBe(false)
     expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(true)
+  })
+
+  it('stops a Claude that started with any tool at all, even a reading one', async () => {
+    attach()
+    await expect(readStatements(paths, { ...card, seen: true }, never, fake([init(['Read']), result(JSON.stringify(lines(267.5)))]), read)).rejects.toThrow(/more than the text/)
+    expect(existsSync(paths.statementLines('2026-10', 'demo-card'))).toBe(false)
+  })
+
+  it('shows what would go without asking Claude, and will not send the first of a card unseen', async () => {
+    attach()
+    const run: Runner = () => { throw new Error('Claude was asked') }
+    expect(await previewStatement(paths, card, never, read)).toMatchObject({ seen: false, rows: 6, kept: 3 })
+    await expect(readStatements(paths, card, never, run, read)).rejects.toThrow(/Look over/)
+    // Pressing Refresh does not send it either.
+    expect(await readStatements(paths, { month: '2026-10' }, never, run, read)).toEqual({ read: 0 })
+    lookOver()
+    expect(await previewStatement(paths, card, never, read)).toMatchObject({ seen: true })
+    await expect(previewStatement(paths, { month: '2026-10', card: '../setup' }, never, read)).rejects.toThrow(/No statement/)
+  })
+
+  it('sends nothing, and never the file, when the page cannot be read or has no figures', async () => {
+    attach()
+    const run: Runner = () => { throw new Error('Claude was asked') }
+    await expect(readStatements(paths, { ...card, seen: true }, never, run, async () => { throw new Error('This Mac could not read that PDF.') })).rejects.toThrow(/could not read/)
+    await expect(readStatements(paths, { ...card, seen: true }, never, run, page('A letter'))).rejects.toThrow(/nothing was sent/)
+  })
+
+  it('hides a long number or a private term in a shop’s name, both as sent and as kept', async () => {
+    attach()
+    writeFileSync(join(root, 'private-terms.txt'), '# invented\nZzyzx\n')
+    const seen: { input?: string } = {}
+    const answer = result(JSON.stringify(lines(267.5, 'CONTOH ZZYZX 5550001112')))
+    await readStatements(paths, { ...card, seen: true }, never, fake([...nothing, answer], seen), page('01 OCT CONTOH ZZYZX 5550001112  195.00', '20 OCT UNRECORDED PLACE 72.50'))
+    expect(seen.input).not.toMatch(/ZZYZX|5550001112/i)
+    expect(readFileSync(paths.statementLines('2026-10', 'demo-card'), 'utf8')).not.toMatch(/ZZYZX|5550001112/i)
   })
 
   it('tries once more when the lines do not add up, then keeps the second reading with the warning', async () => {
     attach()
+    lookOver()
     let calls = 0
     const run: Runner = async function* () {
       calls += 1
-      yield JSON.stringify(init())
+      yield JSON.stringify(init([]))
       yield JSON.stringify(result(JSON.stringify(lines(300))))
     }
-    await readStatements(paths, { month: '2026-10' }, never, run)
+    await readStatements(paths, { month: '2026-10' }, never, run, read)
     expect(calls).toBe(2)
     expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(false)
   })
 
   it('does nothing for a statement already read, or when none is attached', async () => {
     runDemo(root)
-    expect(await readStatements(paths, { month: '2026-10' }, never, saying(lines(267.5)))).toEqual({ read: 0 })
-    attach()
-    await readStatements(paths, { month: '2026-10' }, never, saying(lines(267.5)))
-    expect(await readStatements(paths, { month: '2026-10' }, never, saying(lines(267.5)))).toEqual({ read: 0 })
+    lookOver()
+    expect(await readStatements(paths, { month: '2026-10' }, never, says(lines(267.5)), read)).toEqual({ read: 0 })
+    saveStatement(paths, '2026-10', 'demo-card', pdf)
+    expect(await readStatements(paths, { month: '2026-10' }, never, says(lines(267.5)), read)).toEqual({ read: 1 })
+    expect(await readStatements(paths, { month: '2026-10' }, never, says(lines(267.5)), read)).toEqual({ read: 0 })
   })
 
   it('is read again when that card is asked for by name', async () => {
     attach()
-    await readStatements(paths, { month: '2026-10' }, never, saying(lines(300)))
+    await readStatements(paths, { ...card, seen: true }, never, says(lines(300)), read)
     expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(false)
-    expect(await readStatements(paths, { month: '2026-10', card: 'demo-card' }, never, saying(lines(267.5)))).toEqual({ read: 1 })
+    expect(await readStatements(paths, card, never, says(lines(267.5)), read)).toEqual({ read: 1 })
     expect(statementsOf(paths, '2026-10')[0]!.check?.read_ok).toBe(true)
   })
 
   it('is read first when advice is refreshed, and is not asked about a closed month', async () => {
     attach() // the invented months are closed
+    lookOver()
     const inputs: string[] = []
     const run: Runner = async function* (options) {
       inputs.push(options.input)
-      yield JSON.stringify(init())
-      yield JSON.stringify(result(JSON.stringify(options.input.startsWith('Read the statement') ? lines(267.5) : advice)))
+      const statement = options.input.startsWith('Copy the statement')
+      yield JSON.stringify(init(statement ? [] : undefined))
+      yield JSON.stringify(result(JSON.stringify(statement ? lines(267.5) : advice)))
     }
-    await expect(go({ kind: 'money', month: '2026-10' }, run)).rejects.toThrow(/is closed/)
+    const refreshWith = (request: object) => refresh(paths, request, never, run, NOW, read)
+    await expect(refreshWith({ kind: 'money', month: '2026-10' })).rejects.toThrow(/is closed/)
     expect(inputs).toHaveLength(0)
-    await go({ kind: 'money', month: '2026-10', correcting: true }, run)
+    await refreshWith({ kind: 'money', month: '2026-10', correcting: true })
     expect(inputs).toHaveLength(2)
-    expect(inputs[0]).toMatch(/^Read the statement/)
+    expect(inputs[0]).toMatch(/^Copy the statement/)
     expect(statementsOf(paths, '2026-10')[0]!.check).not.toBeNull()
   })
 })
