@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { writeBelanjaSync } from '../../domains/money/belanja-sync.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { SEALED_NOTE_RULES, claudeArgs } from './assist.ts'
+import { RAW_FOLDER_RULE, SEALED_NOTE_RULES, claudeArgs } from './assist.ts'
 import { readMoneyYear, saveMoneyYear } from './moneyYear.ts'
 
 let root: string
@@ -76,8 +76,8 @@ describe('Finance › Year', () => {
     expect(read(2026, new Date(2027, 0, 5)).note.sealed_on).toBe('2027-01-05')
   })
 
-  it('keeps the note from every Claude run, including the ones that may open an attached PDF', () => {
-    for (const args of [claudeArgs(), claudeArgs('x', { allowRaw: true })]) for (const rule of SEALED_NOTE_RULES) expect(args).toContain(rule)
+  it('keeps the note, and the original documents, from every Claude run that can read files', () => {
+    for (const args of [claudeArgs(), claudeArgs('x')]) for (const rule of [RAW_FOLDER_RULE, ...SEALED_NOTE_RULES]) expect(args).toContain(rule)
   })
 
   it('puts Claude’s quip on the award it is about', () => {

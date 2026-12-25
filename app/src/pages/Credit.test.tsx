@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import type { PdfReader } from '../../../core/pdf-text.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import type { Runner } from '../../server/assist.ts'
 import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from '../../server/credit.ts'
-import { readCreditReports } from '../../server/refresh.ts'
+import { previewCredit, readCreditReports } from '../../server/refresh.ts'
 import { Credit } from './Credit.tsx'
 
 let root: string
@@ -26,8 +27,9 @@ const answer = {
   facilities: [facility('f1', 'Demo Bank', 'card', 5000, 1360.75), facility('f2', 'Sample Finance', 'car_loan', 12500, 5000, 512)],
   secured_pct: 40, unsecured_pct: 27, card_use_6m_pct: 29.5, local_lenders: 2, foreign_lenders: 0, earliest_facility: '2016-06-06',
 }
+const pages: PdfReader = async () => [{ from: 'text', words: ['PUAN CONTOH BINTI REKAAN', 'CCRIS SUMMARY', '1 Demo Bank 5,000.00'].map((text, i) => ({ text, x: 0.1, y: (i + 1) / 50, h: 0.01 })) }]
 const runner: Runner = async function* () {
-  yield JSON.stringify({ type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] })
+  yield JSON.stringify({ type: 'system', subtype: 'init', tools: [], mcp_servers: [] })
   yield JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify(answer) })
 }
 
@@ -50,9 +52,10 @@ beforeEach(() => {
       removeCreditPdf(paths, sent.date)
       body = readCredit(paths, NOW)
     } else if (pathname === '/api/read-credit') {
-      await readCreditReports(paths, sent, new AbortController().signal, runner)
+      await readCreditReports(paths, sent, new AbortController().signal, runner, pages)
       body = readCredit(paths, NOW)
-    } else if (pathname === '/api/credit') body = readCredit(paths, NOW)
+    } else if (pathname === '/api/credit-preview') body = await previewCredit(paths, sent, new AbortController().signal, pages)
+    else if (pathname === '/api/credit') body = readCredit(paths, NOW)
     else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
@@ -136,6 +139,8 @@ describe('Credit', () => {
     await waitFor(() => expect((screen.getByLabelText('Date of the report') as HTMLInputElement).value).toBe('2026-12-10'))
     fireEvent.click(screen.getByRole('button', { name: 'Attach' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Read it' }))
+    expect((await screen.findByRole('region', { name: 'What will be sent to Claude' })).textContent).not.toContain('REKAAN')
+    fireEvent.click(screen.getByRole('button', { name: 'Send to Claude' }))
 
     const review = await screen.findByRole('region', { name: /Report of 2026-12-10, to confirm/ })
     expect(within(review).getByText('733')).toBeTruthy()
@@ -154,6 +159,8 @@ describe('Credit', () => {
     fireEvent.change(screen.getByLabelText('Date of the report'), { target: { value: '2026-12-11' } })
     fireEvent.click(screen.getByRole('button', { name: 'Attach' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Read it' }))
+    expect((await screen.findByRole('region', { name: 'What will be sent to Claude' })).textContent).not.toContain('REKAAN')
+    fireEvent.click(screen.getByRole('button', { name: 'Send to Claude' }))
     expect((await screen.findAllByText(/dated 2026-12-10, not 2026-12-11/)).length).toBeGreaterThan(0)
     expect(JSON.parse(readFileSync(paths.credit, 'utf8')).reports).toHaveLength(2)
   })

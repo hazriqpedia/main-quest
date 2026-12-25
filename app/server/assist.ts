@@ -18,6 +18,7 @@ import { AREAS } from '../../domains/life/schemas.ts'
 import { readAbout, savingsFacts } from '../../domains/money/pipeline.ts'
 import { saveLife } from './life.ts'
 import { PLAIN_WORDS } from '../../core/plain.ts'
+import { withMaskedCopy } from './maskedCopy.ts'
 import { RequestError, invalid, versionOf } from './records.ts'
 import { saveAbout } from './savings.ts'
 
@@ -76,7 +77,7 @@ Your working folder is their data. Start with:
 - money/habits.facts.json: how money is really spent over many months: each category against the usual, places visited most, new places, payments that come monthly but are not planned, small purchases, card fees, spending against pay. Use it for questions about spending habits.
 - about-me.json: their wishes, faith, worries and answers. Follow it and never ask again what it answers.
 - money/credit.facts.json, when it is there: their credit reports (CTOS score, what is owed, each card's use of its limit, the trend). Use it for questions about credit, CTOS, borrowing or card use.
-Never open anything under money/raw/: the original statements and credit reports hold names, IC numbers and addresses. Everything you need from them is already in the facts.
+Never open anything under money/raw/: the original statements and credit reports hold names, IC numbers and addresses. Everything you need from them is already in the facts. ••• stands where something private was hidden: do not guess it or ask about it.
 Public reference notes are in ${REFERENCE}. Read other files only if the question needs them.
 
 How to answer:
@@ -94,15 +95,16 @@ Suggesting a change: when something is worth saving and they asked for it or wou
 Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-7), learning (title), win (date YYYY-MM-DD, text), happened (year, text), note (text: something about them to remember, in their own voice). They see a card and decide; never say it has been saved.`
 
 /**
- * Statements and credit reports hold names, IC numbers and addresses. Chat, reviews and the coach never
- * open them: one rule covers every file-reading tool. Only the steps that read an attached PDF lift it.
+ * Statements and credit reports hold names, IC numbers and addresses. No Claude run opens them: one rule
+ * covers every file-reading tool, with no exception. What is needed from one is sent as text, with the
+ * private parts taken out first (`documents.ts`), to a run with no tools at all (`textOnlyArgs`).
  */
 export const RAW_FOLDER_RULE = 'Read(money/raw/**)'
 
 /** The user's note to next year is sealed, from Claude too. The rest of that file is in the year's facts. The second is its earlier copies. */
 export const SEALED_NOTE_RULES = ['Read(money/year-[0-9][0-9][0-9][0-9].json)', 'Read(history/money-year-[0-9][0-9][0-9][0-9].[0-9]*.json)']
 
-export function claudeArgs(system = SYSTEM, { allowRaw = false, model = MODEL }: { allowRaw?: boolean; model?: string } = {}): string[] {
+export function claudeArgs(system = SYSTEM, { model = MODEL }: { model?: string } = {}): string[] {
   return [
     '-p',
     '--restricted',
@@ -112,7 +114,7 @@ export function claudeArgs(system = SYSTEM, { allowRaw = false, model = MODEL }:
     '--permission-prompts', 'none',
     '--no-session-persistence',
     '--disable-slash-commands',
-    '--disallowed-tools', ...(allowRaw ? [] : [RAW_FOLDER_RULE]), ...SEALED_NOTE_RULES,
+    '--disallowed-tools', RAW_FOLDER_RULE, ...SEALED_NOTE_RULES,
     '--add-dir', REFERENCE,
     '--model', model,
     '--output-format', 'stream-json',
@@ -122,10 +124,28 @@ export function claudeArgs(system = SYSTEM, { allowRaw = false, model = MODEL }:
   ]
 }
 
+/** For text that was handed over whole: Claude gets no tools, so it can open nothing and has only the message. */
+export function textOnlyArgs(system: string, model = MODEL): string[] {
+  return [
+    '-p',
+    '--restricted',
+    '--safe-mode',
+    '--strict-mcp-config',
+    '--tools', '',
+    '--permission-prompts', 'none',
+    '--no-session-persistence',
+    '--disable-slash-commands',
+    '--model', model,
+    '--output-format', 'stream-json',
+    '--verbose',
+    '--system-prompt', system,
+  ]
+}
+
 /** Never rely on the flags alone: check what Claude actually started with. */
-export function assertReadOnly(event: { tools?: string[]; mcp_servers?: unknown[] }): void {
-  const extra = (event.tools ?? []).filter((tool) => !TOOLS.includes(tool))
-  if (extra.length || event.mcp_servers?.length) throw new Error('Claude started with more than reading tools, so it was stopped.')
+export function assertReadOnly(event: { tools?: string[]; mcp_servers?: unknown[] }, allowed: string[] = TOOLS): void {
+  const extra = (event.tools ?? []).filter((tool) => !allowed.includes(tool))
+  if (extra.length || event.mcp_servers?.length) throw new Error(`Claude started with more than ${allowed.length ? 'reading tools' : 'the text it was given'}, so it was stopped.`)
 }
 
 /**
@@ -259,29 +279,31 @@ export async function ask(
   emit({ type: 'start', id: conversation.id })
 
   let draft = ''
-  let answer: string | null = null
+  let answer = null as string | null
   const limit = AbortSignal.any([signal, AbortSignal.timeout(TIME_LIMIT_MS)])
   try {
-    for await (const line of run({ args: claudeArgs(), cwd: paths.base, input: prompt(conversation, today), signal: limit })) {
-      if (!line.startsWith('{')) continue
-      const event = JSON.parse(line)
-      if (event.type === 'system' && event.subtype === 'init') {
-        assertReadOnly(event)
-      } else if (event.type === 'stream_event') {
-        const { delta, content_block: block } = event.event
-        if (delta?.type === 'text_delta') {
-          draft += delta.text
-          emit({ type: 'text', text: delta.text })
-        } else if (block?.type === 'tool_use') {
-          // What came before was thinking aloud on the way to a file.
-          draft = ''
-          emit({ type: 'reading' })
+    await withMaskedCopy(paths, async (cwd, mask) => {
+      for await (const line of run({ args: claudeArgs(), cwd, input: mask(prompt(conversation, today)), signal: limit })) {
+        if (!line.startsWith('{')) continue
+        const event = JSON.parse(line)
+        if (event.type === 'system' && event.subtype === 'init') {
+          assertReadOnly(event)
+        } else if (event.type === 'stream_event') {
+          const { delta, content_block: block } = event.event
+          if (delta?.type === 'text_delta') {
+            draft += delta.text
+            emit({ type: 'text', text: delta.text })
+          } else if (block?.type === 'tool_use') {
+            // What came before was thinking aloud on the way to a file.
+            draft = ''
+            emit({ type: 'reading' })
+          }
+        } else if (event.type === 'result') {
+          if (event.is_error) throw new Error(event.result || 'Claude could not answer.')
+          answer = event.result
         }
-      } else if (event.type === 'result') {
-        if (event.is_error) throw new Error(event.result || 'Claude could not answer.')
-        answer = event.result
       }
-    }
+    })
   } catch (error) {
     if (!signal.aborted) return emit({ type: 'error', error: limit.aborted ? 'That took too long.' : (error as Error).message })
   }
