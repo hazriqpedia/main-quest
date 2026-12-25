@@ -192,6 +192,13 @@ npm run check:screens
 
 **Start from the latest `main`.** `git fetch` before branching: a branch cut from an old `main` silently lacks what came after it. Before merging a branch made elsewhere, merge `origin/main` into it and run the four checks and `npm run guard` on the result.
 
+## Security rules for building (`SECURITY.md`)
+
+- **No connected services in terminal sessions.** `.claude/settings.json` turns them off (`disableClaudeAiConnectors`, `mcp__*`), and keeps sessions out of the originals. Never add this to user-wide settings: it would break Sync and the receipts scan.
+- **Every API request** passes `checkRead`, every write `checkWrite` as well. Keep `cors: false`, the headers and `localOnly()` in `app/vite.config.ts`.
+- **A new program call** (`child_process`) goes on the `RUNS_PROGRAMS` list in `eslint.config.js`, knowingly.
+- **Packages:** exact versions, no install scripts, seven days old at least (`.npmrc`). So `npm ci` does not switch the hooks on: `npm run setup` or `npm run prepare` does.
+
 ## Ask Claude (`app/server/assist.ts`)
 
 The chat runs the installed Claude Code. These are safety rules; keep every one, with its test:

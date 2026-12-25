@@ -78,6 +78,11 @@ describe('guard', () => {
     expect(commit('docs/other.md', `Works at ${TERM}\n`).status).not.toBe(0)
   })
 
+  it('takes a size such as 1024 for code, even when the data holds it', () => {
+    write('data/money.md', 'Paid 65536 here\n')
+    expect(commit('src/size.ts', 'export const MAX = 65536 * 2\n').status).toBe(0)
+  })
+
   it('lets ordinary files through', () => {
     expect(commit('docs/note.md', 'Rent is 1500 in 2026.\n').status).toBe(0)
   })
@@ -89,6 +94,10 @@ describe('guard', () => {
     'screenshot.png',
     'moneyPersonal_appData_backup.json',
     'docs/life-hub.md',
+    'export.xml',
+    'server.key',
+    'cert.pem',
+    'cert.p12',
   ])('blocks the file %s', (path) => {
     expect(commit(path, 'x\n').status).not.toBe(0)
   })
@@ -98,6 +107,9 @@ describe('guard', () => {
     ['the same figure as sen', `const pay = ${Math.round(Number(SALARY) * 100)}\n`],
     ['a private term', `I work at ${TERM}.\n`],
     ['an IC number', `${IC}\n`],
+    ['a card number', `${['4111', '1111', '1111', '1111'].join(' ')}\n`],
+    ['a phone number', `call ${['012', '345 6789'].join('-')}\n`],
+    ['an account number', `${['Account', 'no:'].join(' ')} ${['55500', '01112'].join('')}\n`],
     ['an IC number written without dashes', `id ${IC_BARE}\n`],
     ['an email address', `${EMAIL}\n`],
     ['a Notion link', `${NOTION}\n`],

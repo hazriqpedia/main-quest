@@ -3,6 +3,13 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path'
 import { z } from 'zod'
 
+// Everything this app and its scripts create is readable by this user only (files 600, folders 700).
+try {
+  process.umask(0o077)
+} catch {
+  // Not allowed in a worker thread, which only tests use.
+}
+
 export function sha256(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('hex')
 }

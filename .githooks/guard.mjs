@@ -43,6 +43,8 @@ const BLOCKED_PATHS = [
   [/(^|\/)(data|\.demo)(\/|$)/i, 'data folder'],
   [/\.(csv|tsv|pdf|numbers|xlsx?|zip)$/i, 'export or document'],
   [/\.mqbackup(\.tmp)?$/i, 'backup archive'],
+  [/\.xml$/i, 'export (XML, such as Apple Health)'],
+  [/\.(key|pem|p12|pfx)$/i, 'key or certificate file'],
   [/(^|\/)(life-hub[^/]*|moneyPersonal_appData[^/]*|[^/]*\.backup\.json)$/i, 'personal export'],
   [/(^|\/)\.env(\.[^/]*)?$/i, 'environment file'],
 ]
@@ -60,11 +62,22 @@ const PATTERNS = [
   [/\b\d{6}-\d{2}-\d{4}\b/, 'looks like a Malaysian IC number'],
   // Credit reports print it with no dashes: six digits that read as a date (YYMMDD), then six more.
   [/\b\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{6}\b/, 'looks like a Malaysian IC number written without dashes'],
+  [/(?<![\w.])(?:\+?60[ -]?|0)1\d[ -]\d{3,4}[ -]?\d{4}(?![\w.])|\+601\d{8,9}(?!\d)/, 'looks like a Malaysian phone number'],
+  [/\b(?:account|akaun|acc|a\/c)\.? ?(?:no\b|number\b|#)[^\d\n]{0,12}\d{9,}/i, 'looks like an account number'],
   [/notion\.(so|site|com)\/\S*[0-9a-f]{32}/i, 'link to a private Notion page'],
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'private key'],
   [/\b(sk-ant-|ghp_|github_pat_|ntn_|secret_)[A-Za-z0-9_-]{16,}/, 'access token'],
   [/\b[A-Za-z0-9._%+-]+@(?!example\.com\b|anthropic\.com\b)[A-Za-z0-9.-]+\.(com|my|net|org|io)\b(?!:)/, 'email address'],
 ]
+
+/** 13 to 19 digits, spaced or not, that pass the check every payment card number passes. */
+function hasCardNumber(line) {
+  return [...line.matchAll(/(?<![\w.])[3-6]\d{3}(?:[ -]?\d){9,15}(?![\w.])/g)].some(([run]) => {
+    const digits = run.replace(/\D/g, '').split('').reverse().map(Number)
+    const sum = digits.reduce((total, d, i) => total + (i % 2 ? (d * 2 > 9 ? d * 2 - 9 : d * 2) : d), 0)
+    return digits.length <= 19 && sum % 10 === 0
+  })
+}
 
 // ---- 3. Your own values, read from the data folder ----
 
@@ -75,7 +88,9 @@ function distinctive(text) {
   const value = Number(text.replaceAll(',', ''))
   const digits = String(value).replace('.', '').replace(/^0+/, '').replace(/0+$/, '').length
   const isYear = Number.isInteger(value) && value >= 1900 && value <= 2100
-  return !isYear && (digits >= 5 || (value >= 1000 && digits >= 4)) ? value : undefined
+  // 1024, 2048 and the like are sizes in code, whoever's figure they also happen to be.
+  const isSize = Number.isInteger(value) && value >= 1024 && Number.isInteger(Math.log2(value))
+  return !isYear && !isSize && (digits >= 5 || (value >= 1000 && digits >= 4)) ? value : undefined
 }
 
 function readTree(path, files = []) {
@@ -254,6 +269,7 @@ function scanText(label, text, { lockfile = false } = {}) {
   text.split('\n').forEach((line, i) => {
     const at = `${label}:${i + 1}`
     for (const [pattern, what] of PATTERNS) if (pattern.test(line)) problems.push(`${at}  ${what}`)
+    if (hasCardNumber(line)) problems.push(`${at}  looks like a payment card number`)
     if (mine.terms?.test(line)) problems.push(`${at}  a term from private-terms.txt`)
     const named = mine.names?.exec(line)
     if (named) problems.push(`${at}  ${nameProblem(mine.kinds.get(named[0].toLowerCase()))}`)

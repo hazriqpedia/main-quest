@@ -429,7 +429,7 @@ export function Credit() {
           )}
           {data.waiting.map((on) => (
             <div key={on} className="mb-3 flex flex-wrap items-center gap-3 text-sm text-zinc-300">
-              <span>Report of {shortDate(on)} attached, not read yet.</span>
+              <span>Report of {shortDate(on)} attached, not read yet. Delete the original if it is still in Downloads or on the Desktop.</span>
               <button type="button" className={secondary} disabled={busy !== ''} onClick={() => void preview(on)}>Read it</button>
               <button type="button" className={quiet} disabled={busy !== ''} onClick={() => { if (window.confirm('Remove the attached report?')) void run('removing', () => api<CreditData>('credit-pdf-remove', { method: 'POST', body: { date: on } })) }}>Remove</button>
             </div>

@@ -1,11 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { RequestError, monthStates, readRecords, saveBelanja, saveLog, saveProfile, saveSetup } from './records.ts'
-import { checkWrite } from './security.ts'
+import { RequestError, monthStates, readRecords, removeStatement, saveBelanja, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
+import { checkRead, checkWrite } from './security.ts'
 
 let root: string
 let paths: DataPaths
@@ -122,6 +122,38 @@ describe('records', () => {
     expect(status(() => saveBelanja(paths, '2026-11', csv('2026-10-01')))).toBe(400)
     expect(existsSync(paths.csv('2026-11'))).toBe(false)
     expect(saveBelanja(paths, '2026-11', csv('2026-11-01'))).toBe(1)
+  })
+})
+
+describe('removing a statement', () => {
+  const pdf = Buffer.from('%PDF-1.7\ninvented').toString('base64')
+  const copies = () => (existsSync(paths.history) ? readdirSync(paths.history).filter((n) => n.endsWith('.pdf')) : [])
+  const attach = () => saveStatement(paths, '2026-10', 'demo-card', pdf)
+
+  it('keeps an earlier copy, readable by this user only', () => {
+    attach()
+    expect(statSync(paths.statementPdf('2026-10', 'demo-card')).mode & 0o077).toBe(0)
+    removeStatement(paths, '2026-10', 'demo-card')
+    expect(copies()).toHaveLength(1)
+  })
+
+  it('leaves nothing when it is to go for good', () => {
+    attach()
+    attach()
+    expect(copies()).toHaveLength(1)
+    removeStatement(paths, '2026-10', 'demo-card', true)
+    expect(copies()).toEqual([])
+    expect(existsSync(paths.statementPdf('2026-10', 'demo-card'))).toBe(false)
+  })
+})
+
+describe('checkRead', () => {
+  const host = 'localhost:5175'
+  it('lets the app and a typed address read', () => {
+    for (const headers of [{ host }, { host, 'sec-fetch-site': 'same-origin' }, { host, 'sec-fetch-site': 'none' }, { host, origin: `http://${host}` }]) expect(() => checkRead(headers)).not.toThrow()
+  })
+  it('refuses another website or another app on this computer', () => {
+    for (const headers of [{ host, origin: 'http://localhost:5173' }, { host, 'sec-fetch-site': 'same-site' }, { host, 'sec-fetch-site': 'cross-site' }, { host, origin: 'null' }]) expect(() => checkRead(headers)).toThrow('Only the app itself')
   })
 })
 

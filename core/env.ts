@@ -40,6 +40,11 @@ export function configuredBackupFolder(env: NodeJS.ProcessEnv = process.env, rep
   return configuredFolder('MAIN_QUEST_BACKUP', env, repo)
 }
 
+/** A second place each backup is copied to, such as a cloud drive's folder (`MAIN_QUEST_BACKUP_COPY`). */
+export function configuredBackupCopyFolder(env: NodeJS.ProcessEnv = process.env, repo = REPO): string | undefined {
+  return configuredFolder('MAIN_QUEST_BACKUP_COPY', env, repo)
+}
+
 /** How many months between backups, when not the default (`MAIN_QUEST_BACKUP_EVERY_MONTHS`). Read by `core/backup-due.ts`. */
 export function configuredBackupEvery(env: NodeJS.ProcessEnv = process.env, repo = REPO): string | undefined {
   return configuredValue('MAIN_QUEST_BACKUP_EVERY_MONTHS', env, repo)

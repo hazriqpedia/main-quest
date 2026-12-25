@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { createCipheriv, randomBytes, scryptSync } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { backup, backupName, collect, compareFolders, dateOf, destinationProblem, listBackups, open, readLog, recordDrill, restore, seal, toPrune } from './backup.ts'
+import { backup, backupName, collect, compareFolders, copyBackup, dateOf, destinationProblem, listBackups, open, readLog, recordDrill, restore, seal, toPrune } from './backup.ts'
 import { backupDays } from './backup-place.ts'
 import { configuredBackupEvery, configuredBackupFolder } from './env.ts'
 import { keychainPassphrase, saveKeychainPassphrase, SERVICE } from './keychain.ts'
@@ -173,6 +173,32 @@ describe('names and keeping old ones', () => {
     ]
     expect(toPrune(names, now).sort()).toEqual([at('2030-01-05T00:00:00Z'), at('2029-06-01T00:00:00Z'), at('2027-01-10T00:00:00Z')].sort())
     expect(toPrune([at('2020-01-01T00:00:00Z'), at('2019-01-01T00:00:00Z')], now)).toEqual([])
+  })
+})
+
+describe('a second copy', () => {
+  const copy = () => join(home, 'Drive', 'mq')
+  const make = () => {
+    fillData()
+    return run().path
+  }
+
+  it('is the same file, readable by the user only, and counts the backup as done', () => {
+    const archive = make()
+    mkdirSync(join(home, 'Drive'), { recursive: true })
+    expect(backupDays(to, copy()).last).toBeNull()
+    const { path } = copyBackup({ archive, to: copy(), data, repo, home, now })
+    expect(readFileSync(path).equals(readFileSync(archive))).toBe(true)
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+    expect(backupDays(to, copy()).last).toBe('2030-04-12')
+  })
+
+  it('fails when the drive is not there, and will not go where sync would delete it or onto the first', () => {
+    const archive = make()
+    const at = (folder: string) => () => copyBackup({ archive, to: folder, data, repo, home, now })
+    expect(at(copy())).toThrow(/not there/)
+    expect(at(join(home, 'Documents', 'mq'))).toThrow(/iCloud/)
+    expect(at(to)).toThrow(/folder of its own/)
   })
 })
 

@@ -2,7 +2,7 @@
 import { existsSync, statSync } from 'node:fs'
 import { backupDays, defaultBackupFolder } from '../../core/backup-place.ts'
 import { backupEvery } from '../../core/backup-due.ts'
-import { configuredBackupEvery, configuredBackupFolder } from '../../core/env.ts'
+import { configuredBackupCopyFolder, configuredBackupEvery, configuredBackupFolder } from '../../core/env.ts'
 import { addMonths, lookBackYear, startYear } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
@@ -46,7 +46,7 @@ export function yearGonePct(today: string): number {
 const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
 
 /** Backups live outside the data folder, so their place is passed in; by default where `npm run backup` puts them. */
-export function readHome(paths: DataPaths, now = new Date(), backups = configuredBackupFolder() ?? defaultBackupFolder(), everyMonths = backupEvery(configuredBackupEvery()).months): HomeData {
+export function readHome(paths: DataPaths, now = new Date(), backups = configuredBackupFolder() ?? defaultBackupFolder(), everyMonths = backupEvery(configuredBackupEvery()).months, copy = configuredBackupCopyFolder()): HomeData {
   const today = day(now)
   const month = today.slice(0, 7)
   const last = addMonths(month, -1)
@@ -259,7 +259,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
         }
       : null,
     balances: savings?.accounts.length ? { stale: stale.length, checked: (stale.length ? checked(stale)[0] : checked(savings.accounts).at(-1)) ?? null } : null,
-    ...((found) => (found ? { backup: { ...found, every_months: everyMonths } } : {}))(attempt(() => backupDays(backups))),
+    ...((found) => (found ? { backup: { ...found, every_months: everyMonths } } : {}))(attempt(() => backupDays(backups, copy))),
   }).map((item) => ({ ...item, href: opens[item.id] }))
   const said = (item: Upkeep) => (item.last ? `${item.id === 'balances' ? 'Oldest' : 'Last'}: ${shortDay(item.last)}` : item.id === 'balances' ? 'Never checked' : 'Not run yet')
   const chores = kept

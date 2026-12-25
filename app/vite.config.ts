@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 import { configuredDataFolder } from '../core/env.ts'
 import { dataPaths } from '../core/paths.ts'
 import { localApi } from './server/plugin.ts'
+import { localOnly, SECURITY_HEADERS } from './server/security.ts'
 
 const repo = join(import.meta.dirname, '..')
 
@@ -20,11 +21,14 @@ if (configured && !existsSync(configured)) {
 export default defineConfig({
   root: import.meta.dirname,
   publicDir: join(repo, 'assets', 'logo'),
-  plugins: [react(), tailwindcss(), localApi()],
+  plugins: [react(), tailwindcss(), localOnly(), localApi()],
   server: {
     // money_splitter uses 5173 and money_personal 5174.
     port: 5175,
     strictPort: true,
+    // No other page, on this computer or elsewhere, may read what this server answers.
+    cors: false,
+    headers: SECURITY_HEADERS,
     fs: {
       // Data reaches the browser only through the API, never as raw files.
       deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', `${dataPaths().base}/**`],

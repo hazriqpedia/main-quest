@@ -112,18 +112,44 @@ if (protectedFolders.some((p) => (REPO + sep).startsWith(p))) {
   warn('the repo itself is in an iCloud-synced folder (Documents/Desktop): iCloud also syncs node_modules and .git, and branch switches leave "name 2" copies. A folder like ~/Developer avoids that')
 }
 
+// ---- Who can read the records, and copies left behind ----
+if (!drill) {
+  const { lstatSync, chmodSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { configuredDataFolder } = await import('../core/env.ts')
+  const folder = configuredDataFolder() ?? join(REPO, 'data')
+  const open = []
+  const walk = (path) => {
+    const info = lstatSync(path)
+    if (info.isSymbolicLink()) return
+    if (info.mode & 0o077) open.push([path, info.isDirectory() ? 0o700 : 0o600])
+    if (info.isDirectory()) for (const name of readdirSync(path)) walk(join(path, name))
+  }
+  if (existsSync(folder)) walk(folder)
+  if (!open.length) ok('your records are readable by you only')
+  else if (checkOnly) warn(`${open.length} record file(s) or folder(s) can be read by other accounts on this Mac: run npm run setup to close them`)
+  else {
+    for (const [path, mode] of open) chmodSync(path, mode)
+    ok(`closed ${open.length} record file(s) and folder(s) to other accounts`)
+  }
+  const left = readdirSync(tmpdir()).filter((name) => name.startsWith('main-quest-drill-'))
+  if (left.length) warn(`${left.length} restore drill folder(s) with your records are left in ${tmpdir()}: look, then delete them`)
+}
+
 // ---- 5. Backup (sync is not backup) ----
 if (!drill) {
-  const { configuredBackupEvery, configuredBackupFolder } = await import('../core/env.ts')
+  const { configuredBackupCopyFolder, configuredBackupEvery, configuredBackupFolder } = await import('../core/env.ts')
   const { defaultBackupFolder, backupDays } = await import('../core/backup-place.ts')
   const { backupEvery, DRILL_EVERY_MONTHS, dueAfter } = await import('../core/backup-due.ts')
   const every = backupEvery(configuredBackupEvery())
   if (every.problem) warn(every.problem)
   const place = configuredBackupFolder() ?? defaultBackupFolder()
   const today = new Date().toLocaleDateString('en-CA')
-  const days = backupDays(place)
+  const copy = configuredBackupCopyFolder()
+  if (!copy) warn('no second backup copy: name a cloud drive folder as MAIN_QUEST_BACKUP_COPY in .env')
+  const days = backupDays(place, copy)
   const backup = dueAfter(days.last, every.months, today)
-  if (!backup.last) warn(`no backup yet in ${place}: run npm run backup -- --set-key once, then npm run backup`)
+  if (!backup.last) warn(`no backup yet in ${place}${copy ? ` with its copy in ${copy}` : ''}: run npm run backup -- --set-key once, then npm run backup`)
   else if (backup.due) warn(`the last backup was ${backup.last} and the next was due ${backup.next}: run npm run backup`)
   else ok(`last backup ${backup.last}, next by ${backup.next} (every ${every.months} month${every.months === 1 ? '' : 's'}), in ${place}`)
   const drilled = dueAfter(days.drill, DRILL_EVERY_MONTHS, today)

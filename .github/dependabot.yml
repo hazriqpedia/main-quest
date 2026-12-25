@@ -1,0 +1,24 @@
+# Weekly. Small updates come as one pull request, big jumps one at a time. Nothing merges by itself.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      small:
+        update-types: [minor, patch]
+    ignore:
+      # The lint tool supports only TypeScript below 6.1; Node types follow the Node version used.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
