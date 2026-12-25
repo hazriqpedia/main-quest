@@ -56,7 +56,7 @@ Root is the folder named by `$MAIN_QUEST_DATA` or by that line in the repo's own
 | `accounts.json` | Savings and investment accounts with their purpose and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
 | `savings.facts.json` | Worked-out savings figures the savings view is written from | script |
 | `savings.view.json` | What Claude thinks about the savings: worry answer, age comparison, each account, options | Claude |
-| `life.json` | Goals by year (each with an optional why, first step and, when carried or let go, why it slipped, and its first name if renamed; at most five open a year, the rest parked in Someday), each year's theme, what happened, learning plan, wins, CV date, weight goal, weekly habits, and how a year felt (`felt`, 1 to 5 for eight parts of life, never added into a score) | Life screens, Start 2027 |
+| `life.json` | Goals by year (each with optional `steps` and the day each was done, a month to be done `by`, the day it was set (`set_on`), a why, earlier targets of its account (`was`), why it slipped when carried or let go, and its first name if renamed; `first_step` is only read, from older goals; at most five open a year, the rest parked in Someday; an older copy of the app refuses these: update every Mac first), each year's theme, what happened, learning plan, wins, CV date, weight goal, weekly habits, and how a year felt (`felt`, 1 to 5 for eight parts of life, never added into a score) | Life screens, Start 2027 |
 | `health.json` | Daily walking, strength, sleep, waking (`wake`), steps and weigh-ins taken from an Apple Health export, and when each device was in use (`sources`, dates only, never a name); the export itself is never copied in. Steps are the highest single source of the day, never added together, and never tick a habit. An older copy of the app refuses a file with these: update every Mac before importing | Import it on Health and the Dashboard, `npm run life:health` |
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `life-YYYY.facts.json`, `life-YYYY.view.json` | Facts for one other year's goals, and Claude's look back on it, or its draft of a year being planned (read from every earlier year); this year's is the Goals part of `life.view.json`, and its January draft stays here | script, Claude |
@@ -129,6 +129,17 @@ Life opens on the year (`#/life`, `#/life/2025`), then Goals, Career and Health 
 - **Chapters** (`chapters.ts`): one per employer, roles merged. How long they stayed is told, never what to do next. An internship is not the shortest stay.
 - **How the year felt** is asked in December and January. An older copy of the app refuses a `life.json` that has it: update every Mac first.
 - **Proverbs** (`proverbs.ts`) are Malay sayings with their meaning. No quotes from named people: they are too often credited wrongly.
+
+## Goals through the year
+
+Goals (`#/life/goals/2027`) is the one place where a year's goals are chosen; Start 2027 only closes the old year. The rows (`app/src/components/life/GoalRow.tsx`, `Track.tsx`) are the same on Goals, Career and Health.
+
+- **How a goal moved is worked out, never stored** (`domains/life/goal-track.ts`, pure): the balance it started from, each month's share, pace, quiet since, next up. Screens only draw it.
+- **A pace word needs enough records;** without them the plan is stated. Never compare a balance with zero: count from last December.
+- **Weight and habits are read from `life.health`,** never copied into goals, and take none of the five places.
+- **A year's done count must not fall.** A target reached once in its year stays reached, and only a `done_on` in the goal's own year counts as finished then.
+- **A carried goal keeps its open steps only,** never the done ones, `set_on` or `was`.
+- **Claude judges each thing once:** goals under Goals, weight and habits under Health, loose learning under Career. `goals_to_check` holds the running year only. Ticking a step does not make its view old.
 
 ## Planning
 

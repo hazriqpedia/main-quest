@@ -420,3 +420,19 @@ Asked for: a run takes a while, so say when it is done.
 - **It says that it ended and nothing else:** no figures, no advice, no reason of a failure, since it can show on a locked screen.
 - **A run no longer gets lost when its screen is left.** The button used to look idle, with no Stop, and a failure was never told. Now every screen shows it, and coming back finds it still going.
 - **Update all tells once, at the end.** Refresh, Update all and Close are covered; Ask Claude, the statement and credit readings and the loan look are not.
+
+## 2026-12-25 (Goals holds the year)
+
+Asked for: Goals felt bloated, badly grouped and boring, just before a new year is set, and it is looked at all year. Checked from the product, screen, user and data sides.
+
+- **The problem:** Claude's text was several times longer than the goals. One goal's tick, verdict and advice sat in three places, weight and learning were judged again on other tabs, and a goal could only be ticked, so half way looked like not started.
+- **Grouped by part of life** (the user's choice), with one calendar and one “today” line for every row. A bar of percent beside a line of months was dropped because it reads as a date.
+- **A goal has steps,** each with the day it was done. They replace the single first step and most of what “What happened” was for. An older goal's first step is still read as its next step.
+- **The next year is chosen on Goals only** (the user's choice). Start 2027 closes the old one. This replaces the two steps of 19 December and the draft card of 20 December.
+- **The quiet question replaces the quarterly check-in for goals.** It comes when a goal has stood still for 60 days, not when a quarter ends. The check-in on parts of life is still open.
+- **Worked out, never stored** (`domains/life/goal-track.ts`): the starting balance, each month's share, pace, quiet, the month a target was reached. A pace needs enough records: two checked months 60 days apart, three weigh-ins, or four finished weeks.
+- **A balance that reached its target stays reached** for that year, even when it dips later. Before, a goal could untick itself.
+- **Fun is large type, a year that fills up, and the firework** when a goal is finished, in greys only (the user's choice). No streaks, points or badges.
+- **Claude judges each thing once, for one year,** and may not use a pace word the script did not give. Steps taken from Claude are marked, so the next review sees what was done with them.
+- **Older copies of the app refuse the new fields** (`steps`, `by`, `set_on`, `was`), so update every computer before saving anything.
+- **Left for later:** following every suggestion on every screen, a half-year summary, goals to stay above a figure.
