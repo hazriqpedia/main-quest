@@ -62,7 +62,7 @@ To get files back: `npm run restore -- ~/Backups/main-quest/<file>.mqbackup --to
 
 1. **Make your copy private.** Create an empty private repo and run `git remote set-url origin <its address>`.
 2. **Savings** (once): add each account with what is in it today, and a goal if you have one.
-3. **Setup** (once): about you; work and pay (keep old pay changes, they become your history); your cards. Then **Planning**: your payments, what you save each month (type the account's name) and your everyday spending. Mark the bills whose amount **varies**, and set the months for anything not paid every month.
+3. **Setup**: your pay (keep old pay changes, they become your history), cards and pay split; then your jobs and a few facts about you. It lists what is still missing. Then **Planning**: your payments, what you save each month (type the account's name) and your everyday spending. Mark the bills whose amount **varies**, and set the months for anything not paid every month.
 4. **This month** goes in order: **Bills** from your bank, then **Credit cards**, **Savings** and **Income**. Type the bills that vary and each card statement, and **tick** things as you pay them; ticking a card covers everything on it. Hover a line and use the trash icon if it does not apply this month. It is a checklist: the side column shows what is still to pay, money in and out, and savings against your target, with a link to Review. There is no save button.
 5. **Any time,** in Claude Code: `/money-close YYYY-MM`. Claude writes personal advice that appears on **Review**, even for the month so far (labelled preview). After the month ends it also saves the month for good.
 

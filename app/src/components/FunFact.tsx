@@ -1,6 +1,7 @@
 /** A few light insights about the month: beside the story on Review, and a line on the Dashboard. */
 import { useState } from 'react'
 import type { FunLine } from '../../shared.ts'
+import { CardLabel } from './CardLabel.tsx'
 import { Card } from './ui.tsx'
 
 const PER_PAGE = 2
@@ -48,7 +49,7 @@ export function FunLineCard({ fact }: { fact: FunLine }) {
   return (
     <section aria-label="Insights">
       <Card className="space-y-1">
-        <h2 className="text-xs uppercase tracking-wider text-zinc-500">Insights</h2>
+        <CardLabel icon="idea">Insights</CardLabel>
         <p className="text-sm leading-relaxed text-zinc-200">{fact.text}</p>
         {fact.quip && <p className="text-xs text-zinc-500">{fact.quip}</p>}
       </Card>

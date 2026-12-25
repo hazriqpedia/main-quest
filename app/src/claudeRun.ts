@@ -74,7 +74,8 @@ const inView = () => !document.hidden && document.hasFocus()
 /** Whether asking for permission makes sense: 'default' has not been asked yet. */
 export const notices = (): NotificationPermission | null => (typeof Notification === 'undefined' ? null : Notification.permission)
 
-function tell({ ok, done, failed, href }: Ended) {
+/** Tells someone who is looking elsewhere. Also used by the chat, whose answer is not a run. */
+export function tell({ ok, done, failed, href }: Pick<Ended, 'ok' | 'done' | 'failed' | 'href'>) {
   if (inView()) return
   document.title = ok ? `✓ Ready · ${TITLE}` : `! Not written · ${TITLE}`
   const seen = () => {

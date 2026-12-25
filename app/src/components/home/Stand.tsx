@@ -1,6 +1,7 @@
 /** How things stand: one row for each part of life, each opening its own page. */
 import type { ReactNode } from 'react'
 import type { HomeData } from '../../../shared.ts'
+import { CardLabel } from '../CardLabel.tsx'
 import { shortMonth } from '../../form.ts'
 import { monthLabel, rm } from '../../format.ts'
 import { moved, shortRm } from '../savings/words.ts'
@@ -14,7 +15,7 @@ function Row({ label, href, care, notes = [], children }: { label: string; href:
       <a href={href} aria-label={label} className="group block py-2.5">
         <span className="flex items-baseline justify-between gap-3 text-sm">
           <span className="flex items-center gap-2 text-zinc-400 group-hover:text-zinc-200">{label}{care && <Tag>Needs care</Tag>}</span>
-          <span className="text-right font-medium tabular-nums text-zinc-100">{children}</span>
+          <span className="text-right text-lg font-semibold tabular-nums text-zinc-100">{children}</span>
         </span>
         {notes.filter((n) => typeof n === 'string').map((note) => <span key={note} className="block text-xs tabular-nums text-zinc-500">{note}</span>)}
       </a>
@@ -26,16 +27,15 @@ function Row({ label, href, care, notes = [], children }: { label: string; href:
 const Good = ({ children }: { children: ReactNode }) => <span className="text-green-400">✓ {children}</span>
 
 export function Stand({ data }: { data: HomeData }) {
-  const { savings, month_score: score, goals, health, cushion, good, hajj_turn: turn } = data
+  const { savings, goals, health, cushion, good, hajj_turn: turn } = data
   const thisYear = Number(data.today.slice(0, 4))
   const care = (name: AreaName) => data.view?.overall.areas.some((a) => a.name === name && a.status === 'needs_care') ?? false
   const milestone = savings?.headline.milestone
   const stale = savings?.headline.stale
-  const scoreText = score && `${score.score} / 100`
   return (
     <section aria-label="How you stand">
       <Card className="pb-1">
-        <h2 className="mb-1 text-xs uppercase tracking-wider text-zinc-500">How you stand</h2>
+        <CardLabel icon="analysis">How you stand</CardLabel>
         <ul className="divide-y divide-zinc-800/40">
           {savings && (
             <Row
@@ -49,18 +49,6 @@ export function Stand({ data }: { data: HomeData }) {
               ]}
             >
               {rm(savings.total_sen)}
-            </Row>
-          )}
-          {score && (
-            <Row
-              label={`${monthLabel(score.month).split(' ')[0]} score`}
-              href={`#/review/${score.month}`}
-              notes={[
-                `${score.label}${good?.about === 'score' ? ', your best month so far' : ''}`,
-                score.delta !== null && score.before_month && `${score.about_same ? 'About the same as' : `${score.delta > 0 ? '▲ up' : '▼ down'} ${Math.abs(score.delta)} from`} ${monthLabel(score.before_month).split(' ')[0]}`,
-              ]}
-            >
-              {good?.about === 'score' ? <Good>{scoreText}</Good> : scoreText}
             </Row>
           )}
           {goals.map((g) => (

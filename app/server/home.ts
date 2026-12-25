@@ -6,7 +6,7 @@ import { configuredBackupCopyFolder, configuredBackupEvery, configuredBackupFold
 import { addMonths, lookBackYear, startYear } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { goalsFileSchema, narrativeSchema } from '../../core/schemas.ts'
+import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/schemas.ts'
 import { upkeep, type Upkeep } from '../../domains/home/freshness.ts'
 import { aheadByMonth, goodNews, todoList, type Todo } from '../../domains/home/front.ts'
 import { comingUp } from '../../domains/home/upcoming.ts'
@@ -17,7 +17,9 @@ import { weightTrend } from '../../domains/life/weight.ts'
 import { headline } from '../../domains/money/headline.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { setupSchema } from '../../domains/money/schemas.ts'
-import { fitOf, nextPayday, nextUp, stepTitle } from '../../domains/money/next.ts'
+import { monthDates } from '../../domains/home/month-dates.ts'
+import { greeting } from '../../domains/home/setup.ts'
+import { fitOf, nextUp, stepTitle } from '../../domains/money/next.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { GOOD } from '../../domains/money/score.ts'
 import type { HomeData, Said } from '../shared.ts'
@@ -44,6 +46,8 @@ export function yearGonePct(today: string): number {
 
 /** Of what Career checks, these are things to do; the money one shows with how things stand. */
 const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
+/** A check is worded as a state ("CV up to date"), which reads as done in a list of things to do. */
+const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning step' }
 
 /** Backups live outside the data folder, so their place is passed in; by default where `npm run backup` puts them. */
 export function readHome(paths: DataPaths, now = new Date(), backups = configuredBackupFolder() ?? defaultBackupFolder(), everyMonths = backupEvery(configuredBackupEvery()).months, copy = configuredBackupCopyFolder()): HomeData {
@@ -71,6 +75,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const months = attempt(() => loadMonths(paths, now))
   const thisMonth = existsSync(paths.log(month)) ? attempt(() => preview(paths, month, now)) : null
   const setup = existsSync(paths.setup) ? attempt(() => readJson(paths.setup, setupSchema)) : null
+  const profile = existsSync(paths.profile) ? attempt(() => readJson(paths.profile, profileSchema)) : null
   const events = existsSync(paths.goals) ? attempt(() => readJson(paths.goals, goalsFileSchema).events) : null
 
   // The money advice most recently written, and when.
@@ -267,7 +272,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     .map((item): Todo => ({ id: item.id, title: item.title, detail: `${said(item)}. ${item.how}`, href: item.href, due: item.next ?? null, ...(item.ready ? { ready: true } : {}) }))
   const groundwork = (life?.readiness.checks ?? [])
     .filter((c) => !c.done && TO_DO_CHECKS.has(c.id))
-    .map((c): Todo => ({ id: c.id, title: c.label, detail: c.detail, href: '#/life/career', due: null }))
+    .map((c): Todo => ({ id: c.id, title: TO_DO_WORDS[c.id] ?? c.label, detail: c.detail, href: '#/life/career', due: null }))
 
   const goals = [goalsOf(year), Number(today.slice(5, 7)) >= 11 ? goalsOf(year + 1) : null].filter((g) => g !== null)
   const next = addMonths(month, 1)
@@ -285,7 +290,13 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       // Before anything is entered there is only the plan to go by.
       planned: thisMonth && story ? null : attempt(() => fitOf(planOf(paths, month))),
     },
-    payday: nextPayday(setup?.payday, today),
+    hello: greeting({ name: profile?.about.name ?? '', birthday: profile?.about.birthday ?? '', payday: setup?.payday, today }),
+    dates: monthDates({
+      payday: setup?.payday,
+      cards: (setup?.cards ?? []).map((c) => ({ name: c.name, statementDay: c.statement_day, dueDay: c.due_day })),
+      payments: setup?.commitments ?? [],
+      today,
+    }),
     // The figure This month shows for a month that has not begun.
     next_month: { month: next, fit: attempt(() => fitOf(planOf(paths, next))) },
     savings: savings && {

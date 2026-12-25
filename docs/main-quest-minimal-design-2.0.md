@@ -46,6 +46,7 @@ In this order:
 
 1. **Small line** (`text-sm text-zinc-400`): what the large words are, then one change or time fact, joined by a middle dot. "Everything you have put by · +RM 2,700 since Dec 2025".
 2. **Large words** (`LARGE`: `text-3xl`, `sm:text-5xl`, semibold, tight): the answer of the page. A total, a theme, a name.
+   A page with no figure to answer may greet instead (Setup: “Hi, Sam.”, “Payday, Sam.”), worked out by script.
 3. **One sentence** (`text-sm text-zinc-400`, `max-w-3xl`): what the figure means. No second sentence unless the first would mislead.
 4. **One card** at most (`rounded-xl border-zinc-700 bg-zinc-900/60`), only for an action that can be done right there and is not already in To do: Goals has "Next up" with its tick. Not a teaser for something further down. Most pages have none.
 
@@ -225,7 +226,7 @@ Figures use `tabular-nums`. Cards are `rounded-xl p-4` with 16px between them; 3
 
 ## 9. Symbols
 
-Every section title has one white line symbol in front (`Icon`), and so does every card label. Group names inside a list, column headings and field labels have none. No emoji.
+Every section title has one white line symbol in front (`Icon`), and so does every card label. Group names inside a list, column headings and field labels have none. No emoji, apart from the wave in the Dashboard’s greeting, whose first word changes language every 5 seconds (it stands still for people who prefer reduced motion).
 
 | Symbol | `Icon` name | For |
 |---|---|---|
@@ -267,7 +268,7 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 - A label is one to four words. A sentence is for what a label cannot say.
 - Say how sure a figure is where it is shown ("since Sep 2026", "from one closed month").
 - A missing figure says what to do to get it. It is never shown as zero.
-- No scolding, no game words.
+- No scolding, no game words. The one exception is **Your card** on Setup (level is age, the bar is the way to the next birthday): playful, but every part of it is a plain fact, never a score.
 
 ## 12. Before calling a screen done
 
@@ -287,6 +288,8 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 |---|---|
 | Savings | Yes, the reference for body and footer |
 | Life › Goals | Header and footer; the reference for the header |
-| This month, Planning, Loans, Tax, Credit, Finance › Year, Life › Year, Career, Health, Dashboard | Not yet |
+| Setup | Yes. Its side column is short beside a long form, so it stays in view (sticky) |
+| This month, Planning, Loans, Tax, Credit, Finance › Year, Life › Year, Career, Health | Not yet |
+| Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |
 
 Refresh already leads every Claude view built with `Verdict` or `ClaudeNote`. This month still shows "due within 3 days" in red; it turns amber when the screen is moved.

@@ -96,6 +96,9 @@ const accountNames = (paths: DataPaths) =>
 export const belanjaAddedOn = (paths: DataPaths, month: string) =>
   existsSync(paths.csv(month)) ? statSync(paths.csv(month)).mtime.toLocaleDateString('en-CA') : null
 
+const savedOn = (...files: string[]) =>
+  files.filter(existsSync).map((path) => statSync(path).mtime.toLocaleDateString('en-CA')).sort().at(-1) ?? null
+
 export function readRecords(paths: DataPaths, month: string): Records {
   checkMonth(month)
   const read = <T>(path: string, load: () => T) => (existsSync(path) ? load() : null)
@@ -120,6 +123,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     recent: recentAmounts(paths, month),
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
     profileVersion: versionOf(paths.profile),
+    setupSavedOn: savedOn(paths.setup, paths.profile),
     ...summarise(paths, month),
   }
 }

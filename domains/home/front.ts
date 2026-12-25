@@ -2,8 +2,9 @@
 import { daysUntil } from '../../core/month.ts'
 import type { Coming } from './upcoming.ts'
 
-/** How many things to do show before the rest is folded. */
-export const TODO_SHOWN = 5
+/** A list this long shows whole. Only a longer one is cut, after `TODO_SHOWN`, so a fold never hides just a row or two. */
+const TODO_WHOLE = 10
+export const TODO_SHOWN = 8
 /** A date this close comes before the month's bills; one further away waits its turn. */
 const NEAR_DAYS = 14
 /** Months of what is ahead to show. */
@@ -44,8 +45,20 @@ export function todoList(items: Todo[], today: string): TodoItem[] {
 
 /** The first few, and the rest. What is overdue and the month's bills are always among the first. */
 export function splitTodo(list: TodoItem[]): { shown: TodoItem[]; rest: TodoItem[] } {
-  const show = (i: TodoItem, at: number) => at < TODO_SHOWN || Boolean(i.keep) || i.late
+  const show = (i: TodoItem, at: number) => list.length <= TODO_WHOLE || at < TODO_SHOWN || Boolean(i.keep) || i.late
   return { shown: list.filter(show), rest: list.filter((i, at) => !show(i, at)) }
+}
+
+const WEEK = 7
+
+/** One line under the greeting: how pressing the list is. */
+export function dayLine(list: TodoItem[]): string {
+  if (list.length === 0) return 'Nothing to do. You are up to date.'
+  const late = list.filter((i) => i.late).length
+  const soon = list.filter((i) => i.days !== null && i.days >= 0 && i.days <= WEEK).length
+  const things = (n: number) => `${n} thing${n === 1 ? '' : 's'}`
+  const parts = [late ? `${things(late)} overdue` : '', soon ? `${late ? soon : things(soon)} due within a week` : ''].filter(Boolean)
+  return parts.length ? `${parts.join(', ')}.` : `${things(list.length)} to do, nothing pressing.`
 }
 
 export interface AheadMonth {

@@ -43,14 +43,6 @@ export function countdownFor(month: string, payday: number | undefined, today: s
   return month === today.slice(0, 7) ? until('month', `${addMonths(month, 1)}-01`) : null
 }
 
-/** The next time pay arrives, today included, whatever month that falls in. Null until payday is set in Setup. */
-export function nextPayday(payday: number | undefined, today: string): { date: string; days: number } | null {
-  if (payday === undefined) return null
-  const here = payDate(today.slice(0, 7), payday)
-  const date = here >= today ? here : payDate(addMonths(today.slice(0, 7), 1), payday)
-  return { date, days: daysUntil(date, today) }
-}
-
 export interface StepItem {
   id: string
   name: string

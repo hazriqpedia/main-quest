@@ -98,7 +98,20 @@ textarea:focus-visible {
     background-position: -66% 0;
   }
 }
+/* The next "hello" rises into place. */
+.greet {
+  animation: greet 0.4s ease-out;
+}
+@keyframes greet {
+  from {
+    opacity: 0;
+    transform: translateY(0.2em);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .greet {
+    animation: none;
+  }
   .shine {
     animation: none;
     color: #f4f4f5;

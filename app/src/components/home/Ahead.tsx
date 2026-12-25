@@ -2,6 +2,7 @@
 import { addMonths } from '../../../../core/month.ts'
 import type { HomeData } from '../../../shared.ts'
 import { dayLabel, monthLabel, rm } from '../../format.ts'
+import { CardLabel } from '../CardLabel.tsx'
 import { Card } from '../ui.tsx'
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -23,7 +24,7 @@ export function Ahead({ months }: { months: HomeData['ahead'] }) {
   return (
     <section aria-label="Ahead">
       <Card className="space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-zinc-500">Ahead</h2>
+        <CardLabel icon="hourglass">Ahead</CardLabel>
         {months.map(({ month, ends, once, bills, events }) => (
           <div key={month} className="space-y-1 border-t border-zinc-800/50 pt-2.5">
             <h3 className="text-xs text-zinc-500">{monthLabel(month)}</h3>

@@ -1,12 +1,12 @@
 const PAGES = [
-  ['Dashboard', 'The front page: how this month is going, when pay comes and whether next month fits, then one list of what to do, the soonest first. Beside it, the months ahead and how you stand.'],
+  ['Dashboard', 'The front page: how this month is going, when pay comes and whether next month fits, then one list of what to do, the soonest first, and what Claude suggests. Beside it, the month’s dates, the months ahead and how you stand.'],
   ['Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals, where you choose the year and see each goal move through it, with its next step; Career, with how long your money would last if pay stopped, career goals, learning and wins; and Health, with a weight goal and weekly habits.'],
   ['This month', 'A checklist for one month: tick bills, cards and savings as you pay them until all are paid. At the side: what is still to pay, money in and out, cards, savings against your target, and the Review link. Type what varies, add your Belanja export and attach your card statement here.'],
   ['Planning', 'A usual month: take-home, payments, savings and everyday spending, with what is left. Instant checks and Claude’s view question the plan.'],
   ['Review', 'Opened from This month. How the month is going: spending money left, flags, the card statement check, Claude’s advice and shops to sort. A month that is not closed is a preview. Figures are under See the details.'],
   ['Savings', 'Your savings by where they are held or what they are for, with their history. Tap one for its graph. Below them: a score out of 100 and Claude’s view. Record balance checks, dividends, withdrawals and gold here; ticked savings add themselves.'],
-  ['Setup', 'The person icon. About you, work and pay history, and your cards. Fill it in once.'],
+  ['Setup', 'The person icon. Your pay, cards and pay split, then your work, a few facts about you and notes for Claude. At the side, what is still missing and this month’s dates.'],
 ]
 
 /** Every skill in `.claude/skills`; a test keeps this list complete. */

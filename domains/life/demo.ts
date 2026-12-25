@@ -119,7 +119,7 @@ export function writeDemoLife(paths: DataPaths) {
   writeJson(paths.activity, activity)
   writeJson(paths.profile, {
     schema_version: 1,
-    about: { birthday: '1994-04-11', height_cm: 168 },
+    about: { name: 'Sam', birthday: '1994-04-11', height_cm: 168 },
     career: [
       { from: '2017-02', to: '2017-06', employer: 'Lantern Library', role: 'Archive Intern' },
       { from: '2017-09', to: '2020-03', employer: 'Papaya Press', role: 'Junior Editor' },

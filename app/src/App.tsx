@@ -143,9 +143,6 @@ export function App() {
             <a href="#/setup" aria-label="Setup" title="Setup" aria-current={route.page === 'setup' ? 'page' : undefined} className={link(route.page === 'setup')}>
               <Icon name="about" size={18} className="text-current" />
             </a>
-            <a href="#/about" aria-current={route.page === 'about' ? 'page' : undefined} className={link(route.page === 'about')}>
-              About
-            </a>
           </nav>
         </div>
         {area && (
@@ -173,7 +170,7 @@ export function App() {
         )}
         {route.page === 'home' && <Dashboard />}
         {route.page === 'ask' && <Assist />}
-        {route.page === 'setup' && <Setup month={THIS_MONTH} />}
+        {route.page === 'setup' && <Setup month={THIS_MONTH} today={demo ? '2026-10-31' : today()} />}
         {route.page === 'about' && <About />}
         {route.page === 'rollover' && <Rollover />}
         {route.page === 'life' && <LifeYear key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}

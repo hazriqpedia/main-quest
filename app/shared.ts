@@ -20,6 +20,7 @@ import type { YearFacts } from '../domains/money/year.ts'
 import type { Lens, Trait } from '../domains/money/year-portrait.ts'
 import type { loadYearSpending } from '../domains/money/year-spending-file.ts'
 import type { lifeOverview } from '../domains/life/pipeline.ts'
+import type { MonthDates } from '../domains/home/month-dates.ts'
 import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
@@ -369,6 +370,8 @@ export interface Records {
   recent: Record<string, number>
   profile: Profile | null
   profileVersion: string | null
+  /** The day pay, cards or "about you" were last saved. */
+  setupSavedOn: string | null
   summary: Summary | null
   problem: string | null
   /** A usual month as planned. */
@@ -400,8 +403,10 @@ export interface HomeData {
   upkeep: (Pick<Upkeep, 'id' | 'title' | 'last'> & { next: string | null; href: string | null })[]
   /** This month so far, or as planned while nothing is entered. */
   month: { month: string; story: Story | null; planned: Fit | null }
-  /** Null until payday is set. */
-  payday: { date: string; days: number } | null
+  /** "Hello, Sam", or the day's own greeting. */
+  hello: string
+  /** This month's pay, statement and due days, and the next few. */
+  dates: MonthDates
   /** Whether the coming month fits the pay, by Planning's own forecast. */
   next_month: { month: string; fit: Fit | null }
   /** How the latest closed month went out of 100. Null until one can be scored. */
