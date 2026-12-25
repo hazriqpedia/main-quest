@@ -7,3 +7,7 @@ fdcc15f app/server/records.test.ts
 # taken as chance; the number has since been changed.
 2c53af5 domains/money/accounts.test.ts
 2e85da7 domains/money/accounts.test.ts
+# Invented amounts in the statement and tax tests that happened to equal real ones. Changed since.
+58a3e99 domains/money/statement.test.ts
+f5fbdc7 domains/money/statement.test.ts
+65e86f5 domains/money/tax.test.ts

@@ -79,10 +79,10 @@ describe('checking a card statement against what you recorded', () => {
   const with_ = (lines: StatementLines['lines'], more: Partial<typeof input>) => checkStatement({ ...input, bills: [], purchases: [], ...more, statement: only(...lines) })
 
   it('knows a shared bill by what the card paid, even when others paid all of it back', () => {
-    const found = with_([line('2031-03-05', 'SAMPLE STEAKHOUSE', 91.3), line('2031-03-06', 'CONTOH MART', 63.7)], {
-      purchases: [{ ...buy('2031-03-05', 'Steak', 2130), othersSen: 7000 }, { ...buy('2031-03-06', 'Contoh Mart', 0), othersSen: 6370 }],
+    const found = with_([line('2031-03-05', 'SAMPLE STEAKHOUSE', 91.3), line('2031-03-06', 'CONTOH MART', 64.85)], {
+      purchases: [{ ...buy('2031-03-05', 'Steak', 2130), othersSen: 7000 }, { ...buy('2031-03-06', 'Contoh Mart', 0), othersSen: 6485 }],
     })
-    expect(found).toMatchObject({ matched: 2, not_recorded: [], others_sen: 13370 })
+    expect(found).toMatchObject({ matched: 2, not_recorded: [], others_sen: 13485 })
     expect(found.shared.map((s) => s.known)).toEqual([true, true])
   })
 

@@ -17,7 +17,7 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { backupName, dateOf, listBackups, LOG, readLog, type BackupLog } from './backup-place.ts'
 import { sha256 } from './files.ts'
@@ -227,6 +227,29 @@ export function backup({ data, to, passphrase, repo, now = new Date(), home, cos
   log.backups.push({ at: now.toISOString(), name: backupName(now), files: files.length, bytes: archive.length })
   writeLog(to, log)
   return { path, files: files.length, bytes: archive.length, skipped, clashes, pruned, prune_held }
+}
+
+// ---- A second copy, somewhere else ----
+
+/**
+ * Copies one finished archive to a second place, such as a cloud drive's folder, checks it is the same
+ * byte for byte, and prunes there as at home. The file is already encrypted. The folder above must
+ * exist: a drive that is not signed in must fail, not quietly get an ordinary folder in its place.
+ */
+export function copyBackup({ archive, to, data, repo, prune = true, now = new Date(), home }: { archive: string; to: string; data: string; repo: string; prune?: boolean; now?: Date; home?: string }): { path: string; pruned: string[] } {
+  const problem = destinationProblem(to, { data, repo, home })
+  if (problem) throw new Error(problem)
+  if (resolve(to) === resolve(dirname(archive))) throw new Error('The second copy needs a folder of its own, somewhere other than the first.')
+  if (!existsSync(dirname(resolve(to)))) throw new Error(`${dirname(resolve(to))} is not there. Is the drive signed in and running?`)
+  mkdirSync(to, { recursive: true, mode: 0o700 })
+  const path = join(to, basename(archive))
+  const bytes = readFileSync(archive)
+  writeFileSync(`${path}.tmp`, bytes, { mode: 0o600 })
+  renameSync(`${path}.tmp`, path)
+  if (sha256(readFileSync(path)) !== sha256(bytes)) throw new Error(`The copy at ${path} did not read back the same.`)
+  const pruned = prune ? toPrune(listBackups(to).map((b) => b.name), now) : []
+  for (const name of pruned) rmSync(join(to, name))
+  return { path, pruned }
 }
 
 // ---- Restoring ----

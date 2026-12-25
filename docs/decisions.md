@@ -459,3 +459,10 @@ The user on the running year: ugly, and the months do not fit the product, while
 - **The same for everything Claude reads** (the user asked that every document go through it). Checking found that chat and reviews could still open old PDF copies in `history/` and the list of private terms. The app now gives each run a masked, temporary copy of the saved records instead of the data folder, so a new kind of file is out by itself.
 - **Figures on the private list are not hidden from Claude.** They guard git; hidden, the reviews would have no figures to work with.
 - **Names on the private list are hidden everywhere,** a company's too, so advice speaks of the job and not the company.
+- **Security hardening, one change** (the rest of the security plan). The reasons, shortest first:
+  - Terminal Claude in these projects loads no connected service, so a bad email or statement cannot make it send anything.
+  - Packages are pinned, take no install scripts and wait seven days (`.npmrc`; this replaces “`.npmrc` is not needed” of 28 November). Dependabot and a small GitHub check watch them.
+  - The server answers only its own pages and refuses `--host`: other apps on the same computer could read it.
+  - The guard passes again, so a new warning means something. It also looks for card, account and phone numbers and key files.
+  - A second backup place can be named; a backup then counts only when it is in both.
+  - New files are readable by one account only.

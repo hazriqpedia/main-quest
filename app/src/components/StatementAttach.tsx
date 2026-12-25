@@ -18,7 +18,7 @@ function summary(found: CardStatement, month: string, typed: string, reread: () 
   const { check, problem } = found
   if (problem) return problem
   if (!check) {
-    return <>Not read yet. <ReadStatement month={month} card={found.card_id} label={typed.trim() ? 'Read it' : 'Read it and fill in the amount'} onDone={reread} /></>
+    return <>Not read yet. If the file you chose is still in Downloads or on the Desktop, delete it. <ReadStatement month={month} card={found.card_id} label={typed.trim() ? 'Read it' : 'Read it and fill in the amount'} onDone={reread} /></>
   }
   const total = statementAmount(found)
   const same = Number(typed.replaceAll(',', '')) === Number(total)
@@ -107,7 +107,9 @@ export function StatementAttach({ found, month, typed, onChange, onUse }: {
             type="button"
             className={quiet}
             onClick={() => {
-              if (window.confirm(`Remove the attached ${found.card} statement?`)) void send(() => api('statement-remove', { method: 'POST', month, body: { card: found.card_id } }))
+              if (!window.confirm(`Remove the attached ${found.card} statement?`)) return
+              const for_good = window.confirm('Delete its earlier copies too, for good?\n\nOK: nothing of this PDF stays in your records folder. Cancel: a copy stays in history. Backups already made still hold it.')
+              void send(() => api('statement-remove', { method: 'POST', month, body: { card: found.card_id, for_good } }))
             }}
           >
             Remove

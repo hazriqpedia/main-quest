@@ -34,8 +34,9 @@ export const defaultBackupFolder = (home = homedir()) => join(home, 'Backups', '
 const localDay = (at: Date) => at.toLocaleDateString('en-CA')
 
 /** When the newest backup was made and the last drill passed, as local days. Reads names and the log only, never an archive. */
-export function backupDays(folder: string): { last: string | null; drill: string | null } {
-  const newest = listBackups(folder)[0]
+export function backupDays(folder: string, copy?: string): { last: string | null; drill: string | null } {
+  // With a second place named, a backup counts only once it is in both.
+  const newest = copy ? listBackups(copy).find((b) => listBackups(folder).some((a) => a.name === b.name)) : listBackups(folder)[0]
   const drill = readLog(folder).drills.filter((d) => d.ok).map((d) => d.at).sort().at(-1)
   return { last: newest ? localDay(newest.at) : null, drill: drill ? localDay(new Date(drill)) : null }
 }

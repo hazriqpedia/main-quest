@@ -26,7 +26,7 @@ describe('a year’s ledger', () => {
   const entries = [
     entry('a', 'prs', '2025-03-10', 1234.5),
     entry('b', 'prs', '2025-09-02', 600.25, { receipt: true }),
-    entry('c', 'lifestyle', '2025-05-05', 2611.35),
+    entry('c', 'lifestyle', '2025-05-05', 2622.45),
     entry('d', 'gift_approved', '2025-06-01', 77.7),
     entry('e', 'zakat_income', '2025-07-01', 212.4, { receipt: true }),
     entry('f', 'retired_relief', '2025-08-08', 41.15),
@@ -40,7 +40,7 @@ describe('a year’s ledger', () => {
   })
 
   it('counts only up to the cap and says how much is above it', () => {
-    expect(line('lifestyle')).toMatchObject({ used_sen: 261135, counted_sen: 250000, room_sen: 0, over_sen: 11135, pct: 100 })
+    expect(line('lifestyle')).toMatchObject({ used_sen: 262245, counted_sen: 250000, room_sen: 0, over_sen: 12245, pct: 100 })
     expect(s.totals.reliefs_counted_sen).toBe(183475 + 250000)
   })
 

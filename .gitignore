@@ -20,3 +20,22 @@ moneyPersonal_appData*
 life-hub*.md
 .env*
 /coverage
+*.xls
+*.zip
+*.csv
+*.tsv
+*.xml
+!/fixtures/**/*.csv
+
+# Keys and certificates
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Screenshots can show figures. Reviewed pictures live in assets/.
+*.png
+*.jpg
+*.jpeg
+*.heic
+!/assets/**

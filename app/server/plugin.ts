@@ -35,7 +35,7 @@ import { readTax, saveTax } from './tax.ts'
 import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from './credit.ts'
 import { markChecked } from './checked.ts'
 import { decideReceipt, readReceiptsFor } from './receipts.ts'
-import { checkWrite } from './security.ts'
+import { checkRead, checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
 const MB = 2 ** 20
@@ -114,6 +114,7 @@ export function localApi(): Plugin {
           const demo = url.searchParams.get('data') === 'fixtures'
           const month = url.searchParams.get('month') ?? ''
           const route = `${request.method} ${url.pathname}`
+          checkRead(request.headers)
           if (demo) runDemo(DEMO, { loans: true, life: true })
           const paths = demo ? dataPaths(DEMO) : dataPaths()
 
@@ -319,7 +320,7 @@ export function localApi(): Plugin {
           if (route === 'PUT /check') return send(200, markChecked(paths, month, body))
           if (route === 'PUT /receipt') return send(200, decideReceipt(paths, body))
           if (route === 'POST /statement-remove') {
-            removeStatement(paths, month, body.card)
+            removeStatement(paths, month, body.card, body.for_good === true)
             return send(200, { statements: statementsOf(paths, month) })
           }
           if (route === 'PUT /belanja') {

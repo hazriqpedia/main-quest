@@ -126,13 +126,15 @@ export function readRecords(paths: DataPaths, month: string): Records {
 
 const BACKUP_EVERY_MS = 10 * 60 * 1000
 
+const historyPrefix = (path: string) => `${basename(dirname(path))}-${basename(path, extname(path))}.`
+
 /**
  * Keeps the previous copy of a file before the app replaces it. Screens save as you type,
  * so one copy per ten minutes: enough to get back to how it was before this sitting.
  */
 function backUp(paths: DataPaths, path: string, now = new Date()) {
   if (!existsSync(path)) return
-  const prefix = `${basename(dirname(path))}-${basename(path, extname(path))}.`
+  const prefix = historyPrefix(path)
   mkdirSync(paths.history, { recursive: true })
   const recent = readdirSync(paths.history).some(
     (name) => name.startsWith(prefix) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
@@ -234,10 +236,15 @@ export function saveStatement(paths: DataPaths, month: string, card: unknown, pd
 }
 
 /** Takes the attached file away; a copy stays in the history folder. */
-export function removeStatement(paths: DataPaths, month: string, card: unknown) {
+/** Takes a statement off. An earlier copy is kept in history/, unless it is to go for good, with every earlier one. */
+export function removeStatement(paths: DataPaths, month: string, card: unknown, forGood = false) {
   checkMonth(month)
   const path = statementPath(paths, month, card)
-  backUp(paths, path)
+  if (!forGood) backUp(paths, path)
+  else if (existsSync(paths.history)) {
+    const prefix = historyPrefix(path)
+    for (const name of readdirSync(paths.history)) if (name.startsWith(prefix) && name.endsWith('.pdf')) rmSync(join(paths.history, name))
+  }
   rmSync(path, { force: true })
 }
 
