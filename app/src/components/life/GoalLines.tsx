@@ -1,11 +1,11 @@
 /**
- * The short lines a goal and a year can carry: why the goal matters, its first step, why it slipped
- * last year, and the year's theme. Each reads as text and becomes a field on a tap; Enter or leaving
- * the field saves it, Escape keeps what was there, and an empty line removes it.
+ * The short lines a goal can carry: why it matters and why it slipped last year. Each reads as text
+ * and becomes a field on a tap; Enter or leaving the field saves it, Escape keeps what was there, and
+ * an empty line removes it.
  */
 import { useEffect, useRef, useState } from 'react'
-import { MAX_OPEN_GOALS, bringBack, themeOf, withGoalLine, withTheme, yearIsFull } from '../../../../domains/life/goals.ts'
-import type { GoalView, Life, LifeGoal } from '../../../shared.ts'
+import { MAX_OPEN_GOALS, bringBack, withGoalLine } from '../../../../domains/life/goals.ts'
+import type { GoalView, LifeGoal } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { field, quiet } from '../../form.ts'
 import { TrashButton } from '../rows.tsx'
@@ -82,18 +82,17 @@ function Line({ label, add, value, onSave, editable, always }: {
 }
 
 /**
- * Why, first step and (on a carried goal) why it slipped. Place it in the goal's title row, which
+ * Why, and (on a carried goal) why it slipped. Place it in the goal's title row, which
  * wraps: what is written goes underneath, and the "+" links sit beside the title, so a goal with
  * nothing written takes no extra height.
  */
 export function GoalLines({ goal, write, editable, always }: { goal: GoalView | LifeGoal; write: Write; editable: boolean; always?: boolean }) {
-  const set = (key: 'why' | 'first_step' | 'slipped') => (text: string) =>
+  const set = (key: 'why' | 'slipped') => (text: string) =>
     void write((life) => ({ ...life, goals: life.goals.map((g) => (g.id === goal.id ? withGoalLine(g, key, text) : g)) })).catch(() => undefined)
   const open = editable && !goal.done
   return (
     <span className="contents">
       <Line label="Why" add="+ Why" value={goal.why} onSave={set('why')} editable={editable} always={always && open} />
-      <Line label="First step" add="+ First step" value={goal.first_step} onSave={set('first_step')} editable={open} always={always && open} />
       {(goal.slipped || goal.carried_from) && (
         <Line label="Slipped because" add="+ Why it slipped" value={goal.slipped} onSave={set('slipped')} editable={editable && goal.carried_from !== undefined} />
       )}
@@ -101,24 +100,9 @@ export function GoalLines({ goal, write, editable, always }: { goal: GoalView | 
   )
 }
 
-/** The year's theme: a word or a line. */
-export function ThemeLine({ year, life, write, editable }: { year: number; life: Life; write: Write; editable: boolean }) {
-  return (
-    <Line
-      label={`Theme for ${year}`}
-      add={`+ Theme for ${year}`}
-      value={themeOf(life, year)}
-      onSave={(text) => void write((l) => withTheme(l, year, text)).catch(() => undefined)}
-      editable={editable && !demo}
-      always
-    />
-  )
-}
-
 /** Goals parked for later. Each can come back to `bringTo` while it has room. */
-export function SomedayList({ goals, life, write, bringTo }: { goals: GoalView[]; life: Life; write: Write; bringTo: number }) {
+export function SomedayList({ goals, full, write, bringTo }: { goals: GoalView[]; /** The year has no free place. */ full: boolean; write: Write; bringTo: number }) {
   if (goals.length === 0) return <p className="py-1 text-sm text-zinc-500">Nothing in Someday. A goal you park waits here, in no year.</p>
-  const full = yearIsFull(life.goals, bringTo)
   return (
     <ul className="divide-y divide-zinc-800/40">
       {goals.map((goal) => (
@@ -135,7 +119,7 @@ export function SomedayList({ goals, life, write, bringTo }: { goals: GoalView[]
                 disabled={full}
                 title={full ? `${bringTo} already has ${MAX_OPEN_GOALS} open goals` : undefined}
                 className={`${quiet} underline underline-offset-4`}
-                onClick={() => void write((l) => bringBack(l, goal.id, bringTo)).catch(() => undefined)}
+                onClick={() => void write((l) => bringBack(l, goal.id, bringTo, undefined, full)).catch(() => undefined)}
               >
                 Bring to {bringTo}
               </button>

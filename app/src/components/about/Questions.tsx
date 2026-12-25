@@ -35,8 +35,14 @@ function Question({ question, answer, onSave }: { question: string; answer: stri
   )
 }
 
-export function Questions({ questions, onSaved }: { questions: string[]; onSaved?: () => void }) {
+export function Questions({ questions: every, onSaved, one = false }: { questions: string[]; onSaved?: () => void; /** One at a time: the first not answered yet, the rest on a tap. */ one?: boolean }) {
   const { about, save, error } = useAbout(onSaved)
+  const [all, setAll] = useState(!one)
+  const waiting = every.filter((q) => !about?.notes.some((n) => n.question === q))
+  // The one just answered stays to be read until the page is opened again.
+  const [first, setFirst] = useState<string>()
+  const shown = first ?? (waiting[0] ?? every[0])
+  const questions = all || shown === undefined ? every : [shown]
   return (
     <>
       <ul className="space-y-3">
@@ -45,11 +51,12 @@ export function Questions({ questions, onSaved }: { questions: string[]; onSaved
             key={question}
             question={question}
             answer={about?.notes.find((n) => n.question === question)?.text}
-            onSave={about && ((text) => save((before) => answered(before, question, text)))}
+            onSave={about && ((text) => { setFirst(question); return save((before) => answered(before, question, text)) })}
           />
         ))}
       </ul>
       {error && <p role="alert" className="mt-2 text-xs text-zinc-300">Not saved: {error}</p>}
+      {!all && every.length > 1 && <button type="button" className={`${quiet} mt-2 underline underline-offset-4`} onClick={() => setAll(true)}>{every.length - 1} more</button>}
       <p className="mt-2 text-xs text-zinc-600">Kept under Setup, and used in later reviews.</p>
     </>
   )

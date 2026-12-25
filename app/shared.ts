@@ -6,6 +6,7 @@ import type { Movement } from '../domains/money/accounts.ts'
 import type { Health, ScoreQuestion } from '../domains/money/health.ts'
 import type { Spread } from '../domains/money/spread.ts'
 import type { Area, GoalsYearView, Life, LifeGoal, LifeView, LifeYearView } from '../domains/life/schemas.ts'
+import type { GoalTrack } from '../domains/life/goal-track.ts'
 import type { GoalView, Snapshot, YearGoals } from '../domains/life/goals.ts'
 import type { Readiness } from '../domains/life/readiness.ts'
 import type { Headline } from '../domains/money/headline.ts'
@@ -185,7 +186,7 @@ export interface YearCard {
 }
 
 /** What starting the next year would change, and what is still to be checked by hand. */
-export type RolloverData = RolloverPlan & { today: string }
+export type RolloverData = RolloverPlan & { today: string; /** The goals of the year that is ending that were done, by name. */ finished: string[] }
 
 /** Everything Life › Year shows for one year: life and money together. */
 export interface YearData extends Omit<LifeYear, 'portrait' | 'words' | 'spending' | 'overview'> {
@@ -198,7 +199,7 @@ export interface YearData extends Omit<LifeYear, 'portrait' | 'words' | 'spendin
   /** One line the user wrote, word for word. */
   own_words: LifeYear['words'][number] | null
   /** The year's theme, and how many of its goals went to Someday. What was not finished is not listed. */
-  goal_notes: { theme: string | null; set_aside: number }
+  goal_notes: { theme: string | null; set_aside: number; /** The goals that were done, with how each moved. */ finished: { goal: GoalView; track: GoalTrack }[] }
   /** Set in December and January on the year that is ending: the year to start next. */
   start_next: number | null
   /** Absent when no month of the year is closed. */
@@ -403,7 +404,7 @@ export interface HomeData {
   /** Months the money would last if pay stopped; `regular_only` when usual spending is not known. */
   cushion: { months: number; regular_only: boolean } | null
   hajj_turn: LifeData['hajj_turn']
-  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number }[]
+  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; /** Days until a year that has not begun. */ starts_in: number | null }[]
   health: {
     weight_kg: number | null
     goal_kg: number | null

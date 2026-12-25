@@ -144,7 +144,14 @@ describe('weight and habits beside the goals', () => {
   it('names how a habit is going from four finished weeks', () => {
     const mondays = ['2031-01-06', '2031-01-13', '2031-01-20', '2031-01-27']
     const of = (days: string[]) => habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, days, mondays, '2031-02-05').word
-    expect([of(mondays), of(mondays.slice(0, 2)), of([])]).toEqual(['steady', 'on and off', 'quiet'])
+    expect([of(mondays), of(mondays.slice(0, 2)), of(mondays.slice(0, 1))]).toEqual(['steady', 'on and off', 'quiet'])
+  })
+
+  it('does not count the weeks before a habit was taken up', () => {
+    const t = habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, ['2031-01-20'], ['2031-01-06', '2031-01-13', '2031-01-27'], '2031-02-05')
+    expect(t.weeks.map((w) => w.state)).toEqual(['unknown', 'unknown', 'met', 'none', 'running'])
+    expect(t).toMatchObject({ met: 1, recorded: 2 })
+    expect(habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, [], ['2031-01-06'], '2031-02-05')).toMatchObject({ recorded: 0, word: null })
   })
 })
 

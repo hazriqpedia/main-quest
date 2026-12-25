@@ -36,7 +36,7 @@ function gather(paths: DataPaths, year: number | undefined, now: Date): Rollover
 
 export function readRollover(paths: DataPaths, year?: number, now = new Date()): RolloverData {
   const input = gather(paths, year, now)
-  return { ...planRollover(input), today: input.today }
+  return { ...planRollover(input), finished: input.yearGoals.filter((g) => g.done).map((g) => g.title), today: input.today }
 }
 
 /** How each carried goal goes over: to Someday or not, and why it slipped. Anything else is refused. */

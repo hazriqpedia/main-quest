@@ -1,21 +1,16 @@
 /** Life: goals year by year, work and learning, and health. Money sits beside it where it matters. */
 import type { ReactNode } from 'react'
-import type { LifeData, Snapshot } from '../../shared.ts'
+import type { LifeData } from '../../shared.ts'
 import { demo } from '../api.ts'
 import { Figure, WithAside } from '../components/Layout.tsx'
-import { startYear } from '../../../core/month.ts'
-import { unfinished, yearIsFull } from '../../../domains/life/goals.ts'
-import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
-import { SomedayList, ThemeLine } from '../components/life/GoalLines.tsx'
 import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
 import { Runway } from '../components/life/Runway.tsx'
-import { YearDraft } from '../components/life/YearDraft.tsx'
 import { TextList } from '../components/life/TextList.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
-import { YearPicker } from '../components/YearPicker.tsx'
+import { Goals } from './Goals.tsx'
 import { Health } from './Health.tsx'
-import { Card, Section, XpBar } from '../components/ui.tsx'
-import { primary, quiet, shortMonth, today } from '../form.ts'
+import { Card, Section } from '../components/ui.tsx'
+import { quiet, shortMonth, today } from '../form.ts'
 import { rm, shortDate } from '../format.ts'
 
 export type LifePage = 'goals' | 'career' | 'health'
@@ -26,124 +21,6 @@ function Shell({ data, aside, bar, children }: { data: LifeData; aside: ReactNod
       {children}
       <p className="mt-6 text-[10px] text-zinc-600">Today is {shortDate(data.today)}.</p>
     </WithAside>
-  )
-}
-
-/** One year in figures: what the money and work looked like beside the goals. */
-function YearSnapshotCard({ snapshot, done, total }: { snapshot: Snapshot; done: number; total: number }) {
-  return (
-    <Card className="space-y-4 p-5">
-      <div className="flex items-baseline justify-between">
-        <p className="text-2xl font-semibold tabular-nums">{snapshot.year}</p>
-        {snapshot.age !== null && <p className="text-sm text-zinc-400">age {snapshot.age}</p>}
-      </div>
-      {total > 0 && (
-        <div>
-          <p className="text-sm text-zinc-300">{done} of {total} goals done</p>
-          <XpBar percent={Math.floor((done / total) * 100)} label="Goals done" />
-        </div>
-      )}
-      <div className="space-y-3 border-t border-zinc-800/50 pt-3">
-        {snapshot.job && <Figure label="Working as" value={snapshot.job} />}
-        {snapshot.pay_sen !== null && <Figure label="Take-home a month" value={rm(snapshot.pay_sen)} />}
-        {snapshot.saved_sen !== null && <Figure label="Savings, end of year or now" value={rm(snapshot.saved_sen)} />}
-        {snapshot.weight_kg !== null && <Figure label="Weight" value={`${snapshot.weight_kg} kg`} />}
-      </div>
-    </Card>
-  )
-}
-
-function Goals({ year: asked }: { year: number | undefined }) {
-  const { data, error, problem, write, load } = useLife()
-  if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
-  if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
-
-  const now = Number(data.today.slice(0, 4))
-  // Next year is always there to plan; the rest are the years that have something in them.
-  const years = (data.years.some((y) => y.year === now + 1) ? data.years : [{ year: now + 1, goals: [], done: 0, total: 0, set_aside: 0, happened: [] }, ...data.years])
-    .toSorted((a, b) => a.year - b.year)
-  const year = asked !== undefined && asked >= years[0]!.year && asked <= now + 1 ? asked : now
-  const at = data.years.findIndex((y) => y.year === year)
-  const snapshot = data.snapshots[at] ?? { year, age: null, job: null, pay_sen: null, saved_sen: null, weight_kg: null }
-  const y = years.find((candidate) => candidate.year === year)!
-  const go = (next: number) => {
-    window.location.hash = next === now ? '#/life/goals' : `#/life/goals/${next}`
-  }
-  // Unfinished goals from before are one tap away, not a pile on this page.
-  const behind = year >= now ? years.filter((o) => o.year < now && unfinished(o.goals, data.life.goals).length > 0) : []
-  const behindCount = behind.reduce((total, o) => total + unfinished(o.goals, data.life.goals).length, 0)
-
-  // Your own goals come first; Claude leads only in a year that has none yet.
-  const claude = (
-    <div className="mb-6">
-      {year <= now && <LifeViewCard tab="goals" data={data} write={write} onSaved={load} year={year} first />}
-      {year > now || startYear(data.today) === year ? (
-        <YearDraft year={year} data={data} write={write} onDone={load} />
-      ) : year === now && data.year_views[year]?.view ? (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Your {year} draft from Claude</summary>
-          <div className="mt-2"><YearDraft year={year} data={data} write={write} onDone={load} /></div>
-        </details>
-      ) : null}
-    </div>
-  )
-
-  return (
-    <Shell
-      data={data}
-      aside={<YearSnapshotCard snapshot={snapshot} done={y.done} total={y.total} />}
-      bar={<div className="flex justify-between text-sm"><span className="text-xs text-zinc-500">{year}</span><span>{y.done} of {y.total} goals done</span></div>}
-    >
-      <YearPicker year={year} now={now} choices={years.map((o) => ({ year: o.year, done: o.done, total: o.total }))} onChange={go} />
-      {y.total === 0 && claude}
-      {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
-      <section aria-label={String(year)} className="mb-6">
-        <h2 className="mb-2 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">
-          {year}{y.total ? ` · ${y.done} of ${y.total} done` : ''}{y.set_aside ? ` · ${y.set_aside} in Someday` : ''}
-        </h2>
-        <div className="mb-2"><ThemeLine year={year} life={data.life} write={write} editable={year >= now} /></div>
-        {startYear(data.today) === year &&
-          (y.total === 0 ? (
-            <Card className="mb-3 flex flex-wrap items-center justify-between gap-3 py-3">
-              <span className="text-sm text-zinc-300">Close {year - 1} and choose your goals for {year}.</span>
-              <a href="#/rollover" className={primary}>Start {year}</a>
-            </Card>
-          ) : (
-            <p className="mb-2 text-xs"><a href="#/rollover" className={`${quiet} underline underline-offset-4`}>Start {year}</a></p>
-          ))}
-        {behindCount > 0 && (
-          <p className="mb-2 text-xs text-zinc-500">
-            {behindCount} unfinished from earlier years.{' '}
-            <button type="button" className={`${quiet} underline underline-offset-4`} onClick={() => go(behind.at(-1)!.year)}>
-              See {behind.at(-1)!.year}
-            </button>
-          </p>
-        )}
-        <Card className="py-3">
-          <GoalList goals={y.goals} all={data.life.goals} write={write} carryTo={year < now ? now : undefined} parkable={year >= now} />
-          <div className="mt-1"><NewGoal year={year} accounts={data.accounts} write={write} full={yearIsFull(data.life.goals, year)} /></div>
-          {year <= now && (
-            <div className="mt-3 border-t border-zinc-800/50 pt-2">
-              <p className="mb-1 text-xs uppercase tracking-wider text-zinc-500">What happened</p>
-              <TextList
-                items={y.happened.map((h) => ({ id: h.id, text: h.text, plain: h.text }))}
-                label={`What happened in ${year}`}
-                addText="+ Add"
-                onAdd={(text) => write((life) => ({ ...life, happened: [...life.happened, { id: crypto.randomUUID(), year, text }] }))}
-                onRemove={(id) => void write((life) => ({ ...life, happened: life.happened.filter((h) => h.id !== id) })).catch(() => undefined)}
-              />
-            </div>
-          )}
-        </Card>
-      </section>
-      {y.total > 0 && claude}
-      <details className="mb-6" open={data.someday.length > 0 && year > now}>
-        <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Someday · {data.someday.length}</summary>
-        <Card className="mt-2 py-3">
-          <SomedayList goals={data.someday} life={data.life} write={write} bringTo={Math.max(year, now)} />
-        </Card>
-      </details>
-    </Shell>
   )
 }
 

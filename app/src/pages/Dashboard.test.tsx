@@ -188,7 +188,7 @@ describe('Dashboard', () => {
   })
 
   it('uses green once at most, for something finished and not for being on track', async () => {
-    having(() => ({ good: { about: 'goals', year: 2031 }, goals: [{ year: 2031, done: 3, total: 3, year_gone_pct: 90 }, { year: 2032, done: 1, total: 4, year_gone_pct: 0 }] }))
+    having(() => ({ good: { about: 'goals', year: 2031 }, goals: [{ year: 2031, done: 3, total: 3, year_gone_pct: 90, starts_in: null }, { year: 2032, done: 1, total: 4, year_gone_pct: 0, starts_in: 9 }] }))
     const done = render(<Dashboard />)
     expect((await screen.findByRole('link', { name: 'Goals 2031' })).textContent).toContain('✓ All 3 done')
     expect(done.container.querySelectorAll('.text-green-400')).toHaveLength(1)
@@ -205,7 +205,7 @@ describe('Dashboard', () => {
     expect(stand.getByRole('link', { name: 'If pay stopped' }).getAttribute('href')).toBe('#/life/career')
     const goals = stand.getByRole('link', { name: `Goals ${new Date().getFullYear()}` })
     expect(goals.textContent).toMatch(/0 of 1 done\d+% of the year gone/)
-    expect(goals.getAttribute('href')).toBe('#/life/goals')
+    expect(goals.getAttribute('href')).toBe(`#/life/goals/${new Date().getFullYear()}`)
   })
 
   it('leads Savings with real figures, not a caption that reaches back for years', async () => {
@@ -260,6 +260,7 @@ describe('Dashboard', () => {
     const empty = render(<Dashboard />)
     const start = (await screen.findByRole('link', { name: 'Start 2027' })).closest('li')!
     expect(start.textContent).toContain('Choose your goals for 2027')
+    expect(screen.getByRole('link', { name: 'Start 2027' }).getAttribute('href')).toBe('#/life/goals/2027')
     expect(start.compareDocumentPosition(screen.getByRole('link', { name: 'Life review' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     empty.unmount()
     writeFileSync(paths.life, JSON.stringify({
@@ -272,7 +273,8 @@ describe('Dashboard', () => {
     render(<Dashboard />)
     const link = await screen.findByRole('link', { name: 'Goals 2027' })
     expect(link.getAttribute('href')).toBe('#/life/goals/2027')
-    expect(link.textContent).toContain('0 of 1 done')
+    // Nothing can be done in a year that has not begun, so it is not counted as undone.
+    expect(link.textContent).toMatch(/1 goalstarts in 27 days/)
     expect(screen.queryByRole('link', { name: 'Start 2027' })).toBeNull()
   })
 

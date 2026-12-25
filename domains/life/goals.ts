@@ -140,9 +140,12 @@ export const openGoals = <G extends Pick<LifeGoal, 'year' | 'done' | 'someday' |
 /** Whether a year already has as many open goals as it may hold. */
 export const yearIsFull = (goals: Pick<LifeGoal, 'year' | 'done' | 'someday' | 'let_go'>[], year: number) => openGoals(goals, year).length >= MAX_OPEN_GOALS
 
-/** Adds a goal. One that would be a sixth open goal of its year goes to Someday, and `parked` says so. */
-export function addGoal(life: Life, goal: LifeGoal): { life: Life; parked: boolean } {
-  const parked = !goal.done && !goal.someday && yearIsFull(life.goals, goal.year)
+/**
+ * Adds a goal. One that would be a sixth open goal of its year goes to Someday, and `parked` says so.
+ * The screens say whether the year is `full`, since a goal its figures have reached is not open any more.
+ */
+export function addGoal(life: Life, goal: LifeGoal, full = yearIsFull(life.goals, goal.year)): { life: Life; parked: boolean } {
+  const parked = !goal.done && !goal.someday && full
   return { life: { ...life, goals: [...life.goals, parked ? { ...goal, someday: true } : goal] }, parked }
 }
 
@@ -183,10 +186,10 @@ export function addSuggested(
   life: Life,
   idea: { title: string; area: LifeGoal['area']; year: number } & Suggested,
   id: string,
-  { setOn, newId = () => crypto.randomUUID() }: { setOn?: string; newId?: () => string } = {},
+  { setOn, full, newId = () => crypto.randomUUID() }: { setOn?: string; full?: boolean; newId?: () => string } = {},
 ) {
   const steps = suggestedSteps(idea, newId)
-  return addGoal(life, { id, year: idea.year, title: idea.title, area: idea.area, done: false, ...(steps.length ? { steps } : {}), ...(idea.by ? { by: idea.by } : {}), ...(setOn ? { set_on: setOn } : {}) })
+  return addGoal(life, { id, year: idea.year, title: idea.title, area: idea.area, done: false, ...(steps.length ? { steps } : {}), ...(idea.by ? { by: idea.by } : {}), ...(setOn ? { set_on: setOn } : {}) }, full)
 }
 
 /** Rewords a goal, keeping its first name. Only on the user's tap. */
@@ -246,8 +249,8 @@ export function takeBack(life: Life, id: string): Life {
  * Moves a goal out of Someday into a year, unless that year is full. Brought to a later year than it
  * was parked in, it goes as a copy, so the earlier year keeps its record.
  */
-export function bringBack(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID()): Life {
-  if (yearIsFull(life.goals, year)) throw new Error(`${year} already has ${MAX_OPEN_GOALS} open goals. Finish one or put one in Someday first.`)
+export function bringBack(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), full = yearIsFull(life.goals, year)): Life {
+  if (full) throw new Error(`${year} already has ${MAX_OPEN_GOALS} open goals. Finish one or put one in Someday first.`)
   const goal = life.goals.find((g) => g.id === id)
   if (goal && goal.year < year) return { ...life, goals: [...life.goals, copyFor(goal, year, newId())] }
   return {
@@ -284,13 +287,13 @@ const asSteps = (goal: LifeGoal, newId: () => string): LifeGoal => {
 }
 
 /** Adds a step, still to do, or already done on a day: one line about what happened. */
-export function addStep(life: Life, id: string, text: string, { done_on, newId = () => crypto.randomUUID() }: { done_on?: string; newId?: () => string } = {}): Life {
+export function addStep(life: Life, id: string, text: string, { done_on, from, newId = () => crypto.randomUUID() }: { done_on?: string; from?: 'claude'; newId?: () => string } = {}): Life {
   const line = text.trim().slice(0, 200)
   if (!line) return life
   return changeGoal(life, id, (goal) => {
     const g = asSteps(goal, newId)
     if (!done_on && openSteps(g).length >= MAX_OPEN_STEPS) throw new Error(`${MAX_OPEN_STEPS} steps at a time is enough. Finish or remove one first.`)
-    return { ...g, steps: [...(g.steps ?? []), { id: newId(), text: line, ...(done_on ? { done_on } : {}) }] }
+    return { ...g, steps: [...(g.steps ?? []), { id: newId(), text: line, ...(done_on ? { done_on } : {}), ...(from ? { from } : {}) }] }
   })
 }
 

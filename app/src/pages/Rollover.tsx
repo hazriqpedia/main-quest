@@ -1,20 +1,13 @@
 /**
- * Start the next year, in two steps. First close the one ending: say what happens to each unfinished
- * goal, and tick the targets and yearly dates to move on; written only on Apply. Then choose the new
- * year: a theme, at most five open goals each with a why and a first step (Claude can suggest some),
- * and Someday; saved as it is typed, like the other editing screens.
+ * Close the year that is ending: what was finished, what happens to each unfinished goal, and the
+ * targets and yearly dates to move on. Written only on Apply. The new year is chosen on Goals.
  */
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { MAX_OPEN_GOALS, openGoals, themeOf, yearIsFull } from '../../../domains/life/goals.ts'
+import { useCallback, useEffect, useState } from 'react'
 import type { RolloverData } from '../../shared.ts'
 import { api, demo } from '../api.ts'
-import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
-import { SomedayList, ThemeLine } from '../components/life/GoalLines.tsx'
-import { useLife } from '../components/life/useLife.ts'
-import { YearDraft } from '../components/life/YearDraft.tsx'
 import { Check } from '../components/rows.tsx'
 import { Card, Section } from '../components/ui.tsx'
-import { field, primary, quiet, secondary, toggleOff, toggleOn } from '../form.ts'
+import { field, primary, quiet, toggleOff, toggleOn } from '../form.ts'
 
 type Item = RolloverData['items'][number]
 type Way = 'done' | 'carry' | 'someday' | 'let_go'
@@ -72,65 +65,6 @@ function GoalAnswer({ item, answer, onChange }: { item: Item; answer: Answer; on
   )
 }
 
-/** The next year itself. Saved as it is typed. */
-function TheYear({ next, applied, focus }: { next: number; applied: number; focus: boolean }) {
-  const { data, error, problem, write, load } = useLife()
-  // After Apply the records changed under this part, so read them again.
-  useEffect(() => {
-    if (applied > 0) load()
-  }, [applied, load])
-  // Arriving here from the first step moves the keyboard and the view along with it.
-  const start = useRef<HTMLDivElement>(null)
-  const ready = data !== undefined
-  useEffect(() => {
-    if (focus && ready) start.current?.focus()
-  }, [focus, ready])
-  if (error) return <Card className="mt-8 text-sm text-zinc-300">Could not load the goals: {error}</Card>
-  if (!data) return null
-  const goals = data.years.find((y) => y.year === next)?.goals ?? []
-  const open = openGoals(goals, next).length
-  const theme = themeOf(data.life, next)
-  return (
-    <div ref={start} tabIndex={-1} className="outline-none">
-      <section aria-label={`Your ${next}`}>
-        <Section title={`2 · Choose ${next}`} icon="goals" aside="Saved as you type">
-          {problem && <p role="alert" className="mb-2 text-sm text-zinc-300">Not saved: {problem}</p>}
-          <YearDraft year={next} data={data} write={write} onDone={load} />
-          <Card className="space-y-4 py-4">
-            <div>
-              <p className="mb-1 text-xs text-zinc-500">A word or a line to hold the year together.</p>
-              <ThemeLine year={next} life={data.life} write={write} editable />
-            </div>
-            <div className="border-t border-zinc-800/50 pt-3">
-              <p className="mb-1 text-xs text-zinc-500">
-                {open} of {MAX_OPEN_GOALS} open goals. Give each a why and a first step; the rest can wait in Someday.
-              </p>
-              <GoalList goals={goals} all={data.life.goals} write={write} parkable prompt />
-              <div className="mt-1"><NewGoal year={next} accounts={data.accounts} write={write} full={yearIsFull(data.life.goals, next)} /></div>
-            </div>
-          </Card>
-        </Section>
-      </section>
-      {data.someday.length > 0 && (
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Someday · {data.someday.length}</summary>
-          <Card className="mt-2 py-3">
-            <SomedayList goals={data.someday} life={data.life} write={write} bringTo={next} />
-          </Card>
-        </details>
-      )}
-      {goals.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          <a href={`#/life/goals/${next}`} className={secondary}>See your {next} goals</a>
-          <span className="text-xs text-zinc-500">
-            {next} has {open} open {open === 1 ? 'goal' : 'goals'}{theme ? ` and a theme` : ''}. You can change them any time.
-          </span>
-        </div>
-      )}
-    </div>
-  )
-}
-
 const GROUPS: { kind: Item['kind']; title: string; icon: 'goals' | 'savings' | 'calendar' }[] = [
   { kind: 'goal', title: 'Goals not finished', icon: 'goals' },
   { kind: 'target', title: 'Savings targets that ran out', icon: 'savings' },
@@ -164,8 +98,6 @@ export function Rollover() {
   const [made, setMade] = useState<number>()
   const [applying, setApplying] = useState(false)
   const [answers, setAnswers] = useState<Record<string, Answer>>({})
-  const [applied, setApplied] = useState(0)
-  const [skipped, setSkipped] = useState(false)
 
   const show = useCallback((next: RolloverData) => {
     setData(next)
@@ -186,8 +118,6 @@ export function Rollover() {
   const { open, limit } = data.goals_next
   // More than five open goals is refused, unless the year already had more and carrying adds none.
   const over = carried > 0 && open + carried > limit ? open + carried - Math.max(open, limit) : 0
-  // The new year is shown once no goal is waiting for an answer, or on request.
-  const choosing = goalItems.length === 0 || skipped
   const apply = async () => {
     setApplying(true)
     setFailed(undefined)
@@ -199,7 +129,6 @@ export function Rollover() {
         body: { year: data.year, ids, ...(Object.keys(goals).length ? { goals } : {}) },
       })
       setMade(result.applied.length)
-      setApplied((n) => n + 1)
       show(result)
     } catch (reason) {
       setFailed((reason as Error).message)
@@ -217,8 +146,15 @@ export function Rollover() {
         Close {data.year}, then choose {data.next}. Nothing from {data.year} changes until you press Apply, and a copy of each file is kept first.
       </p>
 
+      {data.finished.length > 0 && (
+        <section aria-label={`Finished in ${data.year}`} className="mt-8">
+          <h2 className="text-xl font-semibold text-zinc-100">You finished {data.finished.length} {data.finished.length === 1 ? 'goal' : 'goals'} in {data.year}.</h2>
+          <ul className="mt-2 space-y-1 text-sm text-zinc-300">{data.finished.map((title, i) => <li key={`${i}${title}`}>{title}</li>)}</ul>
+        </section>
+      )}
+
       <section aria-label={`Close ${data.year}`}>
-        <h2 className="mt-8 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">1 · Close {data.year}</h2>
+        <h2 className="mt-8 border-b border-zinc-800/50 pb-2 text-base font-medium text-zinc-200">Still open in {data.year}</h2>
         {made !== undefined && (
           <p role="status" className="mt-3 text-sm text-zinc-200">
             {made === 0 ? 'Nothing was changed.' : `${made} ${made === 1 ? 'change' : 'changes'} made.`}
@@ -274,22 +210,16 @@ export function Rollover() {
             <button type="button" className={primary} disabled={chosen.length === 0 || applying || demo || over > 0} onClick={() => void apply()}>
               {applying ? 'Applying…' : chosen.length === 0 ? 'Apply' : `Apply ${chosen.length} ${chosen.length === 1 ? 'change' : 'changes'}`}
             </button>
-            {!choosing && (
-              <button type="button" className={`${quiet} underline underline-offset-4`} onClick={() => setSkipped(true)}>
-                Choose {data.next} first
-              </button>
-            )}
             {demo && <span className="text-xs text-zinc-500">Invented data. Nothing can be saved.</span>}
             {failed && <span role="alert" className="text-xs text-zinc-300">{failed}</span>}
           </div>
         )}
       </section>
 
-      {choosing ? (
-        <TheYear next={data.next} applied={applied} focus={applied > 0 || skipped} />
-      ) : (
-        <p className="mt-10 border-b border-zinc-800/50 pb-2 text-base text-zinc-600">2 · Choose {data.next}, after closing {data.year}</p>
-      )}
+      <p className="mt-8 flex flex-wrap items-center gap-4">
+        <a href={`#/life/goals/${data.next}`} className={data.items.length === 0 ? primary : `${quiet} underline underline-offset-4`}>Choose your goals for {data.next}</a>
+        {data.items.length > 0 && <span className="text-xs text-zinc-500">You can close {data.year} later.</span>}
+      </p>
 
       <Notes title={`What changes in ${data.next}`} notes={data.ahead} />
       <Notes title="Check by hand" notes={data.check} />

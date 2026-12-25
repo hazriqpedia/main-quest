@@ -12,6 +12,7 @@ import { aheadByMonth, goodNews, todoList, type Todo } from '../../domains/home/
 import { comingUp } from '../../domains/home/upcoming.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
+import { yearClock } from '../../domains/life/goal-track.ts'
 import { weightTrend } from '../../domains/life/weight.ts'
 import { headline } from '../../domains/money/headline.ts'
 import { preview } from '../../domains/money/pipeline.ts'
@@ -98,7 +99,12 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const creditAsked = credit?.view.view?.tries[0] ?? credit?.view.view?.questioning[0]
   say('Credit', '#/credit', creditAsked && { title: creditAsked.title, detail: 'detail' in creditAsked ? creditAsked.detail : creditAsked.gives }, credit?.view.outdated ?? false)
   say('Savings', '#/savings', savings?.view?.points[0], savings?.view_outdated ?? false)
-  say('Goals', '#/life/goals', life?.view?.goals.points[0], life?.view_outdated ?? false)
+  // The first goal Claude would look at again, by the name it has now.
+  const looked = life?.view?.goals.checks.flatMap((c) => {
+    const goal = life.years.flatMap((y) => y.goals).find((g) => g.id === c.ref)
+    return goal && !goal.done && !goal.let_go && ['at_risk', 'rethink', 'stretch'].includes(c.verdict) ? [{ year: goal.year, title: goal.title, detail: c.judgement }] : []
+  })[0]
+  say('Goals', looked ? `#/life/goals/${looked.year}` : '#/life/goals', looked ? { title: looked.title, detail: looked.detail } : life?.view?.goals.watch[0] ?? life?.view?.goals.points[0], life?.view_outdated ?? false)
   say('Career', '#/life/career', life?.view?.career.points[0], life?.view_outdated ?? false)
   say('Health', '#/life/health', life?.view?.health.points[0], life?.view_outdated ?? false)
 
@@ -111,6 +117,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
           done: found.done,
           total: found.total,
           year_gone_pct: wanted < year ? 100 : wanted > year ? 0 : yearGonePct(today),
+          starts_in: yearClock(wanted, today).starts_in,
         }
       : null
   }
@@ -216,7 +223,8 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
             : left > 0
               ? `${left} thing${left === 1 ? '' : 's'} to carry over: goals, targets or yearly dates.`
               : `Choose your goals for ${starting}: a theme and up to five.`,
-        href: '#/rollover',
+        // With nothing left to close, straight to choosing.
+        href: left === 0 ? `#/life/goals/${starting}` : '#/rollover',
         due: null,
       })
     }

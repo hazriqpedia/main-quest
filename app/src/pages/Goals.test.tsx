@@ -1,0 +1,446 @@
+// @vitest-environment jsdom
+/** Life › Goals against the real save service, on a throwaway copy of invented data and a fixed day. */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { dataPaths, type DataPaths } from '../../../core/paths.ts'
+import { readLife, saveLife } from '../../server/life.ts'
+import { loadAbout, saveAbout } from '../../server/savings.ts'
+import { Goals } from './Goals.tsx'
+
+let root: string
+let paths: DataPaths
+
+const goal = (id: string, extra: object = {}) => ({ id, year: 2026, title: `Invented ${id}`, area: 'career', done: false, ...extra })
+const fund = (target: number, extra: object = {}) => goal('fund', { title: 'Fill the fund', area: 'money', link: { kind: 'account', account: 'demo-fund', target }, ...extra })
+const life = (value: object) => writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [], happened: [], ...value }))
+const stored = () => JSON.parse(readFileSync(paths.life, 'utf8'))
+const storedGoal = (id: string) => stored().goals.find((g: { id: string }) => g.id === id)
+const at = (date: string) => vi.setSystemTime(new Date(`${date}T10:00:00`))
+const view = (goals: object, extra: object = {}) =>
+  writeFileSync(paths.lifeView, JSON.stringify({ schema_version: 1, written_on: '2026-06-01', based_on: 'x', goals: { summary: 'Invented summary.', ...goals }, career: { summary: 'c' }, health: { summary: 'h' }, ...extra }))
+const draft = (extra: object = {}, year = 2027) =>
+  writeFileSync(paths.lifeYearView(year), JSON.stringify({ schema_version: 1, written_on: '2026-12-05', based_on: 'x', year, summary: 'Invented plan.', ...extra }))
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  at('2026-06-10')
+  const kept = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+  root = mkdtempSync(join(tmpdir(), 'main-quest-goals-'))
+  cpSync(join(import.meta.dirname, '..', '..', '..', 'fixtures', 'data'), root, { recursive: true })
+  paths = dataPaths(root)
+  life({ goals: [goal('a')] })
+  vi.stubGlobal('confirm', () => true)
+  vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    const { pathname } = new URL(url, 'http://localhost')
+    const sent = options?.body ? JSON.parse(options.body) : undefined
+    if (pathname === '/api/life') {
+      if (options?.method === 'PUT') saveLife(paths, sent.value, sent.version)
+      return { ok: true, status: 200, json: async () => readLife(paths) }
+    }
+    if (pathname === '/api/about') {
+      if (options?.method === 'PUT') saveAbout(paths, sent.value, sent.version)
+      return { ok: true, status: 200, json: async () => loadAbout(paths) }
+    }
+    throw new Error(`Unexpected request ${pathname}`)
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  rmSync(root, { recursive: true, force: true })
+  window.location.hash = ''
+})
+
+async function open(year?: number) {
+  render(<Goals year={year} />)
+  await screen.findByRole('heading', { level: 1 })
+}
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent
+const row = (title: string) => within(screen.getByRole('checkbox', { name: `${title} done` }).closest('li')!)
+const unfold = (title: string) => fireEvent.click(row(title).getByRole('button', { name: new RegExp(`^${title}`) }))
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+describe('Goals: a running year', () => {
+  it('groups goals by part of life, each area once and linked to its page', async () => {
+    life({ goals: [goal('a'), goal('b'), goal('c', { area: 'travel' }), fund(3000)] })
+    await open()
+    expect(heading()).toBe('Your 2026 · 22 weeks gone, 29 to go')
+    const areas = ['Career', 'Money', 'Travel'].map((name) => screen.getByRole('region', { name }))
+    expect(areas[0]!.querySelectorAll('input[type=checkbox]')).toHaveLength(2)
+    expect(within(areas[0]!).getByRole('link', { name: 'Career' }).getAttribute('href')).toBe('#/life/career')
+    expect(within(areas[1]!).getByRole('link', { name: 'Money' }).getAttribute('href')).toBe('#/savings')
+    expect(screen.queryByRole('region', { name: 'Faith' })).toBeNull()
+    expect(areas[0]!.compareDocumentPosition(areas[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText('4 of 5 places used')).toBeTruthy()
+  })
+
+  it('draws a balance month by month, solid where it was checked, with today on every row', async () => {
+    at('2026-10-20')
+    life({ goals: [fund(1450), goal('a', { steps: [{ id: 's', text: 'Began', done_on: '2026-03-03' }] })] })
+    await open()
+    expect(row('Fill the fund').getAllByTestId('month-checked').length).toBeGreaterThan(0)
+    expect(row('Fill the fund').getAllByTestId('month-carried').length).toBeGreaterThan(0)
+    expect(row('Fill the fund').getByText(/RM 150 to go/)).toBeTruthy()
+    expect(screen.getAllByTestId('today-line')).toHaveLength(2)
+    expect(screen.getByRole('img', { name: 'Invented a through 2026: steps done 3 Mar' })).toBeTruthy()
+  })
+
+  it('offers the next step with its tick, and keeps the day it was done', async () => {
+    life({ goals: [goal('a', { steps: [{ id: 's', text: 'Read one page' }, { id: 't', text: 'Read two' }] })] })
+    await open()
+    const next = within(screen.getByRole('region', { name: 'Next up' }))
+    fireEvent.click(next.getByRole('checkbox', { name: 'Next up: Read one page done' }))
+    await waitFor(() => expect(storedGoal('a').steps[0]).toMatchObject({ done_on: '2026-06-10' }))
+    await waitFor(() => expect(next.getByText('Read two')).toBeTruthy())
+    expect(within(screen.getByRole('region', { name: 'This year so far' })).getByText(/Read one page/)).toBeTruthy()
+  })
+
+  it('has no Next up when no goal has a step', async () => {
+    await open()
+    expect(screen.queryByRole('region', { name: 'Next up' })).toBeNull()
+  })
+
+  it('opens a row to its steps, and adds one to do and one already done', async () => {
+    await open()
+    unfold('Invented a')
+    fireEvent.click(screen.getByRole('button', { name: '+ Next step' }))
+    type('Next step: Invented a', 'Find the book')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(storedGoal('a').steps).toMatchObject([{ text: 'Find the book' }]))
+    fireEvent.click(await screen.findByRole('button', { name: '+ Something you did' }))
+    type('What you did: Invented a', 'Asked a friend')
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(storedGoal('a').steps[1]).toMatchObject({ text: 'Asked a friend', done_on: '2026-06-10' }))
+  })
+
+  it('celebrates a goal finished by hand once, and never one from before', async () => {
+    life({ goals: [goal('a'), goal('b', { done: true, done_on: '2026-02-02' })] })
+    await open()
+    expect(screen.queryByTestId('firework')).toBeNull()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Invented a done' }))
+    await waitFor(() => expect(row('Invented a').getByTestId('firework')).toBeTruthy())
+    expect(storedGoal('a')).toMatchObject({ done: true, done_on: '2026-06-10' })
+    expect(row('Invented b').getByText('Finished 2 Feb')).toBeTruthy()
+    cleanup()
+    await open()
+    expect(screen.queryByTestId('firework')).toBeNull()
+  })
+
+  it('celebrates a balance the first time it is seen to get there', async () => {
+    at('2026-10-20')
+    life({ goals: [fund(1300)] })
+    await open()
+    expect(screen.getByTestId('firework')).toBeTruthy()
+    expect(row('Fill the fund').getByText('RM 1,150 to RM 1,300, reached in Oct')).toBeTruthy()
+    expect((screen.getByRole('checkbox', { name: 'Fill the fund done' }) as HTMLInputElement).disabled).toBe(true)
+    cleanup()
+    await open()
+    expect(screen.queryByTestId('firework')).toBeNull()
+  })
+
+  it('asks about one quiet goal at a time, without blame', async () => {
+    life({ goals: [goal('a', { set_on: '2026-02-01' }), goal('b', { set_on: '2026-03-15' })] })
+    await open()
+    expect(screen.getAllByText(/Still want it\?/)).toHaveLength(1)
+    expect(row('Invented a').getByText(/Quiet since 1 Feb 2026/)).toBeTruthy()
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Smaller step' }))
+    expect(screen.getByLabelText('Next step: Invented a')).toBeTruthy()
+    fireEvent.click(row('Invented a').getAllByRole('button', { name: 'Let go' })[0]!)
+    await waitFor(() => expect(storedGoal('a').let_go).toBe(true))
+    await waitFor(() => expect(row('Invented b').getByText(/Still want it\?/)).toBeTruthy())
+  })
+
+  it('changes the title, area and target of a goal, and keeps the target it had', async () => {
+    life({ goals: [fund(3000)] })
+    await open()
+    unfold('Fill the fund')
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+    type('Goal', 'Fill the jar')
+    type('Target', '3,500')
+    fireEvent.click(screen.getByRole('button', { name: 'Home' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(storedGoal('fund')).toMatchObject({ title: 'Fill the jar', renamed_from: 'Fill the fund', area: 'home', link: { target: 3500, was: [{ until: '2026-06-10', target: 3000 }] } }))
+  })
+
+  it('refuses a month outside the goal’s year', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '+ Goal' }))
+    type('Goal', 'Invented new')
+    const by = screen.getByLabelText('Done by')
+    fireEvent.change(by, { target: { value: 'Jun 2027' } })
+    fireEvent.blur(by)
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Pick a month in 2026')
+  })
+
+  it('adds a goal with its first step and the day it was set, and removes one', async () => {
+    await open()
+    fireEvent.click(screen.getByRole('button', { name: '+ Goal' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Not saved: Say what the goal is.')
+    type('Goal', 'Invented new')
+    type('First step', 'Invented step')
+    fireEvent.click(screen.getByRole('button', { name: 'Health' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented new', area: 'health', set_on: '2026-06-10', steps: [{ text: 'Invented step' }] }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invented new done' })).toBeTruthy())
+    unfold('Invented new')
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Invented new' }))
+    await waitFor(() => expect(stored().goals).toHaveLength(1))
+  })
+
+  it('puts a sixth open goal in Someday, where a goal already reached holds no place', async () => {
+    at('2026-10-20')
+    life({ goals: [fund(1300), ...['v', 'w', 'x', 'y'].map((id) => goal(id))] })
+    await open()
+    const add = async (title: string) => {
+      fireEvent.click(screen.getByRole('button', { name: '+ Goal' }))
+      type('Goal', title)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(stored().goals.at(-1).title).toBe(title))
+    }
+    expect(screen.getByText('4 of 5 places used')).toBeTruthy()
+    await add('Invented fifth')
+    expect(stored().goals.at(-1)).not.toHaveProperty('someday')
+    await waitFor(() => expect(screen.getByText('5 of 5 places used')).toBeTruthy())
+    await add('Invented sixth')
+    expect(stored().goals.at(-1)).toMatchObject({ someday: true })
+    await waitFor(() => expect(screen.getByText('Someday · 1')).toBeTruthy())
+  })
+
+  it('shows weight and habits beside the goals, taking no place', async () => {
+    life({
+      goals: [goal('a')],
+      health: { weight_goal: { target_kg: 70, start_kg: 80, start_date: '2026-02-01' }, habits: [{ id: 'h', title: 'Stretch', per_week: 1, done: ['2026-05-26', '2026-06-02'] }] },
+    })
+    writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: [{ date: '2026-02-01', kg: 80 }, { date: '2026-06-01', kg: 78 }] }))
+    await open()
+    const health = within(screen.getByRole('region', { name: 'Health' }))
+    expect(health.getByText('Weight, 80 to 70 kg')).toBeTruthy()
+    expect(health.getByText('Stretch, 1 a week')).toBeTruthy()
+    expect(health.getByText(/Met in 2 of 2 recorded weeks/)).toBeTruthy()
+    expect(health.getByRole('img', { name: /Weigh-ins in 2026: 1 Feb 80 kg, 1 Jun 78 kg/ })).toBeTruthy()
+    expect(screen.getByText('1 of 5 places used')).toBeTruthy()
+  })
+
+  it('puts Claude’s judgement in the row it is about, in view only when it wants a look', async () => {
+    life({ goals: [goal('a'), goal('b')] })
+    view({
+      checks: [{ ref: 'a', verdict: 'rethink', judgement: 'Invented reason a.', next: 'Invented smaller step' }, { ref: 'b', verdict: 'doable', judgement: 'Invented reason b.' }, { ref: 'gone', verdict: 'done', judgement: 'About nothing.' }],
+      watch: [{ title: 'Invented snag', detail: 'More.' }],
+      suggested: [{ title: 'Invented idea', area: 'travel', year: 2026, why: 'Because.', steps: ['One', 'Two'] }],
+    }, { questions: [{ tab: 'goals', text: 'First question?' }, { tab: 'goals', text: 'Second question?' }, { tab: 'career', text: 'Career question?' }] })
+    await open()
+    expect(row('Invented a').getByText('Worth rethinking')).toBeTruthy()
+    expect(row('Invented b').queryByText('Doable')).toBeNull()
+    const note = within(screen.getByRole('region', { name: 'Claude’s view' }))
+    expect(note.getByText('Invented summary.')).toBeTruthy()
+    expect(note.queryByText('Invented reason a.')).toBeNull()
+    expect(screen.queryByText('About nothing.')).toBeNull()
+    // One question at a time, and only this page's.
+    expect(note.getByText('First question?')).toBeTruthy()
+    expect(note.queryByText('Second question?')).toBeNull()
+    fireEvent.click(note.getByRole('button', { name: '1 more' }))
+    expect(note.getByText('Second question?')).toBeTruthy()
+    expect(note.queryByText('Career question?')).toBeNull()
+
+    unfold('Invented a')
+    expect(row('Invented a').getByText('Invented reason a.')).toBeTruthy()
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Make it a step' }))
+    await waitFor(() => expect(storedGoal('a').steps).toMatchObject([{ text: 'Invented smaller step', from: 'claude' }]))
+    fireEvent.click(row('Invented a').getByRole('link', { name: 'Ask about Invented a' }))
+    expect(sessionStorage.getItem('main-quest-ask')).toContain('Invented a')
+
+    fireEvent.click(note.getByRole('button', { name: '+ Add to 2026: Invented idea', hidden: true }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented idea', steps: [{ text: 'One' }, { text: 'Two' }], set_on: '2026-06-10' }))
+  })
+
+  it('writes down what happened, and takes a theme', async () => {
+    await open()
+    const section = within(screen.getByRole('region', { name: 'This year so far' }))
+    fireEvent.click(section.getByRole('button', { name: '+ Add' }))
+    type('What happened in 2026', 'Another invented thing')
+    fireEvent.click(section.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(stored().happened).toMatchObject([{ year: 2026, text: 'Another invented thing' }]))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Give 2026 a theme' }))
+    type('Theme for 2026', 'Invented theme')
+    fireEvent.keyDown(screen.getByLabelText('Theme for 2026'), { key: 'Enter' })
+    await waitFor(() => expect(stored().themes).toEqual([{ year: 2026, text: 'Invented theme' }]))
+    const theme = await screen.findByRole('button', { name: 'Change the theme: Invented theme' })
+    fireEvent.click(theme)
+    fireEvent.keyDown(screen.getByLabelText('Theme for 2026'), { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change the theme: Invented theme' })))
+  })
+})
+
+describe('Goals: which year opens', () => {
+  it('opens next year in December once nothing is left of this one, and names the year in every link', async () => {
+    at('2026-12-10')
+    life({ goals: [goal('a', { done: true })] })
+    await open()
+    expect(heading()).toBe('Your 2027 · starts in 22 days')
+    fireEvent.click(screen.getByRole('button', { name: 'Previous year' }))
+    expect(window.location.hash).toBe('#/life/goals/2026')
+    cleanup()
+    await open(2026)
+    expect(heading()).toBe('Your 2026 · 49 weeks gone, 3 to go')
+    expect(screen.getByRole('link', { name: 'Choose your goals for 2027' }).getAttribute('href')).toBe('#/life/goals/2027')
+  })
+
+  it('stays on this year while a goal is open, and before December', async () => {
+    at('2026-12-10')
+    await open()
+    expect(heading()).toContain('Your 2026')
+    cleanup()
+    at('2026-11-10')
+    life({ goals: [goal('a', { done: true })] })
+    await open()
+    expect(heading()).toContain('Your 2026')
+  })
+
+  it('plans this year in January until it has a goal', async () => {
+    at('2027-01-05')
+    life({ goals: [goal('a')] })
+    await open()
+    expect(heading()).toContain('Your 2027')
+    expect(screen.getByText(/Still to choose: a theme and your goals/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Close 2026 first' }).getAttribute('href')).toBe('#/rollover')
+  })
+})
+
+describe('Goals: planning a year', () => {
+  beforeEach(() => at('2026-12-25'))
+  const next = (id: string, extra: object = {}) => goal(id, { year: 2027, ...extra })
+
+  it('takes the whole of Claude’s plan in one tap, and nothing before it', async () => {
+    life({ goals: [next('a'), next('b', { title: 'Invented later' })] })
+    draft({
+      themes: [{ title: 'Invented theme', why: 'Why this.' }],
+      advice: [
+        { ref: 'a', call: 'sharpen', why: 'Invented reason.', title: 'Invented clearer goal', steps: ['Step one', 'Step two'], by: '2027-05' },
+        { ref: 'b', call: 'keep', why: 'Good as it is.' },
+        { ref: 'gone', call: 'keep', why: 'Not shown.' },
+      ],
+    })
+    await open()
+    expect(screen.queryByText('Not shown.')).toBeNull()
+    expect(row('Invented later').queryByText('Claude has a plan')).toBeNull()
+    fireEvent.click(row('Invented a').getByRole('button', { name: /Claude has a plan/ }))
+    expect(storedGoal('a')).not.toHaveProperty('steps')
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Use this plan' }))
+    await waitFor(() => expect(storedGoal('a')).toMatchObject({ title: 'Invented clearer goal', renamed_from: 'Invented a', by: '2027-05', steps: [{ text: 'Step one', from: 'claude' }, { text: 'Step two', from: 'claude' }] }))
+    await waitFor(() => expect(row('Invented clearer goal').queryByRole('button', { name: 'Use this plan' })).toBeNull())
+    expect(row('Invented clearer goal').getByText('By May · Next: Step one')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use theme: Invented theme' }))
+    await waitFor(() => expect(stored().themes).toEqual([{ year: 2027, text: 'Invented theme' }]))
+  })
+
+  it('reads a draft from before plans, which had only a first step', async () => {
+    life({ goals: [next('a')] })
+    draft({ advice: [{ ref: 'a', call: 'keep', why: 'Invented reason.', first_step: 'Only step' }] })
+    await open()
+    unfold('Invented a')
+    fireEvent.click(screen.getByRole('button', { name: 'Use this plan' }))
+    await waitFor(() => expect(storedGoal('a').steps).toMatchObject([{ text: 'Only step', from: 'claude' }]))
+  })
+
+  it('says what is still to choose, then that the year is ready', async () => {
+    life({ goals: [next('a')] })
+    await open()
+    expect(screen.getByText('Still to choose: a theme and a first step for one goal.')).toBeTruthy()
+    cleanup()
+    life({ goals: [next('a', { steps: [{ id: 's', text: 'Begin' }] })], themes: [{ year: 2027, text: 'Invented theme' }] })
+    await open()
+    expect(screen.getByText('Your 2027 is ready.')).toBeTruthy()
+  })
+
+  it('offers at most three ideas from one source, beside the free places', async () => {
+    life({ goals: [next('a')] })
+    const idea = (title: string) => ({ title, area: 'travel', year: 2027, why: 'Because.', first_step: 'Begin' })
+    view({ suggested: [idea('From the review')] })
+    draft({ suggested: ['One', 'Two', 'Three', 'Four'].map(idea) })
+    await open()
+    const ideas = within(screen.getByRole('region', { name: 'Ideas' }))
+    expect(ideas.getByText('4 free places: ideas from Claude')).toBeTruthy()
+    expect(ideas.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['One', 'Two', 'Three'].map((t) => `+ Add to 2027: ${t}`))
+    expect(screen.queryByText('From the review')).toBeNull()
+    fireEvent.click(ideas.getByRole('button', { name: '+ Add to 2027: One' }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'One', year: 2027, steps: [{ text: 'Begin', from: 'claude' }] }))
+    expect(stored().goals.at(-1)).not.toHaveProperty('why')
+    await waitFor(() => expect(ideas.queryByRole('button', { name: '+ Add to 2027: One' })).toBeNull())
+  })
+
+  it('offers a draft as the main button while the year is empty, and keeps the rest folded once written', async () => {
+    life({ goals: [] })
+    await open()
+    expect(screen.getByRole('button', { name: 'Draft my 2027 with Claude' }).className).toContain('bg-zinc-100')
+    cleanup()
+    draft({ history: [{ title: 'Invented pattern', detail: 'd' }], watch: [{ title: 'Invented snag', detail: 'd' }], questions: ['Invented question?'], cheer: 'Invented praise.' })
+    await open()
+    const note = within(screen.getByRole('region', { name: 'Claude’s view of 2027' }))
+    expect(note.getByText('Invented praise.')).toBeTruthy()
+    expect(note.getByText('Invented pattern').closest('details')!.open).toBe(false)
+    expect(note.getByText('Invented snag').closest('details')!.open).toBe(false)
+    fireEvent.change(await note.findByLabelText('Answer: Invented question?'), { target: { value: 'Invented answer' } })
+    fireEvent.click(note.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(loadAbout(paths).about.notes).toMatchObject([{ question: 'Invented question?', text: 'Invented answer' }]))
+  })
+
+  it('parks a goal in Someday and brings it back', async () => {
+    life({ goals: [next('a')] })
+    await open()
+    unfold('Invented a')
+    fireEvent.click(screen.getByRole('button', { name: 'Put in Someday' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Bring to 2027', hidden: true }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invented a done' })).toBeTruthy())
+    expect(storedGoal('a')).not.toHaveProperty('someday')
+  })
+})
+
+describe('Goals: a year gone by', () => {
+  it('says how it ended, shows its own view and never this year’s', async () => {
+    life({ goals: [goal('a', { year: 2025, done: true }), goal('b', { year: 2025, area: 'travel' })], happened: [{ id: 'h', year: 2025, text: 'Invented thing' }] })
+    view({})
+    draft({ summary: 'Invented look back.', checks: [{ ref: 'b', verdict: 'at_risk', judgement: 'Invented why not.' }] }, 2025)
+    await open(2025)
+    expect(heading()).toBe('Your 2025')
+    expect(screen.getByText('You finished 1 of 2.')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'What happened' })).getByText('Invented thing')).toBeTruthy()
+    const note = within(screen.getByRole('region', { name: 'Claude’s view' }))
+    expect(note.getByText('Invented look back.')).toBeTruthy()
+    expect(screen.queryByText('Invented summary.')).toBeNull()
+    expect(screen.queryByText(/places used/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'The whole of 2025' }).getAttribute('href')).toBe('#/life/2025')
+  })
+
+  it('offers a view of a year that has none', async () => {
+    life({ goals: [goal('a', { year: 2025, done: true })] })
+    await open(2025)
+    expect(screen.getByRole('button', { name: 'Write a view of the goals of 2025' })).toBeTruthy()
+  })
+
+  it('carries an unfinished goal once, with only its open steps', async () => {
+    life({ goals: [goal('b', { year: 2025, slipped: 'Old reason', set_on: '2025-01-02', steps: [{ id: 's', text: 'Done part', done_on: '2025-04-04' }, { id: 't', text: 'Left part' }] })] })
+    await open()
+    expect(screen.getByRole('link', { name: 'See 2025' }).getAttribute('href')).toBe('#/life/goals/2025')
+    cleanup()
+    await open(2025)
+    fireEvent.click(screen.getByRole('button', { name: 'Carry to 2026' }))
+    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented b', year: 2026, carried_from: 2025, steps: [{ id: 't', text: 'Left part' }] }))
+    for (const key of ['slipped', 'set_on']) expect(stored().goals.at(-1)).not.toHaveProperty(key)
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Carry to 2026' })).toBeNull())
+  })
+
+  it('never claims more than the balance shows for a goal ticked by hand', async () => {
+    life({ goals: [fund(5000, { year: 2025, done: true })] })
+    await open(2025)
+    expect(row('Fill the fund').getByText('RM 1,000 to RM 1,150')).toBeTruthy()
+  })
+})

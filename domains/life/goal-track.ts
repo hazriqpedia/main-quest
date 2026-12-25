@@ -249,10 +249,12 @@ export function habitTrack(habit: { id: string; title: string; per_week: number 
   const weeks: HabitTrack['weeks'] = []
   const current = monday(today)
   let week = monday(`${year}-01-01`)
+  // Before its first day this year the habit may not have been taken up yet, so those weeks were not missed.
+  const began = Math.min(...[...days.keys()].filter((m) => m + 6 >= day(`${year}-01-01`)))
   if (week < day(`${year}-01-01`)) week += 7
   for (; week <= current; week += 7) {
     const count = days.get(week) ?? 0
-    const state = count >= habit.per_week ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) ? 'none' : 'unknown'
+    const state = count >= habit.per_week ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) && week > began ? 'none' : 'unknown'
     weeks.push({ monday: dateOf(week), days: count, state })
   }
   const known = weeks.filter((w) => w.state !== 'unknown' && w.monday !== dateOf(current))
@@ -270,11 +272,11 @@ export function habitTrack(habit: { id: string; title: string; per_week: number 
 }
 
 /** Weeks gone and to come in a year, and days until one that has not begun. */
-export function yearClock(year: number, today: string): { weeks_gone: number; weeks_left: number; starts_in: number | null; gone: number } {
+export function yearClock(year: number, today: string): { weeks_gone: number; weeks_left: number; days_left: number; starts_in: number | null; gone: number } {
   const [first, end] = [day(`${year}-01-01`), day(`${year}-12-31`)]
   const at = day(today)
-  if (at < first) return { weeks_gone: 0, weeks_left: 52, starts_in: first - at, gone: 0 }
-  return { weeks_gone: Math.min(Math.floor((at - first) / 7), 52), weeks_left: Math.max(Math.floor((end - at) / 7), 0), starts_in: null, gone: Math.min((at - first) / (end - first + 1), 1) }
+  if (at < first) return { weeks_gone: 0, weeks_left: 52, days_left: end - first, starts_in: first - at, gone: 0 }
+  return { weeks_gone: Math.min(Math.floor((at - first) / 7), 52), weeks_left: Math.max(Math.floor((end - at) / 7), 0), days_left: Math.max(end - at, 0), starts_in: null, gone: Math.min((at - first) / (end - first + 1), 1) }
 }
 
 const money = (hundredths: number, unit: 'RM' | 'g') =>
