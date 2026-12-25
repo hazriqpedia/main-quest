@@ -3,7 +3,7 @@
  * the one before. A missing day is never a zero (docs/data-science.md). Pure. Integer sen.
  */
 import { addMonths } from '../../core/month.ts'
-import type { ActivityDay } from './activity.ts'
+import { moreThanSteps, type ActivityDay } from './activity.ts'
 import type { WeighIn } from './weight.ts'
 
 /** Fewer nights than this and a month says little about sleep. */
@@ -59,7 +59,7 @@ export interface LifeMonth {
   sleep_hours: number | null
   /** False when too few nights are recorded to compare the month. */
   nights_enough: boolean
-  /** Null when the devices recorded nothing at all that month. */
+  /** Null when the devices recorded nothing that month, or only steps. */
   walk_min: number | null
   weight_kg: number | null
   pay_sen: number | null
@@ -89,7 +89,7 @@ export function lifeMonths(year: number, input: {
       slept_min: sum(nights.map((n) => n.min)),
       sleep_hours: nights.length ? two(sum(nights.map((n) => n.min)) / nights.length / 60) : null,
       nights_enough: nights.length >= NIGHTS_FROM,
-      walk_min: days.length ? sum(days.map((d) => d.walk_min ?? 0)) : null,
+      walk_min: days.some(moreThanSteps) ? sum(days.map((d) => d.walk_min ?? 0)) : null,
       weight_kg: input.weigh_ins.filter((w) => w.date.startsWith(month)).at(-1)?.kg ?? null,
       pay_sen: paid ? Math.round(paid.net_rm * 100) : null,
     }

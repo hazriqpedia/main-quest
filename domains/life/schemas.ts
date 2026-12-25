@@ -60,6 +60,10 @@ export const FELT_PARTS = ['work', 'money', 'health', 'people', 'faith', 'growth
 const feltSchema = z.strictObject({ year, on: z.iso.date(), parts: z.partialRecord(z.enum(FELT_PARTS), z.number().int().min(1).max(5)) })
 
 const minutes = z.number().int().min(1).max(1440).optional()
+const clock = z.string().regex(/^\d\d:\d\d$/).optional()
+/** A source counting more than this in a day is faulty. */
+export const MOST_STEPS = 100_000
+const inUse = z.array(z.strictObject({ from: z.iso.date(), to: z.iso.date(), days: z.number().int().positive() }))
 
 /** `data/health.json`: daily totals from an Apple Health export. The export itself is not kept. */
 export const activitySchema = z.strictObject({
@@ -77,10 +81,16 @@ export const activitySchema = z.strictObject({
       strength_min: minutes,
       other_min: minutes,
       sleep_min: minutes,
-      bed: z.string().regex(/^\d\d:\d\d$/).optional(),
+      bed: clock,
+      /** When the main sleep ended. */
+      wake: clock,
+      /** From the one source that counted most. Not walks, and never added together. */
+      steps: z.number().int().min(1).max(MOST_STEPS).optional(),
     }),
   ),
   weigh_ins: z.array(z.strictObject({ date: z.iso.date(), kg: kilograms })),
+  /** When each device was in use, never its name, so that only like is compared with like. */
+  sources: z.strictObject({ steps: inUse, sleep: inUse }).optional(),
 })
 
 export const lifeSchema = z.strictObject({

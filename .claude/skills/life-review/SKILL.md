@@ -29,7 +29,7 @@ The first picks up a newer Apple Health export from the folder used last time. I
 | `recently` | What changed lately: weight, finished goals, steps and wins. The savings change is in **recorded** balances: it includes balances being brought up to date, so never call it money saved or earned |
 | `years`, `snapshots`, `goal_patterns` | Everything set and done in past years, and what gets finished or slips. **Use counts, never a success rate:** goals typed in later are mostly the ones that got done |
 | `readiness`, `learning`, `wins`, `cv_updated` | Where they stand if pay stopped |
-| `weight`, `weight_goal`, `weigh_ins`, `weight_by_year`, `body`, `health_activity` | Health: weight now and over the years; walking, strength, sleep and bedtime. Walking is only walks started on a device, and a day with nothing on it is not recorded, not a zero |
+| `weight`, `weight_goal`, `weigh_ins`, `weight_by_year`, `body`, `health_activity` | Health: weight now and over the years; walking, strength, sleep, bedtime, waking and steps, with `story`, the script's own sentence on the last four weeks (never contradict it). Walking is only walks started on a device, and a day with nothing on it is not recorded, not a zero. Rules for steps and waking are under Health, below |
 | `you` | Age, work history, skills, certificates, education, bonuses |
 | `money.this_month`, `money.savings`, `money_health` | Pay, room, what instalments free and when; savings, cushion, Hajj, spread, score |
 | `events`, `hajj_turn` | Dates ahead |
@@ -71,6 +71,17 @@ The Goals tab is where all goals are seen together, so judge every one there, br
 - `summary` is always in view and everything else is one tap away, so it must stand on its own.
 
 Per tab: **Goals** also notices what they want but have no goal for, balance across areas, and goals that slipped twice. **Career** compares where they want to go (`about`) with what they have, the gap in concrete skills, readiness and what a layoff would mean (EIS within 60 days, capped). **Health** says what improved first, then the gap that matters against `docs/reference/activity.md`, and what it means for their weight goal, Hajj health and energy. Zeros in older months often mean nothing was connected, and a month with few `nights` is weak. Habits marked `follows` tick themselves. No diet plans, calorie targets, medicines or judgement; with a high body-mass index or a condition, suggest a doctor.
+
+**Steps and waking** (`health_activity`), mentioned only when they change the advice:
+
+- `steps_per_day` is from the one device that counted most each day. A phone left on a table misses steps, and a new device can look like a change. Null is not recorded, never zero.
+- Compare only with their own earlier stretch, and only where `same_devices` is true for it and both have at least 15 of 28 days or nights. Under that, say nothing. Never comment on one day or night.
+- Steps are not walks: they never tick or fail a walking habit. Use them to tell a quiet month from walks nobody started ("walks dropped, but steps held: you probably forgot to press start").
+- With `usual_bed`, `usual_wake` and `sleep_hours`, say which end of the night moved. Never subtract one time from another; sleep is measured on its own. Never suggest waking earlier while sleep is under the advised 7 hours.
+- At most one small suggestion, tied to something they want, preferably a habit that ticks itself ("Walk 30 minutes", never a number of steps or a time to wake by).
+- No daily target (10,000 is not a medical threshold), streak, score, calories, expected weight, or risk figure about them. No blame.
+- Two things went together; one never caused the other. A link between health measures comes only from `portrait` in the year's facts, where it was tested.
+- Waking early by choice or for prayer, a meal before dawn, shifts, caring for someone, travel and illness are reasons to look at total sleep, not faults. Gasping in sleep, tiredness every day, or months of poor sleep that **they** report belong with a doctor.
 
 **`overall`** (the Dashboard):
 

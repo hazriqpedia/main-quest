@@ -424,6 +424,56 @@ describe('Life: Apple Health', () => {
     expect(stored().health.habits[0].done).toEqual([])
   })
 
+  const record = (days: object[], more: object = { sources: { steps: [], sleep: [] } }) =>
+    writeFileSync(paths.activity, JSON.stringify({ schema_version: 1, source_folder: '/invented', imported_on: day(0), through: day(0), days, weigh_ins: [], ...more }))
+  const section = () => screen.findByRole('region', { name: 'Sleep and movement' })
+
+  it('shows sleep and steps in a sentence and two charts read by the arrow keys', async () => {
+    record(Array.from({ length: 28 }, (_, i) => ({ date: day(28 - i), sleep_min: 400, bed: '23:48', wake: '07:11', steps: 6380 })).filter((_, i) => i !== 26))
+    await open('health')
+    const own = within(await section())
+    expect(own.getByText(/usually asleep around 11.50 pm and awake around 7.10 am/)).toBeTruthy()
+    const nights = own.getByRole('group', { name: /^Asleep to awake/ })
+    expect(own.getByText('11.48 pm to 7.11 am · 6 h 40')).toBeTruthy()
+    fireEvent.keyDown(nights, { key: 'ArrowLeft' })
+    expect(own.getByText('not recorded')).toBeTruthy()
+    expect(own.getByRole('group', { name: /^Steps a day/ })).toBeTruthy()
+    expect(own.getByText('6,380 · 6 days recorded')).toBeTruthy()
+    expect(own.getByRole('row', { name: /^Awake around 7.11 am/ })).toBeTruthy()
+  })
+
+  it('draws no band for a night whose times cannot be right', async () => {
+    record([{ date: day(1), sleep_min: 420, bed: '19:30', wake: '07:00' }, { date: day(2), sleep_min: 420, bed: '23:30', wake: '07:00' }])
+    await open('health')
+    expect(within(await section()).getByText('7 h 00 · times unclear')).toBeTruthy()
+  })
+
+  it('never says no walking for days of only steps', async () => {
+    record(Array.from({ length: 20 }, (_, i) => ({ date: day(20 - i), steps: 5920 })))
+    await open('health')
+    const own = await section()
+    expect(within(own).getByText(/No sleep was recorded/)).toBeTruthy()
+    expect(own.textContent).not.toMatch(/\b0 min/)
+    expect(within(own).queryByRole('row', { name: /^Walking/ })).toBeNull()
+    expect(within(own).queryByRole('group', { name: /^Asleep to awake/ })).toBeNull()
+  })
+
+  it('says a different device was used instead of comparing steps', async () => {
+    const at = (from: number, to: number) => Array.from({ length: from - to + 1 }, (_, i) => ({ date: day(from - i), steps: 5000 }))
+    record(at(56, 1), { sources: { steps: [{ from: day(900), to: day(0), days: 880 }, { from: day(20), to: day(0), days: 20 }], sleep: [] } })
+    await open('health')
+    expect(within(await section()).getByRole('row', { name: 'Steps a day 5,000 different device' })).toBeTruthy()
+  })
+
+  it('shows a file from before steps were kept, without empty charts', async () => {
+    record(Array.from({ length: 28 }, (_, i) => ({ date: day(28 - i), sleep_min: 400, bed: '23:48' })), {})
+    await open('health')
+    const own = within(await section())
+    expect(own.getByText(/Your next import adds when you wake and your steps/)).toBeTruthy()
+    expect(own.queryByRole('group', { name: /arrow keys/ })).toBeNull()
+    expect(own.queryByRole('row', { name: /^Steps a day/ })).toBeNull()
+  })
+
   it('says how to bring in newer days even when none is due, and imports a waiting export from here', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'main-quest-exports-'))
     const zip = join(folder, 'new.zip')

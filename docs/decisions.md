@@ -396,3 +396,17 @@ Asked: Claude's view said to export again, but no screen said how and the Dashbo
 - **Health always says how,** with the folder to save to, and has the **Import it** button itself. It used to say so only when an export was due.
 - **In December and January an export is asked for after 14 days, not 30,** so the year is whole when it is looked back on.
 - **Claude's next steps still do not enter To do.** To do follows the app's own dates, or one thing would be asked for twice.
+
+## 2026-12-25 (Steps and the time of waking)
+
+Asked for: keep both from the Apple Health export, show them simply, and use them for advice. The plan was checked from five sides: data, health, coaching, product and screen.
+
+- **Steps come from one source a day, the highest, and are never added together:** two devices count the same steps.
+- **Waking is the end of the main sleep.** Awake for more than 2 hours ends it, so a bad night is not read as getting up at 3 am, and a later nap does not move it. Going back to sleep within 2 hours counts as the same sleep.
+- **When each device was in use is kept, never its name.** Keeping the highest means a new device can only push steps up, so two stretches are compared only when the same devices cover both. Otherwise Health says “different device”.
+- **Steps are not walks.** They never tick a habit, and a habit that asks for a number of steps follows nothing. Days with only steps do not count as days without walks, and do not add years to Life › Year.
+- **One sentence before the charts,** written by script. “Usual” needs 15 of 28 days or nights; a change is told from 30 minutes or 1,000 steps, which is our judgement and not a published limit.
+- **Claude compares the user only with themselves:** no 10,000 target, streak, score or risk figure, at most one small suggestion, and never waking earlier while sleep is short.
+- **No resting heart rate,** and it is never estimated from ordinary heart rate.
+- **Not on the Dashboard or Life › Year:** the figures are up to a month old, and across years steps mostly show a change of device.
+- **Left for later:** habit weeks after the last import look missed and should not; “Sleep before midnight” could tick itself; weekday against weekend hours.

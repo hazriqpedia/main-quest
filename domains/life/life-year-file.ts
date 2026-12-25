@@ -8,6 +8,7 @@ import { startYear } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { closedMonths, savings, writeYearFacts, yearBuying } from '../money/pipeline.ts'
 import { setupSchema } from '../money/schemas.ts'
+import { moreThanSteps } from './activity.ts'
 import { readActivity } from './activity-file.ts'
 import { chaptersOf, staysOf } from './chapters.ts'
 import { answerOf, lifeMonths, nightRecords, nightSquares, nightsOf, yearFigures } from './life-year.ts'
@@ -25,7 +26,8 @@ export function loadLifeYear(paths: DataPaths, year: number, now = new Date()) {
   const { today, life, profile, weigh_ins } = overview
   const thisYear = Number(today.slice(0, 4))
   const over = year < thisYear
-  const days = readActivity(paths)?.days ?? []
+  // The page has nothing on steps, and days of only steps would stretch it over years with nothing else.
+  const days = (readActivity(paths)?.days ?? []).filter(moreThanSteps)
   const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : null
   const pay = setup?.pay ?? []
   const career = profile?.career ?? []

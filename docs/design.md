@@ -116,7 +116,7 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 - **Claude’s view is one card on every Life tab**, only about that tab: the summary and encouragement always in view, then tabs (Checked, What to do next, What has moved, Worth knowing, and what could be added), then its questions. On Goals the goals come first, and Claude leads only in a year with none yet, with its ideas as the first tab.
 - Verdicts are words; the ones wanting a look have a brighter outline. Goal names come from the records, never from what Claude wrote.
 - On the Dashboard, **Claude’s full view** of everything together is folded at the foot: the picture, where each part stands, whether it all fits, how parts connect, next steps and questions. Its one focus is at the top of the page instead.
-- **Health** leads with the current weight and how far it has come. The weight graph is spaced by real dates, with a dashed pace line to the goal date and dotted target lines. Habits are seven day squares a week. Encourage, never scold.
+- **Health** leads with the current weight and how far it has come. The weight graph is spaced by real dates, with a dashed pace line to the goal date and dotted target lines. Habits are seven day squares a week. Encourage, never scold. **Sleep and movement** opens with a sentence written by script (`domains/life/activity-story.ts`), then a band for each of 28 nights and eight weekly averages of steps, with the figures folded. No score, no target line; a missing night is a small hollow square, and a figure from other devices is not compared. The side card holds only how to bring in newer days.
 - The firework is also used when a weight step is reached; still the only animation.
 
 ## Year (Life)

@@ -12,6 +12,7 @@ import { startYear } from '../../core/month.ts'
 import { savingsViewSchema, setupSchema } from '../money/schemas.ts'
 import { activitySummary, follows, healthTicks, weighInsOf } from './activity.ts'
 import { readActivity } from './activity-file.ts'
+import { activityStory } from './activity-story.ts'
 import { MAX_OPEN_GOALS, goalYears, openGoals, somedayGoals, yearSnapshot, type GoalFacts } from './goals.ts'
 import { planHistory } from './history.ts'
 import { goalPatterns } from './patterns.ts'
@@ -19,6 +20,10 @@ import { goalNumbers, habitRecord, recently, timeAhead } from './progress.ts'
 import { readiness } from './readiness.ts'
 import { habitWeek, weightPlan } from './weight.ts'
 import { lifeSchema, type Life } from './schemas.ts'
+
+/** Goes with the figures, since the chat reads the facts without the skill that explains them. */
+const HOW_TO_READ =
+  'Steps come from the one device that counted most each day; they are not walks and never tick a habit. Null or absent is not recorded, never zero. Say nothing on fewer than 15 of 28 days or nights. Compare steps or sleep with an earlier stretch only where same_devices is true for it. No daily step target.'
 
 export function readLifeFile(paths: DataPaths): Life {
   return existsSync(paths.life) ? readJson(paths.life, lifeSchema) : lifeSchema.parse({ schema_version: 1, goals: [], happened: [] })
@@ -33,6 +38,7 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
   const month = today.slice(0, 7)
   const activity = readActivity(paths)
   const weighIns = weighInsOf(profile?.weight ?? [], activity?.weigh_ins ?? [])
+  const moved = activity && activitySummary(activity.days, activity.through, activity.sources)
   const accounts = new Map(money.overview.accounts.map((a) => [a.id, a]))
 
   const goalFacts: GoalFacts = {
@@ -93,7 +99,7 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
         week: { ...week, days: week.days.map((d) => ({ ...d, recorded: recorded.has(d.date) })) },
       }
     }),
-    activity: activity && activitySummary(activity.days, activity.through),
+    activity: moved && { ...moved, story: activityStory(moved) },
     body: money.body,
     bmi_limit: PUBLIC.hajj.health_assessment_above_bmi,
     accounts: money.overview.accounts.map(({ id, name, unit }) => ({ id, name, unit })),
@@ -207,7 +213,8 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
       return { year: Number(year), first: held[0]!, last: held.at(-1)!, weigh_ins: held.length }
     }),
     weigh_ins: weigh_ins.slice(-12),
-    health_activity: activity,
+    // Single nights stay on the screen: one night is nothing to advise on.
+    health_activity: activity && { ...activity, last_nights: undefined, how_to_read: HOW_TO_READ },
     you: {
       age: age(profile?.about.birthday, month),
       height_cm: profile?.about.height_cm ?? null,

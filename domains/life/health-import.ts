@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { writeJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
+import { moreThanSteps } from './activity.ts'
 import { readActivity } from './activity-file.ts'
 import { healthReader } from './apple.ts'
 import { activitySchema, type Activity } from './schemas.ts'
@@ -52,8 +53,9 @@ export async function importHealth(paths: DataPaths, from?: string, now = new Da
   for await (const line of createInterface({ input: unzip.stdout, crlfDelay: Infinity })) reader.line(line)
   if ((await closed) !== 0) throw new Error(`Could not read ${INSIDE} in ${zip}. ${complaint.trim()}`)
 
-  const { exported_on, days, weigh_ins } = reader.result()
-  if (!exported_on || !days.length) throw new Error('That export holds no workouts or sleep; nothing was changed.')
+  const { exported_on, days, weigh_ins, sources } = reader.result()
+  // Steps alone would be a broken export, and must not replace years of nights and walks.
+  if (!exported_on || !days.some(moreThanSteps)) throw new Error('That export holds no workouts or sleep; nothing was changed.')
   const before = readActivity(paths)
   if (before && exported_on < before.through) throw new Error(`That export is older than the one already imported (${before.through}).`)
 
@@ -65,6 +67,7 @@ export async function importHealth(paths: DataPaths, from?: string, now = new Da
     through: exported_on,
     days,
     weigh_ins,
+    sources,
   })
   writeJson(paths.activity, activity)
   return activity
