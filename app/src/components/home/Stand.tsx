@@ -66,11 +66,11 @@ export function Stand({ data }: { data: HomeData }) {
             <Row
               key={g.year}
               label={`Goals ${g.year}`}
-              href={g.year === thisYear ? '#/life/goals' : `#/life/goals/${g.year}`}
+              href={`#/life/goals/${g.year}`}
               care={g.year === thisYear && g.done < g.total && care('Goals')}
-              notes={[g.year === thisYear && g.done < g.total && `${g.year_gone_pct}% of the year gone`]}
+              notes={[g.year === thisYear && g.done < g.total && `${g.year_gone_pct}% of the year gone`, g.starts_in !== null && `starts in ${g.starts_in} ${g.starts_in === 1 ? 'day' : 'days'}`]}
             >
-              {good?.about === 'goals' && good.year === g.year ? <Good>All {g.total} done</Good> : `${g.done} of ${g.total} done`}
+              {good?.about === 'goals' && good.year === g.year ? <Good>All {g.total} done</Good> : g.starts_in !== null ? `${g.total} ${g.total === 1 ? 'goal' : 'goals'}` : `${g.done} of ${g.total} done`}
             </Row>
           ))}
           {health && health.weight_kg !== null && (

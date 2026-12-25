@@ -34,7 +34,7 @@ Underneath all five: **protect the data** (a real backup) and **spend the Claude
 | Loans and buy now, pay later | Strong | Two spellings of instalment on screen |
 | Tax | Working | No filing-season flow; receipts are typed |
 | Credit (CTOS) | Working | Used about once a year, yet it has a tab of its own |
-| Goals by year | Working | A why, a first step, a theme, five open goals with Someday, a two-step year end and suggested goals since 2026-12-19; nothing between January and December yet |
+| Goals by year | Strong | Since 2026-12-25 one page holds the year: steps with dates, each goal's movement by month, the next step, and a question when a goal goes quiet |
 | Career | Thin | Wins and learning depend on remembering them at the Mac |
 | Health | Thin | A monthly manual export; four measures |
 | Dashboard | Working | Many reminders, each its own chore |
@@ -136,7 +136,7 @@ Add a `docs/reference/calendar.md` (public dates with sources) and a **Seasons**
 | February–March | EA form, bonus season, EPF dividend | A bonus plan before the money arrives (save, pay down, enjoy, give); EA figures into Tax; the dividend onto the EPF account |
 | March–May | Tax filing | Tax in filing mode: what is counted, receipts missing, filed on |
 | Around mid-year | The second festive season | An event with a cost |
-| June | Half year | The quarterly check-in, with the half-year view of goals |
+| June | Half year | The quarterly check-in on parts of life, and a half-year summary of goals (not built) |
 | October | Budget 2028 | Next year's relief list from LHDN once it is published; Claude says what changes for this user |
 | November–December | Year end | Tax top-ups (exists), zakat before 31 December, Your year, Start 2028 |
 
@@ -152,7 +152,7 @@ The app knows what happened and what was planned. It does not know **why**, or *
 
 | # | Change | Why it helps | User effort |
 |---|---|---|---|
-| 1 | **A why and a first step** on each goal (two optional lines; Claude may suggest the step) | Goals without a why get repeated; a first step gets them started | One line, once |
+| 1 | **A why and steps** on each goal (built; steps replaced the single first step on 2026-12-25; Claude may suggest them) | Goals without a why get repeated; a first step gets them started | One line, once |
 | 2 | **At most five open goals a year,** the rest in **Someday**. Carrying a goal over asks why it slipped (`product.md` #7) | Goals sized to be kept | A tap |
 | 3 | **A quarterly life check-in** at the end of March, June, September and December: eight areas (work, money, health, family and friends, faith, growth, rest and fun, home) scored 1–10, plus one line on the lowest | The first measure of fulfilment, not only progress; a dated history for Your year | Two minutes, four times a year |
 | 4 | **The month's feeling,** asked during the close | Lets Claude link money, sleep and work to how months felt | Ten seconds a month |
@@ -244,14 +244,14 @@ Today   Dashboard · Life · Finance · ✳ · Setup · About
 | **Savings** | Am I saving enough, for the right things? | **Update balances** becomes a short flow (stale accounts only; a statement or screenshot). The total's change is captioned for this year, not by the oldest account (`decisions.md` notes this as not changed yet). Net worth beside the total. A goal with a date shows what it needs each month |
 | **Borrowing** | What do I owe, when am I free, how do lenders see me? | Two parts: What you owe, and Your credit report. One spelling on screen, "instalment", as Malaysian banks write it (code ids stay as they are). A "pay a little more" try, using the hire-purchase early-settlement rules from the official source |
 | **Tax** | What can I claim this year? | Filing mode from March (EA form in, reliefs counted, receipts missing, filed on). Receipt photos from the phone inbox, read once into an entry. Next year's list updated on Budget day |
-| **Goals** | Am I on track with what matters this year? | A why and a first step; five open goals, the rest in Someday; the quarterly check-in card; each goal's bar beside how much of the year has gone |
+| **Goals** | What am I aiming for, is it moving, what do I do next? | Built 2026-12-25 (`decisions.md`). Left: a half-year summary, goals to stay above a figure |
 | **Career** | Am I growing, and am I ready if work changes? | The wins inbox; Prepare my appraisal; learning with dates; a CV never updated says so plainly; the runway moves to Safety net |
 | **Health** | Is my body heading where I want it to? | "Updated today" once health syncs itself; a monthly summary like the money one (walking, strength, sleep, resting heart rate); check-ups as dated items; fitness for a long-term goal |
 | **Safety net** | What if something goes wrong? | New (section 6) |
 | **Your year** | How did this year go? | Check-ins, month feelings, decisions made, minutes to close each month, net worth |
 | **Ask** | I have a question about my records | Starter questions that follow the season ("Can I afford the festive season?"); quick capture ("log a win: …") as cards; each figure names the month or file it came from; what each answer cost |
 | **Setup** | What does the app know, and is it current? | Only the fields a script or review reads (section 4), each section saying what its answers are used for. **Sources:** each source, when it last arrived, and its one action; this Mac, the lock, and when the backup last ran. Help (About) folded in |
-| **Start 2027** | What do I carry into the new year? | Adds the year itself: look back, a theme, at most five goals each with a why, the first check-in date, the split for the year, the pay change |
+| **Start 2027** | What do I carry into the new year? | Closes the year only; the next one is chosen on Goals (2026-12-25). Left: the first check-in date, the split for the year, the pay change |
 
 ### Across every screen
 
@@ -422,7 +422,7 @@ The design is sound: no run holds private data, untrusted text and a way out at 
 ### Now, before 1 January
 
 - A backup of the data folder that sync cannot delete, tested once.
-- Close December on time, and start 2027 with at most five goals, each with a why.
+- Close December on time, and start 2027 with a theme and at most five goals, each with a next step or a figure.
 - Replace the four "Ask Claude Code for /…" lines.
 - Note policy renewal dates (BNM's safeguard ends 31 December 2026).
 - Decide where the clone lives.

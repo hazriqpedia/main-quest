@@ -42,6 +42,7 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
     goal_notes: {
       theme: overview.life.themes.find((t) => t.year === year)?.text ?? null,
       set_aside: overview.years[at]?.set_aside ?? 0,
+      finished: (overview.years[at]?.goals ?? []).filter((g) => g.done).map((goal) => ({ goal, track: overview.tracks[goal.id]! })),
     },
     start_next: startYear(overview.today) === year + 1 ? year + 1 : null,
     money: facts.enough ? { totals: facts.totals, months_closed: facts.months_closed } : null,

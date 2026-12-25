@@ -1,0 +1,60 @@
+/** What a goal's row says in one line. The figures come worked out; here they only get their words. */
+import type { GoalNumbers } from '../../../../domains/life/progress.ts'
+import type { GoalTrack, HabitTrack, WeightTrack } from '../../../../domains/life/goal-track.ts'
+import type { GoalView } from '../../../shared.ts'
+import { shortMonth } from '../../form.ts'
+import { dayLabel, shortDate, wholeRm } from '../../format.ts'
+import { held } from '../savings/words.ts'
+
+/** "RM 2,700" or "3.2 g": a goal is not kept to the sen. */
+export const about = (value: number, unit: 'RM' | 'g') => (unit === 'RM' ? `RM ${wholeRm(value)}` : held(value, unit))
+
+export const PACE = { ahead: 'ahead', on_pace: 'on pace', slower: 'slower than it needs' } as const
+
+const monthOf = (month: string, year: number) => (month.startsWith(`${year}-`) ? shortMonth(month).slice(0, 3) : shortMonth(month))
+
+/** How a finished goal ended: from where to where, and when, as far as is known. */
+function finished(goal: GoalView, track: GoalTrack): string {
+  // What the records show, even where a goal was ticked by hand short of its target.
+  const way = track.start && track.value !== null && track.unit && track.start.value < track.value
+    ? `${about(track.start.value, track.unit)} to ${about(track.value, track.unit)}`
+    : null
+  // Ticked in another year means typed in later: the day says nothing about when it was done.
+  const when = goal.reached ? `reached in ${monthOf(goal.reached, goal.year)}` : goal.done_on?.startsWith(`${goal.year}-`) ? `finished ${dayLabel(goal.done_on)}` : null
+  const said = [way, when].filter(Boolean).join(', ')
+  return said ? said[0]!.toUpperCase() + said.slice(1) : ''
+}
+
+/** Where a goal stands. Pace words only when the script gave one; otherwise what the plan does. */
+export function standing(goal: GoalView, track: GoalTrack, numbers: GoalNumbers | null, today: string): string {
+  const { year } = goal
+  if (goal.let_go) return 'Let go'
+  if (track.met_before_year) return `Met before the year began${today.slice(0, 4) === String(year) && today.slice(5, 7) <= '03' ? '. Keep it or raise it?' : ''}`
+  if (goal.done) return finished(goal, track)
+  const now = Number(today.slice(0, 4))
+  if (goal.progress && track.unit) {
+    if (track.to_go === 0) return year > now ? 'Already there today. Raise it, or choose something else?' : 'Reached'
+    const parts = [`${about(track.to_go!, track.unit)} to go`]
+    if (year < now) return parts[0]!
+    if (track.pace) parts.push(PACE[track.pace])
+    else if (track.lands && track.lands <= `${year}-12`) parts.push(`at your plan, reached in ${monthOf(track.lands, year)}`)
+    if (track.needed_monthly_sen !== null && !(track.lands && track.lands <= `${year}-12`)) {
+      if (track.lands) parts.push(`at your plan, reached in ${shortMonth(track.lands)}`)
+      parts.push(`RM ${wholeRm(track.needed_monthly_sen)} a month gets there${numbers?.planned_monthly_sen ? `, your plan is RM ${wholeRm(numbers.planned_monthly_sen)}` : ''}`)
+    }
+    return parts.join(' · ')
+  }
+  const steps = track.steps_done > 0 ? `${track.steps_done} ${track.steps_done === 1 ? 'step' : 'steps'} done` : null
+  if (year < now) return steps ?? ''
+  return [goal.by ? `By ${monthOf(goal.by, year)}` : null, steps, track.next ? `Next: ${track.next.text}` : 'No next step yet'].filter(Boolean).join(' · ')
+}
+
+export const weightTitle = (w: WeightTrack) => `Weight, ${w.start_kg} to ${w.target_kg} kg`
+export const weightStanding = (w: WeightTrack) =>
+  w.reached
+    ? `${w.latest_kg} kg. You are there.`
+    : [`${w.latest_kg} kg on ${shortDate(w.latest_date)}`, w.pace && PACE[w.pace], w.next_kg !== null && w.next_kg !== w.target_kg ? `next mark ${w.next_kg} kg` : `${w.to_go_kg} kg to go`].filter(Boolean).join(' · ')
+
+export const habitTitle = (h: HabitTrack) => `${h.title}, ${h.per_week} a week`
+export const habitStanding = (h: HabitTrack) =>
+  h.recorded === 0 ? 'No full week recorded yet' : [`Met in ${h.met} of ${h.recorded} recorded ${h.recorded === 1 ? 'week' : 'weeks'}`, h.word && `lately ${h.word}`].filter(Boolean).join(' · ')

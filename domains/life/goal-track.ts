@@ -1,0 +1,302 @@
+/**
+ * How each goal has moved through its year, worked out from what is on record and never stored: where
+ * it began, each month since, when it lands at the plan, and whether it has gone quiet. The words a
+ * pace may be given need enough records first (docs/data-science.md). Pure. Money in hundredths.
+ */
+import { addMonths } from '../../core/month.ts'
+import { doneSteps, openSteps, type GoalView } from './goals.ts'
+import type { GoalNumbers } from './progress.ts'
+import type { WeighIn, WeightPlan } from './weight.ts'
+
+/** Nothing moved for this long, and we looked: the goal is quiet. */
+export const QUIET_DAYS = 60
+/** A change smaller than this share of the year's distance is no movement. */
+const STILL = 0.02
+/** Two checks closer than this say more about the day than the pace. */
+const PACE_DAYS = 60
+/** A balance checked longer ago than this has no pace (as on Savings). */
+const FRESH_DAYS = 35
+const WEIGH_FRESH_DAYS = 28
+const HABIT_WEEKS = 4
+
+const day = (date: string) => Date.parse(date) / 86_400_000
+const dateOf = (days: number) => new Date(days * 86_400_000).toISOString().slice(0, 10)
+const between = (from: string, to: string) => day(to) - day(from)
+const latest = (a: string, b: string) => (a > b ? a : b)
+
+export type PaceWord = 'ahead' | 'on_pace' | 'slower'
+
+/** An account as a goal sees it. */
+export interface Held {
+  name: string
+  unit: 'RM' | 'g'
+  balance: number
+  /** Month ends, carried forward where nothing was checked. */
+  series: { month: string; balance: number }[]
+  /** The balances really looked at, oldest first. */
+  checks: { date: string; value: number }[]
+}
+
+export interface GoalTrack {
+  id: string
+  kind: 'balance' | 'steps'
+  /** The account it follows, by name. */
+  follows: string | null
+  unit: 'RM' | 'g' | null
+  /** What was held as the year began, or at the first record of the year when it began later. */
+  start: { month: string; value: number; measured: boolean } | null
+  value: number | null
+  target: number | null
+  /** How far the balance went since then. A balance that rose is not money saved. */
+  moved: number | null
+  to_go: number | null
+  /** Each month of the year: what was held, and how much of the way was behind it, 0 to 1. Null where not known or still to come. */
+  months: { month: string; value: number | null; share: number | null; measured: boolean }[]
+  met_before_year: boolean
+  reached: string | null
+  /** The month the plan gets there. A statement about the plan, not about how it is going. */
+  lands: string | null
+  needed_monthly_sen: number | null
+  last_checked: string | null
+  pace: PaceWord | null
+  quiet_since: string | null
+  steps_done: number
+  last_step: { text: string; done_on: string } | null
+  next: { id: string | null; text: string } | null
+}
+
+/** Real monthly change against what is still needed each month, seen from one check. Null when too little is known. */
+function ratioAt(checks: Held['checks'], last: number, target: number, year: number): number | null {
+  const now = checks[last]
+  const first = checks[0]
+  if (!now || !first || between(first.date, now.date) < PACE_DAYS) return null
+  const real = (now.value - first.value) / (between(first.date, now.date) / 30.44)
+  const left = (day(`${year}-12-31`) - day(now.date)) / 30.44
+  if (left < 0.5 || now.value >= target) return null
+  return real / ((target - now.value) / left)
+}
+
+function balancePace(held: Held, target: number, year: number, today: string): PaceWord | null {
+  if (held.unit !== 'RM') return null
+  const checks = held.checks.filter((c) => c.date.startsWith(`${year}-`))
+  const now = checks.at(-1)
+  if (!now || between(now.date, today) > FRESH_DAYS) return null
+  if (new Set(checks.map((c) => c.date.slice(0, 7))).size < 2) return null
+  const ratio = ratioAt(checks, checks.length - 1, target, year)
+  if (ratio === null) return null
+  if (ratio >= 1.25) return 'ahead'
+  if (ratio >= 0.9) return 'on_pace'
+  // One slow stretch is ordinary: it is said only when the check before said so too.
+  const before = ratioAt(checks, checks.length - 2, target, year)
+  return before !== null && before < 0.9 ? 'slower' : null
+}
+
+/** Since when the balance has stood still, looking only at checks. Not looking is not quiet. */
+function balanceQuiet(held: Held, start: number, target: number, year: number, today: string): string | null {
+  if (held.unit !== 'RM') return null
+  const checks = held.checks.filter((c) => c.date >= `${year}-01-01`)
+  const now = checks.at(-1)
+  // Longer ago than this and nobody has looked lately, which is not the same as no movement.
+  if (!now || now.value >= target || between(now.date, today) > QUIET_DAYS) return null
+  const still = Math.max(target - start, 1) * STILL
+  let since = now.date
+  for (const check of [...checks].reverse()) {
+    if (Math.abs(now.value - check.value) >= still) break
+    since = check.date
+  }
+  return between(since, now.date) >= QUIET_DAYS ? since : null
+}
+
+export function goalTrack(goal: GoalView, { today, held, numbers, waiting = false }: {
+  today: string
+  held: Held | null
+  numbers: GoalNumbers | null
+  /** This month's transfer is still to come, so the plan's first payment is this month. */
+  waiting?: boolean
+}): GoalTrack {
+  const { year } = goal
+  const running = year === Number(today.slice(0, 4))
+  const open = !goal.done && !goal.let_go && !goal.someday
+  const done = doneSteps(goal).toSorted((a, b) => a.done_on!.localeCompare(b.done_on!))
+  const last = done.at(-1)
+  const month = today.slice(0, 7)
+  const track: GoalTrack = {
+    id: goal.id,
+    kind: goal.link ? 'balance' : 'steps',
+    follows: held?.name ?? null,
+    unit: goal.progress?.unit ?? null,
+    start: null,
+    value: goal.progress?.held ?? null,
+    target: goal.progress?.target ?? null,
+    moved: null,
+    to_go: goal.progress ? Math.max(goal.progress.target - goal.progress.held, 0) : null,
+    months: [],
+    met_before_year: false,
+    reached: goal.reached ?? null,
+    lands: open && numbers && numbers.remaining > 0 && numbers.months_at_plan !== null ? addMonths(month, numbers.months_at_plan - (waiting ? 1 : 0)) : null,
+    needed_monthly_sen: open ? (numbers?.needed_monthly_sen ?? null) : null,
+    last_checked: held?.checks.at(-1)?.date ?? null,
+    pace: null,
+    quiet_since: null,
+    steps_done: done.length,
+    last_step: last ? { text: last.text, done_on: last.done_on! } : null,
+    next: open ? (openSteps(goal)[0] ?? null) : null,
+  }
+
+  if (held && goal.progress) {
+    const { target } = goal.progress
+    const from = `${year - 1}-12`
+    const measured = new Set(held.checks.map((c) => c.date.slice(0, 7)))
+    // The end of the year before, or for an account that began later, its first record.
+    const base = held.series.find((p) => p.month === from) ?? held.series.find((p) => p.month.startsWith(`${year}-`))
+    // A year to come begins from what is held today.
+    const start = year > Number(today.slice(0, 4)) ? { month, balance: held.balance } : base
+    if (start) {
+      track.start = { month: start.month, value: start.balance, measured: measured.has(start.month) }
+      track.moved = goal.progress.held - start.balance
+      track.met_before_year = start.month <= from && start.balance >= target
+      const way = target - start.balance
+      track.months = Array.from({ length: 12 }, (_, i) => {
+        const at = addMonths(`${year}-01`, i)
+        const point = at <= month ? held.series.find((p) => p.month === at) : undefined
+        return { month: at, value: point?.balance ?? null, share: point ? (way <= 0 ? 1 : Math.min(Math.max((point.balance - start.balance) / way, 0), 1)) : null, measured: measured.has(at) }
+      })
+      if (running && open) {
+        track.pace = balancePace(held, target, year, today)
+        track.quiet_since = balanceQuiet(held, start.balance, target, year, today)
+      }
+    }
+  }
+  if (!goal.link && running && open) {
+    const since = latest(last?.done_on ?? goal.set_on ?? '', `${year}-01-01`)
+    if (between(since, today) >= QUIET_DAYS) track.quiet_since = since
+  }
+  return track
+}
+
+/** The next step worth doing: a goal gone quiet first, then the nearest month, then the one longest untouched. */
+export function nextUp(goals: GoalView[], tracks: Record<string, GoalTrack>): { goal: string; step: { id: string | null; text: string } } | null {
+  const never = '9999'
+  const key = (g: GoalView) => {
+    const t = tracks[g.id]!
+    return [t.quiet_since ?? never, g.by ?? never, t.last_step?.done_on ?? '']
+  }
+  const first = goals
+    .filter((g) => tracks[g.id]?.next)
+    .toSorted((a, b) => {
+      const [one, two] = [key(a), key(b)]
+      const at = one.findIndex((v, i) => v !== two[i])
+      return at < 0 ? 0 : one[at]! < two[at]! ? -1 : 1
+    })[0]
+  return first ? { goal: first.id, step: tracks[first.id]!.next! } : null
+}
+
+/** The one goal to ask about: whichever has been quiet longest. */
+export const quietest = (goals: GoalView[], tracks: Record<string, GoalTrack>): string | null =>
+  goals.filter((g) => tracks[g.id]?.quiet_since).toSorted((a, b) => tracks[a.id]!.quiet_since!.localeCompare(tracks[b.id]!.quiet_since!))[0]?.id ?? null
+
+export interface WeightTrack {
+  start_kg: number
+  target_kg: number
+  latest_kg: number
+  latest_date: string
+  days_since: number
+  to_go_kg: number
+  next_kg: number | null
+  reached: boolean
+  /** The last weigh-in of each month of the year. */
+  points: { date: string; kg: number }[]
+  pace: Exclude<PaceWord, 'ahead'> | null
+}
+
+/** The weight goal beside the others. A pace needs three weigh-ins, since two are mostly the day's own ups and downs. */
+export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; target_kg: number } | undefined, weighIns: WeighIn[], today: string): WeightTrack | null {
+  if (!plan || !goal) return null
+  const year = today.slice(0, 4)
+  const lately = weighIns.filter((w) => between(w.date, today) <= 56)
+  const enough = lately.length >= 3 && between(lately[0]!.date, lately.at(-1)!.date) >= 14 && plan.days_since <= WEIGH_FRESH_DAYS
+  return {
+    start_kg: goal.start_kg,
+    target_kg: goal.target_kg,
+    latest_kg: plan.latest_kg,
+    latest_date: plan.latest_date,
+    days_since: plan.days_since,
+    to_go_kg: plan.to_go_kg ?? 0,
+    next_kg: plan.next?.kg ?? null,
+    reached: plan.status === 'reached',
+    points: [...new Map(weighIns.filter((w) => w.date.startsWith(`${year}-`)).map((w) => [w.date.slice(0, 7), w])).values()],
+    pace: enough ? (plan.status === 'on_track' ? 'on_pace' : plan.status === 'behind' ? 'slower' : null) : null,
+  }
+}
+
+export interface HabitTrack {
+  id: string
+  title: string
+  per_week: number
+  /** Each week of the year from its Monday. A week with nothing on record is not a week missed. */
+  weeks: { monday: string; days: number; state: 'met' | 'some' | 'none' | 'unknown' | 'running' }[]
+  met: number
+  recorded: number
+  word: 'steady' | 'on and off' | 'quiet' | null
+}
+
+export function habitTrack(habit: { id: string; title: string; per_week: number }, done: string[], recorded: string[], today: string): HabitTrack {
+  const monday = (date: string) => day(date) - ((new Date(date).getUTCDay() + 6) % 7)
+  const days = new Map<number, number>()
+  for (const date of new Set(done)) days.set(monday(date), (days.get(monday(date)) ?? 0) + 1)
+  const seen = new Set(recorded.map(monday))
+  const year = today.slice(0, 4)
+  const weeks: HabitTrack['weeks'] = []
+  const current = monday(today)
+  let week = monday(`${year}-01-01`)
+  // Before its first day this year the habit may not have been taken up yet, so those weeks were not missed.
+  const began = Math.min(...[...days.keys()].filter((m) => m + 6 >= day(`${year}-01-01`)))
+  if (week < day(`${year}-01-01`)) week += 7
+  for (; week <= current; week += 7) {
+    const count = days.get(week) ?? 0
+    const state = count >= habit.per_week ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) && week > began ? 'none' : 'unknown'
+    weeks.push({ monday: dateOf(week), days: count, state })
+  }
+  const known = weeks.filter((w) => w.state !== 'unknown' && w.monday !== dateOf(current))
+  const last = known.slice(-8)
+  const share = last.filter((w) => w.state === 'met').length / (last.length || 1)
+  return {
+    id: habit.id,
+    title: habit.title,
+    per_week: habit.per_week,
+    weeks,
+    met: known.filter((w) => w.state === 'met').length,
+    recorded: known.length,
+    word: last.length < HABIT_WEEKS ? null : share >= 0.75 ? 'steady' : share >= 0.375 ? 'on and off' : 'quiet',
+  }
+}
+
+/** Weeks gone and to come in a year, and days until one that has not begun. */
+export function yearClock(year: number, today: string): { weeks_gone: number; weeks_left: number; days_left: number; starts_in: number | null; gone: number } {
+  const [first, end] = [day(`${year}-01-01`), day(`${year}-12-31`)]
+  const at = day(today)
+  if (at < first) return { weeks_gone: 0, weeks_left: 52, days_left: end - first, starts_in: first - at, gone: 0 }
+  return { weeks_gone: Math.min(Math.floor((at - first) / 7), 52), weeks_left: Math.max(Math.floor((end - at) / 7), 0), days_left: Math.max(end - at, 0), starts_in: null, gone: Math.min((at - first) / (end - first + 1), 1) }
+}
+
+const money = (hundredths: number, unit: 'RM' | 'g') =>
+  unit === 'g' ? `${hundredths / 100} g` : `RM ${Math.round(hundredths / 100).toLocaleString('en-MY')}`
+
+/** The year in a sentence or two: what moved, never what failed to. How many were finished is counted beside it. */
+export function yearSentence(goals: GoalView[], tracks: Record<string, GoalTrack>, today: string): string {
+  const year = goals[0]?.year
+  const now = Number(today.slice(0, 4))
+  if (year === undefined || year > now) return ''
+  const when = year === now ? 'this year' : `in ${year}`
+  const said: string[] = []
+  const rose = goals
+    .flatMap((g) => {
+      const t = tracks[g.id]
+      return t && !t.met_before_year && t.kind === 'balance' && t.follows && t.unit && (t.moved ?? 0) > 0 ? [{ name: t.follows, moved: t.moved!, unit: t.unit, share: Math.min(t.moved! / Math.max(t.target! - t.start!.value, 1), 1) }] : []
+    })
+    .toSorted((a, b) => b.share - a.share || b.moved - a.moved)[0]
+  if (rose) said.push(`${rose.name} went up ${money(rose.moved, rose.unit)} ${when}.`)
+  const steps = goals.reduce((sum, g) => sum + (tracks[g.id]?.steps_done ?? 0), 0)
+  if (steps > 0) said.push(`${steps} ${steps === 1 ? 'step' : 'steps'} done${year === now ? ' so far' : ''}.`)
+  return said.length || year < now || goals.some((g) => g.done) ? said.join(' ') : 'A fresh start. The first small step counts most.'
+}

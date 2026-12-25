@@ -13,6 +13,7 @@ import { Lanes } from '../components/life-year/Lanes.tsx'
 import { Nights } from '../components/life-year/Nights.tsx'
 import { OwnWords } from '../components/life-year/OwnWords.tsx'
 import { hours } from '../components/life-year/words.ts'
+import { standing } from '../components/life/goalWords.ts'
 import { Years } from '../components/life-year/Years.tsx'
 import { RefreshLine } from '../components/RefreshLine.tsx'
 import { YearScoreCard } from '../components/ScoreCard.tsx'
@@ -68,7 +69,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 }
 
 function Done({ data }: { data: YearData }) {
-  const { recap, goal_notes, year, now } = data
+  const { recap, goal_notes, year } = data
   const { goals } = recap
   return (
     <Card className="space-y-4 p-5">
@@ -79,12 +80,12 @@ function Done({ data }: { data: YearData }) {
           <XpBar percent={Math.floor((goals.done / goals.total) * 100)} label="Goals done" />
         </div>
       )}
-      <List title="Reached" items={goals.reached} />
+      <List title="Finished" items={goal_notes.finished.map(({ goal, track }) => [goal.title, standing(goal, track, null, `${year}-12-31`)].filter(Boolean).join(' · '))} />
       <List title="What happened" items={recap.happened} />
       <List title="Wins" items={recap.wins.map((w) => w.text)} />
       <List title="Learned" items={recap.learning_done} />
       {goal_notes.set_aside > 0 && <p className="text-sm text-zinc-500">{goal_notes.set_aside} put in Someday.</p>}
-      <p className="border-t border-zinc-800/50 pt-3 text-sm"><a href={year === now ? '#/life/goals' : `#/life/goals/${year}`} className={link}>Open the goals of {year}</a></p>
+      <p className="border-t border-zinc-800/50 pt-3 text-sm"><a href={`#/life/goals/${year}`} className={link}>Open the goals of {year}</a></p>
     </Card>
   )
 }

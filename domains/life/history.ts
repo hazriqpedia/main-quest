@@ -51,6 +51,7 @@ export function goalThreads(life: Pick<Life, 'goals'>, before: number) {
         why: g.why ?? null,
         first_step: g.first_step ?? null,
         slipped: g.slipped ?? null,
+        steps_done: (g.steps ?? []).filter((s) => s.done_on).length,
       })),
     }
   })
@@ -105,6 +106,8 @@ export function planHistory(
           carried_from: g.carried_from ?? null,
           why: g.why ?? null,
           first_step: g.first_step ?? null,
+          /** What was done, with dates, and what was left. `from: claude` was taken from a plan of yours. */
+          steps: g.steps ?? [],
           slipped: g.slipped ?? null,
           progress: g.progress,
         })),

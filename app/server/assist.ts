@@ -315,7 +315,7 @@ function write(paths: DataPaths, proposal: Proposal, today: string) {
   if (proposal.kind === 'goal') {
     if (life.goals.some((g) => g.year === proposal.year && same(g.title, proposal.title))) throw there()
     // A sixth open goal of a year waits in Someday (`addGoal`).
-    life.goals = addGoal(life, { id, year: proposal.year, title: proposal.title, area: proposal.area, done: false }).life.goals
+    life.goals = addGoal(life, { id, year: proposal.year, title: proposal.title, area: proposal.area, done: false, set_on: today }).life.goals
   } else if (proposal.kind === 'habit') {
     if (life.health.habits.some((h) => same(h.title, proposal.title))) throw there()
     life.health.habits.push({ id, title: proposal.title, per_week: proposal.per_week, done: [] })

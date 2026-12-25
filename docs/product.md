@@ -39,7 +39,7 @@ Someone busy who wants the benefit of tracking without the chore of it. They wil
 
 Life opens on the whole year, money included, because the question is “how is my life going?” and not “what is on my list?”. It answers first, shows every month and night, then says what it means and how the year sits among the others.
 
-Money is one part. Goals are kept by year with what happened, next to that year's age, job, pay, savings and weight. Savings are the safety net, so Career shows how long money lasts if pay stops and whether the CV, wins and learning are current. The Dashboard puts it on one page.
+Money is one part. Goals are chosen for a year and followed through it, each with its steps, its movement and what is next; Life › Year sets them beside that year's job, pay, savings and weight. Savings are the safety net, so Career shows how long money lasts if pay stops and whether the CV, wins and learning are current. The Dashboard puts it on one page.
 
 ## Seeing it
 

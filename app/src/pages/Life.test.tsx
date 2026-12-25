@@ -59,133 +59,14 @@ async function open(page: LifePage = 'goals', at?: number) {
   render(<Life page={page} year={at} />)
   await screen.findByRole('region', page === 'health' ? { name: 'x' } : { name: 'Claude’s view' }).catch(() => undefined)
 }
-const thisYear = () => screen.getByRole('region', { name: String(year) })
-
-describe('Life: goals', () => {
-  it('shows this year with progress from savings, and one year at a time', async () => {
-    await open()
-    expect(thisYear().textContent).toContain('Fill the fund')
-    expect(thisYear().textContent).toContain('RM 4,000.00 of RM 8,000.00')
-    expect(screen.queryByText('See the sea')).toBeNull()
-    expect(screen.getByText(/1 unfinished from earlier years/)).toBeTruthy()
-  })
-
-  it('moves between years like months, and lists the years to pick from', async () => {
-    await open()
-    fireEvent.click(screen.getByRole('button', { name: 'Next year' }))
-    expect(window.location.hash).toBe(`#/life/goals/${year + 1}`)
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${year}`) }))
-    const list = within(screen.getByRole('dialog', { name: 'Choose a year' }))
-    expect(list.getByRole('button', { name: new RegExp(`${year - 1}`) })).toBeTruthy()
-    fireEvent.click(list.getByRole('button', { name: new RegExp(`${year - 1}`) }))
-    expect(window.location.hash).toBe(`#/life/goals/${year - 1}`)
-    window.location.hash = ''
-  })
-
-  it('shows a past year on its own, with its unfinished goals', async () => {
-    await open('goals', year - 1)
-    expect(screen.getByRole('region', { name: String(year - 1) }).textContent).toContain('See the sea')
-    expect(screen.queryByText('Fill the fund')).toBeNull()
-    expect((screen.getByRole('button', { name: 'Previous year' }) as HTMLButtonElement).disabled).toBe(true)
-    // Claude's view of this year is not shown under another year.
-    expect(screen.queryByText('Invented goals view.')).toBeNull()
-  })
-
-  it('adds a goal, ticks it and removes it', async () => {
-    await open()
-    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Goal' }))
-    type('Goal', 'Run five kilometres')
-    fireEvent.click(screen.getByRole('button', { name: 'Health' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Run five kilometres', area: 'health', year }))
-
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Run five kilometres done' }))
-    await waitFor(() => expect(stored().goals.at(-1).done).toBe(true))
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Run five kilometres' }))
-    await waitFor(() => expect(stored().goals).toHaveLength(2))
-  })
-
-  it('adds a goal with why it matters and a first step, and gives a theme to the year', async () => {
-    await open()
-    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Goal' }))
-    type('Goal', 'Invented goal with lines')
-    type('Why it matters', 'Invented why')
-    type('First step', 'Invented step')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented goal with lines', why: 'Invented why', first_step: 'Invented step' }))
-    expect(stored().goals.at(-1)).not.toHaveProperty('someday')
-
-    fireEvent.click(within(thisYear()).getByRole('button', { name: `+ Theme for ${year}` }))
-    const box = within(thisYear()).getByRole('textbox', { name: `Theme for ${year}` })
-    fireEvent.change(box, { target: { value: 'Invented theme' } })
-    fireEvent.blur(box)
-    await waitFor(() => expect(stored().themes).toEqual([{ year, text: 'Invented theme' }]))
-  })
-
-  it('puts a sixth open goal in Someday, and parks one on a tap', async () => {
-    const five = ['v', 'w', 'x', 'y'].map((id) => ({ id, year, title: `Invented ${id}`, area: 'other', done: false }))
-    writeFileSync(paths.life, JSON.stringify({ ...stored(), goals: [...stored().goals, ...five] }))
-    await open()
-    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Goal' }))
-    expect(screen.getByText(/already has 5 open goals, so this one goes to Someday/)).toBeTruthy()
-    type('Goal', 'Invented sixth')
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented sixth', someday: true }))
-    expect(within(thisYear()).queryByText('Invented sixth')).toBeNull()
-    expect(screen.getByText('Someday · 1')).toBeTruthy()
-
-    fireEvent.click(within(thisYear()).getAllByRole('button', { name: 'Put in Someday' })[0]!)
-    await waitFor(() => expect(stored().goals.filter((g: { someday?: boolean }) => g.someday)).toHaveLength(2))
-    expect(screen.getByText('Someday · 2')).toBeTruthy()
-  })
-
-  it('carries an unfinished goal into this year', async () => {
-    await open('goals', year - 1)
-    fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))
-    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, carried_from: year - 1, done: false }))
-  })
-
-  it('offers no second copy of a goal already carried', async () => {
-    const life = stored()
-    life.goals.push({ id: 'c', year, title: 'See the sea', area: 'travel', done: false, carried_from: year - 1, someday: true })
-    writeFileSync(paths.life, JSON.stringify(life))
-    await open('goals', year - 1)
-    await screen.findByRole('checkbox', { name: 'See the sea done' })
-    expect(screen.queryByRole('button', { name: `Carry to ${year}` })).toBeNull()
-  })
-
-  it('carries into a full year as a Someday goal, without the old reason it slipped', async () => {
-    const life = stored()
-    life.goals.find((g: { id: string }) => g.id === 'b').slipped = 'Invented old reason'
-    for (const n of [1, 2, 3, 4]) life.goals.push({ id: `f${n}`, year, title: `Invented ${n}`, area: 'other', done: false })
-    writeFileSync(paths.life, JSON.stringify(life))
-    await open('goals', year - 1)
-    fireEvent.click(await screen.findByRole('button', { name: `Carry to ${year}` }))
-    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'See the sea', year, someday: true }))
-    expect(stored().goals.at(-1)).not.toHaveProperty('slipped')
-  })
-
-  it('puts the keyboard back where a line was opened from', async () => {
-    await open()
-    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Why' }))
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Why' }), { key: 'Escape' })
-    await waitFor(() => expect(document.activeElement).toBe(within(thisYear()).getByRole('button', { name: '+ Why' })))
-  })
-
-  it('keeps what happened', async () => {
-    await open()
-    fireEvent.click(within(thisYear()).getByRole('button', { name: '+ Add' }))
-    type(`What happened in ${year}`, 'Another invented thing')
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    await waitFor(() => expect(stored().happened).toHaveLength(2))
-  })
-})
 
 describe('Life: career', () => {
   it('shows how long the money lasts and ticks what is done', async () => {
     await open('career')
     expect(await screen.findByText('Ready if your pay stopped')).toBeTruthy()
+    // How long is said once, and instalments stay on Loans.
+    expect(screen.queryByText(/your money would last/)).toBeNull()
+    expect(screen.queryByText(/Instalments that end/)).toBeNull()
     expect(screen.getByText('CV up to date').parentElement!.textContent).toContain('to do')
 
     fireEvent.click(screen.getByRole('button', { name: 'I updated it today' }))
@@ -237,6 +118,23 @@ describe('Life: career', () => {
     await waitFor(() => expect(stored().wins[0].text).toBe('Shipped an invented feature'))
   })
 
+  it('shows career goals with the same rows as Goals, and moves loose learning into one', async () => {
+    const life = stored()
+    life.goals.push({ id: 'k', year, title: 'Invented course', area: 'career', done: false })
+    writeFileSync(paths.life, JSON.stringify({ ...life, learning: [{ id: 'l', title: 'Invented reading', done: false }] }))
+    writeFileSync(paths.lifeView, JSON.stringify({
+      schema_version: 1, written_on: '2026-11-01', based_on: 'x', goals: { summary: 'g' }, health: { summary: 'h' },
+      career: { summary: 'c', checks: [{ ref: 'l', verdict: 'doable', judgement: 'Invented judgement.' }] },
+    }))
+    await open('career')
+    const goals = within(await screen.findByRole('region', { name: 'Career goals' }))
+    expect(goals.getByText('Invented judgement.', { exact: false })).toBeTruthy()
+    expect(goals.queryByRole('checkbox', { name: 'Fill the fund done' })).toBeNull()
+    fireEvent.click(goals.getAllByRole('button', { name: /^Invented course/, hidden: true }).at(-1)!)
+    await waitFor(() => expect(stored().learning).toEqual([]))
+    expect(stored().goals.at(-1).steps).toMatchObject([{ text: 'Invented reading' }])
+  })
+
   it('adds a suggested step only when asked', async () => {
     writeView()
     await open('career')
@@ -258,34 +156,6 @@ const writeView = () =>
     questions: [{ tab: 'goals', text: 'Goals question?' }, { tab: 'career', text: 'Career question?' }, { tab: 'health', text: 'Health question?' }],
   }))
 
-describe('Life: each year has its own view', () => {
-  it('says so when another year has none yet, and never shows this year’s view there', async () => {
-    writeView()
-    await open('goals', year - 1)
-    const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
-    expect(view.getByText('Nothing written yet.')).toBeTruthy()
-    expect(view.getByRole('button', { name: `Write a view of the goals of ${year - 1}` })).toBeTruthy()
-    expect(view.queryByText('Invented goals view.')).toBeNull()
-  })
-
-  it('shows the view written for that year', async () => {
-    writeFileSync(paths.lifeYearView(year - 1), JSON.stringify({
-      schema_version: 1, written_on: '2026-11-01', based_on: 'x', year: year - 1, summary: 'Invented look back.', points: [], suggested: [],
-    }))
-    await open('goals', year - 1)
-    const view = within(screen.getByRole('region', { name: 'Claude’s view' }))
-    expect(view.getByText('Invented look back.')).toBeTruthy()
-    expect(view.getByText(/Things have changed since/)).toBeTruthy()
-  })
-
-  it('offers a draft of next year before anything is recorded for it', async () => {
-    await open('goals', year + 1)
-    const view = within(screen.getByRole('region', { name: `Claude’s view of ${year + 1}` }))
-    expect(view.getByRole('button', { name: `Draft my ${year + 1} with Claude` })).toBeTruthy()
-    expect(screen.queryByText(/Not enough recorded/)).toBeNull()
-  })
-})
-
 describe('Life: Claude’s view on each tab', () => {
   it.each([
     ['goals', 'Invented goals view.', 'Goals question?'],
@@ -303,21 +173,8 @@ describe('Life: Claude’s view on each tab', () => {
     }
   })
 
-  it('keeps the summary in view and the rest in tabs, below the goals themselves', async () => {
+  it('adds a suggested habit', async () => {
     writeView()
-    await open()
-    const view = await screen.findByRole('region', { name: 'Claude’s view' })
-    expect(within(view).getAllByRole('tab').map((t) => t.textContent)).toEqual(['Worth knowing1', 'Goals you could add1'])
-    expect(thisYear().compareDocumentPosition(view) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-  })
-
-  it('adds a suggested goal to its year, and a suggested habit', async () => {
-    writeView()
-    await open()
-    fireEvent.click(await screen.findByRole('button', { name: `+ Add to ${year}: Suggested goal`, hidden: true }))
-    await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Suggested goal', area: 'travel', year, done: false }))
-    cleanup()
-
     render(<Life page="health" />)
     fireEvent.click(await screen.findByRole('button', { name: '+ Add habit: Suggested habit', hidden: true }))
     await waitFor(() => expect(stored().health.habits[0]).toMatchObject({ title: 'Suggested habit', per_week: 2 }))
@@ -347,7 +204,7 @@ describe('Life: weight goal and habits', () => {
   it('sets a goal, draws the path to it and lists the steps', async () => {
     profile([[30, 100], [1, 99]])
     render(<Life page="health" />)
-    const aside = within(await screen.findByRole('complementary'))
+    const aside = within(await screen.findByRole('region', { name: 'Weight' }))
 
     fireEvent.click(aside.getByRole('button', { name: 'Set a goal' }))
     type('Goal weight (kg)', '80')
@@ -364,7 +221,7 @@ describe('Life: weight goal and habits', () => {
   it('will not take a goal that would be underweight', async () => {
     profile([[1, 99]])
     render(<Life page="health" />)
-    const aside = within(await screen.findByRole('complementary'))
+    const aside = within(await screen.findByRole('region', { name: 'Weight' }))
 
     fireEvent.click(aside.getByRole('button', { name: 'Set a goal' }))
     type('Goal weight (kg)', '45')
@@ -498,40 +355,10 @@ describe('Life: Apple Health', () => {
     writeFileSync(zip, 'x')
     utimesSync(zip, new Date(), new Date(Date.now() + 60_000))
     fireEvent.click(card().getByRole('button', { name: 'look for it' }))
-    fireEvent.click(await card().findByRole('button', { name: 'Import it' }))
+    // A waiting export moves to the top of the page.
+    fireEvent.click(await screen.findByRole('button', { name: 'Import it' }))
     await waitFor(() => expect(card().getByText(/^Bring in days after/)).toBeTruthy())
     expect(posted).toHaveLength(1)
     rmSync(folder, { recursive: true, force: true })
-  })
-})
-
-describe('Life: goals judged', () => {
-  it('shows each judgement under the goal’s own name, and leaves out ones it cannot place', async () => {
-    const check = (ref: string, verdict: string, judgement: string) => ({ ref, verdict, now: `Now ${ref}.`, judgement, next: `Next ${ref}.` })
-    writeFileSync(paths.lifeView, JSON.stringify({
-      schema_version: 1,
-      written_on: `${year}-01-02`,
-      based_on: 'x',
-      goals: {
-        summary: 'Invented summary.',
-        cheer: 'Invented cheer.',
-        moved: [{ title: 'Invented movement', detail: 'More.' }],
-        checks: [check('a', 'stretch', 'Invented judgement.'), check('gone', 'done', 'About nothing.')],
-        next: { week: ['Invented step this week'], month: [], later: [] },
-      },
-      career: { summary: 'c' },
-      health: { summary: 'h' },
-    }))
-    await open()
-    const view = await screen.findByRole('region', { name: 'Claude’s view' })
-    await waitFor(() => expect(view.textContent).toContain('Invented judgement.'))
-    expect(view.textContent).toContain('Fill the fund')
-    expect(view.textContent).toContain('A stretch')
-    expect(view.textContent).toContain('Invented cheer.')
-    expect(view.textContent).toContain('Invented step this week')
-    expect(view.textContent).not.toContain('About nothing.')
-
-    fireEvent.click(within(view).getByRole('link', { name: 'Ask about Fill the fund' }))
-    expect(sessionStorage.getItem('main-quest-ask')).toContain('Fill the fund')
   })
 })

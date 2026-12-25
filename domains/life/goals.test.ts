@@ -52,6 +52,26 @@ describe('goals by year', () => {
   })
 })
 
+describe('a savings goal once reached', () => {
+  const balances: Record<string, number> = { '2026-03': 390000, '2026-05': 410000, '2026-11': 300000, '2024-07': 520000 }
+  const facts = {
+    today: '2026-11-15',
+    held: (_: string, month: string) => ({ value: balances[month] ?? 150000, unit: 'RM' as const }),
+    reached: (_: string, target: number, year: number) => Object.keys(balances).sort().find((m) => m.startsWith(`${year}-`) && balances[m]! >= target) ?? null,
+    hajj: null,
+  }
+  const judged = goalYears(life, facts).flatMap((y) => y.goals)
+
+  it('stays reached when the balance dips after', () => {
+    expect(judged.find((g) => g.id === 'now-linked')).toMatchObject({ done: true, reached: '2026-05', progress: { percent: 75 } })
+  })
+
+  it('counts for a past year too, and never ticks a year to come', () => {
+    expect(judged.find((g) => g.id === 'old-missed')).toMatchObject({ done: true, reached: '2024-07' })
+    expect(judged.find((g) => g.id === 'later-saving')).toMatchObject({ done: false })
+  })
+})
+
 describe('a year in figures', () => {
   const input = {
     birthday: '1990-12-31',
@@ -153,9 +173,9 @@ describe('a why, a first step, five open goals and Someday', () => {
     expect(goalYears({ ...five, goals }, facts).find((y) => y.year === 2027)).toMatchObject({ total: 1, done: 0 })
   })
 
-  it('adds a suggested goal with its first step, and never Claude’s reason as the user’s why', () => {
+  it('adds a suggested goal with its steps, and never Claude’s reason as the user’s why', () => {
     const added = addSuggested({ ...five, goals: [] }, { title: 'Invented idea', area: 'health', year: 2027, first_step: ` ${'a'.repeat(300)} ` }, 'n')
-    expect(added.life.goals[0]!.first_step).toHaveLength(200)
+    expect(added.life.goals[0]!.steps).toMatchObject([{ text: 'a'.repeat(200), from: 'claude' }])
     expect(added.life.goals[0]).not.toHaveProperty('why')
   })
 

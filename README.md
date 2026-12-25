@@ -124,7 +124,7 @@ The app opens on the **Dashboard**. Three tiles say how this month is going, whe
 
 ### Life
 
-**Life** opens on your year, life and money together: what went up and down, month by month, every night, your work as a journey, and your years side by side. `/life-year-review` writes Claude's look back on it. **Goals** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.
+**Life** opens on your year, life and money together: what went up and down, month by month, every night, your work as a journey, and your years side by side. `/life-year-review` writes Claude's look back on it. **Goals** is where you choose a year's goals and see each one move through it, with its next step, **Career** shows how long your money would last if pay stopped plus your career goals, learning and wins, **Health** keeps weigh-ins, habits and sleep. `/life-review` writes Claude's view.
 
 **Apple Health:** on the iPhone, Health > your picture > Export All Health Data, and save the zip to one folder. Import it once with `npm run life:health -- "<that folder>"`; after that, save newer exports there and press **Import it** on Health or the Dashboard, which asks for one after 30 days (14 in December and January). Only workouts, sleep, steps and weight are read, as daily totals. Walk and strength habits then tick themselves.
 

@@ -19,11 +19,11 @@ const STARTERS = [
 type Summary = Pick<Conversation, 'id' | 'title' | 'updated'>
 
 function describe(p: Proposal): { what: string; text: string; href: string } {
-  if (p.kind === 'goal') return { what: `New goal for ${p.year} · ${AREA[p.area]}`, text: p.title, href: '#/life/goals' }
+  if (p.kind === 'goal') return { what: `New goal for ${p.year} · ${AREA[p.area]}`, text: p.title, href: `#/life/goals/${p.year}` }
   if (p.kind === 'habit') return { what: `New habit · ${p.per_week} times a week`, text: p.title, href: '#/life/health' }
   if (p.kind === 'learning') return { what: 'New learning step', text: p.title, href: '#/life/career' }
   if (p.kind === 'win') return { what: `A win · ${shortDate(p.date)}`, text: p.text, href: '#/life/career' }
-  if (p.kind === 'happened') return { what: `Something that happened in ${p.year}`, text: p.text, href: '#/life/goals' }
+  if (p.kind === 'happened') return { what: `Something that happened in ${p.year}`, text: p.text, href: `#/life/goals/${p.year}` }
   return { what: 'Remember about you', text: p.text, href: '#/setup' }
 }
 

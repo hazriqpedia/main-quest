@@ -10,6 +10,9 @@ export const AREA: Record<Area, string> = {
   other: 'Other',
 }
 
+/** The order parts of life are read in. */
+export const AREA_ORDER: Area[] = ['career', 'health', 'money', 'travel', 'home', 'faith', 'other']
+
 export type Verdict = LifeView['goals']['checks'][number]['verdict']
 export const VERDICT_WORDS: Record<Verdict, string> = {
   done: 'Done',

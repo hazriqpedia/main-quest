@@ -6,6 +6,7 @@ import { field, quiet, toggleOff, toggleOn } from '../../form.ts'
 import { dayLabel } from '../../format.ts'
 import { TrashButton } from '../rows.tsx'
 import { Form } from '../savings/forms.tsx'
+import { CheckLine } from './Checks.tsx'
 import type { Write } from './useLife.ts'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -41,6 +42,7 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
                 {habit.week.count} of {habit.per_week} this week{habit.week.met && ' ✓'}
                 {habit.week.streak > 1 && ` · ${habit.week.streak} weeks in a row`}
               </span>
+              <CheckLine checks={data.view?.health.checks} about={habit.id} />
               {habit.follows && (
                 <span className="block text-[10px] text-zinc-600">
                   {habit.follows === 'walk' ? 'Ticks itself from your walks, added up for the day' : 'Ticks itself from your strength workouts'}

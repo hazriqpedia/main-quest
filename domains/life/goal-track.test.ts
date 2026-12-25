@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import { goalTrack, habitTrack, nextUp, quietest, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
+import { addStep, carryGoal, editGoal, learningToGoal, openSteps, removeStep, takePlan, tickStep, type GoalView } from './goals.ts'
+import { goalNumbers } from './progress.ts'
+import { lifeSchema } from './schemas.ts'
+import { weightPlan } from './weight.ts'
+
+// All invented. RM 1,000 held as 2031 began, on the way to RM 3,000.
+const target = 300000
+const months = (from: string, values: number[]) =>
+  values.map((balance, i) => ({ month: `${Number(from.slice(0, 4)) + Math.floor((Number(from.slice(5)) - 1 + i) / 12)}-${String(((Number(from.slice(5)) - 1 + i) % 12) + 1).padStart(2, '0')}`, balance }))
+const fund = (series: Held['series'], checks: [string, number][], unit: 'RM' | 'g' = 'RM'): Held => ({
+  name: 'Rain fund', unit, balance: series.at(-1)!.balance, series, checks: checks.map(([date, value]) => ({ date, value })),
+})
+const saving = (held: number, extra: object = {}): GoalView => ({
+  id: 's', year: 2031, title: 'Fill it', area: 'money', done: false, link: { kind: 'account', account: 'rain', target: target / 100 },
+  progress: { percent: Math.floor((held / target) * 100), held, target, unit: 'RM' }, ...extra,
+})
+const track = (held: Held | null, today: string, goal = saving(held?.balance ?? 0)) =>
+  goalTrack(goal, { today, held, numbers: goalNumbers(goal, { today, plan: [{ account_id: 'rain', amount_rm: 200 }], hajj: null }) })
+const plain = (id: string, extra: object = {}): GoalView => ({ id, year: 2031, title: id, area: 'career', done: false, progress: null, ...extra })
+
+describe('a savings goal through its year', () => {
+  it('begins at the end of the year before, not at nothing', () => {
+    const t = track(fund(months('2030-12', [100000, 120000, 160000, 200000]), [['2030-12-28', 100000], ['2031-01-30', 120000], ['2031-03-20', 200000]]), '2031-03-25')
+    expect(t).toMatchObject({ start: { month: '2030-12', value: 100000, measured: true }, moved: 100000, to_go: 100000, met_before_year: false, lands: '2031-08' })
+    expect(t.months.slice(0, 4)).toEqual([
+      { month: '2031-01', value: 120000, share: 0.1, measured: true },
+      { month: '2031-02', value: 160000, share: 0.3, measured: false },
+      { month: '2031-03', value: 200000, share: 0.5, measured: true },
+      { month: '2031-04', value: null, share: null, measured: false },
+    ])
+  })
+
+  it('counts from its first record when nothing was held the December before', () => {
+    expect(track(fund(months('2031-02', [50000, 80000]), [['2031-02-10', 50000]]), '2031-03-25').start).toEqual({ month: '2031-02', value: 50000, measured: true })
+    expect(track(null, '2031-03-25').start).toBeNull()
+  })
+
+  it('says so when the target was met before the year began', () => {
+    expect(track(fund(months('2030-12', [310000, 310000]), [['2030-12-28', 310000]]), '2031-01-20', saving(310000, { done: true }))).toMatchObject({ met_before_year: true, quiet_since: null })
+  })
+
+  it('never goes below empty when the balance fell', () => {
+    const t = track(fund(months('2030-12', [100000, 70000]), [['2030-12-28', 100000], ['2031-01-20', 70000]]), '2031-01-25')
+    expect(t.moved).toBe(-30000)
+    expect(t.months[0]!.share).toBe(0)
+  })
+
+  it('is seen from today while its year has not begun', () => {
+    const t = track(fund(months('2030-11', [90000, 100000]), [['2030-12-02', 100000]]), '2030-12-25')
+    expect(t).toMatchObject({ moved: 0, start: { month: '2030-12', value: 100000 }, pace: null, quiet_since: null })
+    expect(t.months.every((m) => m.share === null)).toBe(true)
+  })
+
+  it('counts this month in the plan while its transfer is still to come', () => {
+    const goal = saving(260000)
+    const held = fund(months('2030-12', [240000, 260000]), [['2031-01-02', 260000]])
+    const input = { today: '2031-01-05', plan: [{ account_id: 'rain', amount_rm: 200 }], hajj: null }
+    expect(goalTrack(goal, { today: input.today, held, numbers: goalNumbers(goal, { ...input, waiting: true }), waiting: true }).lands).toBe('2031-02')
+    expect(goalTrack(goal, { today: input.today, held, numbers: goalNumbers(goal, input) }).lands).toBe('2031-03')
+  })
+})
+
+describe('the pace of a savings goal', () => {
+  const even = (last: number) => fund(months('2030-12', [100000, 100000, 100000, last]), [['2031-01-02', 100000], ['2031-04-02', last]])
+  it('needs two checks two months apart, the last one recent', () => {
+    expect(track(fund(months('2030-12', [100000, 100000, 140000]), [['2031-01-20', 100000], ['2031-02-20', 140000]]), '2031-02-25').pace).toBeNull()
+    expect(track(even(160000), '2031-06-20').pace).toBeNull()
+    expect(track(even(152000), '2031-04-10').pace).toBe('on_pace')
+    expect(track(even(200000), '2031-04-10').pace).toBe('ahead')
+  })
+
+  it('is called slower only when two checks running say so', () => {
+    expect(track(even(110000), '2031-04-10').pace).toBeNull()
+    const twice = fund(months('2030-12', [100000, 100000, 100000, 105000, 105000, 110000]), [['2031-01-02', 100000], ['2031-04-02', 105000], ['2031-05-20', 110000]])
+    expect(track(twice, '2031-05-25').pace).toBe('slower')
+  })
+
+  it('has no pace and no quiet for gold, which is bought and not checked', () => {
+    const gold = fund(months('2030-12', [1000, 1000]), [['2030-03-01', 1000]], 'g')
+    expect(track(gold, '2031-06-25')).toMatchObject({ pace: null, quiet_since: null })
+  })
+})
+
+describe('a goal gone quiet', () => {
+  it('is one that was looked at and did not move, never one nobody checked', () => {
+    const still: [string, number][] = [['2031-01-05', 100000], ['2031-02-10', 101000], ['2031-03-20', 102000]]
+    const series = months('2030-12', [100000, 100000, 101000, 102000])
+    expect(track(fund(series, still), '2031-03-25').quiet_since).toBe('2031-01-05')
+    expect(track(fund(series, still.slice(0, 1)), '2031-03-25').quiet_since).toBeNull()
+    expect(track(fund(months('2030-12', [100000, 100000, 101000, 180000]), [...still.slice(0, 2), ['2031-03-20', 180000]]), '2031-03-25').quiet_since).toBeNull()
+  })
+
+  it('counts from the last step, the day it was written or the start of the year', () => {
+    const at = (goal: GoalView, today: string) => goalTrack(goal, { today, held: null, numbers: null }).quiet_since
+    expect(at(plain('a', { steps: [{ id: '1', text: 'Began', done_on: '2031-02-01' }] }), '2031-04-10')).toBe('2031-02-01')
+    expect(at(plain('a', { steps: [{ id: '1', text: 'Began', done_on: '2031-02-01' }] }), '2031-03-10')).toBeNull()
+    expect(at(plain('a', { set_on: '2030-12-20' }), '2031-03-10')).toBe('2031-01-01')
+    expect(at(plain('a', { set_on: '2031-03-01' }), '2031-03-10')).toBeNull()
+    expect(at(plain('a', { done: true }), '2031-09-10')).toBeNull()
+    expect(at(plain('a', { year: 2032 }), '2031-09-10')).toBeNull()
+  })
+
+  it('is asked about one at a time, the longest first, and its step comes up next', () => {
+    const goals = [
+      plain('fresh', { steps: [{ id: '1', text: 'Did', done_on: '2031-06-01' }, { id: '2', text: 'Then this' }] }),
+      plain('quiet', { steps: [{ id: '3', text: 'Small one' }] }),
+      plain('soon', { by: '2031-07', steps: [{ id: '4', text: 'Book it' }], set_on: '2031-06-01' }),
+      plain('empty', { set_on: '2031-06-02' }),
+    ]
+    const tracks = Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today: '2031-06-10', held: null, numbers: null })]))
+    expect(quietest(goals, tracks)).toBe('quiet')
+    expect(nextUp(goals, tracks)).toEqual({ goal: 'quiet', step: { id: '3', text: 'Small one' } })
+    const others = goals.filter((g) => g.id !== 'quiet')
+    expect(quietest(others, tracks)).toBeNull()
+    expect(nextUp(others, tracks)!.goal).toBe('soon')
+    expect(nextUp([goals[3]!], tracks)).toBeNull()
+  })
+})
+
+describe('weight and habits beside the goals', () => {
+  const goal = { start_kg: 96, target_kg: 88, by: '2031-12-31', start_date: '2031-01-01' }
+  const weighed = (list: [string, number][], today: string) => {
+    const weighIns = list.map(([date, kg]) => ({ date, kg }))
+    return weightTrack(weightPlan({ weighIns, goal, height_cm: 175, screening_bmi: 37.5, today }), goal, weighIns, today)
+  }
+
+  it('gives a pace only after three weigh-ins, the last one recent', () => {
+    expect(weighed([['2031-01-02', 96], ['2031-01-20', 94]], '2031-01-22')).toMatchObject({ pace: null, to_go_kg: 6, points: [{ date: '2031-01-20', kg: 94 }] })
+    const three: [string, number][] = [['2031-01-02', 96], ['2031-01-12', 95.4], ['2031-01-24', 94.8]]
+    expect(weighed(three, '2031-01-25')!.pace).toBe('on_pace')
+    expect(weighed(three, '2031-03-25')!.pace).toBeNull()
+  })
+
+  it('tells a week missed from a week with nothing on record', () => {
+    // 2031 begins on a Wednesday, so its first whole week is from Monday 6 January.
+    const done = ['2031-01-06', '2031-01-07', '2031-01-08', '2031-01-13', '2031-02-04', '2031-02-05', '2031-02-06']
+    const t = habitTrack({ id: 'h', title: 'Walk', per_week: 3 }, done, ['2031-01-22'], '2031-02-05')
+    expect(t.weeks.map((w) => w.state)).toEqual(['met', 'some', 'none', 'unknown', 'met'])
+    expect(t).toMatchObject({ met: 1, recorded: 3, word: null })
+  })
+
+  it('names how a habit is going from four finished weeks', () => {
+    const mondays = ['2031-01-06', '2031-01-13', '2031-01-20', '2031-01-27']
+    const of = (days: string[]) => habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, days, mondays, '2031-02-05').word
+    expect([of(mondays), of(mondays.slice(0, 2)), of(mondays.slice(0, 1))]).toEqual(['steady', 'on and off', 'quiet'])
+  })
+
+  it('does not count the weeks before a habit was taken up', () => {
+    const t = habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, ['2031-01-20'], ['2031-01-06', '2031-01-13', '2031-01-27'], '2031-02-05')
+    expect(t.weeks.map((w) => w.state)).toEqual(['unknown', 'unknown', 'met', 'none', 'running'])
+    expect(t).toMatchObject({ met: 1, recorded: 2 })
+    expect(habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, [], ['2031-01-06'], '2031-02-05')).toMatchObject({ recorded: 0, word: null })
+  })
+})
+
+describe('the year in a sentence', () => {
+  it('says what moved, and never what a balance does not prove', () => {
+    const held = fund(months('2030-12', [100000, 230000]), [['2031-01-20', 230000]])
+    const goals = [saving(230000), plain('course', { steps: [{ id: '1', text: 'Began', done_on: '2031-01-10' }] })]
+    const tracks = Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today: '2031-01-25', held: g.link ? held : null, numbers: null })]))
+    expect(yearSentence(goals, tracks, '2031-01-25')).toBe('Rain fund went up RM 1,300 this year. 1 step done so far.')
+    expect(yearSentence([plain('x')], { x: goalTrack(plain('x'), { today: '2031-01-02', held: null, numbers: null }) }, '2031-01-02')).toMatch(/^A fresh start/)
+    expect(yearSentence([plain('x', { done: true }), plain('y', { done: true })], {}, '2032-02-02')).toBe('')
+  })
+
+  it('counts the days to a year that has not begun', () => {
+    expect(yearClock(2031, '2030-12-25')).toMatchObject({ starts_in: 7, weeks_gone: 0, gone: 0 })
+    expect(yearClock(2031, '2031-05-01')).toMatchObject({ starts_in: null, weeks_gone: 17, weeks_left: 34 })
+  })
+})
+
+describe('changing a goal', () => {
+  let n = 0
+  const newId = () => `n${++n}`
+  const life = lifeSchema.parse({
+    schema_version: 1,
+    goals: [
+      { id: 'a', year: 2031, title: 'A course', area: 'career', done: false, first_step: 'Open it' },
+      { id: 'm', year: 2031, title: 'Fill it', area: 'money', done: false, link: { kind: 'account', account: 'rain', target: 3000 } },
+    ],
+    happened: [],
+    learning: [{ id: 'l', title: 'Read the notes', done: false }],
+  })
+  const a = (l: typeof life) => l.goals.find((g) => g.id === 'a')!
+
+  it('turns an old first step into a step the first time it changes', () => {
+    expect(openSteps(a(life))).toEqual([{ id: null, text: 'Open it' }])
+    const ticked = tickStep(life, 'a', null, '2031-01-09', newId)
+    expect(a(ticked).steps).toMatchObject([{ text: 'Open it', done_on: '2031-01-09' }])
+    expect(a(ticked)).not.toHaveProperty('first_step')
+    expect(openSteps(a(ticked))).toEqual([])
+    expect(a(removeStep(life, 'a', null))).not.toHaveProperty('first_step')
+  })
+
+  it('adds what happened with its date, and holds a few open steps at a time', () => {
+    const wrote = addStep(life, 'a', ' Booked a seat ', { done_on: '2031-02-03', newId })
+    expect(a(wrote).steps!.map((s) => [s.text, s.done_on])).toEqual([['Open it', undefined], ['Booked a seat', '2031-02-03']])
+    let full = life
+    for (const text of ['1', '2', '3', '4']) full = addStep(full, 'a', text, { newId })
+    expect(() => addStep(full, 'a', '5', { newId })).toThrow(/5 steps at a time/)
+  })
+
+  it('takes Claude’s plan in place of open steps, and keeps what was done', () => {
+    const done = addStep(life, 'a', 'Signed up', { done_on: '2031-01-02', newId })
+    const planned = takePlan(done, 'a', { title: 'Finish the course', steps: ['Module 1', 'Module 2'], by: '2031-03' }, newId)
+    expect(a(planned)).toMatchObject({ title: 'Finish the course', renamed_from: 'A course', by: '2031-03', steps: [{ text: 'Signed up' }, { text: 'Module 1', from: 'claude' }, { text: 'Module 2', from: 'claude' }] })
+    expect(lifeSchema.safeParse(planned).success).toBe(true)
+  })
+
+  it('remembers a target that moved', () => {
+    const raised = editGoal(life, 'm', { title: 'Fill it', area: 'money', target: 3500 }, '2031-05-06')
+    expect(raised.goals[1]!.link).toEqual({ kind: 'account', account: 'rain', target: 3500, was: [{ until: '2031-05-06', target: 3000 }] })
+    const same = editGoal(life, 'm', { title: 'Fill it', area: 'money', target: 3000 }, '2031-05-06')
+    expect(same.goals[1]!.link).not.toHaveProperty('was')
+  })
+
+  it('carries only what is still to do', () => {
+    const worked = { ...addStep(life, 'a', 'Signed up', { done_on: '2031-01-02', newId }) }
+    const goals = worked.goals.map((g) => (g.id === 'a' ? { ...g, set_on: '2031-01-01', by: '2031-06' } : g))
+    const copy = carryGoal({ ...worked, goals }, 'a', 2032, () => 'copy').goals.at(-1)!
+    expect(copy).toMatchObject({ id: 'copy', year: 2032, steps: [{ text: 'Open it' }] })
+    expect(copy.steps).toHaveLength(1)
+    for (const key of ['set_on', 'by', 'first_step']) expect(copy).not.toHaveProperty(key)
+  })
+
+  it('moves a loose learning step into a goal', () => {
+    const moved = learningToGoal(life, 'l', 'a')
+    expect(moved.learning).toEqual([])
+    expect(openSteps(a(moved)).map((s) => s.text)).toEqual(['Open it', 'Read the notes'])
+  })
+})

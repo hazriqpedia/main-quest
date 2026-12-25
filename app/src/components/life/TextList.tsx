@@ -5,7 +5,7 @@ import { field, quiet, secondary } from '../../form.ts'
 import { TrashButton } from '../rows.tsx'
 
 export function TextList({ items, label, addText, onAdd, onRemove }: {
-  items: { id: string; text: ReactNode; plain: string }[]
+  items: { id: string; text: ReactNode; plain: string; /** Comes from elsewhere, so it cannot be removed here. */ fixed?: boolean }[]
   label: string
   addText: string
   onAdd: (text: string) => Promise<void>
@@ -19,7 +19,7 @@ export function TextList({ items, label, addText, onAdd, onRemove }: {
         {items.map((item) => (
           <li key={item.id} className="group flex items-center gap-2 text-sm text-zinc-300">
             <span className="min-w-0 flex-1">{item.text}</span>
-            {!demo && <TrashButton label={`Remove ${item.plain}`} onClick={() => onRemove(item.id)} />}
+            {!demo && !item.fixed && <TrashButton label={`Remove ${item.plain}`} onClick={() => onRemove(item.id)} />}
           </li>
         ))}
       </ul>
