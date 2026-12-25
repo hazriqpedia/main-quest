@@ -25,10 +25,10 @@ describe('a savings goal through its year', () => {
     const t = track(fund(months('2030-12', [100000, 120000, 160000, 200000]), [['2030-12-28', 100000], ['2031-01-30', 120000], ['2031-03-20', 200000]]), '2031-03-25')
     expect(t).toMatchObject({ start: { month: '2030-12', value: 100000, measured: true }, moved: 100000, to_go: 100000, met_before_year: false, lands: '2031-08' })
     expect(t.months.slice(0, 4)).toEqual([
-      { month: '2031-01', share: 0.1, measured: true },
-      { month: '2031-02', share: 0.3, measured: false },
-      { month: '2031-03', share: 0.5, measured: true },
-      { month: '2031-04', share: null, measured: false },
+      { month: '2031-01', value: 120000, share: 0.1, measured: true },
+      { month: '2031-02', value: 160000, share: 0.3, measured: false },
+      { month: '2031-03', value: 200000, share: 0.5, measured: true },
+      { month: '2031-04', value: null, share: null, measured: false },
     ])
   })
 
@@ -162,7 +162,7 @@ describe('the year in a sentence', () => {
     const tracks = Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today: '2031-01-25', held: g.link ? held : null, numbers: null })]))
     expect(yearSentence(goals, tracks, '2031-01-25')).toBe('Rain fund went up RM 1,300 this year. 1 step done so far.')
     expect(yearSentence([plain('x')], { x: goalTrack(plain('x'), { today: '2031-01-02', held: null, numbers: null }) }, '2031-01-02')).toMatch(/^A fresh start/)
-    expect(yearSentence([plain('x', { done: true }), plain('y', { done: true })], {}, '2032-02-02')).toBe('You finished all 2.')
+    expect(yearSentence([plain('x', { done: true }), plain('y', { done: true })], {}, '2032-02-02')).toBe('')
   })
 
   it('counts the days to a year that has not begun', () => {

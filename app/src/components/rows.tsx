@@ -18,7 +18,15 @@ export function TrashButton({ label, onClick }: { label: string; onClick: () => 
 }
 
 /** Ticked means paid. */
-export function Check({ checked, onChange, label, disabled }: { checked: boolean; onChange?: (on: boolean) => void; label: string; disabled?: boolean }) {
+export function Check({ checked, onChange, label, disabled, settled }: { checked: boolean; onChange?: (on: boolean) => void; label: string; disabled?: boolean; /** Done, and not by hand: bright, though it cannot be changed. */ settled?: boolean }) {
+  if (settled) {
+    return (
+      <span className="relative block size-4">
+        <input type="checkbox" aria-label={label} title={label} checked disabled readOnly className="block size-4 appearance-none rounded-[3px] bg-zinc-100" />
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.25" aria-hidden className="pointer-events-none absolute inset-0 text-zinc-900"><path d="m3.5 8.5 3 3 6-7" /></svg>
+      </span>
+    )
+  }
   return (
     <input
       type="checkbox"

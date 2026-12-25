@@ -1,41 +1,28 @@
 /** A year's goals by part of life, each area once in the margin, all on one calendar. */
 import type { ReactNode } from 'react'
 import type { Area, GoalView, LifeData } from '../../../shared.ts'
-import type { GoalTrack } from '../../../../domains/life/goal-track.ts'
 import { startYear } from '../../../../core/month.ts'
 import { MAX_OPEN_GOALS } from '../../../../domains/life/goals.ts'
 import { NewGoal } from './GoalForm.tsx'
 import { GoalRow } from './GoalRow.tsx'
 import { habitStanding, habitTitle, weightStanding, weightTitle } from './goalWords.ts'
-import { HabitLane, MonthHead, WeightLane, hasMarks } from './Track.tsx'
+import { HabitLane, MonthHead, WeightLane, beside, hasMarks } from './Track.tsx'
 import type { Write } from './useLife.ts'
 import { AREA, AREA_ORDER } from './words.ts'
 
 const PAGE: Partial<Record<Area, string>> = { career: '#/life/career', health: '#/life/health', money: '#/savings' }
-const TWO = 'sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(14rem,42%)] sm:gap-6'
 
 /** Weight and habits stand beside the goals but live on Health, and take none of the five places. */
-function BodyRow({ title, line, lane }: { title: string; line: string; lane: ReactNode }) {
+function BodyRow({ title, line, lane, grid }: { title: string; line: string; lane: ReactNode; /** How the words and the line share the row. */ grid: string }) {
   return (
-    <li className={`border-b border-zinc-800/50 last:border-0 ${lane ? TWO : ''}`}>
+    <li className={`border-b border-zinc-800/50 last:border-0 ${lane ? grid : ''}`}>
       <a href="#/life/health" className="group block py-3 pl-7">
         <span className="text-sm font-medium text-zinc-100 group-hover:text-white">{title}</span>
         <span className="mt-0.5 block text-xs leading-relaxed tabular-nums text-zinc-400">{line}</span>
       </a>
-      {lane && <div className="hidden sm:block">{lane}</div>}
+      {lane && <div className="hidden pr-9 sm:block">{lane}</div>}
     </li>
   )
-}
-
-function Key({ goals, tracks, habits }: { goals: GoalView[]; tracks: Record<string, GoalTrack>; habits: boolean }) {
-  const some = (test: (t: GoalTrack) => boolean) => goals.some((g) => tracks[g.id] && test(tracks[g.id]!))
-  const said = [
-    some((t) => t.steps_done > 0) && 'A dot is something done.',
-    some((t) => t.months.some((m) => m.share !== null)) && 'A bar is how much of the way was behind it that month, dashed when the balance was not checked.',
-    habits && 'A square is a week, filled when met.',
-    goals.some((g) => !g.done && !g.let_go && (tracks[g.id]?.lands || g.by)) && 'A dashed ring is the month it should be done.',
-  ].filter(Boolean)
-  return said.length > 0 && <p className="mt-2 hidden text-[10px] text-zinc-600 sm:block">{said.join(' ')}</p>
 }
 
 export function GoalGroups({ goals, data, write, year, checks, advice, ask, body }: {
@@ -53,16 +40,17 @@ export function GoalGroups({ goals, data, write, year, checks, advice, ask, body
   const { weight, habits } = data.body_track
   const extra = body && (weight || habits.length > 0)
   const drawn = body === 'year' && Boolean(extra)
-  // A year with nothing dated has no calendar: past goals typed in later, or a plan with no months yet.
+  const grid = beside(year, data.today)
+  const plan = year > Number(data.today.slice(0, 4))
   const lanes = drawn || goals.some((g) => data.tracks[g.id] && hasMarks(g, data.tracks[g.id]!))
   const areas = AREA_ORDER.filter((a) => goals.some((g) => g.area === a) || (a === 'health' && extra))
   if (!areas.length) return <p className="border-y border-zinc-800 py-4 text-sm text-zinc-500">No goals yet.</p>
   return (
     <div>
-      {lanes && (
+      {lanes && plan && (
         <div className="hidden pb-1.5 sm:grid sm:grid-cols-[5.5rem_minmax(0,1fr)]">
           <span />
-          <div className={TWO}><span /><MonthHead year={year} today={data.today} /></div>
+          <div className={grid}><span /><div className="pr-9"><MonthHead /></div></div>
         </div>
       )}
       <div className="border-b border-zinc-800">
@@ -77,9 +65,9 @@ export function GoalGroups({ goals, data, write, year, checks, advice, ask, body
               ))}
               {a === 'health' && extra && (
                 <>
-                  {weight && <BodyRow title={weightTitle(weight)} line={weightStanding(weight)} lane={lanes && drawn && <WeightLane weight={weight} year={year} today={data.today} />} />}
+                  {weight && <BodyRow title={weightTitle(weight)} line={weightStanding(weight)} lane={lanes && drawn && <WeightLane weight={weight} year={year} />} grid={grid} />}
                   {habits.map((h) => (
-                    <BodyRow key={h.id} title={habitTitle(h)} line={drawn ? habitStanding(h) : 'Goes on from this year'} lane={lanes && drawn && <HabitLane habit={h} year={year} today={data.today} />} />
+                    <BodyRow key={h.id} title={habitTitle(h)} line={drawn ? habitStanding(h) : 'Goes on from this year'} lane={lanes && drawn && <HabitLane habit={h} year={year} />} grid={grid} />
                   ))}
                 </>
               )}
@@ -87,7 +75,6 @@ export function GoalGroups({ goals, data, write, year, checks, advice, ask, body
           </section>
         ))}
       </div>
-      {lanes && <Key goals={goals} tracks={data.tracks} habits={drawn && habits.length > 0} />}
     </div>
   )
 }
@@ -110,7 +97,7 @@ export function AreaGoals({ area, data, write }: { area: Area; data: LifeData; w
   const advice = (data.year_views[year]?.view?.advice ?? []).filter((a) => year > now || data.tracks[a.ref]?.next === null)
   return (
     <div>
-      {lanes && <div className="hidden pb-1.5 sm:block"><div className={TWO}><span /><MonthHead year={year} today={data.today} /></div></div>}
+      {lanes && year > now && <div className="hidden pb-1.5 sm:block"><div className={beside(year, data.today)}><span /><div className="pr-9"><MonthHead /></div></div></div>}
       {goals.length > 0 && (
         <ul className={`border-zinc-800 ${lanes ? 'border-y' : 'border-b'}`}>
           {goals.map((g) => <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} check={checks.find((c) => c.ref === g.id)} advice={advice.find((c) => c.ref === g.id)} />)}

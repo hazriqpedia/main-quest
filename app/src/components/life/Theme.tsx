@@ -6,7 +6,8 @@ import { demo } from '../../api.ts'
 import { quiet, toggleOff } from '../../form.ts'
 import type { Write } from './useLife.ts'
 
-const LARGE = 'text-3xl font-semibold leading-tight tracking-tight text-zinc-100 sm:text-5xl'
+/** The largest words of a page. Room is kept at the right for the count. */
+export const LARGE = 'text-3xl font-semibold leading-tight tracking-tight text-zinc-100 sm:pr-52 sm:text-5xl'
 
 export function Theme({ year, life, write, editable, prompt = false, ideas = [] }: {
   year: number

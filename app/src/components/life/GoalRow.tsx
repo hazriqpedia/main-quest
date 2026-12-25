@@ -29,7 +29,8 @@ import { Tag } from '../ui.tsx'
 import { EditGoal } from './GoalForm.tsx'
 import { GoalLines } from './GoalLines.tsx'
 import { standing } from './goalWords.ts'
-import { GoalLane } from './Track.tsx'
+import { MonthByMonth } from './MonthByMonth.tsx'
+import { GoalLane, beside } from './Track.tsx'
 import type { Write } from './useLife.ts'
 import { ASK_ABOUT, NEEDS_LOOK, VERDICT_WORDS } from './words.ts'
 
@@ -227,12 +228,13 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
 
   return (
     <li className="border-b border-zinc-800/50 last:border-0">
-      <div className={lanes ? 'sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(14rem,42%)] sm:gap-6' : ''}>
+      <div className={lanes ? `relative ${beside(goal.year, data.today)}` : ''}>
         <div className="flex items-start gap-3 py-3">
           <span className="mt-0.5">
             <Check
               label={`${goal.title} done`}
               checked={goal.done}
+              settled={goal.done && byFigures}
               onChange={demo || byFigures ? undefined : (done) => {
                 setTicked(done)
                 change((l) => changeGoal(l, goal.id, (g) => {
@@ -247,14 +249,14 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
           <div className="min-w-0 flex-1">
             <button ref={row} type="button" aria-expanded={open} aria-controls={panel} className="group flex w-full cursor-pointer items-start justify-between gap-3 text-left" onClick={() => setOpen(!open)}>
               <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={`text-sm font-medium ${isOpen ? 'text-zinc-100' : 'text-zinc-400'} group-hover:text-white`}>{goal.title}</span>
+                <span className={`text-sm font-medium ${goal.let_go ? 'text-zinc-500' : 'text-zinc-100'} group-hover:text-white`}>{goal.title}</span>
                 {area && <Tag>{area}</Tag>}
                 {goal.carried_from && <span className="text-xs text-zinc-500">since {goal.carried_from}</span>}
                 {look && <span className="rounded border border-zinc-300 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-zinc-100">{VERDICT_WORDS[check.verdict]}</span>}
                 {plan && !open && <span className="text-xs text-zinc-300 underline decoration-zinc-600 underline-offset-4">Claude has a plan</span>}
                 {goal.done && (ticked || reached) && <><Firework /><span role="status" className="text-xs text-zinc-300">Finished. Well done.</span></>}
               </span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`mt-1 shrink-0 text-zinc-500 group-hover:text-zinc-200 ${open ? 'rotate-90' : ''}`}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`mt-1 shrink-0 text-zinc-500 group-hover:text-zinc-200 ${lanes ? 'sm:absolute sm:right-0 sm:top-3' : ''} ${open ? 'rotate-90' : ''}`}>
                 <path d="m9 6 6 6-6 6" />
               </svg>
             </button>
@@ -272,7 +274,7 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
             )}
           </div>
         </div>
-        {lanes && <div className="hidden sm:block"><GoalLane goal={goal} track={track} today={data.today} /></div>}
+        {lanes && <div className="hidden pr-9 sm:block"><GoalLane goal={goal} track={track} today={data.today} /></div>}
       </div>
 
       {open && (
@@ -281,12 +283,13 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
             <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} write={write} onClose={() => { setEditing(false); row.current?.focus() }} />
           ) : (
             <>
-              <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-                <Steps goal={goal} write={write} adding={adding} setAdding={setAdding} />
+              <MonthByMonth track={track} />
+              <div className="grid gap-x-8 gap-y-4 empty:hidden lg:grid-cols-2">
+                {(isOpen || Boolean(goal.steps?.length)) && <Steps goal={goal} write={write} adding={adding} setAdding={setAdding} />}
                 <Said goal={goal} check={check} advice={advice} write={write} />
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <GoalLines goal={goal} write={write} editable={!demo} always />
+                {(isOpen || goal.why || goal.slipped) && <GoalLines goal={goal} write={write} editable={!demo} always />}
                 {!demo && (
                   <>
                     <button type="button" className={quiet} onClick={() => setEditing(true)}>Edit</button>

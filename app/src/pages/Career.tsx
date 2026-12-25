@@ -1,4 +1,4 @@
-/** Life › Career: where work stands, what you are working toward, and whether you could stop being paid. */
+/** Life › Career: where work stands, what you are working toward, and how long you could go without pay. */
 import type { LifeData } from '../../shared.ts'
 import { learningToGoal } from '../../../domains/life/goals.ts'
 import { demo } from '../api.ts'
@@ -15,23 +15,19 @@ import { RefreshLine } from '../components/RefreshLine.tsx'
 import { TrashButton, Check } from '../components/rows.tsx'
 import { Card, Section } from '../components/ui.tsx'
 import { quiet, shortMonth, today } from '../form.ts'
-import { rm, shortDate } from '../format.ts'
+import { shortDate } from '../format.ts'
 
 const link = `${quiet} underline underline-offset-4`
 const months = (value: number | null) => (value === null ? '–' : `${value} months`)
 
 function Answer({ data }: { data: LifeData }) {
-  const { readiness: r, profile } = data
-  const job = profile?.career.find((j) => !j.to)
-  const last = r.months_usual ?? r.months_regular
+  const job = data.profile?.career.find((j) => !j.to)
   return (
     <header>
       <h1 className="text-sm text-zinc-400">Your work</h1>
       <p className="mt-2 max-w-4xl text-2xl font-semibold leading-snug text-zinc-100">
         {job ? `${job.role ?? 'Working'} at ${job.employer} since ${shortMonth(job.from)}.` : <>Add your job in <a href="#/setup" className="underline decoration-zinc-600 underline-offset-4">Setup</a>.</>}
-        {last !== null && ` If pay stopped, your money would last about ${last} months${r.months_usual === null ? ', counting regular payments only' : ''}.`}
       </p>
-      <div className="mt-2 max-w-md"><Runway data={data} /></div>
     </header>
   )
 }
@@ -91,7 +87,7 @@ function Ready({ data, write }: { data: LifeData; write: Write }) {
         <div className="space-y-4">
           <Figure large label="At your usual spending" value={months(r.months_usual)} />
           <Figure large label="Regular payments only" value={months(r.months_regular)} note="food and daily needs not included" />
-          <p className="text-xs leading-relaxed text-zinc-500">From {rm(r.reachable_sen)} you could reach: emergency and growing money, EPF that can be taken out, and Tabung Haji above what you keep for the queue.</p>
+          <Runway data={data} />
         </div>
         <div>
           <ul className="space-y-2.5">
@@ -102,7 +98,8 @@ function Ready({ data, write }: { data: LifeData; write: Write }) {
                   <span className={c.done ? 'text-zinc-400' : 'text-zinc-100'}>{c.label}</span>
                   <span className="sr-only">{c.done ? ', done' : ', to do'}</span>
                   <span className="block text-xs text-zinc-500">
-                    {c.detail}{' '}
+                    {/* How many months is said beside it. */}
+                    {c.id !== 'money' && c.detail}{' '}
                     {c.id === 'cv' && !demo && (
                       <button type="button" className={link} onClick={() => void write((life) => ({ ...life, cv_updated: today() })).catch(() => undefined)}>
                         I updated it today
@@ -113,12 +110,6 @@ function Ready({ data, write }: { data: LifeData; write: Write }) {
               </li>
             ))}
           </ul>
-          {r.ending.length > 0 && (
-            <details className="mt-4 text-xs text-zinc-500">
-              <summary className="cursor-pointer hover:text-zinc-300">Instalments that end · {r.ending.length}</summary>
-              <ul className="mt-2 space-y-1">{r.ending.map((e) => <li key={e.name} className="flex max-w-sm justify-between gap-4"><span>{e.name}</span><span className="tabular-nums">{shortMonth(e.ends)}</span></li>)}</ul>
-            </details>
-          )}
         </div>
       </div>
     </Section>

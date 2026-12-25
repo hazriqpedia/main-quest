@@ -63,6 +63,8 @@ async function open(year?: number) {
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 const row = (title: string) => within(screen.getByRole('checkbox', { name: `${title} done` }).closest('li')!)
 const unfold = (title: string) => fireEvent.click(row(title).getByRole('button', { name: new RegExp(`^${title}`) }))
+/** The figure at the top right, with its words. */
+const count = () => screen.getByText(/^goals (achieved|chosen)$/).parentElement!.textContent
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
 describe('Goals: a running year', () => {
@@ -76,18 +78,29 @@ describe('Goals: a running year', () => {
     expect(within(areas[1]!).getByRole('link', { name: 'Money' }).getAttribute('href')).toBe('#/savings')
     expect(screen.queryByRole('region', { name: 'Faith' })).toBeNull()
     expect(areas[0]!.compareDocumentPosition(areas[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText('4 of 5 places used')).toBeTruthy()
+    expect(count()).toBe('0/4goals achieved')
   })
 
-  it('draws a balance month by month, solid where it was checked, with today on every row', async () => {
+  it('draws a goal as one thin line, and month by month only once its row is opened', async () => {
     at('2026-10-20')
-    life({ goals: [fund(1450), goal('a', { steps: [{ id: 's', text: 'Began', done_on: '2026-03-03' }] })] })
+    life({ goals: [fund(1450), goal('a', { steps: [{ id: 's', text: 'Began', done_on: '2026-03-03' }] }), goal('b')] })
     await open()
-    expect(row('Fill the fund').getAllByTestId('month-checked').length).toBeGreaterThan(0)
-    expect(row('Fill the fund').getAllByTestId('month-carried').length).toBeGreaterThan(0)
+    expect(row('Fill the fund').getAllByTestId('line')).toHaveLength(1)
     expect(row('Fill the fund').getByText(/RM 150 to go/)).toBeTruthy()
-    expect(screen.getAllByTestId('today-line')).toHaveLength(2)
     expect(screen.getByRole('img', { name: 'Invented a through 2026: steps done 3 Mar' })).toBeTruthy()
+    expect(row('Invented b').queryByRole('img')).toBeNull()
+    expect(screen.queryByRole('img', { name: /^What you held/ })).toBeNull()
+    unfold('Fill the fund')
+    expect(row('Fill the fund').getByRole('img', { name: /^What you held: from RM .* to RM 1,300 in Oct 2026/ })).toBeTruthy()
+  })
+
+  it('counts the goals achieved, and never says it twice', async () => {
+    life({ goals: [goal('a', { done: true, done_on: '2026-02-02' }), goal('b')] })
+    await open()
+    expect(count()).toBe('1/2goals achieved')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Invented b done' }))
+    await waitFor(() => expect(count()).toBe('2/2goals achieved'))
+    expect(screen.queryByText(/You finished/)).toBeNull()
   })
 
   it('offers the next step with its tick, and keeps the day it was done', async () => {
@@ -215,10 +228,9 @@ describe('Goals: a running year', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(stored().goals.at(-1).title).toBe(title))
     }
-    expect(screen.getByText('4 of 5 places used')).toBeTruthy()
     await add('Invented fifth')
     expect(stored().goals.at(-1)).not.toHaveProperty('someday')
-    await waitFor(() => expect(screen.getByText('5 of 5 places used')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Invented fifth done' })).toBeTruthy())
     await add('Invented sixth')
     expect(stored().goals.at(-1)).toMatchObject({ someday: true })
     await waitFor(() => expect(screen.getByText('Someday · 1')).toBeTruthy())
@@ -236,7 +248,7 @@ describe('Goals: a running year', () => {
     expect(health.getByText('Stretch, 1 a week')).toBeTruthy()
     expect(health.getByText(/Met in 2 of 2 recorded weeks/)).toBeTruthy()
     expect(health.getByRole('img', { name: /Weigh-ins in 2026: 1 Feb 80 kg, 1 Jun 78 kg/ })).toBeTruthy()
-    expect(screen.getByText('1 of 5 places used')).toBeTruthy()
+    expect(count()).toBe('0/1goals achieved')
   })
 
   it('puts Claude’s judgement in the row it is about, in view only when it wants a look', async () => {
@@ -300,7 +312,8 @@ describe('Goals: which year opens', () => {
     expect(window.location.hash).toBe('#/life/goals/2026')
     cleanup()
     await open(2026)
-    expect(heading()).toBe('Your 2026 · 49 weeks gone, 3 to go')
+    expect(heading()).toBe('Your 2026')
+    expect(screen.getByText('49 weeks gone, 3 to go')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Choose your goals for 2027' }).getAttribute('href')).toBe('#/life/goals/2027')
   })
 
@@ -422,12 +435,11 @@ describe('Goals: a year gone by', () => {
     draft({ summary: 'Invented look back.', checks: [{ ref: 'b', verdict: 'at_risk', judgement: 'Invented why not.' }] }, 2025)
     await open(2025)
     expect(heading()).toBe('Your 2025')
-    expect(screen.getByText('You finished 1 of 2.')).toBeTruthy()
+    expect(count()).toBe('1/2goals achieved')
     expect(within(screen.getByRole('region', { name: 'What happened' })).getByText('Invented thing')).toBeTruthy()
     const note = within(screen.getByRole('region', { name: 'Claude’s view' }))
     expect(note.getByText('Invented look back.')).toBeTruthy()
     expect(screen.queryByText('Invented summary.')).toBeNull()
-    expect(screen.queryByText(/places used/)).toBeNull()
     expect(screen.getByRole('link', { name: 'The whole of 2025' }).getAttribute('href')).toBe('#/life/2025')
   })
 

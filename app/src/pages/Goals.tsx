@@ -6,13 +6,14 @@ import { startYear } from '../../../core/month.ts'
 import { quietest, yearClock, yearSentence } from '../../../domains/life/goal-track.ts'
 import { MAX_OPEN_GOALS, openSteps, themeOf, unfinished } from '../../../domains/life/goals.ts'
 import { ClaudeNote } from '../components/life/ClaudeNote.tsx'
+import { GoalCount } from '../components/life/GoalCount.tsx'
 import { NewGoal } from '../components/life/GoalForm.tsx'
 import { GoalGroups, yearToOpen } from '../components/life/GoalGroups.tsx'
 import { SomedayList } from '../components/life/GoalLines.tsx'
 import { Ideas, ideasFor } from '../components/life/Ideas.tsx'
 import { NextUp } from '../components/life/NextUp.tsx'
-import { SoFar, soFar } from '../components/life/SoFar.tsx'
-import { Theme } from '../components/life/Theme.tsx'
+import { SoFar } from '../components/life/SoFar.tsx'
+import { LARGE, Theme } from '../components/life/Theme.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
 import { Points } from '../components/life/ViewParts.tsx'
 import { RefreshLine } from '../components/RefreshLine.tsx'
@@ -112,6 +113,8 @@ export function Goals({ year: asked }: { year: number | undefined }) {
   const behindCount = behind.reduce((total, o) => total + unfinished(o.goals, life.goals).length, 0)
   // A plan drafted before the year stays on offer only where the goal has no step of its own yet.
   const advice = (own?.advice ?? []).filter((a) => planning || (year === now && data.tracks[a.ref]?.next === null))
+  // The theme leads. A year over, or finished without one, is not asked for it.
+  const themed = Boolean(theme) || planning || (!over && (left.length > 0 || y.total === 0 || starting === null))
   const sentence = yearSentence(y.goals, data.tracks, today)
   const when = over ? null : clock.starts_in !== null ? `starts in ${count(clock.starts_in, 'day')}` : `${count(clock.weeks_gone, 'week')} gone, ${clock.weeks_left > 0 ? clock.weeks_left : count(clock.days_left, 'day')} to go`
 
@@ -120,10 +123,20 @@ export function Goals({ year: asked }: { year: number | undefined }) {
       <YearPicker year={year} now={now} choices={years.map((o) => ({ year: o.year, done: o.done, total: o.total }))} onChange={(next) => { window.location.hash = `#/life/goals/${next}` }} />
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
 
-      <header className="mb-8">
-        <h1 className="mb-2 text-sm text-zinc-400">Your {year}{when && ` · ${when}`}</h1>
-        <Theme key={year} year={year} life={life} write={write} editable={!over} prompt={planning} ideas={planning ? (own?.themes ?? []) : []} />
-        {sentence && <p className={theme ? 'mt-3 max-w-3xl text-base leading-relaxed text-zinc-300' : 'mt-1 max-w-3xl text-2xl font-semibold leading-snug text-zinc-100'}>{sentence}</p>}
+      <header className="relative mb-10">
+        {planning ? <GoalCount done={left.length} total={MAX_OPEN_GOALS} words="goals chosen" /> : y.total > 0 && <GoalCount done={y.done} total={y.total} words="goals achieved" />}
+        {themed ? (
+          <>
+            <h1 className="mb-2 text-sm text-zinc-400">Your {year}{when && ` · ${when}`}</h1>
+            <Theme key={year} year={year} life={life} write={write} editable={!over} prompt ideas={planning ? (own?.themes ?? []) : []} />
+          </>
+        ) : (
+          <>
+            {when && <p className="mb-2 text-sm text-zinc-400">{when[0]!.toUpperCase() + when.slice(1)}</p>}
+            <h1 className={LARGE}>Your {year}</h1>
+          </>
+        )}
+        {sentence && <p className="mt-3 max-w-3xl text-base leading-relaxed text-zinc-300">{sentence}</p>}
         {planning && <div className="mt-4"><Ready year={year} goals={y.goals} theme={theme} /></div>}
         {!over && !planning && <NextUp goals={y.goals} data={data} write={write} />}
       </header>
@@ -143,10 +156,7 @@ export function Goals({ year: asked }: { year: number | undefined }) {
           ask={over || planning ? null : quietest(y.goals, data.tracks)}
           body={over ? null : planning ? 'words' : 'year'}
         />
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-x-6 gap-y-2 text-xs text-zinc-500">
-          <div className="min-w-0 flex-1"><NewGoal key={year} year={year} accounts={data.accounts} write={write} full={full} /></div>
-          {(planning || (!over && left.length > 0)) && <p>{left.length} of {MAX_OPEN_GOALS} places used</p>}
-        </div>
+        <div className="mt-3"><NewGoal key={year} year={year} accounts={data.accounts} write={write} full={full} /></div>
         {behindCount > 0 && (
           <p className="mt-2 text-xs text-zinc-500">
             {behindCount} unfinished from earlier years. <a href={`#/life/goals/${behind.at(-1)!.year}`} className={link}>See {behind.at(-1)!.year}</a>
@@ -160,9 +170,9 @@ export function Goals({ year: asked }: { year: number | undefined }) {
         </Section>
       )}
 
-      {!planning && (y.happened.length > 0 || !over || soFar(y.goals, data, year).length > 0 || y.total > 0) && (
+      {!planning && (y.happened.length > 0 || !over || y.total > 0) && (
         <Section title={over ? 'What happened' : 'This year so far'} label={over ? 'What happened' : 'This year so far'}>
-          <SoFar key={year} goals={y.goals} happened={y.happened} data={data} write={write} year={year} />
+          <SoFar key={year} goals={y.goals} happened={y.happened} write={write} year={year} />
         </Section>
       )}
 

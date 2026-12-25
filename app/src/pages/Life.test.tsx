@@ -64,6 +64,9 @@ describe('Life: career', () => {
   it('shows how long the money lasts and ticks what is done', async () => {
     await open('career')
     expect(await screen.findByText('Ready if your pay stopped')).toBeTruthy()
+    // How long is said once, and instalments stay on Loans.
+    expect(screen.queryByText(/your money would last/)).toBeNull()
+    expect(screen.queryByText(/Instalments that end/)).toBeNull()
     expect(screen.getByText('CV up to date').parentElement!.textContent).toContain('to do')
 
     fireEvent.click(screen.getByRole('button', { name: 'I updated it today' }))

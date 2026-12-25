@@ -436,3 +436,11 @@ Asked for: Goals felt bloated, badly grouped and boring, just before a new year 
 - **Claude judges each thing once, for one year,** and may not use a pace word the script did not give. Steps taken from Claude are marked, so the next review sees what was done with them.
 - **Older copies of the app refuse the new fields** (`steps`, `by`, `set_on`, `was`), so update every computer before saving anything.
 - **Left for later:** following every suggestion on every screen, a half-year summary, goals to stay above a figure.
+
+## 2026-12-25 (Goals, drawn quietly)
+
+The user on the running year: ugly, and the months do not fit the product, while the year being planned looks right.
+
+- **The month blocks and the shared calendar are gone.** They were the brightest thing on the page and mostly showed when a balance was checked. This replaces “one calendar and one today line” above. A goal is one thin line; its months are in the opened row.
+- **“1/6 goals achieved” at the top right** (the user's idea). It replaces the sentence that counted and “places used”, so it is said once. Late in a year it pulls towards the last ones.
+- **Career says each thing once.** How long money would last was there three times. Instalments that end are on Loans, not Career; Claude still gets them for the layoff question.

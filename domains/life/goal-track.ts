@@ -50,8 +50,8 @@ export interface GoalTrack {
   /** How far the balance went since then. A balance that rose is not money saved. */
   moved: number | null
   to_go: number | null
-  /** Each month of the year: how much of the way was behind it, 0 to 1. Null where not known or still to come. */
-  months: { month: string; share: number | null; measured: boolean }[]
+  /** Each month of the year: what was held, and how much of the way was behind it, 0 to 1. Null where not known or still to come. */
+  months: { month: string; value: number | null; share: number | null; measured: boolean }[]
   met_before_year: boolean
   reached: string | null
   /** The month the plan gets there. A statement about the plan, not about how it is going. */
@@ -159,7 +159,7 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
       track.months = Array.from({ length: 12 }, (_, i) => {
         const at = addMonths(`${year}-01`, i)
         const point = at <= month ? held.series.find((p) => p.month === at) : undefined
-        return { month: at, share: point ? (way <= 0 ? 1 : Math.min(Math.max((point.balance - start.balance) / way, 0), 1)) : null, measured: measured.has(at) }
+        return { month: at, value: point?.balance ?? null, share: point ? (way <= 0 ? 1 : Math.min(Math.max((point.balance - start.balance) / way, 0), 1)) : null, measured: measured.has(at) }
       })
       if (running && open) {
         track.pace = balancePace(held, target, year, today)
@@ -282,27 +282,21 @@ export function yearClock(year: number, today: string): { weeks_gone: number; we
 const money = (hundredths: number, unit: 'RM' | 'g') =>
   unit === 'g' ? `${hundredths / 100} g` : `RM ${Math.round(hundredths / 100).toLocaleString('en-MY')}`
 
-/** The year in a sentence or two: what moved, never what failed to. */
+/** The year in a sentence or two: what moved, never what failed to. How many were finished is counted beside it. */
 export function yearSentence(goals: GoalView[], tracks: Record<string, GoalTrack>, today: string): string {
   const year = goals[0]?.year
-  if (year === undefined) return ''
-  const total = goals.length
-  const done = goals.filter((g) => g.done).length
   const now = Number(today.slice(0, 4))
-  if (done === total) return total === 1 ? 'You finished the one you set.' : `You finished all ${total}.`
-  if (year < now) return done === 0 ? `None of the ${total} ${total === 1 ? 'was' : 'were'} finished.` : `You finished ${done} of ${total}.`
-  if (year > now) return ''
+  if (year === undefined || year > now) return ''
+  const when = year === now ? 'this year' : `in ${year}`
   const said: string[] = []
-  if (done > 0) said.push(`${done} of ${total} finished.`)
   const rose = goals
     .flatMap((g) => {
       const t = tracks[g.id]
-      return t && !g.done && t.kind === 'balance' && t.follows && t.unit && (t.moved ?? 0) > 0 ? [{ name: t.follows, moved: t.moved!, unit: t.unit, share: t.moved! / Math.max(t.target! - t.start!.value, 1) }] : []
+      return t && !t.met_before_year && t.kind === 'balance' && t.follows && t.unit && (t.moved ?? 0) > 0 ? [{ name: t.follows, moved: t.moved!, unit: t.unit, share: Math.min(t.moved! / Math.max(t.target! - t.start!.value, 1), 1) }] : []
     })
-    .toSorted((a, b) => b.share - a.share)[0]
-  if (rose) said.push(`${rose.name} went up ${money(rose.moved, rose.unit)} this year.`)
+    .toSorted((a, b) => b.share - a.share || b.moved - a.moved)[0]
+  if (rose) said.push(`${rose.name} went up ${money(rose.moved, rose.unit)} ${when}.`)
   const steps = goals.reduce((sum, g) => sum + (tracks[g.id]?.steps_done ?? 0), 0)
-  if (steps > 0) said.push(`${steps} ${steps === 1 ? 'step' : 'steps'} done so far.`)
-  return said.length ? said.join(' ') : 'A fresh start. The first small step counts most.'
+  if (steps > 0) said.push(`${steps} ${steps === 1 ? 'step' : 'steps'} done${year === now ? ' so far' : ''}.`)
+  return said.length || year < now || goals.some((g) => g.done) ? said.join(' ') : 'A fresh start. The first small step counts most.'
 }
-
