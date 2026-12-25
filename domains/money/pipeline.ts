@@ -15,6 +15,7 @@ import { weighInsOf } from '../life/activity.ts'
 import { readActivity } from '../life/activity-file.ts'
 import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
+import { savingsInsights, savingsTodos } from './savings-insights.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
 import { loansFacts } from './loans-facts.ts'
@@ -210,7 +211,9 @@ export function savings(paths: DataPaths, now = new Date()) {
 
   const worth = (a: SavingsAccount) => (a.unit === 'RM' ? a.balance : (a.gold?.value_sen ?? 0))
   const holds = new Map(file.accounts.map((a) => [a.id, holdsOf(a)]))
-  const spread = spreadOf(overview.accounts.map((a) => ({ name: a.name, holds: holds.get(a.id)!, value_sen: worth(a) })))
+  const spread = spreadOf(overview.accounts.map((a) => ({ name: a.name, holds: holds.get(a.id)!, value_sen: worth(a), place: a.provider ?? undefined })))
+  const insights = savingsInsights({ accounts: overview.accounts, holds, places: spread.largest_place, total_sen: overview.total_sen, today: date })
+  const todos = savingsTodos({ accounts: overview.accounts, today: date })
   // Money you could reach, by the one rule in reach.ts (not the same as the accounts tagged Emergency).
   const reachable = overview.reach.with_hajj_sen
 
@@ -241,6 +244,8 @@ export function savings(paths: DataPaths, now = new Date()) {
     based_on: sha256(JSON.stringify([file, transfers, about])),
     overview,
     net,
+    insights,
+    todos,
     health,
     spread,
     about,
@@ -263,7 +268,9 @@ export function readAbout(paths: DataPaths): About {
 
 /** The savings figures an advisor reads, without the month-by-month points. */
 export function savingsFacts(paths: DataPaths, now = new Date()) {
-  const { overview, based_on, today: date, health, age: years, spread, about, hajj_turn, body, net } = savings(paths, now)
+  const { file, overview, based_on, today: date, health, age: years, spread, about, hajj_turn, body, net, insights, todos, usual_from } = savings(paths, now)
+  const holds = new Map(file.accounts.map((a) => [a.id, holdsOf(a)]))
+  const named = (list: SavingsAccount[]) => list.map((a) => a.name)
   const result = {
     based_on,
     today: date,
@@ -290,11 +297,27 @@ export function savingsFacts(paths: DataPaths, now = new Date()) {
     /** Which savings could be used and which could not, worked out in reach.ts: quote it, never redo it. */
     reach: overview.reach,
     usual_monthly_sen: overview.usual_monthly_sen,
+    /** Closed months behind that figure; 0 means this month so far. */
+    usual_months: usual_from ? (usual_from.closed ? usual_from.months.length : 0) : null,
+    /** Put in and earned, known from `from` (null: the whole year). */
     this_year: overview.year,
+    /** By where each is held, largest first: one provider's accounts added up. */
+    places: overview.places,
+    /** What the screen already says under Worth knowing: do not repeat it. */
+    insights: insights.map((i) => i.text),
+    to_do: todos.map((t) => [t.title, t.note, t.accounts.map((a) => a.name).join(', ')].filter(Boolean).join(' · ')),
+    /** Plain to see and easy to leave: what the view should not let pass. */
+    overlooked: {
+      goals_passed: named(overview.accounts.filter((a) => a.goal && a.goal.remaining === 0 && a.goal.by && a.goal.by <= date.slice(0, 7))),
+      gold_without_price: named(overview.accounts.filter((a) => a.gold?.unpriced_grams)),
+      not_checked_lately: named(overview.accounts.filter((a) => a.stale)),
+      differences_to_explain: named(overview.accounts.filter((a) => a.growth.unexplained > 0)),
+      weak_answers: health.factors.filter((f) => f.from === 'you' && f.value !== null && f.value < 75).map((f) => f.title),
+    },
     total_at_year_end: overview.history.filter((p) => p.month.endsWith('-12')),
     accounts: overview.accounts.map(({ series: points, history, ...account }) => ({
       ...account,
-      put_in_line: undefined,
+      holds: holds.get(account.id),
       first_record: points[0]?.month ?? null,
       at_year_end: points.filter((p) => p.month.endsWith('-12')),
       records: history.length,

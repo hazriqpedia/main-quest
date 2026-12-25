@@ -1,107 +1,89 @@
-/** The words about your savings, in the main column: the score, then Claude's view of it. */
-import type { ReactNode } from 'react'
+/** Claude's view of the savings, under the accounts: the score, what matters most, then tabs to read in turn. */
 import { SOURCES } from '../../../../domains/money/benchmarks.ts'
-import type { SavingsData } from '../../../shared.ts'
+import type { SavingsData, SavingsView } from '../../../shared.ts'
 import { Questions } from '../about/Questions.tsx'
 import { RefreshLine } from '../RefreshLine.tsx'
-import { Card } from '../ui.tsx'
+import type { Tab } from '../Tabs.tsx'
+import { pointsTab, Verdict } from '../Verdict.tsx'
 import { Score } from './Score.tsx'
-import { VERDICT } from './words.ts'
 
-const heading = 'mb-2 text-sm font-medium text-zinc-100'
 const link = 'cursor-pointer text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100'
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="border-t border-zinc-800/50 pt-4">
-      <h3 className={heading}>{title}</h3>
-      {children}
-    </div>
-  )
-}
+const optionsTab = (options: SavingsView['options']): Tab => ({
+  id: 'money',
+  title: 'Where new money could go',
+  count: options.length,
+  content: (
+    <ul className="grid gap-x-8 gap-y-5 md:grid-cols-2">
+      {options.map((option) => (
+        <li key={option.name} className="border-t border-zinc-700 pt-3 text-sm leading-relaxed">
+          <h3 className="text-base font-medium leading-snug text-zinc-100">{option.name}</h3>
+          <p className="mt-1.5 text-zinc-300">{option.why}</p>
+          <p className="text-zinc-500">Good: {option.good}</p>
+          <p className="text-zinc-500">
+            Watch out: {option.watch_out}{' '}
+            {option.source && (
+              <a href={SOURCES[option.source]} target="_blank" rel="noopener noreferrer" className={link}>Source</a>
+            )}
+          </p>
+        </li>
+      ))}
+    </ul>
+  ),
+})
 
-export function ViewCard({ data, onOpen, onSaved }: { data: SavingsData; onOpen: (id: string) => void; onSaved: () => void }) {
+export function ViewCard({ data, onSaved }: { data: SavingsData; onSaved: () => void }) {
   const { view } = data
-  const name = new Map(data.accounts.map((a) => [a.id, a.name]))
-  const flagged = (['add', 'look'] as const).flatMap((verdict) => {
-    const ids = view?.accounts.filter((a) => a.verdict === verdict && name.has(a.id)).map((a) => a.id) ?? []
-    return ids.length ? [{ verdict, ids }] : []
-  })
+  const tabs = view
+    ? [pointsTab('todo', 'What to do', view.points), pointsTab('ignored', 'Easy to ignore', view.ignored), pointsTab('well', 'Going well', view.well), optionsTab(view.options)]
+    : []
 
   return (
-    <section aria-label="Claude’s view" className="mb-8">
-      <Card className="space-y-4 p-5">
-        <p className="flex items-center gap-2 text-xs uppercase tracking-wider text-zinc-500">
-          Claude’s view
-        </p>
-        <Score health={data.health} worry={view?.worry} onSaved={onSaved} />
-        {data.problem && <p className="whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
-
-        <RefreshLine kind="savings" exists={Boolean(view)} written={view?.written_on} changed={data.view_outdated} subject="a view of the savings" onDone={onSaved} />
-        {view && (
+    <Verdict
+      label="Claude’s view of your savings"
+      summary={view?.summary}
+      tabs={tabs}
+      above={
+        <>
+          <Score health={data.health} worry={view?.worry} onSaved={onSaved} />
+          {data.problem && <p className="mt-3 whitespace-pre-wrap text-xs text-zinc-400">{data.problem}</p>}
+        </>
+      }
+      between={
+        view && (
           <>
-            <div className="border-t border-zinc-800/50 pt-4">
-              <p className="text-sm leading-relaxed text-zinc-200">{view.summary}</p>
-              {view.for_your_age && (
-                <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                  <span className="text-zinc-200">For your age. </span>
-                  {view.for_your_age}
-                </p>
-              )}
-            </div>
-            {view.points.length > 0 && (
-              <Part title="What to do">
-                <ul className="space-y-3 border-l border-zinc-800 pl-4">
-                  {view.points.map((point) => (
-                    <li key={point.title} className="text-sm leading-relaxed">
-                      <span className="block font-medium text-zinc-100">{point.title}</span>
-                      <span className="text-zinc-400">{point.detail}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Part>
-            )}
-            {flagged.map(({ verdict, ids }) => (
-              <p key={verdict} className="text-sm leading-relaxed text-zinc-500">
-                {VERDICT[verdict]}:{' '}
-                {ids.map((id, i) => (
-                  <span key={id}>
-                    {i > 0 && ' · '}
-                    <button type="button" className={link} onClick={() => onOpen(id)}>{name.get(id)}</button>
-                  </span>
-                ))}
+            {view.for_your_age && (
+              <p className="mb-4 max-w-4xl text-sm leading-relaxed text-zinc-400">
+                <span className="text-zinc-200">For your age. </span>
+                {view.for_your_age}
               </p>
-            ))}
-            {view.options.length > 0 && (
-              <Part title="Where new money could go">
-                <ul className="divide-y divide-zinc-800/40">
-                  {view.options.map((option) => (
-                    <li key={option.name}>
-                      <details className="py-2 text-sm leading-relaxed">
-                        <summary className="cursor-pointer text-zinc-200 hover:text-zinc-100">{option.name}</summary>
-                        <p className="mt-1 text-zinc-300">{option.why}</p>
-                        <p className="text-zinc-500">Good: {option.good}</p>
-                        <p className="text-zinc-500">
-                          Watch out: {option.watch_out}{' '}
-                          {option.source && (
-                            <a href={SOURCES[option.source]} target="_blank" rel="noopener noreferrer" className={link}>Source</a>
-                          )}
-                        </p>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-              </Part>
             )}
-            {view.questions.length > 0 && (
-              <Part title="Claude is asking">
-                <Questions questions={view.questions} onSaved={onSaved} />
-              </Part>
+            {view.spotlights.length > 0 && (
+              <ul className="mb-5 grid gap-4 md:grid-cols-3">
+                {view.spotlights.map((s) => (
+                  <li key={s.title} className="rounded-lg border border-zinc-700 p-4">
+                    <p className="text-lg font-medium leading-snug text-zinc-100">{s.title}</p>
+                    <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{s.detail}</p>
+                  </li>
+                ))}
+              </ul>
             )}
           </>
-        )}
-        <p className="text-xs text-zinc-600">A second opinion from your records and public figures, not financial advice. Past returns do not promise future ones.</p>
-      </Card>
-    </section>
+        )
+      }
+      below={
+        <>
+          {view && view.questions.length > 0 && (
+            <div className="mt-6 border-t border-zinc-800/50 pt-4">
+              <h3 className="mb-2 text-sm font-medium text-zinc-100">Claude is asking</h3>
+              <Questions questions={view.questions} onSaved={onSaved} />
+            </div>
+          )}
+          <p className="mt-4 text-xs text-zinc-600">A second opinion from your records and public figures, not financial advice. Past returns do not promise future ones.</p>
+        </>
+      }
+    >
+      <RefreshLine kind="savings" exists={Boolean(view)} written={view?.written_on} changed={data.view_outdated} subject="a view of the savings" onDone={onSaved} />
+    </Verdict>
   )
 }

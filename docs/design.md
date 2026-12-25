@@ -1,5 +1,7 @@
 # Design
 
+**Revamping a screen?** Follow [main-quest-minimal-design-2.0.md](main-quest-minimal-design-2.0.md).
+
 Minimal, dark, modern. The base is shared with money_splitter and money_personal. main-quest adds a few RPG accents and nothing more. When in doubt: less.
 
 See it: `npm run dev`, then http://localhost:5175/?data=fixtures. `docs/design-preview.html` is the original static specimen.
@@ -29,6 +31,16 @@ This is the product's main taste. Check every screen against it.
 - **One icon per section**, a white line icon (`components/icons.tsx`). No coloured emoji.
 - **Room to breathe.** The summary column is wide enough that nothing truncates.
 - Remove before adding: if a label, box or control can go, it goes.
+
+## The standard page
+
+Every page with something to say at the top takes the shape of Goals (`components/Page.tsx`), full width, ruled between its parts:
+
+- **Header** (`PageHeader`): a small grey line, the large words (`LARGE`), one sentence; the one score on the right as `value/total`, what it counts, and its blocks. At most one card under the sentence, for the one thing to do next.
+- **Body:** one column, or two with `WithAside`, in named groups.
+- **Footer** (`PageFooter`): one column or two, for what is read after: Claude's view, links, what is kept for later.
+
+Goals and Savings use it. The other screens move to it one at a time.
 
 ## Reading screens
 
@@ -138,10 +150,13 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 
 ## Savings
 
-- Sectioned by what the money is for, with the section's share and change in its heading.
-- Words in the main column (Claude's view and the score, above the sections); totals and graphs in the side column. The column shows everything together, or the saving you picked; on a phone the picked one opens under its line.
-- **Side column, in order:** the total (with how much of it could be used if needed), the chart and split by purpose; **When you can use it** (ready now, can be sold in days, EPF you can take out, Tabung Haji above the kept amount, then what is not counted or has to wait, with dates; one line says how many months it covers); **Retirement** (EPF's three accounts, when each opens, progress to the age-60 Adequate level); **How spread out you are**.
-- **Emergency** has a "Where this number comes from" fold: the accounts tagged Emergency with their last-checked dates, and how usual spending is worked out. **Hajj** says how much stays for the queue and how much above it could be used.
+- It answers, in order: what have I put by, where is it, what is it for, is it growing; then what Claude thinks.
+- **Top:** the total, what was added since a fair month (one where most of the money had been checked), how much could be used; the money score as the header's score, which goes to its explanation. No line from Claude here: its steps are at the foot, and what needs a tap is in To do.
+- **Your savings:** grouped by **Where it is** (the default) or **What it is for**, remembered. Either way the order is by what the money is for (Emergency, Hajj, Growing, Retirement, as the side card lists them), then the largest first. One line per account, thin rules between, no boxes: name, the other grouping and the goal in words, a thin line of the checked balances, the change, the balance. A place gets a heading only when it holds two or more accounts, so no name is said twice. A dot after the name where Claude has something to say (grey; filled: look again; ring: add more), named in a key under the list; no badges. An account opens under its own line.
+- **Side column** (scrolls with the page, follows it on a narrow window): **To do** (everything that waits for a tap, by kind with the accounts named, as **Next** does on This month), the total over time with put in and earned, What it is for, **Worth knowing** (at most three facts, by script; nothing that is in To do).
+- **Under the list:** Targets (emergency money and Hajj side by side, the share large).
+- **Folded under that, each with its answer shown large:** If your pay stopped (one months figure, the one the score uses), Retirement and EPF, What your money is in.
+- **Claude's view** is last, full width and open: the score, the summary, up to three spotlights, then tabs (What to do, Easy to ignore, Going well, Where new money could go), then questions.
 - **Graphs** (`LineChart`): one solid white line; a second only as a dashed grey "money you put in", named in a key. One axis from zero, three gridlines, the value read in the caption on hover or arrow keys, and the history list as the table view.
 
 ## Scores
@@ -196,4 +211,4 @@ Greys only, to keep the no-colour rule. Because identity cannot rest on colour, 
 
 ## Not doing
 
-No pixel fonts for body text or headings, no game wording ("quest log", "level up"), no sprites or sounds, and no animation except one: a text-sized, multicolour firework beside "✓ All paid" (`AllPaid`). It bursts three times in three colours, then turns white and stays; it is white and still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.
+No pixel fonts for body text or headings, no game wording ("quest log", "level up"), no sprites or sounds, and no animation except two: a slow gleam on **Refresh** while a view of Claude's is behind the records, and a text-sized, multicolour firework beside "✓ All paid" (`AllPaid`). It bursts three times in three colours, then turns white and stays; it is white and still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.

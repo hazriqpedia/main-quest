@@ -208,11 +208,10 @@ describe('Dashboard', () => {
     expect(goals.getAttribute('href')).toBe(`#/life/goals/${new Date().getFullYear()}`)
   })
 
-  it('leads Savings with real figures, not a caption that reaches back for years', async () => {
+  it('leads Savings with real figures, and says from when the change is counted', async () => {
     render(<Dashboard />)
     const savings = within(await screen.findByRole('region', { name: 'How you stand' })).getByRole('link', { name: 'Savings' })
-    expect(savings.textContent).toMatch(/so far in \d{4}/)
-    expect(savings.textContent).not.toMatch(/since [A-Z][a-z]{2}/)
+    expect(savings.textContent).toMatch(/since [A-Z][a-z]{2} \d{4}/)
     expect(savings.textContent).toMatch(/to RM [\d.]+K?/)
   })
 

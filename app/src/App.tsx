@@ -137,7 +137,7 @@ export function App() {
               Finance
             </a>
             <a href="#/ask" aria-label="Ask Claude" title="Ask Claude" aria-current={route.page === 'ask' ? 'page' : undefined} className={link(route.page === 'ask')}>
-              <span aria-hidden className="text-base leading-none">✳</span>
+              <Icon name="ai" size={17} className="text-current" />
             </a>
             <span aria-hidden className="hidden select-none text-zinc-700 sm:inline">|</span>
             <a href="#/setup" aria-label="Setup" title="Setup" aria-current={route.page === 'setup' ? 'page' : undefined} className={link(route.page === 'setup')}>

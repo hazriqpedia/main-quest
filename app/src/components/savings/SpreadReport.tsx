@@ -1,7 +1,6 @@
 /** How spread out the money is: what it is in, and how much sits in one place. */
 import type { SavingsData } from '../../../shared.ts'
 import { rm } from '../../format.ts'
-import { Card } from '../ui.tsx'
 import { HOLDS_LABEL } from './words.ts'
 
 export function SpreadReport({ data }: { data: SavingsData }) {
@@ -10,9 +9,7 @@ export function SpreadReport({ data }: { data: SavingsData }) {
   const unpriced = data.accounts.some((a) => a.gold?.kinds.some((k) => k.grams > 0 && k.value_sen === null))
 
   return (
-    <section aria-label="How spread out you are">
-      <Card className="space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-zinc-500">How spread out you are</h2>
+    <div className="max-w-xl space-y-3">
         <ul className="space-y-1.5">
           {by_type.map((t) => (
             <li key={t.holds} className="text-xs">
@@ -30,11 +27,11 @@ export function SpreadReport({ data }: { data: SavingsData }) {
         {outside && (
           <p className="text-sm text-zinc-300">
             Outside retirement, {outside.largest_pct}% of {rm(outside.total_sen)} is in {outside.largest_name}.
+            {data.spread.largest_place && data.spread.largest_place.accounts > 1 && ` By where it is held, ${data.spread.largest_place.name} has ${data.spread.largest_place.pct}%.`}
           </p>
         )}
         {unpriced && <p className="text-[10px] text-zinc-600">Gold without a price is not counted here.</p>}
         {by_type.some((t) => t.holds === 'other') && <p className="text-[10px] text-zinc-600">Tag what each account is in with “Name and goal”.</p>}
-      </Card>
-    </section>
+    </div>
   )
 }

@@ -76,7 +76,7 @@ describe('transfers', () => {
 
   it('are the ticked savings that point at an account', () => {
     const log = month({ settled: ['saving-fund', 'saving-jar'], ticked_at: { 'saving-fund': '2026-10-05T00:00:00.000Z' } })
-    expect(transfersFrom([log], setup)).toEqual([transfer('2026-10', 100, '2026-10-05T00:00:00.000Z')])
+    expect(transfersFrom([log], setup)).toEqual([{ ...transfer('2026-10', 100, '2026-10-05T00:00:00.000Z'), paid_on: '2026-10-25' }])
   })
 
   it('disappear when unticked', () => {
@@ -161,5 +161,64 @@ describe('history over time', () => {
 
   it('is empty for an account with nothing recorded', () => {
     expect(series(ledger(account([]), []), '2026-04')).toEqual([])
+  })
+})
+
+describe('a saving ticked after its month', () => {
+  // Invented. Paid on the 22nd of October, ticked in November.
+  const late = (amount: number): Transfer => ({ account_id: 'fund', month: '2026-10', amount_rm: amount, at: '2026-11-04T09:00:00.000Z', paid_on: '2026-10-22' })
+  const start: Entry = { date: '2026-09-22', type: 'check', amount: 1000 }
+  const check = (date: string, amount: number): Entry => ({ date, type: 'check', amount })
+  const differences = (entries: Entry[], transfers: Transfer[]) =>
+    ledger(account(entries), transfers).history.filter((m) => m.type === 'check').map((m) => m.difference).reverse()
+
+  it('was already in a check made after payday that rose by at least as much', () => {
+    const entries = [start, check('2026-10-29', 1200), check('2026-11-06', 1200)]
+    expect(differences(entries, [late(200)])).toEqual([null, 0, 0])
+    expect(balance(entries, [late(200)])).toBe(120000)
+  })
+
+  it('stays after a check that had not risen by that much', () => {
+    const entries = [start, check('2026-10-29', 1000), check('2026-11-06', 1200)]
+    expect(differences(entries, [late(200)])).toEqual([null, 0, 0])
+  })
+
+  it('stays after a check made before payday', () => {
+    const entries = [start, check('2026-10-06', 1200)]
+    expect(differences(entries, [late(200)])).toEqual([null, 20000])
+    expect(balance(entries, [late(200)])).toBe(140000)
+  })
+
+  it('judges two late savings of one month together', () => {
+    const entries = [start, check('2026-10-29', 1200)]
+    expect(balance(entries, [late(150), late(100)])).toBe(145000)
+    expect(balance([start, check('2026-10-29', 1250)], [late(150), late(100)])).toBe(125000)
+  })
+
+  it('stays after the first check ever, which has nothing to rise from', () => {
+    expect(balance([check('2026-10-29', 1200)], [late(200)])).toBe(140000)
+  })
+})
+
+describe('EPF pays once a year', () => {
+  // Invented.
+  const entries = (from: string, to: string, added = 0): Entry[] => [
+    { date: from, type: 'check', amount: 1000 },
+    { date: to, type: 'check', amount: 1400, added },
+  ]
+
+  it('asks again when a rise was called earned with no payout in between', () => {
+    const book = ledger(account(entries('2026-08-12', '2026-11-18'), { holds: 'epf' }), [])
+    expect(book.history[0]).toMatchObject({ added: null, doubted: true })
+    expect(growth(book)).toMatchObject({ earned: 0, unexplained: 1 })
+  })
+
+  it('believes it across February and March, and for other accounts', () => {
+    expect(growth(ledger(account(entries('2026-02-01', '2026-04-10'), { holds: 'epf' }), []))).toMatchObject({ earned: 40000, unexplained: 0 })
+    expect(growth(ledger(account(entries('2026-08-12', '2026-11-18')), []))).toMatchObject({ earned: 40000 })
+  })
+
+  it('accepts an answer that it was salary', () => {
+    expect(growth(ledger(account(entries('2026-08-12', '2026-11-18', 400), { holds: 'epf' }), []))).toMatchObject({ put_in: 40000, unexplained: 0 })
   })
 })

@@ -78,7 +78,32 @@ textarea:focus-visible {
     stroke: #f4f4f5;
   }
 }
+/* A slow gleam across "Refresh" while what was written is behind the records. */
+.shine {
+  color: transparent;
+  background: linear-gradient(110deg, #a1a1aa 40%, #ffffff 50%, #a1a1aa 60%) 0 0 / 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  text-decoration-color: #a1a1aa;
+  animation: shine 2.8s linear infinite;
+}
+.shine:disabled {
+  animation: none;
+}
+@keyframes shine {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -66% 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .shine {
+    animation: none;
+    color: #f4f4f5;
+    background: none;
+  }
   .firework,
   .spark {
     animation: none;

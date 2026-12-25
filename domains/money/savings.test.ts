@@ -39,20 +39,19 @@ describe('savings overview', () => {
     ])
   })
 
-  it('compares with the same month last year', () => {
-    const { change_year_sen, accounts } = overview([rainy, fund])
-    // November 2025 held 2,000 + 500; now 3,000 + 1,000.
-    expect(change_year_sen).toBe(150000)
-    expect(accounts[0]!.change_year).toBe(100000)
+  it('compares with the earliest month of the year whose money had mostly been checked', () => {
+    // In Nov 2025 the unchecked part is under a tenth of the money.
+    const result = overview([rainy, { ...fund, entries: [past('2024-06-30', 100), past('2026-09-30', 1000)] }])
+    expect(result.change_from).toBe('2025-11')
+    expect(result.change_year_sen).toBe(190000)
+    expect(result.accounts[0]!.change_year).toBe(100000)
   })
 
-  it('says which month a change is really measured from', () => {
-    const sparse = { ...fund, entries: [past('2024-09-30', 500), past('2026-02-28', 900)] }
-    const result = overview([rainy, sparse])
-    // Nothing was recorded for the fund between Sep 2024 and Feb 2026.
-    expect(result.accounts.map((a) => a.change_from)).toEqual(['2025-11', '2024-09'])
-    expect(result.change_from).toBe('2024-09')
-    expect(result.sections.map((s) => s.change_from)).toEqual(['2025-11', '2024-09'])
+  it('does not measure from a figure carried forward from long before', () => {
+    const big = { ...fund, entries: [past('2024-07-31', 9000), past('2026-04-30', 9500)] }
+    const result = overview([rainy, big])
+    expect(result.change_from).toBe('2026-04')
+    expect(result.accounts.map((a) => a.change_from)).toEqual(['2025-11', '2024-07'])
   })
 
   it('draws the total over every month from the first record', () => {

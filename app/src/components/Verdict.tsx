@@ -33,23 +33,32 @@ function Steps({ steps }: { steps: string[] }) {
 export const pointsTab = (id: string, title: string, points: { title: string; detail: string }[]): Tab => ({ id, title, count: points.length, content: <Points points={points} /> })
 export const stepsTab = (id: string, title: string, steps: string[]): Tab => ({ id, title, count: steps.length, content: <Steps steps={steps} /> })
 
-export function Verdict({ summary, tabs, check = [], children }: {
+export function Verdict({ summary, tabs, check = [], label = 'Claude’s view of the year', above, between, below, children }: {
   /** Absent until it is written. */
   summary: string | undefined
   tabs: Tab[]
   /** What only the user can settle. */
   check?: { key: string; text: ReactNode }[]
-  /** The line that says when it was written, with its button. */
+  /** What the tabs are of. */
+  label?: string
+  /** Shown whether or not it is written; `between` sits after the summary, `below` after the tabs. */
+  above?: ReactNode
+  between?: ReactNode
+  below?: ReactNode
+  /** The line that says when it was written, with its button. It leads, so an old view is known before it is read. */
   children: ReactNode
 }) {
   const shown = tabs.filter((t) => t.count !== 0)
   return (
-    <Section title="Claude’s view" icon="analysis" label="Claude’s view">
+    <Section title="Claude’s view" icon="ai" label="Claude’s view">
       <Card className="p-5">
+        <div className="mb-5 border-b border-zinc-800/50 pb-3">{children}</div>
+        {above && <div className="mb-5">{above}</div>}
         {summary && (
           <>
             <p className="mb-3 max-w-4xl text-sm leading-relaxed text-zinc-300">{summary}</p>
-            <Tabs label="Claude’s view of the year" tabs={shown} />
+            {between}
+            <Tabs label={label} tabs={shown} />
             {check.length > 0 && (
               <div className="mt-6 border-t border-zinc-800/50 pt-4 text-sm">
                 <h3 className="text-xs uppercase tracking-wider text-zinc-500">To check</h3>
@@ -60,7 +69,7 @@ export function Verdict({ summary, tabs, check = [], children }: {
             )}
           </>
         )}
-        <div className={summary ? 'mt-5 border-t border-zinc-800/50 pt-3' : ''}>{children}</div>
+        {below}
       </Card>
     </Section>
   )

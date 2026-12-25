@@ -30,7 +30,7 @@ export function Suggests({ data, onDone }: { data: HomeData; onDone: () => void 
   const says = data.says.filter((s) => !focus || !repeats(s.title, focus))
   const rest = says.slice(SHOWN)
   return (
-    <Section title="Claude suggests" icon="notes" label="Claude suggests">
+    <Section title="Claude suggests" icon="ai" label="Claude suggests">
       {data.says.length === 0 ? (
         <Card className="text-sm text-zinc-500">
           Nothing yet. Write Claude’s view on <a href="#/savings" className={link}>Savings</a>, <a href="#/planning" className={link}>Planning</a> or <a href="#/life/goals" className={link}>Goals</a>.

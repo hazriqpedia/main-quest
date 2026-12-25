@@ -18,6 +18,9 @@ export function keyOf(kind: RefreshKind, month?: string): string {
   return kind === 'tax' || kind === 'year' || kind === 'goals_year' || kind === 'life_year' ? `${kind}:${month?.slice(0, 4)}` : kind
 }
 
+/** Writing again is a word in the line, not a button; it shines while the view is behind the records. */
+const again = 'cursor-pointer text-xs italic underline underline-offset-4 disabled:cursor-default disabled:opacity-40'
+
 export function RefreshLine({ kind, month, exists, written, changed, subject, action, strong = false, sync, onDone }: {
   kind: RefreshKind
   /** For a month's advice; for the tax view, any month of its year. */
@@ -81,7 +84,7 @@ export function RefreshLine({ kind, month, exists, written, changed, subject, ac
           ) : (
             <span>Nothing written yet.</span>
           )}
-          <button type="button" className={strong && !exists ? primary : changed || !exists ? secondary : quiet} disabled={demo || going !== null} title={demo ? 'Invented data cannot be changed.' : going ? 'Claude is still working on something else' : 'Uses your Claude plan'} onClick={() => void run()}>
+          <button type="button" className={exists ? (changed ? `${again} shine` : `${again} text-zinc-500 hover:text-zinc-200`) : strong ? primary : secondary} disabled={demo || going !== null} title={demo ? 'Invented data cannot be changed.' : going ? 'Claude is still working on something else' : 'Uses your Claude plan'} onClick={() => void run()}>
             {label}
           </button>
         </p>

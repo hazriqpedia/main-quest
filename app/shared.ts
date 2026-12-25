@@ -23,6 +23,7 @@ import type { lifeOverview } from '../domains/life/pipeline.ts'
 import type { Upkeep } from '../domains/home/freshness.ts'
 import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
+import type { Insight, Todo } from '../domains/money/savings-insights.ts'
 import type { Plan } from '../domains/money/plan.ts'
 import type { LoanFix, NewLoan } from '../domains/money/loan-scan.ts'
 import type { LoanLook } from './server/loanLook.ts'
@@ -136,6 +137,11 @@ export interface AboutData {
 }
 
 export interface SavingsData extends SavingsOverview {
+  /** A few things worth knowing, worked out from the records. */
+  insights: Insight[]
+  todos: Todo[]
+  /** How many closed months "usual spending" rests on; 0 means it is this month so far. Null when unknown. */
+  usual_months: number | null
   /** What you own minus what you owe. */
   net: { own_sen: number; installments_sen: number; cards_sen: number; net_sen: number }
   health: Health

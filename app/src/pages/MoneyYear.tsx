@@ -149,7 +149,7 @@ export function MoneyYear({ year }: { year: number }) {
       {something && (data.card ? (
         <YearVerdict card={data.card} onRefreshed={() => void load()} />
       ) : (
-        <Section title="Claude’s view" icon="analysis"><p className="text-sm text-zinc-500">Claude can look back once a month of {year} is closed on Review.</p></Section>
+        <Section title="Claude’s view" icon="ai"><p className="text-sm text-zinc-500">Claude can look back once a month of {year} is closed on Review.</p></Section>
       ))}
       {s.cards && (
         <Section title="Your cards" icon="cards" label="Your cards" aside={count(s.cards.statements, 'statement')}>

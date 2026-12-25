@@ -79,7 +79,7 @@ export function Dashboard() {
       </WithAside>
       <div className="mt-8 border-t border-zinc-800/50">
         {view ? (
-          <Fold title="Claude’s full view" found={`written ${shortDate(view.written_on)}${view.older ? ', older than your records' : ''}${asking > 0 ? ` · ${asking} question${asking === 1 ? '' : 's'} for you` : ''}`}>
+          <Fold title="Claude’s full view" icon="ai" found={`written ${shortDate(view.written_on)}${view.older ? ', older than your records' : ''}${asking > 0 ? ` · ${asking} question${asking === 1 ? '' : 's'} for you` : ''}`}>
             <BigPicture view={view} onSaved={load} />
           </Fold>
         ) : (

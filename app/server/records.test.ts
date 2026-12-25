@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -139,5 +139,28 @@ describe('checkWrite', () => {
     ['a form post', { 'content-type': 'text/plain' }, 415],
   ])('refuses %s', (_name, change, expected) => {
     expect(status(() => checkWrite({ ...good, ...change }))).toBe(expected)
+  })
+})
+
+describe('when a saving was ticked', () => {
+  const read = () => readRecords(paths, '2026-10')
+  const put = (settled: string[]) => {
+    const { log, logVersion } = read()
+    saveLog(paths, '2026-10', { ...log!, settled }, logVersion)
+    return read().log!
+  }
+
+  it('is not made up later for a tick that never had a time', () => {
+    const { log } = read()
+    const saving = log!.settled.find((id) => id.startsWith('saving-')) ?? 'saving-emergency-fund'
+    writeFileSync(paths.log('2026-10'), JSON.stringify({ ...log, settled: [saving], ticked_at: {} }))
+    expect(put([saving]).ticked_at).toEqual({})
+  })
+
+  it('is stamped for a new tick, and again after unticking', () => {
+    expect(put([]).ticked_at).toEqual({})
+    const first = put(['saving-emergency-fund'])
+    expect(first.ticked_at['saving-emergency-fund']).toBeTruthy()
+    expect(put(['saving-emergency-fund']).ticked_at).toEqual(first.ticked_at)
   })
 })

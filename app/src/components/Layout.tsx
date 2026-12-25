@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
  * Main content with a summary that stays in view: a right column on wide screens,
  * a bar along the bottom on narrow ones.
  */
-export function WithAside({ children, aside, bar, wide, flow }: {
+export function WithAside({ children, aside, bar, wide, flow, slim }: {
   children: ReactNode
   aside: ReactNode
   bar?: ReactNode
@@ -12,10 +12,12 @@ export function WithAside({ children, aside, bar, wide, flow }: {
   wide?: boolean
   /** A long side column that scrolls with the page, and follows the content on narrow screens. */
   flow?: boolean
+  /** With `flow`, a slimmer side column. */
+  slim?: boolean
 }) {
   if (flow) {
     return (
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_28rem] lg:gap-8">
+      <div className={`lg:grid lg:gap-8 ${slim ? 'lg:grid-cols-[minmax(0,1fr)_21rem]' : 'lg:grid-cols-[minmax(0,1fr)_28rem]'}`}>
         <div className="min-w-0">{children}</div>
         <aside className="mt-8 space-y-4 lg:mt-0">{aside}</aside>
       </div>

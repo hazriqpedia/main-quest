@@ -8,7 +8,7 @@ import type { SavingsData } from '../shared.ts'
 import { invalid, save, versionOf } from './records.ts'
 
 export function readSavings(paths: DataPaths, now = new Date()): SavingsData {
-  const { file, overview, net, based_on, today, health, spread, about } = savings(paths, now)
+  const { file, overview, net, insights, todos, usual_from, based_on, today, health, spread, about } = savings(paths, now)
   let view: SavingsData['view'] = null
   let problem: string | null = null
   try {
@@ -18,6 +18,9 @@ export function readSavings(paths: DataPaths, now = new Date()): SavingsData {
   }
   return {
     ...overview,
+    insights,
+    todos,
+    usual_months: usual_from ? (usual_from.closed ? usual_from.months.length : 0) : null,
     net,
     health,
     spread,

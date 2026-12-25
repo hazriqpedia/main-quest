@@ -29,7 +29,8 @@ export function ClaudeNote({ title = 'Claude’s view', summary, cheer, question
 }) {
   const kept = folds.filter((f) => f.count > 0)
   return (
-    <Section title={title} icon="analysis" label={title}>
+    <Section title={title} icon="ai" label={title}>
+      <div className="mb-4">{children}</div>
       {problem && <p className="mb-3 whitespace-pre-wrap text-xs text-zinc-400">{problem}</p>}
       <div className={summary && questions.length > 0 ? 'grid gap-x-10 gap-y-5 lg:grid-cols-2' : ''}>
         {summary && (
@@ -50,10 +51,7 @@ export function ClaudeNote({ title = 'Claude’s view', summary, cheer, question
           {kept.map((f) => <Fold key={f.title} title={f.title} found={String(f.count)}>{f.content}</Fold>)}
         </div>
       )}
-      <div className="mt-4">
-        {children}
-        <p className="mt-1.5 text-[10px] text-zinc-600">{foot}</p>
-      </div>
+      <p className="mt-4 text-[10px] text-zinc-600">{foot}</p>
     </Section>
   )
 }

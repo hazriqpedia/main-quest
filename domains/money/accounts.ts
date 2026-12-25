@@ -7,7 +7,7 @@
  */
 import { addMonths, lastDay, monthIndex } from '../../core/month.ts'
 import type { Goal } from '../../core/schemas.ts'
-import { savingKey } from './assemble.ts'
+import { payDate, savingKey } from './assemble.ts'
 import type { Account, AccountEntry, MonthLog, Setup } from './schemas.ts'
 
 export interface Transfer {
@@ -16,6 +16,8 @@ export interface Transfer {
   amount_rm: number
   /** When it was ticked. */
   at: string | undefined
+  /** The day that month's pay came, so a tick made late can be placed. */
+  paid_on?: string
 }
 
 export interface Movement {
@@ -31,6 +33,8 @@ export interface Movement {
   /** Of that difference, how much was your own money. Null while not said. */
   added: number | null
   imported: boolean
+  /** An EPF rise called earned when no payout fell in between: asked again. */
+  doubted?: boolean
   /** What the account held after this. */
   after: number
 }
@@ -49,7 +53,7 @@ export function transfersFrom(logs: MonthLog[], setup: Setup): Transfer[] {
   return logs.flatMap((log) =>
     (log.savings ?? setup.savings_plan)
       .filter((s) => s.account_id && s.amount_rm > 0 && log.settled.includes(savingKey(s)))
-      .map((s) => ({ account_id: s.account_id!, month: log.month, amount_rm: s.amount_rm, at: log.ticked_at[savingKey(s)] })),
+      .map((s) => ({ account_id: s.account_id!, month: log.month, amount_rm: s.amount_rm, at: log.ticked_at[savingKey(s)], paid_on: payDate(log.month, setup.payday) })),
   )
 }
 
@@ -65,11 +69,49 @@ function transferKey({ month, at }: Transfer): string {
 // "99" sorts after any time that day: without a matching record time, same-day order is entry order.
 const entryKey = ({ date, at }: AccountEntry) => (at?.startsWith(date) ? at : `${date}T99`)
 
+const signed = (e: AccountEntry) => (e.type === 'out' ? -hundredths(e.amount) : hundredths(e.amount))
+
+/**
+ * A saving ticked in a later month was probably in a balance checked since that month's pay, if the
+ * balance had risen by at least as much. Then it goes before that check, or it would count twice.
+ * Returns the check's place for each such month.
+ */
+function alreadyChecked(account: Account, transfers: Transfer[]): Map<string, string> {
+  const found = new Map<string, string>()
+  const late = transfers.filter((t) => t.at && t.at.slice(0, 7) > t.month && t.paid_on)
+  for (const month of new Set(late.map((t) => t.month))) {
+    const own = late.filter((t) => t.month === month)
+    const entries = account.entries.filter((e) => e.type !== 'price').sort((a, b) => entryKey(a).localeCompare(entryKey(b)))
+    const check = entries.find((e) => e.type === 'check' && e.date.startsWith(month) && e.date >= own[0]!.paid_on!)
+    if (!check) continue
+    const key = entryKey(check)
+    // What it should have held without these savings.
+    const moves = [
+      ...entries.filter((e) => entryKey(e) < key).map((e) => ({ key: entryKey(e), set: e.type === 'check', value: signed(e) })),
+      ...transfers.filter((t) => !own.includes(t) && transferKey(t) < key).map((t) => ({ key: transferKey(t), set: false, value: hundredths(t.amount_rm) })),
+    ].sort((a, b) => a.key.localeCompare(b.key))
+    if (!moves.length) continue
+    const expected = moves.reduce((held, m) => (m.set ? m.value : held + m.value), 0)
+    if (hundredths(check.amount) - expected >= own.reduce((total, t) => total + hundredths(t.amount_rm), 0)) found.set(month, key)
+  }
+  return found
+}
+
+/** EPF declares its dividend in February or March. */
+function payoutBetween(from: string, to: string): boolean {
+  for (let month = from.slice(0, 7); month <= to.slice(0, 7); month = addMonths(month, 1)) {
+    if (month.endsWith('-02') || month.endsWith('-03')) return true
+  }
+  return false
+}
+
 export function ledger(account: Account, transfers: Transfer[], upto?: string): Ledger {
+  // Grams cannot be filled by ringgit.
+  const own = account.unit === 'RM' ? transfers.filter((t) => t.account_id === account.id) : []
+  const placed = alreadyChecked(account, own)
   const moves = [
-    // Grams cannot be filled by ringgit.
-    ...(account.unit === 'RM' ? transfers.filter((t) => t.account_id === account.id) : []).map((t) => ({
-      key: transferKey(t),
+    ...own.map((t) => ({
+      key: (t.at && t.at.slice(0, 7) > t.month && placed.get(t.month)) || transferKey(t),
       movement: {
         entry_id: null,
         date: t.at?.slice(0, 7) === t.month ? t.at.slice(0, 10) : `${t.month}-${String(lastDay(t.month)).padStart(2, '0')}`,
@@ -110,15 +152,18 @@ export function ledger(account: Account, transfers: Transfer[], upto?: string): 
   let started = false
   const history = moves.map(({ movement }): Movement => {
     let difference: number | null = null
+    let doubt = {}
     if (movement.type === 'check') {
       difference = started && !movement.imported ? movement.amount - balance : null
+      const earned = difference !== null && movement.added !== null && difference - movement.added > 0
+      if (earned && account.holds === 'epf' && checked && !payoutBetween(checked, movement.date)) doubt = { added: null, doubted: true }
       balance = movement.amount
       checked = movement.date
     } else {
       balance += movement.type === 'out' ? -movement.amount : movement.amount
     }
     started = true
-    return { ...movement, difference, after: balance }
+    return { ...movement, ...doubt, difference, after: balance }
   })
 
   return { balance, checked, history: history.reverse() }

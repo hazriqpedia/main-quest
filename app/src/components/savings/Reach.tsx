@@ -2,7 +2,7 @@
 import { PUBLIC } from '../../../../domains/money/benchmarks.ts'
 import type { SavingsData } from '../../../shared.ts'
 import { rm, shortDate } from '../../format.ts'
-import { Card, XpBar } from '../ui.tsx'
+import { XpBar } from '../ui.tsx'
 
 type Reach = SavingsData['reach']
 type Item = Reach['ready'][number]
@@ -33,13 +33,12 @@ export function WhenYouCanUse({ data }: { data: SavingsData }) {
   const at55 = reach.locked.filter((l) => l.opens_at_age === 55)
   if (data.total_sen === 0) return null
 
-  const without = months(reach.without_hajj_sen, usual)
-  const withHajj = months(reach.with_hajj_sen, usual)
+  const covered = months(reach.with_hajj_sen, usual)
+  const since = data.usual_months
+  const basis = since === 0 ? 'this month so far, as no month is closed yet' : since === 1 ? 'your one closed month' : `your last ${since} closed months`
 
   return (
-    <section aria-label="When you can use it">
-      <Card className="space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-zinc-500">When you can use it</h2>
+    <div className="max-w-xl space-y-3">
         <ul className="space-y-2">
           {reach.ready_sen > 0 && <Row label="Ready now" detail={names(reach.ready)} sen={reach.ready_sen} />}
           {reach.sellable_sen > 0 && <Row label="Can be sold in days" detail={names(reach.sellable)} sen={reach.sellable_sen} />}
@@ -48,13 +47,11 @@ export function WhenYouCanUse({ data }: { data: SavingsData }) {
         </ul>
 
         <p className="border-t border-zinc-800/50 pt-3 text-xs text-zinc-300" data-testid="runway">
-          {usual === null || without === null || withHajj === null
+          {usual === null || covered === null
             ? 'If income stopped: usual spending is not known yet. Close a month and it will show.'
-            : reach.hajj_spare_sen > 0
-              ? `If income stopped, this covers ${without} months of your usual ${rm(usual)} a month, or ${withHajj} months using Tabung Haji above ${keep}.`
-              : `If income stopped, this covers ${without} months of your usual ${rm(usual)} a month.`}
+            : `If income stopped, this covers ${covered} months of your usual ${rm(usual)} a month${reach.hajj_spare_sen > 0 ? `, counting Tabung Haji above ${keep}` : ''}.`}
         </p>
-        <p className="text-[10px] text-zinc-600">Usual spending is the average of your last three closed months. Locked money and money whose price moves are not counted.</p>
+        <p className="text-xs text-zinc-400">{usual !== null && `Usual spending is from ${basis}. `}Locked money and money whose price moves are not counted.</p>
 
         {(reach.price_moves_sen > 0 || kept.length > 0 || at50.length > 0 || at55.length > 0 || waiting.length > 0) && (
           <ul className="space-y-2 border-t border-zinc-800/50 pt-3">
@@ -65,8 +62,7 @@ export function WhenYouCanUse({ data }: { data: SavingsData }) {
             {waiting.map((l) => <Row key={l.id} label="Locked for retirement" detail={l.name} sen={l.amount_sen} />)}
           </ul>
         )}
-      </Card>
-    </section>
+    </div>
   )
 }
 
@@ -82,9 +78,7 @@ export function RetirementCard({ data }: { data: SavingsData }) {
   const enhanced = PUBLIC.epf.enhanced_at_60_rm * 100
 
   return (
-    <section aria-label="Retirement and EPF">
-      <Card className="space-y-3">
-        <h2 className="text-xs uppercase tracking-wider text-zinc-500">Retirement</h2>
+    <div className="max-w-xl space-y-3">
         {reach.epf.map(({ id, name, balance_sen: balance, access }) => {
           const percent = Math.min(Math.floor((balance / adequate) * 100), 100)
           return (
@@ -120,8 +114,7 @@ export function RetirementCard({ data }: { data: SavingsData }) {
             <span className="tabular-nums text-zinc-200">{rm(a.balance)}</span>
           </div>
         ))}
-        <p className="text-[10px] text-zinc-600">EPF rules and the age-60 figures are as of {PUBLIC.as_of}. Confirm them in i-Akaun.</p>
-      </Card>
-    </section>
+        <p className="text-xs text-zinc-400">EPF rules and the age-60 figures are as of {PUBLIC.as_of}. Confirm them in i-Akaun.</p>
+    </div>
   )
 }

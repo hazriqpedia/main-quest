@@ -1,6 +1,7 @@
 /** How things stand: one row for each part of life, each opening its own page. */
 import type { ReactNode } from 'react'
 import type { HomeData } from '../../../shared.ts'
+import { shortMonth } from '../../form.ts'
 import { monthLabel, rm } from '../../format.ts'
 import { moved, shortRm } from '../savings/words.ts'
 import { Card, Tag } from '../ui.tsx'
@@ -42,8 +43,8 @@ export function Stand({ data }: { data: HomeData }) {
               href={stale ? '#/savings/update' : '#/savings'}
               care={care('Money')}
               notes={[
-                savings.headline.this_year_sen !== null && `${moved(savings.headline.this_year_sen)} so far in ${savings.headline.year}`,
-                milestone && `${rm(milestone.to_go_sen)} to RM ${shortRm(milestone.target_sen)}${milestone.months !== null ? `, about ${milestone.months} month${milestone.months === 1 ? '' : 's'} at your recent pace` : ''}`,
+                savings.headline.change && `${moved(savings.headline.change.sen)} since ${shortMonth(savings.headline.change.since)}`,
+                milestone && `${rm(milestone.to_go_sen)} to RM ${shortRm(milestone.target_sen)}`,
                 stale && `${stale.count} balance${stale.count === 1 ? ' is' : 's are'} out of date${stale.since ? `, the oldest last checked in ${monthLabel(stale.since)}` : ', one never checked'}`,
               ]}
             >

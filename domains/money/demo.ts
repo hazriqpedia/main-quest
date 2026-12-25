@@ -7,9 +7,9 @@ import type { narrativeSchema } from '../../core/schemas.ts'
 import { writeDemoLife } from '../life/demo.ts'
 import { loansBasis } from './loans-facts.ts'
 import { planBasis } from './plan-facts.ts'
-import { close, draft, init } from './pipeline.ts'
+import { close, draft, init, savings } from './pipeline.ts'
 import { readJson, writeJson } from '../../core/files.ts'
-import { setupSchema, type ClosedMonth, type PlanView } from './schemas.ts'
+import { accountsFileSchema, setupSchema, type ClosedMonth, type PlanView, type SavingsView } from './schemas.ts'
 
 const FIXTURES = join(import.meta.dirname, '..', '..', 'fixtures', 'data')
 /** Fixed, so the demo gives the same result on any day. */
@@ -56,6 +56,20 @@ const PLAN_VIEW: Omit<PlanView, 'based_on'> = {
   questions: ['Is the year-end trip part of this plan?'],
 }
 
+/** Stands in for what Claude writes in a savings review. */
+const SAVINGS_VIEW: Omit<SavingsView, 'based_on'> = {
+  schema_version: 1,
+  written_on: '2026-10-31',
+  summary: 'Invented example text. The emergency money is growing, and most of everything sits in one place.',
+  points: [{ title: 'Finish the emergency money first', detail: 'It is the part you would need soonest.' }],
+  spotlights: [{ title: 'Saving every month', detail: 'The plan has gone in each month since July.' }],
+  well: [{ title: 'Nothing taken out', detail: 'No withdrawal is recorded.' }],
+  ignored: [{ title: 'The gold has no price', detail: 'So it is missing from your total. Type today’s price.' }],
+  accounts: [{ id: 'demo-fund', verdict: 'look', why: 'It was last checked a while ago.' }],
+  options: [],
+  questions: [],
+}
+
 /** Stands in for what Claude writes in a loans review. */
 const LOANS_VIEW: Omit<PlanView, 'based_on'> = {
   schema_version: 1,
@@ -97,5 +111,13 @@ export function runDemo(target: string, options: { loans?: boolean; life?: boole
   const setup = readJson(paths.setup, setupSchema)
   writeJson(paths.planView, { ...PLAN_VIEW, based_on: planBasis(setup, '2026-10') })
   writeJson(paths.loansView, { ...LOANS_VIEW, based_on: loansBasis(setup, '2026-10') })
+  // Two accounts in one place, so Savings has something to add up.
+  const file = readJson(paths.accounts, accountsFileSchema)
+  const spare = accountsFileSchema.shape.accounts.element.parse({
+    id: 'demo-spare', name: 'Spare change', unit: 'RM', purpose: 'growing', provider: 'Demo bank',
+    entries: [{ id: 'spare-1', date: '2026-06-18', type: 'check', amount: 320 }, { id: 'spare-2', date: '2026-10-19', type: 'check', amount: 365, added: 0 }],
+  })
+  writeJson(paths.accounts, { ...file, accounts: [...file.accounts.map((a) => (a.unit === 'RM' ? { ...a, provider: 'Demo bank' } : a)), ...(options.life ? [spare] : [])] })
+  writeJson(paths.savingsView, { ...SAVINGS_VIEW, based_on: savings(paths, NOW).based_on })
   return closed.at(-1)!
 }

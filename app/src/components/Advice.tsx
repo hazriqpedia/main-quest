@@ -66,7 +66,7 @@ export function Advice({ month, advice, sync, onRefreshed }: { month: MonthView;
   const refresh = <RefreshLine kind="money" month={month.month} exists={Boolean(advice)} changed={Boolean(advice?.outdated)} subject="advice" sync={sync} onDone={onRefreshed} />
 
   return (
-    <Section title="Claude’s advice" icon="notes" label="Claude’s advice">
+    <Section title="Claude’s advice" icon="ai" label="Claude’s advice">
       {!advice ? (
         open && refresh
       ) : (

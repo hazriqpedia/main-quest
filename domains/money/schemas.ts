@@ -128,6 +128,8 @@ export const accountSchema = z
     unit: z.enum(['RM', 'g']),
     purpose: z.enum(PURPOSES).default('other'),
     holds: z.enum(HOLDS).optional(),
+    /** Where the user logs in to see it, so one provider's accounts add up. */
+    provider: z.string().trim().min(1).max(60).optional(),
     goal: z.strictObject({ target: z.number().positive(), by: monthSchema.optional() }).optional(),
     entries: z.array(accountEntrySchema),
   })
@@ -165,6 +167,11 @@ export const savingsViewSchema = z.strictObject({
   based_on: z.string(),
   summary: z.string().min(1),
   points: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).default([]),
+  /** The few things that matter most right now, set large. */
+  spotlights: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
+  well: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
+  /** Plain to see and left undone: what it costs, and one small step. */
+  ignored: z.array(z.strictObject({ title: z.string().min(1), detail: z.string().min(1) })).max(3).default([]),
   accounts: z.array(
     z.strictObject({ id: idSchema, verdict: z.enum(VERDICTS), why: z.string().min(1), step: z.string().min(1).optional() }),
   ),
