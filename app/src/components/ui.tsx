@@ -46,10 +46,11 @@ export function Tag({ children }: { children: ReactNode }) {
 }
 
 /** A check that needs no action: one line with what it found, open on a tap. */
-export function Fold({ title, found, open, children }: { title: string; found: string; open?: boolean; children: ReactNode }) {
+export function Fold({ title, icon, found, open, children }: { title: string; icon?: IconName; found: string; open?: boolean; children: ReactNode }) {
   return (
     <details open={open} className="border-b border-zinc-800/50 py-3">
       <summary className="cursor-pointer text-sm text-zinc-300 hover:text-zinc-100">
+        {icon && <Icon name={icon} size={13} className="mr-2 inline text-zinc-400" />}
         {title} <span className="text-zinc-500">· {found}</span>
       </summary>
       <div className="pt-3">{children}</div>

@@ -10,7 +10,7 @@ import { shortMonth } from '../../form.ts'
 import { dayLabel, monthLabel } from '../../format.ts'
 import { about } from './goalWords.ts'
 
-const TALL = 24
+export const TALL = 24
 const WEEKS = 12
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D']
 
@@ -41,7 +41,7 @@ const Lane = ({ label, low = false, children }: { label: string; /** On the row'
   </div>
 )
 
-const Mark = ({ x, y, open = false }: { x: number; y: number; /** Still to come. */ open?: boolean }) => (
+export const Mark = ({ x, y, open = false }: { x: number; y: number; /** Still to come. */ open?: boolean }) => (
   <i
     data-testid={open ? 'ring' : 'mark'}
     className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${open ? 'size-3 border border-dashed border-zinc-400 bg-[#09090b]' : 'size-[7px] bg-zinc-100 ring-[3px] ring-[#09090b]'}`}
@@ -51,7 +51,7 @@ const Mark = ({ x, y, open = false }: { x: number; y: number; /** Still to come.
 
 interface At { x: number; value: number }
 /** One line through what was really recorded, lowest at the foot. */
-function Line({ points, goal, children }: { points: At[]; goal: number; children?: (y: (value: number) => number) => ReactNode }) {
+export function Line({ points, goal, children }: { points: At[]; goal: number; children?: (y: (value: number) => number) => ReactNode }) {
   const all = [...points.map((p) => p.value), goal]
   const [low, high] = [Math.min(...all), Math.max(...all)]
   const y = (value: number) => TALL - 2 - ((value - low) / (high - low || 1)) * (TALL - 4)

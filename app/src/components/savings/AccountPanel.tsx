@@ -37,7 +37,9 @@ function Difference({ move, purpose, onAnswer }: { move: Movement; purpose: Acco
       <p className="text-zinc-200">
         {rm(Math.abs(move.difference!))} {up ? 'more' : 'less'} than expected on {shortDate(move.date)}.
       </p>
-      <p className="mb-2 text-xs text-zinc-500">Where did it come from?</p>
+      <p className="mb-2 text-xs text-zinc-500">
+        {move.doubted ? 'EPF pays once a year, around March. Was this from your salary? If it was a dividend, add it with + Dividend.' : 'Where did it come from?'}
+      </p>
       {some ? (
         <Form
           onCancel={() => setSome(false)}
@@ -51,12 +53,12 @@ function Difference({ move, purpose, onAnswer }: { move: Movement; purpose: Acco
         </Form>
       ) : (
         <div className="flex flex-wrap gap-1.5">
-          {answers.map((answer, i) => (
+          {(move.doubted ? [yours] : answers).map((answer, i) => (
             <button key={answer.text} type="button" disabled={demo} className={i === 0 ? toggleOn : toggleOff} onClick={() => void onAnswer(answer.added)}>
               {answer.text}
             </button>
           ))}
-          <button type="button" disabled={demo} className={toggleOff} onClick={() => setSome(true)}>Some of each</button>
+          {!move.doubted && <button type="button" disabled={demo} className={toggleOff} onClick={() => setSome(true)}>Some of each</button>}
         </div>
       )}
     </div>
@@ -246,7 +248,8 @@ function History({ account, record, save }: { account: AccountView; record: Acco
   )
 }
 
-export function AccountPanel({ account, record, data, save, remove, onClose }: {
+export function AccountPanel({ account, record, data, places, save, remove, onClose }: {
+  places: string[]
   account: AccountView
   record: Account
   data: SavingsData
@@ -325,7 +328,7 @@ export function AccountPanel({ account, record, data, save, remove, onClose }: {
           </button>
         ))}
       </div>
-      {action === 'edit' && <EditForm account={record} onSave={save} onCancel={close} />}
+      {action === 'edit' && <EditForm account={record} places={places} onSave={save} onCancel={close} />}
       {(action === 'in' || action === 'dividend' || action === 'out' || action === 'check') && (
         <EntryForm key={action} type={action} today={data.today} epf={record.holds === 'epf'} couldBeEpf={record.purpose === 'retirement' && record.holds !== 'epf'} onSave={(entry) => add(entry)} onCancel={close} />
       )}

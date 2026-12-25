@@ -54,6 +54,7 @@ Scripts do the math (`CLAUDE.md`). Quote only: figures in `public.zakat`, `publi
 
 Put it in `data/savings.view.json`, **keeping what is already there** (read it first; this skill adds, it does not replace the savings review). Keep `schema_version`, `based_on` and the existing fields; add to:
 
+- `spotlights` and `well`: leave as they are. `ignored`: add a zakat point only if something due is plainly being left, up to 3 in total.
 - `points`: up to 3 in total; if full, replace the weakest, and say so. Zakat-first points start "Zakat:".
 - `accounts`: add a one- or two-sentence zakat note into the account's `why`, or a `step`, only for accounts zakat touches.
 - `options`: up to 4 in total. Each has a `good`, a `watch_out`, and a `source` that is one of `source_names` (for example `zakat_asb`, `zakat_asnb_class_b`, `zakat_th`, `th_2025`, `epf_history`), never an address.

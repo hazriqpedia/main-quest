@@ -43,7 +43,7 @@ Money is one part. Goals are chosen for a year and followed through it, each wit
 
 ## Seeing it
 
-The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings groups the accounts by what they are for, shows their history back to 2019, and helps decide whether to keep going, add more, hold or look again; ticking a saving updates it without any extra step.
+The user wants to know in a few seconds how the month went. Review answers first, in plain words, then flags what needs a look and gives advice that is about this person, for the month so far as well as closed months. Figures stay folded. Savings shows what is put by, where it is held and what it is for, its history back to 2019, and then Claude's honest view of it, including what is plain to see and left undone; ticking a saving updates it without any extra step.
 
 ## Ask Claude
 

@@ -19,6 +19,8 @@ beforeEach(() => {
   cpSync(join(import.meta.dirname, '..', '..', '..', 'fixtures', 'data'), root, { recursive: true })
   paths = dataPaths(root)
   vi.stubGlobal('confirm', () => true)
+  const kept = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
   vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
     const { pathname } = new URL(url, 'http://localhost')
     if (pathname === '/api/accounts' && options?.method === 'PUT') {
@@ -57,30 +59,37 @@ async function open() {
   render(<Savings />)
   await screen.findByTestId('total')
 }
+/** The folded lines under the list. */
+const unfold = (title: string) => {
+  click(new RegExp(`^${title}`))
+  return section(title)
+}
+const byPurpose = () => click('What it is for')
 async function select(name: RegExp) {
   await open()
-  click(name)
+  click(name, section('Your savings'))
 }
 
 describe('Savings: everything together', () => {
-  it('totals the accounts and sections them by purpose', async () => {
+  it('totals the accounts and can section them by purpose', async () => {
     await open()
+    byPurpose()
     // 2,000 + 500 a month ticked Jul-Oct, plus the unit trust. Gold has no price yet.
     expect(total()).toBe('RM 5,300.00')
     expect(section('Emergency').textContent).toContain('RM 4,000.00')
-    expect(section('Emergency').textContent).toContain('33% of RM 12,000.00')
+    expect(section('Targets').textContent).toContain('33% of RM 12,000.00')
     expect(section('Growing').textContent).toContain('Demo unit trust')
     expect(section('Growing').textContent).toContain('6.25 g')
     expect(screen.getByRole('img', { name: /Total over time/ })).toBeTruthy()
-    expect(screen.getByText(/Gold is not counted until you give it a price/)).toBeTruthy()
+    expect(section('Your savings').textContent).toContain('not in the total')
   })
 
   it('changes the emergency money target', async () => {
     await open()
-    click('Change target', section('Emergency'))
+    click('Change target', section('Targets'))
     fill('Emergency money target', '8000')
     click('Save')
-    await waitFor(() => expect(section('Emergency').textContent).toContain('50% of RM 8,000.00'))
+    await waitFor(() => expect(section('Targets').textContent).toContain('50% of RM 8,000.00'))
   })
 
   it('updates several balances at once', async () => {
@@ -139,11 +148,12 @@ describe('Savings: everything together', () => {
     expect(stored('trip-pot')).toMatchObject({ purpose: 'hajj', entries: [{ type: 'check', amount: 300 }] })
   })
 
-  it('puts a score and Claude’s view above the sections', async () => {
+  it('puts the accounts first, and Claude’s view after them', async () => {
     const { based_on } = savingsFacts(paths)
     writeFileSync(paths.savingsView, JSON.stringify({
       schema_version: 1, written_on: '2026-11-01', based_on, summary: 'Invented overall view.', worry: 'Invented answer about worry.',
       for_your_age: 'Invented age comparison.',
+      spotlights: [{ title: 'Invented spotlight', detail: 'Because.' }],
       options: [{ name: 'Invented option', why: 'Because.', good: 'Good bit.', watch_out: 'Careful bit.', source: 'tabung_haji' }],
       accounts: [{ id: 'demo-fund', verdict: 'look', why: 'Invented reason.' }],
     }))
@@ -154,12 +164,13 @@ describe('Savings: everything together', () => {
     expect(view.getByText('Invented answer about worry.')).toBeTruthy()
     expect(view.getByText('Invented age comparison.')).toBeTruthy()
     expect(view.getByText('Invented option')).toBeTruthy()
+    expect(view.getByText('Invented spotlight')).toBeTruthy()
+    fireEvent.click(view.getByRole('tab', { name: /Where new money could go/ }))
     expect(view.getByRole('link', { name: 'Source' }).getAttribute('href')).toBe(SOURCES.tabung_haji)
-    // Above the first section of accounts.
     const regions = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
-    expect(regions.indexOf('Claude’s view')).toBeLessThan(regions.indexOf('Emergency'))
+    expect(regions.indexOf('Claude’s view')).toBeGreaterThan(regions.indexOf('Your savings'))
 
-    fireEvent.click(view.getByRole('button', { name: 'Demo unit trust' }))
+    click(/^Demo unit trust/, section('Your savings'))
     expect(panel().textContent).toContain('Invented reason.')
   })
 
@@ -194,7 +205,7 @@ describe('Savings: everything together', () => {
     await waitFor(() => expect(stored('demo-fund').holds).toBe('invest_fund'))
     click('Close', panel())
 
-    const report = section('How spread out you are')
+    const report = unfold('What your money is in')
     expect(report.textContent).toContain('Investment funds')
     expect(report.textContent).toContain('Outside retirement, 75% of RM 5,300.00 is in Emergency fund.')
   })
@@ -205,7 +216,7 @@ describe('Savings: everything together', () => {
     writeFileSync(paths.accounts, JSON.stringify(file))
     await open()
 
-    expect(section('Hajj').textContent).toContain('3% of the RM 33,300.00 full cost for 2027')
+    expect(section('Targets').textContent).toContain('3% of the RM 33,300.00 full cost for 2027')
   })
 
   it('shows Claude’s view, and says when it is out of date', async () => {
@@ -219,7 +230,7 @@ describe('Savings: everything together', () => {
     await open()
     expect(screen.getByText('Invented overall view.')).toBeTruthy()
     expect(screen.queryByText(/have changed since/)).toBeNull()
-    click(/^Demo unit trust/, section('Growing'))
+    click(/^Demo unit trust/, section('Your savings'))
     expect(panel().textContent).toContain('Look again')
     expect(panel().textContent).toContain('Invented step.')
     cleanup()
@@ -304,6 +315,8 @@ describe('Savings: one account', () => {
     click('Save', panel())
 
     await waitFor(() => expect(stored('demo-fund')).toMatchObject({ purpose: 'retirement', goal: { target: 2600 } }))
+    click('Close', panel())
+    byPurpose()
     expect(section('Retirement').textContent).toContain('Demo unit trust')
   })
 
@@ -385,7 +398,7 @@ describe('Savings: when you can use it', () => {
     // Emergency 4,000 + unit trust 1,300 + EPF Fleksibel 200; the other 1,800 of EPF is locked.
     expect(total()).toBe('RM 7,300.00')
     expect(screen.getByTestId('usable').textContent).toContain('RM 5,500.00 of it could be used if needed')
-    const card = section('When you can use it')
+    const card = unfold('If your pay stopped')
     expect(card.textContent).toContain('Ready now')
     expect(card.textContent).toContain('Emergency fund')
     expect(card.textContent).toContain('Akaun Fleksibel')
@@ -398,21 +411,19 @@ describe('Savings: when you can use it', () => {
   it('shows what EPF holds, when each part opens, and says so in the section header', async () => {
     withEpf()
     await open()
-    const card = section('Retirement and EPF')
+    const card = unfold('Retirement and EPF')
     expect(within(card).getByText('Akaun Fleksibel · any time')).toBeTruthy()
     expect(card.textContent).toContain('RM 300.00')
     expect(card.textContent).toMatch(/Akaun Sejahtera · opens at 50, .*Mar 2040/)
     expect(card.textContent).toMatch(/Akaun Persaraan · locked until 55, .*Mar 2045/)
     expect(card.textContent).toContain('Adequate level at 60')
-    expect(section('Retirement').textContent).toContain('EPF locked until 55, part opens at 50')
   })
 
   it('treats EPF as all locked, and says what to type in, when the split was never entered', async () => {
     withEpf({ entries: [{ id: 'epf-1', date: '2026-10-01', type: 'check', amount: 2000 }] })
     await open()
     expect(screen.getByTestId('usable').textContent).toContain('RM 5,300.00 of it could be used if needed')
-    expect(section('Retirement and EPF').textContent).toContain('All of it counts as locked until 55')
-    expect(section('Retirement').textContent).toContain('locked for later')
+    expect(unfold('Retirement and EPF').textContent).toContain('All of it counts as locked until 55')
   })
 
   it('saves the three EPF accounts with a balance check, and refuses a split that does not add up', async () => {
@@ -449,8 +460,8 @@ describe('Savings: when you can use it', () => {
     await open()
     // Emergency 4,000 plus Tabung Haji 1,300 less the 500 kept.
     expect(screen.getByTestId('usable').textContent).toContain('RM 4,800.00 of it could be used if needed')
-    expect(section('Hajj').textContent).toContain('RM 500.00 stays for your place in the queue')
-    expect(section('Hajj').textContent).toContain('RM 800.00 above it could be used in an emergency')
+    expect(section('Targets').textContent).toContain('RM 500.00 stays for your place in the queue')
+    expect(section('Targets').textContent).toContain('RM 800.00 above it could be used in an emergency')
   })
 
   it('changes the amount kept for the Hajj queue', async () => {
@@ -458,10 +469,10 @@ describe('Savings: when you can use it', () => {
     file.accounts[1].purpose = 'hajj'
     writeFileSync(paths.accounts, JSON.stringify(file))
     await open()
-    expect(section('Hajj').textContent).toContain('nothing above it yet')
-    click('Change amount kept', section('Hajj'))
+    expect(section('Targets').textContent).toContain('nothing above it yet')
+    click('Change amount kept', section('Targets'))
     fill('Kept for the Hajj queue', '300')
-    click('Save', section('Hajj'))
+    click('Save', section('Targets'))
     await waitFor(() => expect(JSON.parse(readFileSync(paths.accounts, 'utf8')).hajj_keep_rm).toBe(300))
   })
 })
@@ -469,7 +480,7 @@ describe('Savings: when you can use it', () => {
 describe('Savings: where Emergency comes from', () => {
   it('lists the accounts behind the figure and how usual spending is meant', async () => {
     await open()
-    const emergency = section('Emergency')
+    const emergency = section('Targets')
     expect(within(emergency).getByText('Where this number comes from')).toBeTruthy()
     expect(emergency.textContent).toContain('Only accounts you tag Emergency count here')
     expect(emergency.textContent).toMatch(/Emergency fund\s*checked/)
@@ -483,5 +494,77 @@ describe('Savings: finding the EPF fields', () => {
     click('Check balance')
     expect(screen.queryByLabelText('Akaun Fleksibel')).toBeNull()
     expect(panel().textContent).toContain('Is this EPF?')
+  })
+})
+
+describe('Savings: to do', () => {
+  it('lists what waits for a tap in one place, and opens the account', async () => {
+    await open()
+    const todo = section('To do')
+    expect(todo.textContent).toContain('Say where a difference came from')
+    expect(todo.textContent).toContain('Type today’s gold price')
+    click('Demo gold', todo)
+    expect(within(panel()).getByRole('button', { name: 'Update gold price' })).toBeTruthy()
+    expect(section('Worth knowing').textContent).not.toContain('price')
+  })
+
+  it('lists the rows by what they are for, however large', async () => {
+    const file = JSON.parse(readFileSync(paths.accounts, 'utf8'))
+    file.accounts[1].entries.push({ id: 'big', date: '2026-10-19', type: 'check', amount: 90000 })
+    writeFileSync(paths.accounts, JSON.stringify(file))
+    await open()
+    const rows = section('Your savings').textContent!
+    // The emergency money is far smaller than the unit trust, and still comes first.
+    expect(rows.indexOf('Emergency fund')).toBeLessThan(rows.indexOf('Demo unit trust'))
+  })
+
+  it('gives an account held alone no heading of its own', async () => {
+    await open()
+    expect(screen.queryByRole('region', { name: 'Demo unit trust' })).toBeNull()
+  })
+})
+
+describe('Savings: by where it is held', () => {
+  it('adds up accounts at one place across purposes, once the places are saved', async () => {
+    await open()
+    click('Say where each account is held', section('To do'))
+    fill('Where Emergency fund is', 'Pocket')
+    fill('Where Demo unit trust is', 'Pocket')
+    // Guessed from the shared first word; emptied, it stands on its own.
+    expect((screen.getByLabelText('Where Demo gold is') as HTMLInputElement).value).toBe('Demo')
+    fill('Where Demo gold is', '')
+    click('Save')
+
+    await waitFor(() => expect(section('Pocket').textContent).toContain('RM 5,300.00'))
+    expect(stored('emergency-fund').provider).toBe('Pocket')
+    expect(stored('demo-gold').provider).toBeUndefined()
+  })
+
+  it('remembers how the list was grouped', async () => {
+    await open()
+    byPurpose()
+    cleanup()
+    await open()
+    expect(screen.getByRole('button', { name: 'What it is for' }).getAttribute('aria-pressed')).toBe('true')
+    expect(section('Emergency')).toBeTruthy()
+  })
+
+  it('opens an account under its line, with the total still in view', async () => {
+    await select(/^Demo unit trust/)
+    expect(document.getElementById('saving-demo-fund')!.contains(panel())).toBe(true)
+    expect(total()).toBe('RM 5,300.00')
+  })
+
+  it('asks about an EPF rise that was called earned when EPF pays nothing', async () => {
+    withEpf({ entries: [
+      { id: 'epf-1', date: '2026-08-12', type: 'check', amount: 2000 },
+      { id: 'epf-2', date: '2026-11-18', type: 'check', amount: 2400, added: 0 },
+    ] })
+    await select(/^EPF/)
+    expect(panel().textContent).toContain('EPF pays once a year')
+    expect(within(panel()).queryByRole('button', { name: 'It earned it' })).toBeNull()
+
+    click('From my salary or me', panel())
+    await waitFor(() => expect(stored('epf').entries.at(-1).added).toBe(400))
   })
 })

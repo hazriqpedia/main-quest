@@ -290,7 +290,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     next_month: { month: next, fit: attempt(() => fitOf(planOf(paths, next))) },
     savings: savings && {
       total_sen: savings.total_sen,
-      headline: headline({ total_sen: savings.total_sen, history: savings.history, today, accounts: stale }),
+      headline: headline({ total_sen: savings.total_sen, change_sen: savings.change_year_sen, change_from: savings.change_from, accounts: stale }),
       hajj: savings.hajj,
     },
     cushion: cushion === null ? null : { months: cushion, regular_only: life?.readiness.months_usual == null },

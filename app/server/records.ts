@@ -183,9 +183,13 @@ export function saveProfile(paths: DataPaths, value: unknown, version: unknown) 
 
 /** Keeps when each saving was first ticked; the browser cannot set it. */
 function stampTicks(paths: DataPaths, month: string, log: MonthLog, now: Date): MonthLog {
-  const before = existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema).ticked_at : {}
+  const before = existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema) : null
   const ticked_at = Object.fromEntries(
-    log.settled.filter((id) => id.startsWith('saving-')).map((id) => [id, before[id] ?? now.toISOString()]),
+    log.settled.filter((id) => id.startsWith('saving-')).flatMap((id) => {
+      // A tick saved before times were kept stays without one: stamping it now would date it wrongly.
+      const at = before?.ticked_at[id] ?? (before?.settled.includes(id) ? undefined : now.toISOString())
+      return at ? [[id, at]] : []
+    }),
   )
   return { ...log, ticked_at }
 }

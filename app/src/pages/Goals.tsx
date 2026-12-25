@@ -6,7 +6,6 @@ import { startYear } from '../../../core/month.ts'
 import { quietest, yearClock, yearSentence } from '../../../domains/life/goal-track.ts'
 import { MAX_OPEN_GOALS, openSteps, themeOf, unfinished } from '../../../domains/life/goals.ts'
 import { ClaudeNote } from '../components/life/ClaudeNote.tsx'
-import { GoalCount } from '../components/life/GoalCount.tsx'
 import { NewGoal } from '../components/life/GoalForm.tsx'
 import { GoalGroups, yearToOpen } from '../components/life/GoalGroups.tsx'
 import { SomedayList } from '../components/life/GoalLines.tsx'
@@ -16,6 +15,7 @@ import { SoFar } from '../components/life/SoFar.tsx'
 import { LARGE, Theme } from '../components/life/Theme.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
 import { Points } from '../components/life/ViewParts.tsx'
+import { PageFooter, PageHeader } from '../components/Page.tsx'
 import { RefreshLine } from '../components/RefreshLine.tsx'
 import { Card, Section } from '../components/ui.tsx'
 import { YearPicker } from '../components/YearPicker.tsx'
@@ -123,8 +123,7 @@ export function Goals({ year: asked }: { year: number | undefined }) {
       <YearPicker year={year} now={now} choices={years.map((o) => ({ year: o.year, done: o.done, total: o.total }))} onChange={(next) => { window.location.hash = `#/life/goals/${next}` }} />
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
 
-      <header className="relative mb-10">
-        {planning ? <GoalCount done={left.length} total={MAX_OPEN_GOALS} words="goals chosen" /> : y.total > 0 && <GoalCount done={y.done} total={y.total} words="goals achieved" />}
+      <PageHeader score={planning ? { value: left.length, total: MAX_OPEN_GOALS, words: 'goals chosen' } : y.total > 0 ? { value: y.done, total: y.total, words: 'goals achieved' } : undefined}>
         {themed ? (
           <>
             <h1 className="mb-2 text-sm text-zinc-400">Your {year}{when && ` · ${when}`}</h1>
@@ -136,10 +135,10 @@ export function Goals({ year: asked }: { year: number | undefined }) {
             <h1 className={LARGE}>Your {year}</h1>
           </>
         )}
-        {sentence && <p className="mt-3 max-w-3xl text-base leading-relaxed text-zinc-300">{sentence}</p>}
+        {sentence && <p className="mt-3 max-w-3xl text-sm leading-relaxed text-zinc-400">{sentence}</p>}
         {planning && <div className="mt-4"><Ready year={year} goals={y.goals} theme={theme} /></div>}
         {!over && !planning && <NextUp goals={y.goals} data={data} write={write} />}
-      </header>
+      </PageHeader>
 
       {planning && !own && <div className="mb-10"><PlanNote year={year} data={data} onDone={load} strong={!theme || y.total === 0} /></div>}
 
@@ -165,31 +164,35 @@ export function Goals({ year: asked }: { year: number | undefined }) {
       </section>
 
       {ideas.length > 0 && (
-        <Section title={free > 0 ? `${count(free, 'free place')}: ideas from Claude` : 'More ideas from Claude'} label="Ideas">
+        <Section title={free > 0 ? `${count(free, 'free place')}: ideas from Claude` : 'More ideas from Claude'} label="Ideas" icon="idea">
           <Ideas ideas={ideas} year={year} full={full} write={write} />
         </Section>
       )}
 
       {!planning && (y.happened.length > 0 || !over || y.total > 0) && (
-        <Section title={over ? 'What happened' : 'This year so far'} label={over ? 'What happened' : 'This year so far'}>
+        <Section title={over ? 'What happened' : 'This year so far'} label={over ? 'What happened' : 'This year so far'} icon="calendar">
           <SoFar key={year} goals={y.goals} happened={y.happened} write={write} year={year} />
         </Section>
       )}
 
-      {planning ? own && <PlanNote year={year} data={data} onDone={load} strong={false} /> : <YearNote key={year} year={year} now={now} full={full} data={data} write={write} onDone={load} />}
+      <PageFooter>
+        <div>
+          {planning ? own && <PlanNote year={year} data={data} onDone={load} strong={false} /> : <YearNote key={year} year={year} now={now} full={full} data={data} write={write} onDone={load} />}
 
-      {!over && (
-        <details className="mt-8">
-          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Someday · {data.someday.length}</summary>
-          <div className="mt-2"><SomedayList goals={data.someday} full={full} write={write} bringTo={year} /></div>
-        </details>
-      )}
-      <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-500">
-        {!planning && <a href={year === now ? '#/life' : `#/life/${year}`} className={link}>The whole of {year}</a>}
-        {!planning && year === now && starting === now + 1 && left.length === 0 && <a href={`#/life/goals/${now + 1}`} className={link}>Choose your goals for {now + 1}</a>}
-        {over && <a href={`#/life/goals/${yearToOpen(data)}`} className={link}>Goals for {yearToOpen(data)}</a>}
-        {starting !== null && starting === year && unfinished(years.find((o) => o.year === year - 1)?.goals ?? [], life.goals).length > 0 && <a href="#/rollover" className={link}>Close {year - 1} first</a>}
-      </p>
+          {!over && (
+            <details className="mt-8">
+              <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">Someday · {data.someday.length}</summary>
+              <div className="mt-2"><SomedayList goals={data.someday} full={full} write={write} bringTo={year} /></div>
+            </details>
+          )}
+          <p className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-zinc-500">
+            {!planning && <a href={year === now ? '#/life' : `#/life/${year}`} className={link}>The whole of {year}</a>}
+            {!planning && year === now && starting === now + 1 && left.length === 0 && <a href={`#/life/goals/${now + 1}`} className={link}>Choose your goals for {now + 1}</a>}
+            {over && <a href={`#/life/goals/${yearToOpen(data)}`} className={link}>Goals for {yearToOpen(data)}</a>}
+            {starting !== null && starting === year && unfinished(years.find((o) => o.year === year - 1)?.goals ?? [], life.goals).length > 0 && <a href="#/rollover" className={link}>Close {year - 1} first</a>}
+          </p>
+        </div>
+      </PageFooter>
     </>
   )
 }

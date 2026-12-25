@@ -1,4 +1,5 @@
 /** Ask Claude about your own records. It only reads; what it suggests is saved when you tap Save. */
+import { Icon } from '../components/icons.tsx'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import type { AskEvent, Conversation, Proposal } from '../../server/assist.ts'
 import { api, demo } from '../api.ts'
@@ -149,7 +150,7 @@ export function Assist() {
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8">
       <div className="min-w-0">
         <h1 className="mb-4 flex items-center gap-2 text-base font-medium text-zinc-300">
-          <span aria-hidden>✳</span> Ask Claude
+          <Icon name="ai" /> Ask Claude
         </h1>
 
         {!open && !busy && (

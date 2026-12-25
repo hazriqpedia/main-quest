@@ -55,7 +55,7 @@ export function GoalGroups({ goals, data, write, year, checks, advice, ask, body
       )}
       <div className="border-b border-zinc-800">
         {areas.map((a) => (
-          <section key={a} aria-label={AREA[a]} className="border-t border-zinc-800 sm:grid sm:grid-cols-[5.5rem_minmax(0,1fr)]">
+          <section key={a} aria-label={AREA[a]} className="border-t border-zinc-800 first:border-t-0 sm:grid sm:grid-cols-[5.5rem_minmax(0,1fr)]">
             <h3 className="pt-3 text-xs leading-5 text-zinc-400">
               {PAGE[a] ? <a href={PAGE[a]} className="hover:text-zinc-100">{AREA[a]} <span aria-hidden className="text-zinc-600">›</span></a> : AREA[a]}
             </h3>

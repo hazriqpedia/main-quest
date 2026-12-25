@@ -5,6 +5,7 @@
 import { addMonths, monthIndex } from '../../core/month.ts'
 import { growth, ledger, series, type Growth, type Movement, type Transfer } from './accounts.ts'
 import { PUBLIC } from './benchmarks.ts'
+import { placesOf, type Place } from './places.ts'
 import { goalProgress } from './compute.ts'
 import { goldByKind, type Gold } from './gold.ts'
 import { holdsOf, reachOf, splitOf, type Reach } from './reach.ts'
@@ -21,6 +22,8 @@ export interface SavingsAccount {
   name: string
   unit: Account['unit']
   purpose: Purpose
+  /** Where it is held, when the user has said. */
+  provider: string | null
   balance: number
   checked: string | null
   stale: boolean
@@ -47,19 +50,19 @@ export interface SavingsAccount {
 export interface SavingsOverview {
   accounts: SavingsAccount[]
   total_sen: number
+  /** The same accounts by where they are held, largest first. */
+  places: Place[]
   /** Included in the total, at the prices typed in. */
   gold: { value_sen: number; price_date: string } | null
   /** Ringgit accounts only: gold prices do not go back far enough. */
   history: { month: string; total_sen: number }[]
   change_year_sen: number | null
-  /** The oldest figure the change compares with. */
+  /** The month the change is measured from: the earliest in the last year with most of the money checked. */
   change_from: string | null
   sections: {
     purpose: Purpose
     total_sen: number
     share_pct: number
-    change_year_sen: number | null
-    change_from: string | null
     ids: string[]
   }[]
   /** `accounts` is every account tagged Emergency: what the figure is made of. */
@@ -72,14 +75,49 @@ export interface SavingsOverview {
   } | null
   /** Which savings could be used, in the order you would use them, and which could not. */
   reach: Reach
-  /** Usual money out in a month: the average of the last three closed months. */
+  /** Usual money out in a month: the average of up to three closed months, else this month so far. */
   usual_monthly_sen: number | null
   /** Hajj savings against this season's full cost, before any assistance. */
   hajj: { season: string; cost_sen: number; held_sen: number; percent: number; short_sen: number; months_to_go: number | null } | null
-  year: { put_in_sen: number; earned_sen: number; unexplained: number }
+  /** `from` is the month these are known from, or null when they cover the whole year. */
+  year: { put_in_sen: number; earned_sen: number; unexplained: number; from: string | null }
 }
 
 const days = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000
+
+/** A month is a fair one to compare with when this share of its money had been looked at lately. */
+const CHECKED_SHARE = 0.9
+const LATELY_MONTHS = 6
+
+/** The earliest of the last twelve months whose total was mostly checked, not carried from long before. */
+function comparisonMonth(ringgit: SavingsAccount[], history: SavingsOverview['history'], month: string): string | null {
+  const known = ringgit.map((a) => ({
+    at: new Map(a.series.map((p) => [p.month, p.balance])),
+    checked: a.history.filter((m) => m.type === 'check').map((m) => m.date.slice(0, 7)),
+  }))
+  const fair = history.filter((p) => p.month >= addMonths(month, -12) && p.month < month && p.total_sen > 0)
+  return (
+    fair.find((p) => {
+      const since = addMonths(p.month, -(LATELY_MONTHS - 1))
+      const looked = sum(known.filter((a) => a.checked.some((c) => c >= since && c <= p.month)).map((a) => a.at.get(p.month) ?? 0))
+      return looked >= p.total_sen * CHECKED_SHARE
+    })?.month ?? null
+  )
+}
+
+/** The month by which the accounts holding most of the money are known, when that is after January. */
+function knownFrom(ringgit: SavingsAccount[], today: string): string | null {
+  const total = sum(ringgit.map((a) => a.balance))
+  let covered = 0
+  for (const a of ringgit.filter((a) => a.growth.from).sort((x, y) => x.growth.from!.localeCompare(y.growth.from!))) {
+    covered += a.balance
+    if (covered >= total * CHECKED_SHARE) {
+      const from = a.growth.from!.slice(0, 7)
+      return from > `${today.slice(0, 4)}-01` ? from : null
+    }
+  }
+  return null
+}
 
 function putInLine(moves: Movement[], points: SavingsAccount['series'], known: Growth): SavingsAccount['put_in_line'] {
   if (!known.from || known.unexplained > 0) return null
@@ -141,6 +179,7 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
       name: account.name,
       unit: account.unit,
       purpose: account.purpose,
+      provider: account.provider ?? null,
       balance: book.balance,
       checked: book.checked,
       stale: account.unit === 'RM' && (!book.checked || days(book.checked, today) > STALE_DAYS),
@@ -192,13 +231,6 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
     history.push({ month: m, total_sen: sum(at.map((points) => points.get(m) ?? 0)) })
   }
 
-  /** An account with nothing in it a year ago says nothing about how old the comparison is. */
-  const oldest = (list: SavingsAccount[]) =>
-    list.flatMap((a) => (a.unit === 'RM' && a.change_from ? [a.change_from] : [])).sort()[0] ?? null
-  const changeOf = (list: SavingsAccount[]) => {
-    const known = list.filter((a) => a.unit === 'RM' && a.change_year !== null)
-    return known.length ? sum(known.map((a) => a.change_year!)) : null
-  }
   const sections = PURPOSES.flatMap((purpose) => {
     const own = accounts.filter((a) => a.purpose === purpose)
     if (!own.length) return []
@@ -208,14 +240,12 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
         purpose,
         total_sen: held,
         share_pct: total > 0 ? Math.round((held / total) * 100) : 0,
-        change_year_sen: changeOf(own),
-        change_from: oldest(own),
         ids: own.map((a) => a.id),
       },
     ]
   })
 
-  const aYear = history.find((p) => p.month === lastYear)
+  const compared = comparisonMonth(ringgit, history, month)
   const emergency = sections.find((s) => s.purpose === 'emergency')?.total_sen ?? 0
   const pilgrims = accounts.filter((a) => a.purpose === 'hajj')
   const pilgrimHeld = sum(pilgrims.map(worth))
@@ -234,10 +264,11 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
   return {
     accounts,
     total_sen: total,
+    places: placesOf(accounts.map((a) => ({ id: a.id, name: a.name, provider: a.provider, value_sen: worth(a) }))),
     gold,
     history,
-    change_year_sen: aYear ? history.at(-1)!.total_sen - aYear.total_sen : null,
-    change_from: oldest(accounts),
+    change_year_sen: compared ? history.at(-1)!.total_sen - history.find((p) => p.month === compared)!.total_sen : null,
+    change_from: compared,
     sections,
     cushion: file.cushion_rm
       ? {
@@ -264,6 +295,7 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
       put_in_sen: sum(thisYear.map((g) => g.put_in)),
       earned_sen: sum(thisYear.map((g) => g.earned)),
       unexplained: sum(ringgit.map((a) => a.growth.unexplained)),
+      from: knownFrom(ringgit, today),
     },
   }
 }

@@ -1,5 +1,6 @@
 /** Small forms for the Savings screen. Each says what is wrong instead of saving half an answer. */
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { suggestPlace } from '../../../../domains/money/places.ts'
 import { GOLD_KINDS, HOLDS, PURPOSES } from '../../../../domains/money/schemas.ts'
 import type { Account, AccountEntry, AccountView, GoldKind, Holds, Purpose } from '../../../shared.ts'
 import { demo } from '../../api.ts'
@@ -152,7 +153,43 @@ export function EntryForm({ type, today, epf = false, couldBeEpf = false, onSave
   )
 }
 
-export function EditForm({ account, onSave, onCancel }: { account: Account; onSave: (account: Account) => Promise<void>; onCancel: () => void }) {
+/** The account with its place set, or without one when left empty. */
+export function withPlace(account: Account, place: string): Account {
+  const rest = { ...account }
+  delete rest.provider
+  return place.trim() ? { ...rest, provider: place.trim() } : rest
+}
+
+function PlaceField({ label, value, onChange, places }: { label: string; value: string; onChange: (place: string) => void; places: string[] }) {
+  const list = useId()
+  return (
+    <label className={labelled}>
+      {label}
+      <input aria-label={label} list={list} maxLength={60} placeholder="optional, the app or bank you open" className={`${field} mt-1 w-full`} value={value} onChange={(e) => onChange(e.target.value)} />
+      <datalist id={list}>{places.map((p) => <option key={p} value={p} />)}</datalist>
+    </label>
+  )
+}
+
+/** Every account on one list, filled with a guess to check. */
+export function PlacesForm({ accounts, onSave, onCancel }: { accounts: Account[]; onSave: (places: Record<string, string>) => Promise<void>; onCancel: () => void }) {
+  const names = accounts.map((a) => a.name)
+  const [places, setPlaces] = useState<Record<string, string>>(() => Object.fromEntries(accounts.map((a) => [a.id, a.provider ?? suggestPlace(a.name, names)])))
+  const known = [...new Set(Object.values(places).filter(Boolean))]
+  return (
+    <Form onCancel={onCancel} onSave={() => onSave(places)}>
+      <p className="text-sm text-zinc-300">Where do you open each one? Accounts in the same place are added together. Leave one empty to show it on its own.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {accounts.map((a) => (
+          <PlaceField key={a.id} label={`Where ${a.name} is`} value={places[a.id] ?? ''} places={known} onChange={(place) => setPlaces({ ...places, [a.id]: place })} />
+        ))}
+      </div>
+    </Form>
+  )
+}
+
+export function EditForm({ account, places = [], onSave, onCancel }: { account: Account; places?: string[]; onSave: (account: Account) => Promise<void>; onCancel: () => void }) {
+  const [place, setPlace] = useState(account.provider ?? '')
   const [name, setName] = useState(account.name)
   const [purpose, setPurpose] = useState<Purpose>(account.purpose)
   const [holds, setHolds] = useState<Holds>(account.holds ?? (account.unit === 'g' ? 'gold' : 'other'))
@@ -166,13 +203,14 @@ export function EditForm({ account, onSave, onCancel }: { account: Account; onSa
         const value = amount(target, 'Goal')
         const rest = { ...account }
         delete rest.goal
-        await onSave({ ...rest, name: name.trim(), purpose, holds, ...(value ? { goal: { target: value, ...(by ? { by } : {}) } } : {}) })
+        await onSave(withPlace({ ...rest, name: name.trim(), purpose, holds, ...(value ? { goal: { target: value, ...(by ? { by } : {}) } } : {}) }, place))
       }}
     >
       <label className={labelled}>
         Account name
         <input aria-label="Account name" className={`${field} mt-1 w-full`} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      <PlaceField label="Where it is" value={place} onChange={setPlace} places={places} />
       <Choices label="What it is for" options={PURPOSES.map((p) => [p, PURPOSE[p]] as const)} value={purpose} onChange={setPurpose} />
       <Choices label="What the money is in" options={HOLDS.map((h) => [h, HOLDS_LABEL[h]] as const)} value={holds} onChange={setHolds} />
       <div className="grid grid-cols-2 gap-3">
@@ -188,9 +226,10 @@ export function EditForm({ account, onSave, onCancel }: { account: Account; onSa
   )
 }
 
-export function NewAccount({ names, ids, today, onSave, onCancel }: {
+export function NewAccount({ names, ids, places = [], today, onSave, onCancel }: {
   names: string[]
   ids: string[]
+  places?: string[]
   today: string
   onSave: (account: Account) => Promise<void>
   onCancel: () => void
@@ -199,6 +238,7 @@ export function NewAccount({ names, ids, today, onSave, onCancel }: {
   const [purpose, setPurpose] = useState<Purpose>('growing')
   const [grams, setGrams] = useState(false)
   const [value, setValue] = useState('')
+  const [place, setPlace] = useState('')
   return (
     <Form
       onCancel={onCancel}
@@ -212,6 +252,7 @@ export function NewAccount({ names, ids, today, onSave, onCancel }: {
           name: trimmed,
           unit: grams ? 'g' : 'RM',
           purpose,
+          ...(place.trim() ? { provider: place.trim() } : {}),
           entries: now === undefined ? [] : [{ id: crypto.randomUUID(), type: 'check', date: today, amount: now }],
         })
       }}
@@ -220,6 +261,7 @@ export function NewAccount({ names, ids, today, onSave, onCancel }: {
         Account name
         <input autoFocus aria-label="Account name" className={`${field} mt-1 w-full`} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      <PlaceField label="Where it is" value={place} onChange={setPlace} places={places} />
       <Choices label="What it is for" options={PURPOSES.map((p) => [p, PURPOSE[p]] as const)} value={purpose} onChange={setPurpose} />
       <label className="flex items-center gap-2 text-xs text-zinc-500">
         <input type="checkbox" className="size-4 accent-zinc-100" checked={grams} onChange={(e) => setGrams(e.target.checked)} />
