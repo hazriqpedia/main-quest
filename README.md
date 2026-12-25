@@ -156,6 +156,8 @@ The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `
 
 **Or skip the export.** On **This month**, **Sync from Belanja** pulls the month through Claude and the Belanja connector (the `claude` command must be signed in with it). Press it on any day, even daily: it shows what would change, checks the count and total against Belanja's own, and saves only when you confirm. A month still running is treated as "so far". A bill you paid and shared with others counts only your part: what they paid back, and what they still owe in Belanja's Who Owes Who, comes off, and the card shows each one. It uses your Claude plan (a few cents a time). Dropping a CSV still works.
 
+**Refresh** and **Close** on **Review** sync first too, so you need not open This month for it. There, new purchases are saved without asking; if anything was dropped or edited, the total differs, or you had dropped in your own file, it shows the changes and waits for you.
+
 - Only `expense` rows count. `income` and `transfer` rows are left out, and so is the `savings` category, which you record on This month.
 - Using another app? Change the names in [domains/money/columns.ts](domains/money/columns.ts).
 - Dates: `YYYY-MM-DD` or `DD/MM/YYYY`. Spending is positive, refunds negative.

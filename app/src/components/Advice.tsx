@@ -3,6 +3,7 @@ import type { Advice as Written, MonthView, Point } from '../../shared.ts'
 import { Questions } from './about/Questions.tsx'
 import { RefreshLine } from './RefreshLine.tsx'
 import { rm } from '../format.ts'
+import type { SyncFirst } from '../syncFirst.ts'
 import { Icon } from './icons.tsx'
 import { Card, Section } from './ui.tsx'
 
@@ -55,14 +56,14 @@ export function MostImportant({ month, advice, change }: { month: MonthView; adv
 /** How many of each kind of point are open; the rest sit in "More from Claude". */
 const SHOWN = 2
 
-export function Advice({ month, advice, onRefreshed }: { month: MonthView; advice: Written | undefined; onRefreshed: () => void }) {
+export function Advice({ month, advice, sync, onRefreshed }: { month: MonthView; advice: Written | undefined; sync: SyncFirst; onRefreshed: () => void }) {
   const open = month.status === 'draft'
   const narrative = advice?.narrative
   // Two of each is plenty to act on; the rest is there when you want it.
   const shown = (points: Point[]) => points.slice(0, SHOWN)
   const rest = (points: Point[]) => points.slice(SHOWN)
   const more = narrative ? rest(narrative.improve).length + narrative.consider.length + rest(narrative.going_well).length + narrative.watch.length + narrative.coming_up.length : 0
-  const refresh = <RefreshLine kind="money" month={month.month} exists={Boolean(advice)} changed={Boolean(advice?.outdated)} subject="advice" onDone={onRefreshed} />
+  const refresh = <RefreshLine kind="money" month={month.month} exists={Boolean(advice)} changed={Boolean(advice?.outdated)} subject="advice" sync={sync} onDone={onRefreshed} />
 
   return (
     <Section title="Claude’s advice" icon="notes" label="Claude’s advice">

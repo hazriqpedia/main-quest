@@ -88,7 +88,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   GET  /api/receipts?month=      bills found in email, waiting to be filed; PUT /api/receipt {id, decision, version}
  *   PUT  /api/check?month=         mark a check on Review as fine, or bring it back: {key, done}
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
- *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month}
+ *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month, save_new?}
  *   POST /api/belanja-sync/apply   save what was pulled, once the person has seen it: {month}
  *
  * Registered inside configureServer, so it sits behind Vite's host check.

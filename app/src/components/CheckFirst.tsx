@@ -10,7 +10,7 @@ import { Card } from './ui.tsx'
 const SHOWN = 5
 const SCREEN = { planning: ['Open Planning', '#/planning'], loans: ['Open Loans', '#/loans'] } as const
 
-export function CheckFirst({ checks, month, onChanged }: { checks: Check[]; month: string; onChanged: () => Promise<void> }) {
+export function CheckFirst({ checks, month, onChanged }: { checks: Check[]; month: string; onChanged: () => Promise<unknown> }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const open = checks.filter((c) => !c.done)

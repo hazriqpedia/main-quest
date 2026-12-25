@@ -2,8 +2,10 @@
 /** The buttons that replaced the terminal commands: update all, close a month. */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Said } from '../../shared.ts'
+import type { BelanjaSyncResult, Said } from '../../shared.ts'
+import type { SyncFirst } from '../syncFirst.ts'
 import { CloseMonth } from './CloseMonth.tsx'
+import { RefreshLine } from './RefreshLine.tsx'
 import { YearLink, YearReview } from './YearReview.tsx'
 import type { YearCard } from '../../shared.ts'
 import { KIND_OF, olderJobs, UpdateAll } from './home/UpdateAll.tsx'
@@ -113,6 +115,163 @@ describe('Close a month', () => {
     await waitFor(() => expect(done).toHaveBeenCalled())
     expect(calls[0]).toEqual({ path: 'refresh', body: { kind: 'money', month: '2026-10', correcting: true } })
     expect(calls[1]).toEqual({ path: 'close-month', body: { month: '2026-10', reason: 'A bill was entered twice' } })
+  })
+})
+
+/** What the server says about a pull. Invented. */
+const pulled = (state: BelanjaSyncResult['state'], extra: Partial<BelanjaSyncResult> = {}): BelanjaSyncResult => ({
+  state, month: '2026-10', through: '2026-10-31', entries: 5, purchases: 5, diff: { added: 2, removed: 0, unchanged: 3 },
+  total_matches: true, spending_sen: 10_000, belanja_spending_sen: 10_000, refunds_sen: 0, had_export: true,
+  shared: { count: 0, others_sen: 0, bills: [], unmatched_repayments: 0, ambiguous: 0, over: 0, ious_checked: true, ious_incomplete: false },
+  ...extra,
+})
+const syncedAt = (iso: string): SyncFirst['synced'] => ({ synced_on: iso, through: '2026-10-31', entries: 5, belanja_spending_sen: 10_000, shared_bills: 0, others_sen: 0, month_ended: true, days_left: 0 })
+const answering = (sync: object, status = 200) => {
+  reply = (path) => (path === 'belanja-sync' ? { ok: status === 200, status, body: sync } : { ok: true, status: 200, body: path.endsWith('/apply') ? { rows: 5 } : {} })
+}
+const paths = () => calls.map((c) => c.path)
+const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+describe('Refresh on Review, Belanja first', () => {
+  const show = (synced?: SyncFirst['synced']) => {
+    const done = vi.fn()
+    const onSynced = vi.fn(async () => false)
+    render(<RefreshLine kind="money" month="2026-10" exists changed={false} subject="advice" sync={{ month: '2026-10', synced, onSynced }} onDone={done} />)
+    press('Refresh')
+    return { done, onSynced }
+  }
+
+  it('adds new purchases, shows the new figures, then writes', async () => {
+    answering(pulled('added'))
+    const { done, onSynced } = show()
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(calls[0]).toEqual({ path: 'belanja-sync', body: { month: '2026-10', save_new: true } })
+    expect(paths()).toEqual(['belanja-sync', 'refresh'])
+    expect(onSynced).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText(/Added 2 purchases from Belanja\./)).toBeTruthy()
+  })
+
+  it('says when a shared bill may still show in full', async () => {
+    answering(pulled('unchanged', { shared: { ...pulled('added').shared, ious_checked: false } }))
+    const { done } = show()
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(await screen.findByText(/Nothing new in Belanja.*A shared bill may still show in full/)).toBeTruthy()
+  })
+
+  it('stops to show what changed, and writes once it is saved', async () => {
+    answering(pulled('changed', { diff: { added: 1, removed: 1, unchanged: 3 } }))
+    const { done } = show()
+    expect(await screen.findByText('Against your export: 1 to add, 1 to drop, 3 the same.')).toBeTruthy()
+    expect(paths()).toEqual(['belanja-sync'])
+    press('Save and write advice')
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'belanja-sync/apply', 'refresh'])
+  })
+
+  it('can write without the changes, or do nothing', async () => {
+    answering(pulled('changed'))
+    const { done } = show()
+    await screen.findByRole('button', { name: 'Cancel' })
+    press('Cancel')
+    expect(paths()).toEqual(['belanja-sync'])
+    press('Refresh')
+    await screen.findByRole('button', { name: 'Cancel' })
+    press('Write advice with what is saved')
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'belanja-sync', 'refresh'])
+  })
+
+  it('says when Belanja cannot be reached, and can go on without it', async () => {
+    answering({ error: 'That took too long.' }, 502)
+    const { done } = show()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not bring in the latest from Belanja. That took too long/)
+    expect(paths()).toEqual(['belanja-sync'])
+    press('Write advice with what is saved')
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'refresh'])
+  })
+
+  it('does not pull again within a few minutes, but does after', async () => {
+    const { done } = show(syncedAt(new Date(Date.now() - 60_000).toISOString()))
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['refresh'])
+    cleanup()
+    calls = []
+    answering(pulled('unchanged'))
+    const later = show(syncedAt(new Date(Date.now() - 6 * 60_000).toISOString()))
+    await waitFor(() => expect(later.done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'refresh'])
+  })
+
+  it('leaves every other Refresh button as it was', async () => {
+    const done = vi.fn()
+    render(<RefreshLine kind="plan" exists changed={false} subject="the plan" onDone={done} />)
+    press('Refresh')
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['refresh'])
+  })
+})
+
+describe('Close, Belanja first', () => {
+  const show = (stillCurrent: boolean, correcting = false) => {
+    const done = vi.fn()
+    render(<CloseMonth month="2026-10" adviceIsCurrent correcting={correcting} sync={{ month: '2026-10', synced: null, onSynced: async () => stillCurrent }} onDone={done} />)
+    return done
+  }
+  const close = () => { press('Close October 2026'); press('Close October 2026') }
+
+  it('writes fresh advice when the pull put it out of date', async () => {
+    answering(pulled('added'))
+    const done = show(false)
+    close()
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'refresh', 'close-month'])
+  })
+
+  it('closes straight after the pull when the advice still fits', async () => {
+    answering(pulled('unchanged'))
+    const done = show(true)
+    close()
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'close-month'])
+  })
+
+  it('does not close while something needs a look, or when Belanja cannot be reached', async () => {
+    answering(pulled('changed'))
+    const done = show(false)
+    close()
+    expect(await screen.findByRole('button', { name: 'Save and close' })).toBeTruthy()
+    expect(paths()).toEqual(['belanja-sync'])
+    press('Cancel')
+    answering({ error: 'Not signed in.' }, 502)
+    press('Close October 2026')
+    expect((await screen.findByRole('alert')).textContent).toContain('Not signed in.')
+    expect(done).not.toHaveBeenCalled()
+    press('Close with what is saved')
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['belanja-sync', 'belanja-sync', 'close-month'])
+  })
+
+  it('does not close when it is stopped during the pull', async () => {
+    vi.stubGlobal('fetch', (url: string, options: { signal: AbortSignal }) => {
+      calls.push({ path: new URL(url, 'http://localhost').pathname.replace('/api/', ''), body: {} })
+      return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new Error('aborted'))))
+    })
+    const done = show(true)
+    close()
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop' }))
+    expect(await screen.findByRole('button', { name: 'Close October 2026' })).toBeTruthy()
+    expect(paths()).toEqual(['belanja-sync'])
+    expect(done).not.toHaveBeenCalled()
+  })
+
+  it('pulls nothing when a corrected month is closed again', async () => {
+    const done = show(true, true)
+    press('Close October 2026 again')
+    fireEvent.change(screen.getByLabelText(/Why is it being corrected/), { target: { value: 'A bill was entered twice' } })
+    press('Close again')
+    await waitFor(() => expect(done).toHaveBeenCalled())
+    expect(paths()).toEqual(['refresh', 'close-month'])
   })
 })
 

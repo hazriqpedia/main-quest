@@ -6,7 +6,8 @@
  *  - every tool it starts is checked as it starts, and anything else stops the run and saves nothing;
  *  - Claude only fetches. What Belanja sent is read from the stream here, turned into the same CSV the
  *    export is, and checked against Belanja's own count and total. Claude's own words are ignored.
- *  - nothing is saved until the person has seen what would change and said so.
+ *  - nothing is saved until the person has seen what would change and said so. The one exception is Refresh and
+ *    Close on Review (`save_new`), where a pull that only adds purchases is saved at once (`onlyAdds`).
  */
 import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +23,7 @@ import {
   diffRows,
   findResultSchema,
   iousResultSchema,
+  onlyAdds,
   purchasesIn,
   readBelanjaSync,
   shareOut,
@@ -203,10 +205,13 @@ function unsure(check: Check, month: string): RequestError {
   return new RequestError(502, `Belanja counts ${check.expected} entries for ${month} but only ${check.received} came through. Nothing was saved. Try again.`)
 }
 
-/** Pulls the month and says what would change. Saves the sync record only when nothing about the purchases changes. */
+/**
+ * Pulls the month and says what would change. Saves the sync record only when nothing about the purchases changes,
+ * unless `save_new` is asked for and the pull does nothing but add. A closed month is never saved without asking.
+ */
 export async function syncMonth(
   paths: DataPaths,
-  request: { month?: unknown; correcting?: unknown },
+  request: { month?: unknown; correcting?: unknown; save_new?: unknown },
   signal: AbortSignal,
   run: Runner = runClaude,
   now = new Date(),
@@ -293,6 +298,10 @@ export async function syncMonth(
     return { ...result, state: 'unchanged', ...summarise(paths, month, now) }
   }
   pending.set(keyOf(paths, month), { csv, month, correcting, expires: now.getTime() + PENDING_MS, ...record })
+  if (request.save_new === true && !correcting && onlyAdds(existing, current, diff, checked)) {
+    const { summary: totals, problem } = applySync(paths, { month }, now)
+    return { ...result, state: 'added', summary: totals, problem }
+  }
   return { ...result, state: existing === null ? 'new' : 'changed' }
 }
 

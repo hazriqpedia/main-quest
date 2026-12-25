@@ -9,6 +9,7 @@ import { parseBelanja } from '../../domains/money/parse.ts'
 import { facts, preview } from '../../domains/money/pipeline.ts'
 import type { Runner } from './assist.ts'
 import { applySync, forgetPending, syncArgs, syncMonth, syncPrompt } from './belanjaSync.ts'
+import { saveBelanja } from './records.ts'
 
 let root: string
 let paths: DataPaths
@@ -251,6 +252,70 @@ describe('pulling a month', () => {
 
   it('leaves the fingerprint of a month that was never synced as it was', () => {
     expect(preview(paths, '2026-10', NOW).belanja_sync ?? null).toBeNull()
+  })
+})
+
+// Refresh and Close on Review ask for this, so new purchases need no second press.
+describe('a pull that saves by itself', () => {
+  const MINE = { save_new: true }
+  const first = () => sync(FIRST(), MONTH, NOW, undefined, MINE)
+  const csv = () => readFileSync(paths.csv(MONTH), 'utf8')
+
+  it('adds a first month whose total matches', async () => {
+    const result = await first()
+    expect(result).toMatchObject({ state: 'added', diff: { added: 4, removed: 0 } })
+    expect(result.summary!.belanja_sync).toMatchObject({ through: '2026-11-15' })
+    expect(parseBelanja(csv())).toHaveLength(4)
+    // Nothing is left waiting to be saved a second time.
+    expect(() => applySync(paths, { month: MONTH }, NOW)).toThrow(/expired/)
+  })
+
+  it('adds new purchases to an earlier pull, keeping the old file', async () => {
+    await first()
+    const next = await sync(fake(pull([[A, B, C, D, SAVED, LATER]], summaryOf(695.87, 6, { end: '2026-11-16' }))), MONTH, TOMORROW, undefined, MINE)
+    expect(next).toMatchObject({ state: 'added', diff: { added: 1, removed: 0, unchanged: 4 } })
+    expect(parseBelanja(csv())).toHaveLength(5)
+    expect(readdirSync(paths.history).some((name) => name.includes('2026-11'))).toBe(true)
+  })
+
+  it('asks when a purchase was dropped or edited in Belanja', async () => {
+    await first()
+    const before = csv()
+    const dropped = await sync(fake(pull([[A, B, D, SAVED, LATER]], summaryOf(583.79, 5, { end: '2026-11-16' }))), MONTH, TOMORROW, undefined, MINE)
+    expect(dropped).toMatchObject({ state: 'changed', total_matches: true, diff: { added: 1, removed: 1 } })
+    const edited = await sync(fake(pull([[{ ...A, amount: 10.41 }, B, C, D, SAVED]], summaryOf(665.67, 5, { end: '2026-11-16' }))), MONTH, TOMORROW, undefined, MINE)
+    expect(edited).toMatchObject({ state: 'changed', total_matches: true, diff: { added: 1, removed: 1 } })
+    expect(csv()).toBe(before)
+  })
+
+  it('asks when the total is not Belanja’s own', async () => {
+    const result = await sync(fake(pull([[A, B]], summaryOf(40, 2))), MONTH, NOW, undefined, MINE)
+    expect(result).toMatchObject({ state: 'new', total_matches: false })
+    expect(existsSync(paths.csv(MONTH))).toBe(false)
+  })
+
+  it('asks before replacing an export the person dropped in, even when it only adds', async () => {
+    const mine = 'Date,Time,Amount,Type,Category,Subcategory,Payment Method,Account,Notes\n2026-11-02,12:00,9.41,expense,food,,card,Demo Bank,Kedai Contoh\n'
+    saveBelanja(paths, MONTH, mine)
+    const result = await sync(FIRST(), MONTH, NOW, undefined, MINE)
+    expect(result).toMatchObject({ state: 'changed', diff: { added: 3, removed: 0, unchanged: 1 } })
+    expect(csv()).toBe(mine)
+  })
+
+  it('never saves a closed month by itself', async () => {
+    rmSync(paths.csv('2026-10'), { force: true })
+    const October = () => fake(pull([[entry('o1', '2026-10-30', 21.17)]], summaryOf(21.17, 1, { start: '2026-10-01', end: '2026-10-31' }), [], { start: '2026-10-01', end: '2026-10-31' }))
+    await expect(sync(October(), '2026-10', NOW, undefined, MINE)).rejects.toMatchObject({ status: 409 })
+    expect((await sync(October(), '2026-10', NOW, undefined, { ...MINE, correcting: true })).state).toBe('new')
+    expect(existsSync(paths.csv('2026-10'))).toBe(false)
+  })
+
+  it('saves nothing when it was stopped or came back incomplete', async () => {
+    const stop = new AbortController()
+    stop.abort()
+    await expect(sync(FIRST(), MONTH, NOW, stop.signal, MINE)).rejects.toMatchObject({ status: 499 })
+    await expect(sync(fake(pull([[A, B, C]], summaryOf(664.67, 5))), MONTH, NOW, undefined, MINE)).rejects.toMatchObject({ status: 502 })
+    expect(existsSync(paths.csv(MONTH))).toBe(false)
   })
 })
 
