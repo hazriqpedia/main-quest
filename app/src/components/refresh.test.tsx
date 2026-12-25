@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BelanjaSyncResult, Said } from '../../shared.ts'
 import type { SyncFirst } from '../syncFirst.ts'
+import { forgetRuns } from '../claudeRun.ts'
 import { CloseMonth } from './CloseMonth.tsx'
 import { RefreshLine } from './RefreshLine.tsx'
 import { YearVerdict } from './year/YearVerdict.tsx'
@@ -28,6 +29,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  forgetRuns()
   vi.unstubAllGlobals()
 })
 
@@ -103,6 +105,8 @@ describe('Close a month', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Claude is busy.')
     expect(calls.map((c) => c.path)).toEqual(['refresh'])
     expect(done).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Not yet' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('needs a reason to close a corrected month, and sends it', async () => {

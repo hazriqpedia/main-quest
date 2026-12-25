@@ -410,3 +410,13 @@ Asked for: keep both from the Apple Health export, show them simply, and use the
 - **No resting heart rate,** and it is never estimated from ordinary heart rate.
 - **Not on the Dashboard or Life › Year:** the figures are up to a month old, and across years steps mostly show a change of device.
 - **Left for later:** habit weeks after the last import look missed and should not; “Sleep before midnight” could tick itself; weekday against weekend hours.
+
+## 2026-12-25 (Told when Claude is done)
+
+Asked for: a run takes a while, so say when it is done.
+
+- **A notification from the browser, only for a run the user started,** and only when they are looking elsewhere. The earlier “no notifications” was about reminders, and still holds.
+- **Asked for on a tap, never on opening the app.** Without permission the tab's title says it instead.
+- **It says that it ended and nothing else:** no figures, no advice, no reason of a failure, since it can show on a locked screen.
+- **A run no longer gets lost when its screen is left.** The button used to look idle, with no Stop, and a failure was never told. Now every screen shows it, and coming back finds it still going.
+- **Update all tells once, at the end.** Refresh, Update all and Close are covered; Ask Claude, the statement and credit readings and the loan look are not.

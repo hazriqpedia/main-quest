@@ -4,8 +4,9 @@
  * A confirmation comes first because a closed month is only changed again with a reason. Closing a
  * corrected month pulls nothing: it would change figures the reason says nothing about.
  */
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { api, demo } from '../api.ts'
+import { dismiss, track, useClaude, useEnded } from '../claudeRun.ts'
 import { field, primary, secondary } from '../form.ts'
 import { monthLabel } from '../format.ts'
 import { useSyncFirst, type First, type SyncFirst } from '../syncFirst.ts'
@@ -24,37 +25,36 @@ export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }:
 }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
-  const [step, setStep] = useState<'' | 'sync' | 'advice' | 'closing'>('')
-  const [failed, setFailed] = useState<string>()
-  const stop = useRef<AbortController>(undefined)
   const name = monthLabel(month)
+  const key = `close:${month}`
+  const { run: going, ended } = useClaude()
+  const own = going?.key === key ? going : null
+  const failed = ended?.key === key ? ended.why : undefined
+  useEnded(({ wrote }) => {
+    if (!wrote.includes(key)) return
+    setAsking(false)
+    onDone()
+  })
   const belanja = useSyncFirst(correcting ? undefined : sync)
   const syncs = Boolean(sync) && !correcting
 
-  const run = async (first: First = 'pull') => {
-    stop.current = new AbortController()
-    setFailed(undefined)
-    try {
-      if (syncs && first !== 'skip') setStep('sync')
-      const pulled = await belanja.before(first, stop.current.signal)
-      if (!pulled) return setStep('')
+  const run = (first: First = 'pull') =>
+    track({ key, done: `${name} is closed.`, failed: `${name} was not closed.` }, async ({ signal, step, wrote }) => {
+      if (syncs && first !== 'skip') step('sync', 'Getting the latest from Belanja')
+      const pulled = await belanja.before(first, signal)
+      if (!pulled) return `Belanja needs a look before ${name} can close.`
       // New purchases put the advice out of date, so it is judged again after the pull.
       if (correcting || !(pulled.adviceIsCurrent ?? adviceIsCurrent)) {
-        setStep('advice')
-        await api('refresh', { method: 'POST', body: { kind: 'money', month, correcting: Boolean(correcting) }, signal: stop.current.signal })
+        step('advice', `Claude is writing the advice for ${name}`)
+        await api('refresh', { method: 'POST', body: { kind: 'money', month, correcting: Boolean(correcting) }, signal })
       }
-      stop.current.signal.throwIfAborted()
-      setStep('closing')
+      signal.throwIfAborted()
+      step('closing', `Closing ${name}`, { stoppable: false })
       await api('close-month', { method: 'POST', body: { month, ...(correcting ? { reason } : {}) } })
-      setAsking(false)
-      onDone()
-    } catch (error) {
-      if (!stop.current.signal.aborted) setFailed((error as Error).message)
-    }
-    setStep('')
-  }
+      wrote(key)
+    })
 
-  if (!asking) {
+  if (!asking && !own && !failed) {
     return (
       <div className="mt-8">
         <button type="button" className={secondary} disabled={demo} onClick={() => setAsking(true)}>
@@ -82,17 +82,17 @@ export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }:
       )}
       {belanja.waiting ? (
         <SyncAsk waiting={belanja.waiting} then="close" onRun={(first) => void run(first)} onCancel={belanja.forget} />
-      ) : step ? (
+      ) : own ? (
         <p role="status" className="flex items-center gap-3 text-xs text-zinc-400">
-          <span>{step === 'sync' ? 'Getting the latest from Belanja…' : `${belanja.said ? `${belanja.said} ` : ''}${step === 'advice' ? 'Claude is writing the advice…' : 'Closing…'}`}</span>
-          {step !== 'closing' && <button type="button" className="cursor-pointer text-zinc-500 hover:text-zinc-200" onClick={() => stop.current?.abort()}>Stop</button>}
+          <span>{own.step === 'sync' ? 'Getting the latest from Belanja…' : `${belanja.said ? `${belanja.said} ` : ''}${own.step === 'advice' ? 'Claude is writing the advice…' : 'Closing…'}`}</span>
+          {own.stop && <button type="button" className="cursor-pointer text-zinc-500 hover:text-zinc-200" onClick={own.stop}>Stop</button>}
         </p>
       ) : (
         <div className="flex gap-2">
-          <button type="button" className={primary} disabled={correcting && !reason.trim()} onClick={() => void run()}>
+          <button type="button" className={primary} disabled={going !== null || (correcting && !reason.trim())} onClick={() => void run()}>
             {correcting ? 'Close again' : `Close ${name}`}
           </button>
-          <button type="button" className={secondary} onClick={() => setAsking(false)}>Not yet</button>
+          <button type="button" className={secondary} onClick={() => { setAsking(false); if (failed) dismiss() }}>Not yet</button>
         </div>
       )}
       {failed && <p role="alert" className="text-xs text-zinc-300">{failed}</p>}
