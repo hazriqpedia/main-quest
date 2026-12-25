@@ -115,6 +115,23 @@ describe('Life: career', () => {
     await waitFor(() => expect(stored().wins[0].text).toBe('Shipped an invented feature'))
   })
 
+  it('shows career goals with the same rows as Goals, and moves loose learning into one', async () => {
+    const life = stored()
+    life.goals.push({ id: 'k', year, title: 'Invented course', area: 'career', done: false })
+    writeFileSync(paths.life, JSON.stringify({ ...life, learning: [{ id: 'l', title: 'Invented reading', done: false }] }))
+    writeFileSync(paths.lifeView, JSON.stringify({
+      schema_version: 1, written_on: '2026-11-01', based_on: 'x', goals: { summary: 'g' }, health: { summary: 'h' },
+      career: { summary: 'c', checks: [{ ref: 'l', verdict: 'doable', judgement: 'Invented judgement.' }] },
+    }))
+    await open('career')
+    const goals = within(await screen.findByRole('region', { name: 'Career goals' }))
+    expect(goals.getByText('Invented judgement.', { exact: false })).toBeTruthy()
+    expect(goals.queryByRole('checkbox', { name: 'Fill the fund done' })).toBeNull()
+    fireEvent.click(goals.getAllByRole('button', { name: /^Invented course/, hidden: true }).at(-1)!)
+    await waitFor(() => expect(stored().learning).toEqual([]))
+    expect(stored().goals.at(-1).steps).toMatchObject([{ text: 'Invented reading' }])
+  })
+
   it('adds a suggested step only when asked', async () => {
     writeView()
     await open('career')
@@ -184,7 +201,7 @@ describe('Life: weight goal and habits', () => {
   it('sets a goal, draws the path to it and lists the steps', async () => {
     profile([[30, 100], [1, 99]])
     render(<Life page="health" />)
-    const aside = within(await screen.findByRole('complementary'))
+    const aside = within(await screen.findByRole('region', { name: 'Weight' }))
 
     fireEvent.click(aside.getByRole('button', { name: 'Set a goal' }))
     type('Goal weight (kg)', '80')
@@ -201,7 +218,7 @@ describe('Life: weight goal and habits', () => {
   it('will not take a goal that would be underweight', async () => {
     profile([[1, 99]])
     render(<Life page="health" />)
-    const aside = within(await screen.findByRole('complementary'))
+    const aside = within(await screen.findByRole('region', { name: 'Weight' }))
 
     fireEvent.click(aside.getByRole('button', { name: 'Set a goal' }))
     type('Goal weight (kg)', '45')
@@ -335,7 +352,8 @@ describe('Life: Apple Health', () => {
     writeFileSync(zip, 'x')
     utimesSync(zip, new Date(), new Date(Date.now() + 60_000))
     fireEvent.click(card().getByRole('button', { name: 'look for it' }))
-    fireEvent.click(await card().findByRole('button', { name: 'Import it' }))
+    // A waiting export moves to the top of the page.
+    fireEvent.click(await screen.findByRole('button', { name: 'Import it' }))
     await waitFor(() => expect(card().getByText(/^Bring in days after/)).toBeTruthy())
     expect(posted).toHaveLength(1)
     rmSync(folder, { recursive: true, force: true })

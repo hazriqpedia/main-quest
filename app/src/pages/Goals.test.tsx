@@ -118,6 +118,17 @@ describe('Goals: a running year', () => {
     await waitFor(() => expect(storedGoal('a').steps[1]).toMatchObject({ text: 'Asked a friend', done_on: '2026-06-10' }))
   })
 
+  it('leaves the keyboard on a step after ticking it', async () => {
+    life({ goals: [goal('a', { steps: [{ id: 'r', text: 'Began', done_on: '2026-03-03' }, { id: 's', text: 'Read one page' }, { id: 't', text: 'Read two' }] })] })
+    await open()
+    unfold('Invented a')
+    const step = () => screen.getByRole('checkbox', { name: 'Read two done' }) as HTMLInputElement
+    step().focus()
+    fireEvent.click(step())
+    await waitFor(() => expect(step().checked).toBe(true))
+    expect(document.activeElement).toBe(step())
+  })
+
   it('celebrates a goal finished by hand once, and never one from before', async () => {
     life({ goals: [goal('a'), goal('b', { done: true, done_on: '2026-02-02' })] })
     await open()

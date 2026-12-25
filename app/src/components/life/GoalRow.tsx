@@ -95,17 +95,18 @@ function Steps({ goal, write, adding, setAdding }: { goal: GoalView; write: Writ
       <h4 className="mb-1 text-xs text-zinc-500">Steps</h4>
       {open.length + done.length === 0 && <p className="text-sm text-zinc-500">None yet. One small one is enough to begin.</p>}
       <ul>
-        {done.map((s) => (
-          <li key={s.id} className="group flex items-center gap-3 py-1 text-sm">
-            <Check label={`${s.text} done`} checked onChange={demo ? undefined : () => change((l) => tickStep(l, goal.id, s.id, null))} />
-            <span className="min-w-0 flex-1 text-zinc-500">{s.text} <span className="text-xs text-zinc-600">{shortDate(s.done_on!)}</span></span>
-            {!demo && <TrashButton label={`Remove step: ${s.text}`} onClick={() => change((l) => removeStep(l, goal.id, s.id))} />}
-          </li>
-        ))}
-        {open.map((s) => (
+        {/* One list, so a step keeps the keyboard when it is ticked. */}
+        {[...done, ...open.map((s) => ({ ...s, done_on: undefined }))].map((s) => (
           <li key={s.id ?? 'first'} className="group flex items-center gap-3 py-1 text-sm">
-            <Check label={`${s.text} done`} checked={false} onChange={live ? () => change((l) => tickStep(l, goal.id, s.id, today())) : undefined} />
-            <span className="min-w-0 flex-1 text-zinc-200">{s.text}</span>
+            <Check
+              label={`${s.text} done`}
+              checked={s.done_on !== undefined}
+              onChange={(s.done_on ? !demo : live) ? () => change((l) => tickStep(l, goal.id, s.id, s.done_on ? null : today())) : undefined}
+            />
+            <span className={`min-w-0 flex-1 ${s.done_on ? 'text-zinc-500' : 'text-zinc-200'}`}>
+              {s.text}
+              {s.done_on && <span className="text-xs text-zinc-600"> {shortDate(s.done_on)}</span>}
+            </span>
             {!demo && <TrashButton label={`Remove step: ${s.text}`} onClick={() => change((l) => removeStep(l, goal.id, s.id))} />}
           </li>
         ))}

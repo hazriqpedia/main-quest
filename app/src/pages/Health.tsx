@@ -3,11 +3,15 @@ import { useState, type FormEvent } from 'react'
 import type { LifeData } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { Firework } from '../components/AllPaid.tsx'
-import { Figure, WithAside } from '../components/Layout.tsx'
+import { Figure } from '../components/Layout.tsx'
 import { ImportCard, SleepAndMovement } from '../components/life/Activity.tsx'
-import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
+import { CheckLine } from '../components/life/Checks.tsx'
+import { ClaudeNote } from '../components/life/ClaudeNote.tsx'
+import { AreaGoals, yearToOpen } from '../components/life/GoalGroups.tsx'
 import { Habits } from '../components/life/Habits.tsx'
-import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
+import { Suggestion } from '../components/life/Suggestion.tsx'
+import { Points } from '../components/life/ViewParts.tsx'
+import { RefreshLine } from '../components/RefreshLine.tsx'
 import { useLife, type Write } from '../components/life/useLife.ts'
 import { WeightChart } from '../components/life/WeightChart.tsx'
 import { Form } from '../components/savings/forms.tsx'
@@ -34,9 +38,9 @@ function verdict(plan: Plan): string {
 function Hero({ plan }: { plan: Plan }) {
   const justDone = plan.milestones.find((m) => m.id === plan.just_reached)
   return (
-    <Card className="mb-4 p-5">
+    <div>
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <span className="text-4xl font-semibold tabular-nums">{plan.latest_kg}</span>
+        <span className="text-5xl font-semibold tabular-nums">{plan.latest_kg}</span>
         <span className="text-sm text-zinc-500">kg</span>
         {plan.lost_kg !== 0 && (
           <span className="text-base text-zinc-200">
@@ -65,7 +69,7 @@ function Hero({ plan }: { plan: Plan }) {
         </p>
       )}
       {plan.too_fast && <p className="mt-2 text-xs text-zinc-300">Your date asks for faster than usually advised (about 0.5 to 1 kg a week). Consider a later date, and ask a doctor.</p>}
-    </Card>
+    </div>
   )
 }
 
@@ -189,91 +193,126 @@ function Goal({ data, write }: { data: LifeData; write: Write }) {
   )
 }
 
+/** The marks on the way to the goal, beside the line they belong to. */
+function Marks({ plan, data }: { plan: Plan | null; data: LifeData }) {
+  return (
+    <div className="space-y-5">
+      {plan && plan.milestones.length > 0 && (
+        <div>
+          <h3 className="mb-2 text-xs text-zinc-500">On the way</h3>
+          <ul className="space-y-2">
+            {plan.milestones.map((m) => (
+              <li key={m.id} className="flex items-center gap-3 text-sm">
+                <span aria-hidden className={`w-4 text-center ${m.reached ? 'text-zinc-100' : 'text-zinc-600'}`}>{m.reached ? '✓' : '○'}</span>
+                <span className={`flex-1 ${m.reached ? 'text-zinc-500' : plan.next?.id === m.id ? 'text-zinc-100' : 'text-zinc-400'}`}>
+                  {STEP[m.id]}
+                  <span className="sr-only">{m.reached ? ', reached' : ''}</span>
+                </span>
+                <span className="tabular-nums text-zinc-400">{kg(m.kg)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data.body.bmi !== null && (
+        <div>
+          <Figure label="Body-mass index" value={String(data.body.bmi)} />
+          <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+            The Hajj health check looks more closely above {data.bmi_limit}
+            {plan?.screening_kg != null && `, which is ${kg(plan.screening_kg)} for your height`}. It is not a refusal.
+          </p>
+        </div>
+      )}
+      <p className="text-xs leading-relaxed text-zinc-600">Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.</p>
+    </div>
+  )
+}
+
 export function Health() {
   const { data, error, problem, write, load } = useLife()
   if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
 
-  const now = Number(data.today.slice(0, 4))
-  const plan = data.weight
-  const goals = data.years.flatMap((y) => (y.year >= now ? y.goals.filter((g) => g.area === 'health') : []))
+  const { weight: plan, view, activity } = data
+  const has = new Set(data.life.health.habits.map((h) => h.title.toLowerCase()))
+  const ideas = view?.health.habits.filter((s) => !has.has(s.title.toLowerCase())) ?? []
+  // A new export is worth the top of the page only while one is waiting in the folder.
+  const waiting = Boolean(data.export_upkeep?.ready)
+  const bring = activity && <ImportCard activity={activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} />
 
   return (
-    <WithAside
-      aside={
-        <>
-          <Card className="space-y-4 p-5">
-            <Goal data={data} write={write} />
-            {data.body.bmi !== null && (
-              <div className="border-t border-zinc-800/50 pt-3">
-                <Figure label="Body-mass index" value={String(data.body.bmi)} />
-                <p className="mt-1 text-xs text-zinc-500">
-                  The Hajj health check looks more closely above {data.bmi_limit}
-                  {plan?.screening_kg != null && `, which is ${kg(plan.screening_kg)} for your height`}. It is not a refusal.
-                </p>
-              </div>
-            )}
-            <p className="border-t border-zinc-800/50 pt-3 text-xs text-zinc-600">
-              Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.
-            </p>
-          </Card>
-          {data.activity && <ImportCard activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} />}
-        </>
-      }
-      bar={
-        <div className="flex justify-between text-sm">
-          <span className="text-xs text-zinc-500">Weight</span>
-          <span className="tabular-nums">{plan ? kg(plan.latest_kg) : '–'}{data.life.health.weight_goal && ` → ${kg(data.life.health.weight_goal.target_kg)}`}</span>
-        </div>
-      }
-    >
+    <>
+      <h1 className="sr-only">Health</h1>
       {problem && <p role="alert" className="mb-4 text-sm text-zinc-300">Not saved: {problem}</p>}
-      {plan && <Hero plan={plan} />}
-      <LifeViewCard tab="health" data={data} write={write} onSaved={load} first />
-      {/* On a phone the side column is hidden, so the goal sits here. */}
-      <Card className="my-4 lg:hidden"><Goal data={data} write={write} /></Card>
-      {data.activity && <div className="mb-4 lg:hidden"><ImportCard activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} /></div>}
+      {waiting && <div className="mb-4">{bring}</div>}
 
-      <Section title="Your line" icon="analysis">
-        <Card className="space-y-4">
-          <WeighIn data={data} reload={load} />
-          <WeightChart weighIns={data.weigh_ins} goal={data.life.health.weight_goal} screening={plan?.screening_kg ?? null} today={data.today} />
+      <section aria-label="Weight">
+        <Card className="grid gap-x-10 gap-y-6 p-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div>
+            {plan ? <Hero plan={plan} /> : <p className="text-sm text-zinc-300">Add a weigh-in to begin.</p>}
+            <div className="mt-2"><CheckLine checks={view?.health.checks} about="weight_goal" /></div>
+          </div>
+          <div className="space-y-5">
+            <WeighIn data={data} reload={load} />
+            <Goal data={data} write={write} />
+          </div>
         </Card>
+      </section>
+
+      <Section title="This week" icon="calendar" label="This week" aside="Tap a day when you have done it">
+        <Habits data={data} write={write} />
       </Section>
 
-      {data.activity && <SleepAndMovement activity={data.activity} />}
+      <Section title={`Health goals for ${yearToOpen(data)}`} icon="goals" label="Health goals" aside={<a href={`#/life/goals/${yearToOpen(data)}`} className="hover:text-zinc-200">All goals</a>}>
+        <AreaGoals area="health" data={data} write={write} />
+      </Section>
 
-      {plan && plan.milestones.length > 0 && (
-        <Section title="On the way to your goal" icon="goals">
-          <Card>
-            <ul className="space-y-2">
-              {plan.milestones.map((m) => (
-                <li key={m.id} className="flex items-center gap-3 text-sm">
-                  <span aria-hidden className={`w-4 text-center ${m.reached ? 'text-zinc-100' : 'text-zinc-600'}`}>{m.reached ? '✓' : '○'}</span>
-                  <span className={`flex-1 ${m.reached ? 'text-zinc-500' : plan.next?.id === m.id ? 'text-zinc-100' : 'text-zinc-400'}`}>
-                    {STEP[m.id]}
-                    <span className="sr-only">{m.reached ? ', reached' : ''}</span>
-                  </span>
-                  <span className="tabular-nums text-zinc-400">{kg(m.kg)}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </Section>
+      <Section title="Your line" icon="analysis" label="Your line">
+        <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="min-w-0"><WeightChart weighIns={data.weigh_ins} goal={data.life.health.weight_goal} screening={plan?.screening_kg ?? null} today={data.today} /></div>
+          <Marks plan={plan} data={data} />
+        </div>
+      </Section>
+
+      {activity && <SleepAndMovement activity={activity} />}
+      {!waiting && bring && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm text-zinc-400 hover:text-zinc-200">
+            Bring in newer days <span className="text-zinc-600">· records up to {shortDate(activity.through)}{data.export_upkeep?.due ? ', time for a new export' : ''}</span>
+          </summary>
+          <div className="mt-2">{bring}</div>
+        </details>
       )}
 
-      <Section title="This week" icon="calendar" aside="Tap a day when you have done it">
-        <Card className="py-3">
-          <Habits data={data} write={write} />
-        </Card>
-      </Section>
-
-      <Section title={`Health goals for ${now}`} icon="flags">
-        <Card className="py-3">
-          <GoalList goals={goals} all={data.life.goals} write={write} />
-          <div className="mt-1"><NewGoal year={now} accounts={data.accounts} write={write} area="health" /></div>
-        </Card>
-      </Section>
-    </WithAside>
+      <ClaudeNote
+        summary={view?.health.summary}
+        questions={view?.questions.filter((q) => q.tab === 'health').map((q) => q.text) ?? []}
+        problem={data.problem}
+        folds={view ? [
+          { title: 'Worth knowing', count: view.health.points.length + view.health.watch.length, content: <Points points={[...view.health.points, ...view.health.watch]} /> },
+          {
+            title: 'Habits you could try',
+            count: ideas.length,
+            content: (
+              <ul className="space-y-3">
+                {ideas.map((s) => (
+                  <Suggestion
+                    key={s.title}
+                    title={<>{s.title} <span className="text-xs text-zinc-500">{s.per_week}× a week</span></>}
+                    why={s.why}
+                    action={`+ Add habit: ${s.title}`}
+                    onAdd={() => void write((l) => ({ ...l, health: { ...l.health, habits: [...l.health.habits, { id: crypto.randomUUID(), title: s.title, per_week: s.per_week, done: [] }] } })).catch(() => undefined)}
+                  />
+                ))}
+              </ul>
+            ),
+          },
+        ] : []}
+        foot="Not medical advice. A doctor can set targets that suit you."
+        onSaved={load}
+      >
+        <RefreshLine kind="life" exists={Boolean(view)} written={view?.written_on} changed={data.view_outdated} subject="a view of your goals, career and health" onDone={load} />
+      </ClaudeNote>
+    </>
   )
 }

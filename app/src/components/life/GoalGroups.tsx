@@ -2,6 +2,9 @@
 import type { ReactNode } from 'react'
 import type { Area, GoalView, LifeData } from '../../../shared.ts'
 import type { GoalTrack } from '../../../../domains/life/goal-track.ts'
+import { startYear } from '../../../../core/month.ts'
+import { MAX_OPEN_GOALS } from '../../../../domains/life/goals.ts'
+import { NewGoal } from './GoalForm.tsx'
 import { GoalRow } from './GoalRow.tsx'
 import { habitStanding, habitTitle, weightStanding, weightTitle } from './goalWords.ts'
 import { HabitLane, MonthHead, WeightLane, hasMarks } from './Track.tsx'
@@ -85,6 +88,35 @@ export function GoalGroups({ goals, data, write, year, checks, advice, ask, body
         ))}
       </div>
       {lanes && <Key goals={goals} tracks={data.tracks} habits={drawn && habits.length > 0} />}
+    </div>
+  )
+}
+
+/** The year to open when none is asked for: next year once December has come and nothing is left of this one. */
+export function yearToOpen(data: LifeData): number {
+  const now = Number(data.today.slice(0, 4))
+  const left = data.years.find((y) => y.year === now)?.goals.some((g) => !g.done && !g.let_go) ?? false
+  return startYear(data.today) === now + 1 && !left ? now + 1 : now
+}
+
+/** The same rows on the page of one part of life: ticking one here ticks it on Goals. */
+export function AreaGoals({ area, data, write }: { area: Area; data: LifeData; write: Write }) {
+  const now = Number(data.today.slice(0, 4))
+  const year = yearToOpen(data)
+  const all = data.years.find((y) => y.year === year)?.goals ?? []
+  const goals = all.filter((g) => g.area === area)
+  const lanes = goals.some((g) => data.tracks[g.id] && hasMarks(g, data.tracks[g.id]!))
+  const checks = year === now ? (data.view?.goals.checks ?? []) : []
+  const advice = (data.year_views[year]?.view?.advice ?? []).filter((a) => year > now || data.tracks[a.ref]?.next === null)
+  return (
+    <div>
+      {lanes && <div className="hidden pb-1.5 sm:block"><div className={TWO}><span /><MonthHead year={year} today={data.today} /></div></div>}
+      {goals.length > 0 && (
+        <ul className={`border-zinc-800 ${lanes ? 'border-y' : 'border-b'}`}>
+          {goals.map((g) => <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} check={checks.find((c) => c.ref === g.id)} advice={advice.find((c) => c.ref === g.id)} />)}
+        </ul>
+      )}
+      <div className="mt-3"><NewGoal year={year} accounts={data.accounts} write={write} area={area} full={all.filter((g) => !g.done && !g.let_go).length >= MAX_OPEN_GOALS} /></div>
     </div>
   )
 }

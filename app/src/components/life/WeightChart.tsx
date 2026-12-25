@@ -42,6 +42,8 @@ export function WeightChart({ weighIns: every, goal, screening, today }: {
     setAt(weighIns.reduce((best, w, i) => (Math.abs(day(w.date) - days) < Math.abs(day(weighIns[best]!.date) - days) ? i : best), 0))
   }
   const label = `Weight over time: ${weighIns[0]!.kg} kg on ${shortDate(weighIns[0]!.date)} to ${weighIns.at(-1)!.kg} kg on ${shortDate(weighIns.at(-1)!.date)}${goal ? `, goal ${goal.target_kg} kg${goal.by ? ` by ${shortDate(goal.by)}` : ''}` : ''}`
+  // Two guides close together would print over each other, so the lower one's words go under its line.
+  const crowded = goal && guide !== null && Math.abs(y(goal.target_kg) - y(guide)) < 14
   const guides = [
     ...(goal ? [{ kg: goal.target_kg, text: `Goal ${goal.target_kg}`, line: 'stroke-zinc-400' }] : []),
     ...(guide === null ? [] : [{ kg: guide, text: `Hajj check ${guide}`, line: 'stroke-zinc-700' }]),
@@ -99,7 +101,7 @@ export function WeightChart({ weighIns: every, goal, screening, today }: {
               <span key={w.date} aria-hidden className={`pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-zinc-100 ${i === shown ? 'size-2.5 ring-2 ring-zinc-950' : 'size-1.5'}`} style={{ left: `${x(day(w.date))}%`, top: y(w.kg) }} />
             ))}
             {guides.map((g) => (
-              <span key={g.text} aria-hidden className="pointer-events-none absolute left-1 -translate-y-full pb-0.5 text-[10px] text-zinc-500" style={{ top: y(g.kg) }}>{g.text}</span>
+              <span key={g.text} aria-hidden className={`pointer-events-none absolute left-1 text-[10px] text-zinc-500 ${crowded && g.kg === Math.min(...guides.map((o) => o.kg)) ? 'pt-0.5' : '-translate-y-full pb-0.5'}`} style={{ top: y(g.kg) }}>{g.text}</span>
             ))}
           </div>
           <div className="relative mt-1 flex justify-between text-[10px] text-zinc-600" aria-hidden>

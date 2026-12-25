@@ -7,7 +7,7 @@ import { quietest, yearClock, yearSentence } from '../../../domains/life/goal-tr
 import { MAX_OPEN_GOALS, openSteps, themeOf, unfinished } from '../../../domains/life/goals.ts'
 import { ClaudeNote } from '../components/life/ClaudeNote.tsx'
 import { NewGoal } from '../components/life/GoalForm.tsx'
-import { GoalGroups } from '../components/life/GoalGroups.tsx'
+import { GoalGroups, yearToOpen } from '../components/life/GoalGroups.tsx'
 import { SomedayList } from '../components/life/GoalLines.tsx'
 import { Ideas, ideasFor } from '../components/life/Ideas.tsx'
 import { NextUp } from '../components/life/NextUp.tsx'
@@ -23,13 +23,6 @@ import type { GoalView, LifeData, YearGoals } from '../../shared.ts'
 const link = 'text-zinc-300 underline decoration-zinc-700 underline-offset-4 hover:text-zinc-100'
 const FOOT = 'A second opinion from your own records.'
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
-
-/** The year to open when none is asked for: next year once December has come and nothing is left of this one. */
-export function yearToOpen(data: LifeData): number {
-  const now = Number(data.today.slice(0, 4))
-  const left = data.years.find((y) => y.year === now)?.goals.some((g) => !g.done && !g.let_go) ?? false
-  return startYear(data.today) === now + 1 && !left ? now + 1 : now
-}
 
 /** What is still to choose before the year can begin, or that it is ready. */
 function Ready({ year, goals, theme }: { year: number; goals: GoalView[]; theme: string | undefined }) {
