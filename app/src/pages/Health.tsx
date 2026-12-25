@@ -4,7 +4,7 @@ import type { LifeData } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { Firework } from '../components/AllPaid.tsx'
 import { Figure, WithAside } from '../components/Layout.tsx'
-import { Activity } from '../components/life/Activity.tsx'
+import { ImportCard, SleepAndMovement } from '../components/life/Activity.tsx'
 import { GoalList, NewGoal } from '../components/life/GoalList.tsx'
 import { Habits } from '../components/life/Habits.tsx'
 import { LifeViewCard } from '../components/life/LifeViewCard.tsx'
@@ -217,7 +217,7 @@ export function Health() {
               Losing 5 to 10% already tends to help blood pressure, cholesterol and sugar. General guidance, not medical advice.
             </p>
           </Card>
-          {data.activity && <Activity activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} />}
+          {data.activity && <ImportCard activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} />}
         </>
       }
       bar={
@@ -232,7 +232,7 @@ export function Health() {
       <LifeViewCard tab="health" data={data} write={write} onSaved={load} first />
       {/* On a phone the side column is hidden, so the goal sits here. */}
       <Card className="my-4 lg:hidden"><Goal data={data} write={write} /></Card>
-      {data.activity && <div className="mb-4 lg:hidden"><Activity activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} /></div>}
+      {data.activity && <div className="mb-4 lg:hidden"><ImportCard activity={data.activity} imported={data.export_upkeep} folder={data.export_folder} reload={load} /></div>}
 
       <Section title="Your line" icon="analysis">
         <Card className="space-y-4">
@@ -241,8 +241,10 @@ export function Health() {
         </Card>
       </Section>
 
+      {data.activity && <SleepAndMovement activity={data.activity} />}
+
       {plan && plan.milestones.length > 0 && (
-        <Section title="Steps on the way" icon="goals">
+        <Section title="On the way to your goal" icon="goals">
           <Card>
             <ul className="space-y-2">
               {plan.milestones.map((m) => (

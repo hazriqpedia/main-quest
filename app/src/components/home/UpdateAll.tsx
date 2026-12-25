@@ -1,9 +1,11 @@
 /** One button for every Claude view that is older than the records, written one after another. */
-import { useRef, useState } from 'react'
 import type { Said } from '../../../shared.ts'
 import { api, demo } from '../../api.ts'
+import { track, useClaude, useEnded } from '../../claudeRun.ts'
 import { quiet, secondary } from '../../form.ts'
-import type { RefreshKind } from '../RefreshLine.tsx'
+import { keyOf, type RefreshKind } from '../RefreshLine.tsx'
+
+const ALL = 'all'
 
 type Job = { kind: RefreshKind; name: string; month?: string }
 
@@ -40,38 +42,35 @@ export function olderJobs(says: Said[]): Job[] {
 
 export function UpdateAll({ says, onDone }: { says: Said[]; onDone: () => void }) {
   const jobs = olderJobs(says)
-  const [at, setAt] = useState<number>()
-  const [failed, setFailed] = useState<string>()
-  const stop = useRef<AbortController>(undefined)
-  if (jobs.length === 0 && at === undefined) return null
+  const { run: going, ended } = useClaude()
+  const own = going?.key === ALL ? going : null
+  const failed = ended?.key === ALL ? ended.why : undefined
+  // Also after a stop or a failure: what was written before it is new.
+  useEnded(({ key }) => {
+    if (key === ALL) onDone()
+  })
+  if (jobs.length === 0 && !own) return null
 
-  const run = async () => {
-    stop.current = new AbortController()
-    setFailed(undefined)
-    const todo = [...jobs]
-    try {
-      for (const [index, job] of todo.entries()) {
-        setAt(index)
-        await api('refresh', { method: 'POST', body: { kind: job.kind, month: job.month }, signal: stop.current.signal })
+  const run = () =>
+    track({ key: ALL, done: 'Claude finished updating every view.', failed: 'Claude stopped before every view was written.' }, async ({ signal, step, wrote }) => {
+      for (const [index, job] of jobs.entries()) {
+        step('writing', `Writing ${job.name} (${index + 1} of ${jobs.length})`)
+        await api('refresh', { method: 'POST', body: { kind: job.kind, month: job.month }, signal })
+        wrote(keyOf(job.kind, job.month))
       }
-    } catch (reason) {
-      if (!stop.current.signal.aborted) setFailed((reason as Error).message)
-    }
-    setAt(undefined)
-    onDone()
-  }
+    })
 
   return (
     <div className="mt-2 text-xs text-zinc-500">
-      {at !== undefined ? (
+      {own ? (
         <p role="status" className="flex flex-wrap items-center gap-3">
-          <span>Writing {jobs[at]?.name ?? 'the last one'} ({at + 1} of {jobs.length}). About a minute each.</span>
-          <button type="button" className={quiet} onClick={() => stop.current?.abort()}>Stop</button>
+          <span>{own.doing}. About a minute each.</span>
+          <button type="button" className={quiet} onClick={own.stop}>Stop</button>
         </p>
       ) : (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span>Older than your records: {jobs.map((j) => j.name).join(', ')}.</span>
-          <button type="button" className={secondary} disabled={demo} title={demo ? 'Invented data cannot be changed.' : 'Uses your Claude plan'} onClick={() => void run()}>
+          <button type="button" className={secondary} disabled={demo || going !== null} title={demo ? 'Invented data cannot be changed.' : going ? 'Claude is still working on something else' : 'Uses your Claude plan'} onClick={() => void run()}>
             Update {jobs.length === 1 ? 'it' : 'all'}
           </button>
         </p>

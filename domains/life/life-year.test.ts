@@ -37,6 +37,8 @@ describe('the months', () => {
     expect(january).toMatchObject({ sleep_hours: null, walk_min: null, nights: 0, weight_kg: null, bought_sen: null, pay_sen: null })
     // The device was worn in February, so no walk there is a real zero.
     expect(february).toMatchObject({ walk_min: 0, nights: 1, nights_enough: false })
+    // Steps alone say nothing about walks.
+    expect(months(2031, [{ date: '2031-02-03', steps: 5100 }])[1]).toMatchObject({ walk_min: null, nights: 0 })
   })
 
   it('carries pay until it changes, and says nothing of months to come', () => {

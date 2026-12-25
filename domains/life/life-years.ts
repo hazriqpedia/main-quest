@@ -1,5 +1,5 @@
 /** The years side by side: one column a year, each row shaded against its own lowest and highest. Pure. */
-import type { ActivityDay } from './activity.ts'
+import { moreThanSteps, type ActivityDay } from './activity.ts'
 import type { YearGoals } from './goals.ts'
 import { NIGHTS_FROM, nightsOf, type Pay } from './life-year.ts'
 import type { WeighIn } from './weight.ts'
@@ -63,14 +63,16 @@ export function yearsTable(input: {
   career: { from: string; to?: string; employer: string }[]
 }): YearsTable | null {
   const now = Number(input.today.slice(0, 4))
-  const known = [...input.days.map((d) => d.date), ...input.weigh_ins.map((w) => w.date), ...input.accounts.flatMap((a) => a.history.map((h) => h.date))].map((d) => Number(d.slice(0, 4)))
+  // A phone counts steps for years before anything else was recorded; those are not years of records.
+  const days = input.days.filter(moreThanSteps)
+  const known = [...days.map((d) => d.date), ...input.weigh_ins.map((w) => w.date), ...input.accounts.flatMap((a) => a.history.map((h) => h.date))].map((d) => Number(d.slice(0, 4)))
   known.push(...input.goals.filter((g) => g.total > 0).map((g) => g.year))
   const first = Math.max(Math.min(now, ...known), now - MOST_YEARS + 1)
   const years = Array.from({ length: now - first + 1 }, (_, i) => first + i)
   if (years.length < 2) return null
 
   const pay = [...input.pay].sort((a, b) => a.from.localeCompare(b.from))
-  const nights = nightsOf(input.days)
+  const nights = nightsOf(days)
   const monthsWith = (dates: string[], from: number) => {
     const count = new Map<string, number>()
     for (const d of dates) count.set(d.slice(0, 7), (count.get(d.slice(0, 7)) ?? 0) + 1)
@@ -97,7 +99,7 @@ export function yearsTable(input: {
       return { value: Math.round((counted.reduce((t, n) => t + n.min, 0) / counted.length / 60) * 100) / 100, mark: full.size < MONTHS_FROM ? 'thin' : null }
     }),
     row('walking', (y) => {
-      const own = input.days.filter((d) => d.date.startsWith(`${y}-`))
+      const own = days.filter((d) => d.date.startsWith(`${y}-`))
       const months = new Set(own.map((d) => d.date.slice(0, 7))).size
       if (!months) return none
       return { value: Math.round(own.reduce((t, d) => t + (d.walk_min ?? 0), 0) / months), mark: months < MONTHS_FROM ? 'thin' : null }

@@ -41,4 +41,15 @@ describe('the years side by side', () => {
     expect(table.goals[1]).toEqual({ done: 2, total: 3 })
     expect(table.rows.some((r) => r.id === 'put_by')).toBe(false)
   })
+
+  it('does not count days of only steps as years, or as years without walks', () => {
+    const steps = (year: number) => Array.from({ length: 12 }, (_, m) => ({ date: `${year}-${String(m + 1).padStart(2, '0')}-04`, steps: 5200 }))
+    const { years, rows } = yearsTable({
+      today: '2033-06-15',
+      days: [...steps(2026), ...steps(2027), ...nights(2030, 8, 360), ...steps(2031), ...nights(2032, 8, 420)],
+      weigh_ins: [], pay: [], accounts: [], goals: [], career: [],
+    })!
+    expect(years).toEqual([2030, 2031, 2032, 2033])
+    expect(rows.find((r) => r.id === 'walking')!.cells.map((c) => c.value)).toEqual([0, null, 0, null])
+  })
 })

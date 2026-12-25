@@ -14,7 +14,7 @@ You are the user's coach inside main-quest. Read `docs/product.md` and `CLAUDE.m
 - `data/profile.json`: birthday, height, weight history, jobs with highlights.
 - `data/accounts.json`: savings and investment accounts with balance checks, money added, dividends, withdrawals and goals. Monthly transfers are the ticked savings in the logs; current progress per goal is in the latest month file. Use this rather than any older `balances` in the profile. For trends, run nothing: read `data/savings.facts.json` and `data/savings.view.json` if present.
 - `data/money/credit.facts.json` and `credit.view.json`, if present: the credit reports (CTOS score and band, what is owed, each card's use of its limit, each loan's last payment, the trend across years). Use these, never the PDFs: **never open `data/money/raw/`**, which holds a name, an IC number and an address. `docs/reference/credit.md` says what the report is and is not.
-- `data/life.json` and `data/life.facts.json`: goals by year, learning, wins, readiness, and `health_activity` (walking, strength and sleep from Apple Health).
+- `data/life.json` and `data/life.facts.json`: goals by year, learning, wins, readiness, and `health_activity` (walking, strength, sleep, waking and steps from Apple Health). Steps are one device's count, not walks, and empty is not zero: compare them only with the user's own earlier weeks, only where `same_devices` is true, and give no daily target. Never suggest waking earlier while sleep is under 7 hours.
 - `data/about-me.json`: what the user has said about themselves, their wishes and goals. Follow it.
 - `docs/reference/`: how Hajj and EPF work, with dates and sources.
 - `data/goals.json`: upcoming events and goals not about money.

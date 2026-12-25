@@ -3,6 +3,7 @@ import { addMonths, isMonth } from '../../core/month.ts'
 import type { MonthStates } from '../shared.ts'
 import { api, demo } from './api.ts'
 import { Icon } from './components/icons.tsx'
+import { RunBar } from './components/RunBar.tsx'
 import { MonthPicker } from './components/MonthPicker.tsx'
 import { today } from './form.ts'
 import { About } from './pages/About.tsx'
@@ -194,6 +195,7 @@ export function App() {
         {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}
       </main>
 
+      <RunBar />
       <footer className="shrink-0 py-6 text-center text-xs font-medium text-zinc-600">Made with &lt;3 in KL by @Hazriq</footer>
     </div>
   )

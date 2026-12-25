@@ -6,7 +6,14 @@ import type { Activity, Life } from './schemas.ts'
 
 const FROM = Date.UTC(2024, 8, 1)
 const THROUGH = '2026-10-28'
+const SECOND_FROM = '2026-06-01'
 const DAY = 86_400_000
+
+/** Minutes after midnight, below zero before it, as HH:MM. */
+function clock(minutes: number): string {
+  const at = ((minutes % 1440) + 1440) % 1440
+  return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
+}
 
 /** Two years of nights with a weekly rhythm, a few gaps, and later bedtimes that cost some sleep. */
 function days(): Activity['days'] {
@@ -15,13 +22,20 @@ function days(): Activity['days'] {
     const date = new Date(FROM + i * DAY).toISOString().slice(0, 10)
     if (date > THROUGH) return out
     const wave = (i * 37) % 11
-    if (wave === 7 || (i > 300 && i < 326)) continue
+    // One device all along, and a second that counts more once it is in use.
+    const steps = 3870 + ((i * 617) % 3410) + (date >= SECOND_FROM ? 930 : 0)
+    if (wave === 7 || (i > 300 && i < 326)) {
+      if (i % 3 > 0) out.push({ date, steps })
+      continue
+    }
     const late = ((i * 29) % 17) * 9 - 50
-    const bed = ((late % 1440) + 1440) % 1440
+    const slept = 425 - Math.round(late / 3) + ((i * 53) % 41) - 20
     out.push({
       date,
-      sleep_min: 425 - Math.round(late / 3) + ((i * 53) % 41) - 20,
-      bed: `${String(Math.floor(bed / 60)).padStart(2, '0')}:${String(bed % 60).padStart(2, '0')}`,
+      sleep_min: slept,
+      bed: clock(late),
+      wake: clock(late + slept + 12 + (i % 23)),
+      ...(i % 13 === 0 ? {} : { steps }),
       ...(i % (i > 480 ? 4 : 11) === 0 ? { walk_min: 31 + (i % 23) } : {}),
       ...(i % 19 === 0 ? { strength_min: 26 } : {}),
     })
@@ -59,6 +73,10 @@ export function writeDemoLife(paths: DataPaths) {
     through: THROUGH,
     days: days(),
     weigh_ins: [...weighed('2024-10-06', 81.4, 6, 0.5), ...weighed('2025-05-04', 82.1, 7, 0.4), ...weighed('2026-06-07', 83.2, 9, 0.6)],
+    sources: {
+      steps: [{ from: '2024-09-01', to: THROUGH, days: 720 }, { from: SECOND_FROM, to: THROUGH, days: 140 }],
+      sleep: [{ from: '2024-09-01', to: THROUGH, days: 690 }],
+    },
   }
   writeJson(paths.activity, activity)
   writeJson(paths.profile, {

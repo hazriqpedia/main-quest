@@ -120,11 +120,13 @@ The app opens on the **Dashboard**. Three tiles say how this month is going, whe
 
 **✳ Ask Claude** answers questions about your records. It uses the Claude Code installed on your computer, locked to reading your data folder: it cannot write, run anything or use the internet. What it suggests becomes a card you can Save. It needs Claude Code signed in, counts against your plan, and what it reads is processed by Anthropic. Conversations are kept in `data/assist/`.
 
+**While Claude writes** (Refresh, Update all, Close) you can open other screens; closing or reloading the tab stops it. Press **Tell me when it is done** to get a notification when you are looking elsewhere. It says only that the writing ended, and is switched off in your browser's settings.
+
 ### Life
 
 **Life** opens on your year, life and money together: what went up and down, month by month, every night, your work as a journey, and your years side by side. `/life-year-review` writes Claude's look back on it. **Goals** keeps goals year by year with what happened, **Career** shows how long your money would last if pay stopped plus a learning plan and wins, **Health** keeps weigh-ins. `/life-review` writes Claude's view.
 
-**Apple Health:** on the iPhone, Health > your picture > Export All Health Data, and save the zip to one folder. Import it once with `npm run life:health -- "<that folder>"`; after that, save newer exports there and press **Import it** on Health or the Dashboard, which asks for one after 30 days (14 in December and January). Only workouts, sleep and weight are read, as daily totals. Walk and strength habits then tick themselves.
+**Apple Health:** on the iPhone, Health > your picture > Export All Health Data, and save the zip to one folder. Import it once with `npm run life:health -- "<that folder>"`; after that, save newer exports there and press **Import it** on Health or the Dashboard, which asks for one after 30 days (14 in December and January). Only workouts, sleep, steps and weight are read, as daily totals. Walk and strength habits then tick themselves.
 
 ## How money is counted
 

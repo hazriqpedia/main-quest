@@ -79,7 +79,7 @@ What would most help Claude review better, suggest better, cover more and score 
 | | d. Planning ahead: nominees on EPF, Tabung Haji and ASNB; a will or hibah | `plans` | Once |
 | 4 | **Life events with costs:** trips, Hajj, road tax, insurance renewals, car service; the estimate first, then what it cost in the end | Planning and "can I afford this?" see big costs coming; estimate versus actual shows how far off guesses run | Small, as they come |
 | 5 | **Career:** CV updated date, dates and current status on learning items, wins as they happen | "What should I learn for my next raise?" and layoff readiness | Small |
-| 6 | **Health from the existing export:** resting heart rate and steps beside sleep and walking, summarised per month like money | Health trends beyond weight | Code only |
+| 6 | **Health from the existing export:** steps and waking beside sleep and walking (**built 2026-12-25**, with a sentence on Health); resting heart rate left out | Health trends beyond weight | Code only |
 | 7 | **Why a goal was missed,** and the why behind each goal, including goals that are not about money | Goals sized so they get kept, not just repeated | One line per goal |
 
 Also worth having later: a money_splitter JSON import for the user's exact share of a shared bill and what friends still owe (`docs/product-review.md`, section 3).

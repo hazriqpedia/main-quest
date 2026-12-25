@@ -40,9 +40,9 @@ The test for each source is not "do we have it?" but "what question can it answe
 Four traps in this data:
 
 - **Imported goal history remembers winners.** Goals typed in later are mostly the ones that got done. A completion rate from them is too high, and must not be used to size new goals.
-- **A missing day is not a zero.** `health.json` has a row only when a workout or a night was recorded. No row can mean "rested", "forgot the watch" or "no watch yet".
+- **A missing day is not a zero.** `health.json` has a row only when a workout, a night or steps were recorded. No row can mean "rested", "forgot the watch" or "no watch yet", and a row of only steps says nothing about walks or sleep (`moreThanSteps` in `activity.ts`).
 - **"Walking" means walking workouts.** `domains/life/apple.ts` counts minutes from workouts that were started, not steps. A year with few of them may only be a year of not pressing start.
-- **A new device looks like a new habit.** Sleep takes the source with the most minutes each night, so changing a watch or ring can shift the average with no change in sleep.
+- **A new device looks like a new habit.** Sleep takes the source with the most minutes each night, so changing a watch or ring can shift the average with no change in sleep. Steps take the highest source each day, so a new device can only push them **up**. `sources` keeps when each device was in use, and two stretches are compared only when the same ones cover both.
 
 ## 3. What I found in the code
 
@@ -113,9 +113,9 @@ Rule from the roadmap: every field names its reader. That holds here.
 
 | Data | From | Reader | Why it matters |
 |---|---|---|---|
-| **Steps per day** | Apple Health export | Activity summary, life review | Movement without pressing start; tells a rest day from an unrecorded one |
+| **Steps per day. Imported 2026-12-25** | Apple Health export | Activity summary, life review | Movement without pressing start; tells a rest day from an unrecorded one |
 | **Resting heart rate per day** | Same | Life review | A steady fitness signal that needs no effort |
-| Wake time, and source of each night | Same | Sleep regularity; device-change check | Regular hours, and honest trends when a device changes |
+| Wake time, and when each device was in use. **Imported 2026-12-25** | Same | Sleep regularity; device-change check | Regular hours, and honest trends when a device changes |
 | Exercise minutes, heart rate variability, walking heart rate | Same | None yet: **measure coverage first**, import only for a registered question | Variability from different devices is not comparable |
 | Subcategory, account, entry id | Belanja sync | Habits, price creep, correction log | "Food" is too wide to act on; "delivery" is not |
 | Model, time taken, cost, valid first time | Claude runs | Upkeep, skill evals | Quality and cost of each skill |
@@ -208,13 +208,14 @@ Days that resemble their neighbours count for less, so real limits are worse. **
 | # | Question | Grain | Ready when |
 |---|---|---|---|
 | H1 | Does a later bedtime cost sleep, and how much per hour? **Built 2026-12-25** (`late-nights.ts`): shown on Life › Year only when it holds in the earlier and the later nights, beyond shuffled weeks | Night | One year of nights |
-| H2 | Are irregular bedtimes followed by fewer walking days? | Week | Steps imported |
-| H3 | Do more active weeks come with a lower resting heart rate later? | Week, lag 1 to 4 | Both imported |
+| H2 | Are weeks of irregular bedtimes followed by fewer steps a day (over the days that have them) in the next week? | Week, lag 1 | 104 weeks with both, on the same devices |
+| H3 | Do more active weeks come with a lower resting heart rate later? **Dropped 2026-12-25:** resting heart rate is not imported, and is never estimated from ordinary heart rate | Week, lag 1 to 4 | Not planned |
 | H4 | After short nights, is there more food delivery or impulse buying? | Day, next day | 180 shared days with subcategory |
 | H5 | Is there a payday effect in the first week after pay? | Day of pay cycle | 6 pay cycles |
 | H6 | Do office days cost more than the commute (food, coffee)? | Day | 60 of each kind, from commute purchases |
 | H7 | Do months that felt good share anything with the score? | Month | 24 months; describe only before that |
 | H8 | Do goals with a first step finish more often? | Goal | 20 goals recorded when set |
+| H9 | Does a later bedtime go with fewer steps that day? Registered 2026-12-25, before any look at the data. Method as H1, levelled by month and by weekday or weekend. Told only from 500 steps an hour, as "goes with": a later start also leaves fewer hours to walk in | Day | 365 days with both, on the same devices |
 
 H1 comes first: daily data, one export to fill it, a clear action. Read it carefully, because bedtime is part of how sleep length is measured. The useful figure is how much of a late night is *not* made up in the morning.
 

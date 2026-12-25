@@ -6,6 +6,7 @@ import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../money/demo.ts'
 import { saveMoneyYear } from '../../app/server/moneyYear.ts'
 import { writeDemoLife } from './demo.ts'
+import { lifeFacts } from './pipeline.ts'
 import { lifeYearBasis, loadLifeYear, writeLifeYearFacts } from './life-year-file.ts'
 
 let root: string
@@ -63,5 +64,24 @@ describe('the facts of a year', () => {
     expect(year.night_records).toBeNull()
     expect(year.months.every((m) => m.sleep_hours === null && m.walk_min === null && m.bought_sen === null)).toBe(true)
     expect(year.figures.map((f) => f.id)).toEqual(['pay'])
+  })
+
+  it('is not stretched by days of only steps', () => {
+    const before = loadLifeYear(paths, 2026, DEC)
+    const file = JSON.parse(readFileSync(paths.activity, 'utf8'))
+    writeFileSync(paths.activity, JSON.stringify({ ...file, days: [{ date: '2011-05-01', steps: 5200 }, ...file.days, { date: '2026-11-30', steps: 5200 }] }))
+    const after = loadLifeYear(paths, 2026, DEC)
+    expect(after.years).toEqual(before.years)
+    expect(after.table).toEqual(before.table)
+    expect(after.health_through).toBe('2026-10-28')
+    expect(after.months[10]!.walk_min).toBeNull()
+    expect(lifeYearBasis(paths, after)).toBe(lifeYearBasis(paths, before))
+  })
+
+  it('gives the life review the summary and how to read it, and no single nights', () => {
+    lifeFacts(paths, DEC)
+    const { health_activity } = JSON.parse(readFileSync(paths.lifeFacts, 'utf8'))
+    expect(health_activity).toMatchObject({ through: '2026-10-28', story: expect.stringContaining('In the 4 weeks to 27 Oct'), how_to_read: expect.stringContaining('one device') })
+    expect(health_activity).not.toHaveProperty('last_nights')
   })
 })

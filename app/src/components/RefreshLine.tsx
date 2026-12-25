@@ -3,14 +3,20 @@
  * again. It replaces the old "run this command in Claude Code" instructions. On Review it brings
  * in the latest from Belanja first.
  */
-import { useRef, useState } from 'react'
 import { api, demo } from '../api.ts'
+import { track, useClaude, useEnded } from '../claudeRun.ts'
 import { primary, quiet, secondary } from '../form.ts'
 import { shortDate } from '../format.ts'
 import { useSyncFirst, type First, type SyncFirst } from '../syncFirst.ts'
 import { SyncAsk } from './SyncAsk.tsx'
 
 export type RefreshKind = 'money' | 'plan' | 'loans' | 'tax' | 'credit' | 'savings' | 'life' | 'year' | 'goals_year' | 'life_year'
+
+/** Goals, Career and Health share one view, and so do all months of a year's tax: one key for each thing written. */
+export function keyOf(kind: RefreshKind, month?: string): string {
+  if (kind === 'money') return `money:${month}`
+  return kind === 'tax' || kind === 'year' || kind === 'goals_year' || kind === 'life_year' ? `${kind}:${month?.slice(0, 4)}` : kind
+}
 
 export function RefreshLine({ kind, month, exists, written, changed, subject, action, strong = false, sync, onDone }: {
   kind: RefreshKind
@@ -32,39 +38,37 @@ export function RefreshLine({ kind, month, exists, written, changed, subject, ac
   sync?: SyncFirst
   onDone: () => void
 }) {
-  const [step, setStep] = useState<'' | 'sync' | 'writing'>('')
-  const [failed, setFailed] = useState<string>()
-  const stop = useRef<AbortController>(undefined)
+  const key = keyOf(kind, month)
+  const { run: going, ended } = useClaude()
+  const own = going?.key === key ? going : null
+  const failed = ended?.key === key ? ended.why : undefined
   const belanja = useSyncFirst(sync)
+  useEnded(({ wrote }) => {
+    if (wrote.includes(key)) onDone()
+  })
 
-  const run = async (first: First = 'pull') => {
-    stop.current = new AbortController()
-    setStep(sync && first !== 'skip' ? 'sync' : 'writing')
-    setFailed(undefined)
-    try {
-      if (!(await belanja.before(first, stop.current.signal))) return setStep('')
-      setStep('writing')
-      await api('refresh', { method: 'POST', body: { kind, month }, signal: stop.current.signal })
-      onDone()
-    } catch (reason) {
-      if (!stop.current.signal.aborted) setFailed((reason as Error).message)
-    }
-    setStep('')
-  }
+  const run = (first: First = 'pull') =>
+    track({ key, done: `Claude finished writing ${subject}.`, failed: `Claude could not write ${subject}.` }, async ({ signal, step, wrote }) => {
+      if (sync && first !== 'skip') step('sync', 'Getting the latest from Belanja')
+      if (!(await belanja.before(first, signal))) return `Belanja needs a look before Claude can write ${subject}.`
+      step('writing', `Claude is writing ${subject}`)
+      await api('refresh', { method: 'POST', body: { kind, month }, signal })
+      wrote(key)
+    })
 
   const label = exists ? 'Refresh' : (action ?? `Write ${subject}`)
   return (
     <div className="text-xs text-zinc-500">
       {belanja.waiting ? (
         <SyncAsk waiting={belanja.waiting} then={`write ${subject}`} onRun={(first) => void run(first)} onCancel={belanja.forget} />
-      ) : step ? (
+      ) : own ? (
         <p role="status" className="flex flex-wrap items-center gap-3">
           <span>
-            {step === 'sync'
+            {own.step === 'sync'
               ? `Getting the latest from Belanja, then writing ${subject}. About two minutes in all.`
               : `${belanja.said ? `${belanja.said} ` : ''}Claude is reading your records and writing ${subject}. About a minute.`}
           </span>
-          <button type="button" className={quiet} onClick={() => stop.current?.abort()}>Stop</button>
+          <button type="button" className={quiet} onClick={own.stop}>Stop</button>
         </p>
       ) : (
         <p className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -77,7 +81,7 @@ export function RefreshLine({ kind, month, exists, written, changed, subject, ac
           ) : (
             <span>Nothing written yet.</span>
           )}
-          <button type="button" className={strong && !exists ? primary : changed || !exists ? secondary : quiet} disabled={demo} title={demo ? 'Invented data cannot be changed.' : 'Uses your Claude plan'} onClick={() => void run()}>
+          <button type="button" className={strong && !exists ? primary : changed || !exists ? secondary : quiet} disabled={demo || going !== null} title={demo ? 'Invented data cannot be changed.' : going ? 'Claude is still working on something else' : 'Uses your Claude plan'} onClick={() => void run()}>
             {label}
           </button>
         </p>
