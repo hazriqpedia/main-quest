@@ -196,11 +196,13 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     const s = glance?.summary
     const room = s?.lines.filter((l) => l.group === 'relief' && l.used_sen > 0 && (l.room_sen ?? 0) > 0).length ?? 0
     const missing = s?.totals.without_receipt ?? 0
+    const unsure = s?.lines.filter((l) => l.status === 'check').length ?? 0
     const detail = !s || s.totals.entries === 0
       ? `Nothing recorded for ${taxYear} yet: PRS, EPF, insurance, gifts, zakat, gym, books, medical.`
       : [
           s.days_left !== null ? '' : `${taxYear} has ended.`,
           room > 0 && s.days_left !== null ? `Room left in ${room} relief${room === 1 ? '' : 's'} you use.` : '',
+          unsure > 0 ? `${unsure} to check against a payslip or statement.` : '',
           missing > 0 ? `${missing} without a receipt.` : '',
         ].filter(Boolean).join(' ') || `What you add for ${taxYear} has to be paid by then.`
     yearEnd.push({

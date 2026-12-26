@@ -36,7 +36,7 @@ import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
 import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
 import type { scoreMonths } from '../domains/money/score.ts'
-import type { TaxEntry } from '../domains/money/schemas.ts'
+import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
 import type { creditFacts } from '../domains/money/credit.ts'
@@ -80,6 +80,12 @@ export interface TaxData {
   year: number
   version: string | null
   entries: TaxEntry[]
+  /** Year totals read off a payslip or statement, one a relief. */
+  figures: TaxFigure[]
+  /** Keys of records set aside as not for tax. */
+  dismissed: string[]
+  /** How many entries the year before holds, to point back to it while it is being filed. */
+  last_year_entries: number
   summary: TaxSummary
   /** In the records, not taken into the ledger yet. */
   found: Found[]
@@ -90,7 +96,7 @@ export interface TaxData {
   now: number
   source: typeof TAX_SOURCES
 }
-export type { Found, TaxEntry, TaxSummary }
+export type { Found, TaxEntry, TaxFigure, TaxSummary }
 
 /** What the Credit screen reads: every report as figures, the ones waiting to be read, and what is worked out from them. */
 export interface CreditData {

@@ -21,7 +21,7 @@ describe('the tax facts Claude reads', () => {
   it('carries the recorded figures, the room, the rest of the list and last year, all worked out', () => {
     expect(facts).toMatchObject({ year: 2026, year_open: true, days_left: 26, pay_in_force: { gross_rm: 4888.1, net_rm: 4123.45 } })
     expect(facts.recorded).toHaveLength(1)
-    expect(facts.recorded[0]).toMatchObject({ id: 'prs', used_sen: 81235, room_sen: 218765 })
+    expect(facts.recorded[0]).toMatchObject({ id: 'prs', used_sen: 81235, status: 'check', room_sen: null, read_from: 'your PRS statement' })
     expect(facts.not_used.some((r) => r.id === 'sports' && r.cap_sen === 100000)).toBe(true)
     expect(facts.not_used.some((r) => r.id === 'prs')).toBe(false)
     expect(facts.last_year?.by_relief).toEqual([{ id: 'epf', label: 'EPF', used_sen: 23315, cap_sen: 400000 }])

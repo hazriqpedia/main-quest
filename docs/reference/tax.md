@@ -19,8 +19,8 @@ An earlier version of this page used one third-party guide. LHDN's page replaces
 | Equipment for a disabled person | RM 6,000 | Basic supporting equipment for self, spouse, child or parent |
 | Education fees (self) | RM 7,000 | Listed courses and degrees; upskilling or self-enhancement limited to RM 2,000 |
 | Serious illness, fertility, vaccination, dental | RM 10,000 | Self, spouse or child; vaccination limited to RM 1,000, dental to RM 1,000 |
-| Medical examination and health tests | RM 10,000 | Complete examination, COVID-19 tests, mental health, monitoring equipment, disease detection tests; each kind limited to RM 1,000 in total |
-| Child's intellectual disability assessment | RM 10,000 | Child 18 or under; assessment and early intervention limited to RM 6,000 |
+| Medical examination and health tests | RM 1,000 | Complete examination, COVID-19 tests, mental health, monitoring equipment, disease detection tests; RM 1,000 for all together |
+| Child's intellectual disability assessment | RM 6,000 | Child 18 or under; assessment and early intervention together |
 | Lifestyle | RM 2,500 | Books and publications; computer, smartphone or tablet (not for business); own monthly internet bill; skill or personal development courses |
 | **Sports and gym** (additional) | **RM 1,000** | Sports equipment under the Sports Development Act 1997, sports facility fees, licensed competition fees, gym membership, sports training. **Separate from Lifestyle.** |
 | Breastfeeding equipment | RM 1,000 | Child 2 or under; once every two years |

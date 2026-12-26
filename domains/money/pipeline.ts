@@ -1,5 +1,5 @@
 /** The file side of the money close: read inputs, write drafts, closed months and state. */
-import { lastStatements, paidStatements, regularFor, statementsOf } from './statement-file.ts'
+import { lastStatements, paidStatements, regularFor, statementsOf, statementsForYear } from './statement-file.ts'
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
@@ -452,10 +452,12 @@ export function writeLoansFacts(paths: DataPaths, now = new Date()) {
 /** A year's tax records beside what the rest of the records hold, for the tax review. */
 export function writeTaxFacts(paths: DataPaths, year: number, now = new Date()) {
   const date = today(now)
-  const read = (y: number) => (existsSync(paths.tax(y)) ? readJson(paths.tax(y), taxFileSchema).entries : null)
+  const read = (y: number) => (existsSync(paths.tax(y)) ? readJson(paths.tax(y), taxFileSchema) : null)
   const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
-  const result = taxFacts({ year, today: date, entries: read(year) ?? [], previous: read(year - 1), setup, accounts, logs: monthLogs(paths) })
+  const file = read(year)
+  const before = read(year - 1)
+  const result = taxFacts({ year, today: date, entries: file?.entries ?? [], figures: file?.figures, dismissed: file?.dismissed, previous: before?.entries ?? null, previousFigures: before?.figures, setup, accounts, logs: monthLogs(paths), statements: statementsForYear(paths, year, setup.cards) })
   writeJson(paths.taxFacts(year), result)
   return result
 }

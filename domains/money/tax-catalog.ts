@@ -23,6 +23,11 @@ export interface ReliefDef {
   cap_text?: string
   /** What counts and any limit inside the cap, in LHDN's words as closely as fits. */
   hint?: string
+  /**
+   * Money can reach this relief without showing in the ledger (through pay, or paid in elsewhere), so
+   * the entries alone never say how much room is left. Names what the year's total is read from.
+   */
+  confirm?: string
 }
 
 export const OTHER_ID = 'other'
@@ -41,18 +46,18 @@ const YA2025: ReliefDef[] = [
   { id: 'disability_equipment', label: 'Equipment for a disabled person', group: 'relief', cap_rm: 6000, hint: 'Basic supporting equipment for yourself, spouse, child or parent.' },
   { id: 'education_self', label: 'Education fees (yourself)', group: 'relief', cap_rm: 7000, hint: 'Upskilling and self-enhancement courses are limited to RM2,000 inside the cap. Certain degrees and diplomas are listed by LHDN.' },
   { id: 'medical_serious', label: 'Serious illness, fertility, vaccination, dental', group: 'relief', cap_rm: 10000, hint: 'For yourself, spouse or child. Vaccination is limited to RM1,000 and dental to RM1,000 inside the cap.' },
-  { id: 'medical_checks', label: 'Medical examination and health tests', group: 'relief', cap_rm: 10000, hint: 'Complete medical examination, COVID-19 tests, mental health consultation, health monitoring equipment, disease detection tests. Each kind is limited to RM1,000 in total. LHDN lists this beside the one above; check whether they share the cap.' },
-  { id: 'child_assessment', label: 'Child’s intellectual disability assessment', group: 'relief', cap_rm: 10000, hint: 'Child aged 18 or under. Assessment and early intervention is limited to RM6,000 inside the cap.' },
+  { id: 'medical_checks', label: 'Medical examination and health tests', group: 'relief', cap_rm: 1000, hint: 'Complete medical examination, COVID-19 tests, mental health consultation, health monitoring equipment, disease detection tests. RM1,000 for all of them together.' },
+  { id: 'child_assessment', label: 'Child’s intellectual disability assessment', group: 'relief', cap_rm: 6000, hint: 'Child aged 18 or under. Assessment and early intervention, together.' },
   { id: 'lifestyle', label: 'Lifestyle', group: 'relief', cap_rm: 2500, hint: 'Books, journals, newspapers; a computer, smartphone or tablet (not for business); your own monthly internet bill; skill or personal development courses.' },
   { id: 'sports', label: 'Sports and gym', group: 'relief', cap_rm: 1000, hint: 'Additional to lifestyle. Sports equipment under the Sports Development Act 1997, sports facility fees, licensed competition fees, gym membership, sports training.' },
   { id: 'breastfeeding', label: 'Breastfeeding equipment', group: 'relief', cap_rm: 1000, hint: 'Child aged 2 or under. Once in every two years.' },
   { id: 'childcare', label: 'Child care fees', group: 'relief', cap_rm: 3000, hint: 'Registered child care centre or kindergarten, child aged 6 or under.' },
   { id: 'sspn', label: 'SSPN (net deposit)', group: 'relief', cap_rm: 8000, hint: 'The year’s deposits minus the year’s withdrawals.' },
-  { id: 'epf', label: 'EPF', group: 'relief', cap_rm: 4000, hint: 'Mandatory contributions (your payslip), and voluntary ones. With life insurance, the two together reach RM7,000.' },
-  { id: 'life_insurance', label: 'Life insurance or family takaful', group: 'relief', cap_rm: 3000, hint: 'Premiums, or extra voluntary EPF. With EPF, the two together reach RM7,000.' },
-  { id: 'prs', label: 'PRS and deferred annuity', group: 'relief', cap_rm: 3000, hint: 'Private Retirement Scheme contributions. Must be paid in by 31 December.' },
+  { id: 'epf', label: 'EPF', group: 'relief', cap_rm: 4000, confirm: 'your payslips (your own share, not your employer’s) and any you paid in yourself', hint: 'Mandatory contributions (your payslip), and voluntary ones. With life insurance, the two together reach RM7,000.' },
+  { id: 'life_insurance', label: 'Life insurance, takaful or extra EPF', group: 'relief', cap_rm: 3000, hint: 'Premiums, or EPF you paid in yourself beyond what the EPF relief takes. With EPF, the two together reach RM7,000.' },
+  { id: 'prs', label: 'PRS and deferred annuity', group: 'relief', cap_rm: 3000, confirm: 'your PRS statement', hint: 'Private Retirement Scheme contributions. Must be paid in by 31 December.' },
   { id: 'edu_med_insurance', label: 'Education or medical insurance', group: 'relief', cap_rm: 4000, hint: 'Premiums for an education or medical benefit policy.' },
-  { id: 'socso', label: 'SOCSO', group: 'relief', cap_rm: 350 },
+  { id: 'socso', label: 'SOCSO', group: 'relief', cap_rm: 350, confirm: 'your payslips' },
   { id: 'ev_composting', label: 'EV charging and food waste composting', group: 'relief', cap_rm: 2500, hint: 'Charging facilities for an electric vehicle, and a domestic food waste composting machine; not for business.' },
   { id: 'housing_interest', label: 'First home loan interest', group: 'relief', cap_rm: 7000, cap_text: 'RM7,000 for a home up to RM500,000; RM5,000 above that up to RM750,000', hint: 'Sale and purchase agreements dated 1 January 2025 to 31 December 2027.' },
 

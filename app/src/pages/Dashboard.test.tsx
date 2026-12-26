@@ -273,10 +273,10 @@ describe('Dashboard', () => {
     expect(tax.closest('li')!.textContent).toContain('Nothing recorded for 2026 yet')
     december.unmount()
     // All invented: one entry with room left and no receipt.
-    writeFileSync(paths.tax(2026), JSON.stringify({ schema_version: 1, year: 2026, entries: [{ id: 'a', date: '2026-03-03', relief: 'prs', item: 'Test fund', amount_rm: 321.55, receipt: false }] }))
+    writeFileSync(paths.tax(2026), JSON.stringify({ schema_version: 1, year: 2026, entries: [{ id: 'a', date: '2026-08-04', relief: 'prs', item: 'Test fund', amount_rm: 321.55, receipt: false }, { id: 'b', date: '2026-08-08', relief: 'sports', item: 'Test gym', amount_rm: 118.35, receipt: true }] }))
     at('2026-12-06')
     const withOne = render(<Dashboard />)
-    expect((await screen.findByRole('link', { name: 'Tax reliefs for 2026' })).closest('li')!.textContent).toContain('Room left in 1 relief you use. 1 without a receipt.25 days31 Dec')
+    expect((await screen.findByRole('link', { name: 'Tax reliefs for 2026' })).closest('li')!.textContent).toContain('Room left in 1 relief you use. 1 to check against a payslip or statement. 1 without a receipt.25 days31 Dec')
     withOne.unmount()
     at('2027-01-10')
     const january = render(<Dashboard />)

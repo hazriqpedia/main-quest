@@ -282,13 +282,29 @@ export const taxEntrySchema = z.strictObject({
   from: z.string().min(1).optional(),
 })
 
+/**
+ * The year's whole total for a relief, read off a payslip or statement. It stands in place of the sum
+ * of the entries (never on top of it), which stay as the record of what was paid.
+ */
+export const taxFigureSchema = z.strictObject({
+  relief: z.string().regex(/^[a-z0-9_]+$/, 'use lowercase letters, digits and underscores'),
+  amount_rm: z.number().nonnegative(),
+  /** The day it was entered. */
+  on: z.iso.date(),
+})
+
 /** One file per year: the tax records of that calendar year. */
 export const taxFileSchema = z
   .strictObject({
     schema_version: version,
     year: z.number().int().min(2000).max(2100),
     entries: z.array(taxEntrySchema),
+    /** An older copy of the app refuses a file with these two: update every Mac first. */
+    figures: z.array(taxFigureSchema).optional(),
+    /** Keys of records offered and set aside as not for tax. */
+    dismissed: z.array(z.string().min(1)).optional(),
   })
+  .refine((f) => new Set((f.figures ?? []).map((x) => x.relief)).size === (f.figures ?? []).length, { message: 'two totals for one relief' })
   .refine((f) => new Set(f.entries.map((e) => e.id)).size === f.entries.length, { message: 'two entries share an id' })
   .refine((f) => f.entries.every((e) => e.date.startsWith(`${f.year}-`)), { message: 'an entry is dated outside the year' })
 
@@ -803,6 +819,7 @@ export type PlanView = z.infer<typeof planViewSchema>
 export type LoansView = z.infer<typeof loansViewSchema>
 export type TaxView = z.infer<typeof taxViewSchema>
 export type TaxEntry = z.infer<typeof taxEntrySchema>
+export type TaxFigure = z.infer<typeof taxFigureSchema>
 export type TaxFile = z.infer<typeof taxFileSchema>
 export type CreditFile = z.infer<typeof creditFileSchema>
 export type CreditReport = z.infer<typeof creditReportSchema>
