@@ -6,16 +6,23 @@
  */
 import { sha256 } from '../../core/files.ts'
 import { payFor } from './assemble.ts'
+import type { ReadStatement } from './regular.ts'
 import { foundIn, summarise } from './tax.ts'
 import { BY_STATUS, catalogFor, TAX_SOURCES } from './tax-catalog.ts'
-import type { Account, MonthLog, Setup, TaxEntry } from './schemas.ts'
+import type { Account, MonthLog, Setup, TaxEntry, TaxFigure } from './schemas.ts'
 
 /** Changes only when the ledger does, so the written view can be marked as older. */
-export function taxBasis(year: number, entries: TaxEntry[]): string {
-  return sha256(JSON.stringify([year, [...entries].sort((a, b) => a.id.localeCompare(b.id))]))
+export function taxBasis(year: number, entries: TaxEntry[], figures: TaxFigure[] = []): string {
+  const sorted = [...entries].sort((a, b) => a.id.localeCompare(b.id))
+  const totals = [...figures].sort((a, b) => a.relief.localeCompare(b.relief))
+  return sha256(JSON.stringify(totals.length ? [year, sorted, totals] : [year, sorted]))
 }
 
-export function taxFacts({ year, today, entries, previous, setup, accounts, logs }: {
+export function taxFacts({ year, today, entries, figures = [], dismissed = [], statements = [], previous, previousFigures = [], setup, accounts, logs }: {
+  figures?: TaxFigure[]
+  dismissed?: string[]
+  statements?: ReadStatement[]
+  previousFigures?: TaxFigure[]
   year: number
   today: string
   entries: TaxEntry[]
@@ -25,15 +32,15 @@ export function taxFacts({ year, today, entries, previous, setup, accounts, logs
   accounts: Account[]
   logs: MonthLog[]
 }) {
-  const summary = summarise(year, entries, today)
+  const summary = summarise(year, entries, today, figures)
   const pay = payFor(setup.pay, `${year}-12`)
-  const used = summary.lines.filter((l) => l.used_sen > 0)
-  const before = previous ? summarise(year - 1, previous, today) : null
+  const used = summary.lines.filter((l) => l.used_sen > 0 || l.figure)
+  const before = previous ? summarise(year - 1, previous, today, previousFigures) : null
 
   return {
     year,
     today,
-    based_on: taxBasis(year, entries),
+    based_on: taxBasis(year, entries, figures),
     /** The year is still open: spending now can still count in it. */
     year_open: summary.days_left !== null,
     days_left: summary.days_left,
@@ -49,6 +56,11 @@ export function taxFacts({ year, today, entries, previous, setup, accounts, logs
       cap_sen: l.cap_sen,
       cap_text: l.cap_text,
       used_sen: l.used_sen,
+      /** `check`: how much room is left is not known. Never state or suggest a figure for it. */
+      status: l.status,
+      read_from: l.confirm,
+      year_total_entered: l.figure,
+      recorded_sen: l.recorded_sen,
       counted_sen: l.counted_sen,
       room_sen: l.room_sen,
       over_sen: l.over_sen,
@@ -56,9 +68,9 @@ export function taxFacts({ year, today, entries, previous, setup, accounts, logs
     })),
     unlisted: summary.unlisted.entries.map((e) => ({ date: e.date, item: e.item, relief: e.relief, amount_sen: Math.round(e.amount_rm * 100), receipt: e.receipt })),
     /** What is on the list and not used yet, with caps and what counts. Quote these; never add to them from memory. */
-    not_used: summary.lines.filter((l) => l.used_sen === 0 && l.group !== 'other').map((l) => ({ id: l.id, label: l.label, group: l.group, cap_sen: l.cap_sen, cap_text: l.cap_text, hint: l.hint })),
+    not_used: summary.lines.filter((l) => l.used_sen === 0 && !l.figure && l.group !== 'other').map((l) => ({ id: l.id, label: l.label, group: l.group, cap_sen: l.cap_sen, cap_text: l.cap_text, hint: l.hint, read_from: l.confirm })),
     /** In the records, not taken into the ledger yet. */
-    found: foundIn({ year, entries, setup, accounts, logs, today }).map((f) => ({ ...f, amount_sen: Math.round(f.amount_rm * 100) })),
+    found: foundIn({ year, entries, setup, accounts, logs, today, dismissed, statements }).map((f) => ({ ...f, amount_sen: f.amount_rm === null ? null : Math.round(f.amount_rm * 100) })),
     last_year: before
       ? { year: year - 1, assessment_year: before.ya, totals: before.totals, by_relief: before.lines.filter((l) => l.used_sen > 0).map((l) => ({ id: l.id, label: l.label, used_sen: l.used_sen, cap_sen: l.cap_sen })) }
       : null,

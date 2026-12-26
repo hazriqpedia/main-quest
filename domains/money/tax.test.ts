@@ -14,6 +14,13 @@ describe('the list by year', () => {
     expect(catalogFor(2021)).toMatchObject({ ya: 2025, exact: false })
   })
 
+  it('matches LHDN’s 2025 table where a row is held to less than its headline figure', () => {
+    const cap = (id: string) => catalogFor(2025).reliefs.find((r) => r.id === id)?.cap_rm
+    expect([cap('medical_checks'), cap('child_assessment')]).toEqual([1000, 6000])
+    // EPF and life insurance are one RM7,000 row, split in two.
+    expect([cap('epf'), cap('life_insurance')]).toEqual([4000, 3000])
+  })
+
   it('has no two reliefs with the same id, and states sports and gym apart from lifestyle', () => {
     const { reliefs } = catalogFor(2025)
     expect(new Set(reliefs.map((r) => r.id)).size).toBe(reliefs.length)
@@ -35,8 +42,20 @@ describe('a year’s ledger', () => {
   const line = (id: string) => s.lines.find((l) => l.id === id)!
 
   it('adds what is recorded against a relief and shows the room under its cap', () => {
-    expect(line('prs')).toMatchObject({ used_sen: 183475, cap_sen: 300000, room_sen: 116525, over_sen: 0, pct: 61 })
+    expect(line('prs')).toMatchObject({ used_sen: 183475, cap_sen: 300000, status: 'check', room_sen: null, over_sen: 0, pct: null })
     expect(line('prs').entries.map((e) => e.id)).toEqual(['a', 'b'])
+  })
+
+  it('shows room once the year’s total is in, which stands in place of the entries', () => {
+    const told = summarise(2025, entries, '2025-11-20', [{ relief: 'prs', amount_rm: 2210.4, on: '2025-11-19' }])
+    expect(told.lines.find((l) => l.id === 'prs')).toMatchObject({ used_sen: 221040, recorded_sen: 183475, status: 'room', room_sen: 78960, pct: 74 })
+    expect(told.looks.find((l) => l.code === 'room')!.message).toContain('PRS and deferred annuity RM 789.6')
+    expect(told.totals.reliefs_counted_sen).toBe(221040 + 250000)
+  })
+
+  it('calls a relief full when the entries alone reach the cap, with no total needed', () => {
+    const full = summarise(2025, [entry('z', 'prs', '2025-02-02', 3100.5)], '2025-11-20')
+    expect(full.lines.find((l) => l.id === 'prs')).toMatchObject({ status: 'full', room_sen: 0 })
   })
 
   it('counts only up to the cap and says how much is above it', () => {
@@ -63,14 +82,13 @@ describe('a year’s ledger', () => {
   it('says what is worth a look, at most three, over the cap first', () => {
     expect(s.looks.length).toBeLessThanOrEqual(3)
     expect(s.looks[0]).toMatchObject({ code: 'over' })
-    expect(s.looks.map((l) => l.code)).toEqual(['over', 'unlisted', 'room'])
-    expect(s.looks[2]!.message).toContain('42 days left in 2025')
-    expect(s.looks[2]!.message).toContain('PRS and deferred annuity RM 1,165.25')
+    expect(s.looks.map((l) => l.code)).toEqual(['over', 'check', 'unlisted'])
+    expect(s.looks[1]!.message).toContain('PRS and deferred annuity (from your PRS statement)')
   })
 
   it('does not warn about room early in the year, and notes a year whose list has not been read', () => {
     const early = summarise(2027, [entry('x', 'prs', '2027-02-01', 100.5, { receipt: true })], '2027-03-01')
-    expect(early.looks.map((l) => l.code)).toEqual(['list'])
+    expect(early.looks.map((l) => l.code)).toEqual(['check', 'list'])
     expect(early.exact).toBe(false)
   })
 
@@ -137,6 +155,18 @@ describe('what the records could add', () => {
     expect(found.filter((f) => f.relief === 'epf').map((f) => [f.key, f.amount_rm])).toEqual([['account:epf-acct:c1', 777.35]])
   })
 
+  it('takes what was typed by hand off a balance check that covers the same days', () => {
+    const typed = [entry('h', 'epf', '2026-03-08', 300.1)]
+    const left = foundIn({ year: 2026, entries: typed, setup, accounts, logs, today })
+    expect(left.find((f) => f.key === 'account:epf-acct:c1')).toMatchObject({ amount_rm: 477.25, why: expect.stringContaining('RM 300.1 already on your list') })
+    const all = foundIn({ year: 2026, entries: [entry('i', 'epf', '2026-03-08', 800)], setup, accounts, logs, today })
+    expect(all.some((f) => f.key === 'account:epf-acct:c1')).toBe(false)
+  })
+
+  it('leaves out what was set aside', () => {
+    expect(foundIn({ year: 2026, entries: [], setup, accounts, logs, today, dismissed: ['insurance:cover'] }).some((f) => f.key === 'insurance:cover')).toBe(false)
+  })
+
   it('adds up an insurance premium for the months it fell due so far, leaving the relief for the user to choose', () => {
     expect(found.find((f) => f.key === 'insurance:cover')).toMatchObject({ relief: null, amount_rm: 61.35, date: '2026-03-04' })
   })
@@ -149,5 +179,50 @@ describe('what the records could add', () => {
     const taken = foundIn({ year: 2026, entries: [entry('t', 'prs', '2026-02-14', 418.65, { from: 'account:prs-acct:e1' })], setup, accounts, logs, today })
     expect(taken.some((f) => f.key === 'account:prs-acct:e1')).toBe(false)
     expect(found.every((f) => f.date <= today)).toBe(true)
+  })
+})
+
+describe('what statements and instalments could add', () => {
+  const setup = setupSchema.parse({
+    schema_version: 1,
+    cards: [],
+    commitments: [
+      { id: 'old-phone', name: 'Galaxy phone', kind: 'installment', amount_rm: 117.85, ends: '2027-06', active: true },
+      { id: 'walker', name: 'Dumbbell set', kind: 'installment', amount_rm: 211.3, ends: '2027-01', active: true },
+      { id: 'slate', name: 'Tablet', kind: 'installment', amount_rm: 88.2, started: '2026-07', ends: '2027-02', price_rm: 1058.4, active: true },
+      { id: 'sofa', name: 'Sofa', kind: 'installment', amount_rm: 90, ends: '2027-01', active: true },
+    ],
+  })
+  const charge = (date: string, description: string, amount_sen: number) => ({ date, description, amount_sen })
+  const statements = [{
+    month: '2026-03',
+    card_id: 'test',
+    charges: [
+      charge('2025-12-22', 'TIME DOTCOM', 13340),
+      charge('2026-01-19', 'TIME DOTCOM', 13385),
+      charge('2026-02-21', 'TIME DOTCOM', 13395),
+      charge('2026-02-23', 'FITNESS FIRST 12', 1765),
+      charge('2026-02-24', 'GROCER', 9900),
+      // The fifth of twenty-four, so the first was in 2025.
+      charge('2026-01-18', 'PHONE SHOP 24MT - 5/ 24 INSTALMENT', 11784),
+    ],
+  }]
+  const found = foundIn({ year: 2026, entries: [], setup, accounts: [], logs: [], today: '2026-12-20', statements })
+  const of = (key: string) => found.find((f) => f.key === key)
+
+  it('adds up home internet and sports shops from the year’s charges only', () => {
+    expect(of('internet:home')).toMatchObject({ relief: 'lifestyle', amount_rm: 267.8, date: '2026-02-21' })
+    expect(of('shop:sports')).toMatchObject({ relief: 'sports', amount_rm: 17.65 })
+    expect(of('shop:books')).toBeUndefined()
+  })
+
+  it('leaves out what was bought in an earlier year, by its instalment number', () => {
+    expect(of('item:old-phone')).toBeUndefined()
+    expect(of('item:sofa')).toBeUndefined()
+  })
+
+  it('offers equipment with no price or year on record, and says both', () => {
+    expect(of('item:walker')).toMatchObject({ relief: 'sports', amount_rm: null, why: 'On instalments. Add it only if you bought it in 2026. The price is not in your records.' })
+    expect(of('item:slate')).toMatchObject({ relief: 'lifestyle', amount_rm: 1058.4, why: 'On instalments.' })
   })
 })

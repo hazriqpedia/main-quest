@@ -6,10 +6,11 @@
  * not rates or filing dates, and those are left unknown on purpose (`docs/reference/tax.md`).
  * Entries are in ringgit as typed; results are in integer sen.
  */
-import { lastDay } from '../../core/month.ts'
+import { addMonths, lastDay } from '../../core/month.ts'
 import { dayIn, DEFAULT_PAYDAY, isDue, payDate } from './assemble.ts'
 import { transfersFrom } from './accounts.ts'
-import type { Account, MonthLog, Setup, TaxEntry } from './schemas.ts'
+import type { ReadStatement } from './regular.ts'
+import type { Account, MonthLog, Setup, TaxEntry, TaxFigure } from './schemas.ts'
 import { catalogFor, type ReliefDef } from './tax-catalog.ts'
 
 const sen = (rm: number) => Math.round(rm * 100)
@@ -23,10 +24,18 @@ export interface ReliefLine {
   cap_sen: number | null
   /** A limit that is not a plain ringgit cap, in words. Never worked out. */
   cap_text: string | null
+  /** The year's total when one was entered, else the sum of the entries. */
   used_sen: number
+  /** The sum of the entries. */
+  recorded_sen: number
+  figure: { amount_sen: number; on: string } | null
+  /** What the year's total is read from, when the entries alone cannot say (`tax-catalog.ts`). */
+  confirm: string | null
+  /** `check`: room is unknown until a total is entered. Null when there is nothing to say. */
+  status: 'check' | 'room' | 'full' | null
   /** What counts: used, but never above the cap. */
   counted_sen: number
-  /** What is left under the cap; null when there is no ringgit cap. */
+  /** What is left under the cap; null with no ringgit cap, or while it needs checking. */
   room_sen: number | null
   /** Above the cap, so it does not count. */
   over_sen: number
@@ -72,15 +81,21 @@ export function daysLeft(year: number, today: string): number | null {
   return left > 0 ? left : null
 }
 
-export function summarise(year: number, entries: TaxEntry[], today: string): TaxSummary {
+export function summarise(year: number, entries: TaxEntry[], today: string, figures: TaxFigure[] = []): TaxSummary {
   const list = catalogFor(year)
   const ids = new Set(list.reliefs.map((r) => r.id))
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
 
   const lines: ReliefLine[] = list.reliefs.map((def) => {
     const mine = sorted.filter((e) => e.relief === def.id)
-    const used_sen = sum(mine.map((e) => sen(e.amount_rm)))
+    const recorded_sen = sum(mine.map((e) => sen(e.amount_rm)))
+    const total = figures.find((f) => f.relief === def.id)
+    const figure = total ? { amount_sen: sen(total.amount_rm), on: total.on } : null
+    const used_sen = figure ? figure.amount_sen : recorded_sen
     const cap_sen = def.cap_rm === undefined ? null : sen(def.cap_rm)
+    const full = cap_sen !== null && used_sen >= cap_sen
+    const unsure = Boolean(def.confirm) && !figure && !full && used_sen > 0
+    const status = cap_sen === null || (used_sen === 0 && !figure) ? null : full ? 'full' : unsure ? 'check' : 'room'
     return {
       id: def.id,
       label: def.label,
@@ -89,10 +104,14 @@ export function summarise(year: number, entries: TaxEntry[], today: string): Tax
       cap_sen,
       cap_text: def.cap_text ?? null,
       used_sen,
+      recorded_sen,
+      figure,
+      confirm: def.confirm ?? null,
+      status,
       counted_sen: cap_sen === null ? used_sen : Math.min(used_sen, cap_sen),
-      room_sen: cap_sen === null ? null : Math.max(cap_sen - used_sen, 0),
+      room_sen: cap_sen === null || unsure ? null : Math.max(cap_sen - used_sen, 0),
       over_sen: cap_sen === null ? 0 : Math.max(used_sen - cap_sen, 0),
-      pct: cap_sen === null ? null : Math.min(100, Math.round((used_sen / cap_sen) * 100)),
+      pct: cap_sen === null || unsure ? null : Math.min(100, Math.round((used_sen / cap_sen) * 100)),
       entries: mine,
     }
   })
@@ -123,6 +142,10 @@ function looksAt(s: TaxSummary): Look[] {
   if (over.length) {
     looks.push({ code: 'over', message: over.map((l) => `${l.label}: ${money(l.over_sen)} is above the ${money(l.cap_sen!)} cap and does not count.`).join(' ') })
   }
+  const unsure = s.lines.filter((l) => l.status === 'check')
+  if (unsure.length) {
+    looks.push({ code: 'check', message: `Room not confirmed: ${unsure.map((l) => `${l.label} (from ${l.confirm})`).join(', ')}. Enter the year’s total before counting on any.` })
+  }
   if (s.unlisted.entries.length) {
     const n = s.unlisted.entries.length
     looks.push({ code: 'unlisted', message: `${n} ${n === 1 ? 'entry is' : 'entries are'} not under any relief on the ${s.ya} list. ${n === 1 ? 'It is' : 'They are'} kept but not counted.` })
@@ -150,7 +173,8 @@ export interface Found {
   relief: string | null
   item: string
   date: string
-  amount_rm: number
+  /** Null when the records show the thing but not what it cost. The user types it. */
+  amount_rm: number | null
   why: string
 }
 
@@ -159,22 +183,45 @@ const round2 = (value: number) => Math.round(value * 100) / 100
 const isEpf = (a: Account) => a.unit === 'RM' && a.holds === 'epf'
 const isPrs = (a: Account) => a.unit === 'RM' && (a.holds === 'retirement_fund' || /\bprs\b/i.test(a.name))
 
+/** Names as they print on a statement or a payment line. Narrow on purpose: a miss costs less than a wrong claim. */
+const HOME_INTERNET = /\bunifi\b|time dotcom|maxis (home )?fib(re|er)/i
+const SPORT_SHOPS = /decathlon|sports direct|al[- ]?ikhsan|anytime fitness|fitness first|celebrity fitness|\bgym\b/i
+const BOOKSHOPS = /kinokuniya|\bmph\b|bookxcess|\bpopular\b/i
+const SPORT_THINGS = /treadmill|dumbbell|barbell|bicycle|racket|exercise/i
+const DEVICES = /\b(iphone|ipad|macbook|laptop|computer|tablet|smartphone|galaxy|pixel)\b/i
+
+/** The month of the first instalment, read off a statement line such as "5/24" for the same monthly amount. */
+function firstPayment(monthly_rm: number, statements: ReadStatement[]): string | null {
+  for (const charge of statements.flatMap((s) => s.charges)) {
+    const nth = /(\d{1,3})\s*\/\s*(\d{1,3})/.exec(charge.description)
+    if (!nth || Math.abs(charge.amount_sen - sen(monthly_rm)) > 5) continue
+    const n = Number(nth[1])
+    if (n >= 1 && n <= Number(nth[2])) return addMonths(charge.date.slice(0, 7), 1 - n)
+  }
+  return null
+}
+
 /**
  * What the records already hold for a year: money put into EPF and PRS accounts, insurance
- * premiums, and zakat ticked as paid. Offered, never saved. Anything already taken is left out.
+ * premiums, zakat ticked as paid, home internet, sports shops and bookshops on card statements, and
+ * devices or equipment on instalments. Offered, never saved. Anything already taken is left out.
  */
-export function foundIn({ year, entries, setup, accounts, logs, today }: {
+export function foundIn({ year, entries, setup, accounts, logs, today, dismissed = [], statements = [] }: {
+  /** Card statements that were read and add up. */
+  statements?: ReadStatement[]
   year: number
   entries: TaxEntry[]
   setup: Setup
   accounts: Account[]
   logs: MonthLog[]
   today: string
+  /** Keys set aside as not for tax. */
+  dismissed?: string[]
 }): Found[] {
   const found = new Map<string, Found>()
   const add = (f: Found) => {
     const was = found.get(f.key)
-    found.set(f.key, was ? { ...was, amount_rm: round2(was.amount_rm + f.amount_rm), date: f.date > was.date ? f.date : was.date } : f)
+    found.set(f.key, was ? { ...was, amount_rm: round2((was.amount_rm ?? 0) + (f.amount_rm ?? 0)), date: f.date > was.date ? f.date : was.date } : f)
   }
   const inYear = (date: string) => date.startsWith(`${year}-`) && date <= today
   const named = new Map(accounts.map((a) => [a.id, a]))
@@ -186,9 +233,16 @@ export function foundIn({ year, entries, setup, accounts, logs, today }: {
     for (const e of account.entries) {
       if (!inYear(e.date)) continue
       // Money in, or a balance check where the user said part of the change was their own money.
-      const put = e.type === 'in' ? e.amount : e.type === 'check' && (e.added ?? 0) > 0 ? e.added! : 0
+      let put = e.type === 'in' ? e.amount : e.type === 'check' && (e.added ?? 0) > 0 ? e.added! : 0
+      // A check covers everything since the one before it, which can hold what was typed in by hand.
+      let typed = 0
+      if (e.type === 'check' && put > 0) {
+        const since = account.entries.filter((x) => x.type === 'check' && x.date < e.date).map((x) => x.date).sort().at(-1) ?? ''
+        typed = round2(sum(entries.filter((x) => !x.from && x.relief === relief && x.date > since && x.date <= e.date).map((x) => x.amount_rm)))
+        put = round2(put - typed)
+      }
       if (put <= 0) continue
-      const why = e.type === 'in' ? `Money added to ${account.name} on ${e.date}.` : `Your own money, as you said when checking ${account.name} on ${e.date}.`
+      const why = e.type === 'in' ? `Money added to ${account.name} on ${e.date}.` : `Your own money, as you said when checking ${account.name} on ${e.date}.${typed ? ` ${money(sen(typed))} already on your list is taken off.` : ''}`
       add({ key: `account:${account.id}:${e.id}`, relief, item: account.name, date: e.date, amount_rm: round2(put), why })
     }
   }
@@ -226,10 +280,46 @@ export function foundIn({ year, entries, setup, accounts, logs, today }: {
     if (isZakat) {
       add({ key: `zakat:${c.id}`, relief: /fitrah/i.test(c.name) ? 'zakat_fitrah' : 'zakat_income', item: c.name, date, amount_rm: total, why: `${c.name} ticked as paid in ${count} ${count === 1 ? 'month' : 'months'}.` })
     } else {
-      add({ key: `insurance:${c.id}`, relief: null, item: c.name, date, amount_rm: total, why: `${count} ${count === 1 ? 'payment' : 'payments'} so far. Which relief it fits depends on the policy.` })
+      add({ key: `insurance:${c.id}`, relief: null, item: c.name, date, amount_rm: total, why: `${count} ${count === 1 ? 'payment' : 'payments'} due so far. Which relief it fits depends on the policy.` })
     }
   }
 
-  const taken = new Set(entries.flatMap((e) => (e.from ? [e.from] : [])))
-  return [...found.values()].filter((f) => !taken.has(f.key)).sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
+  // One charge can sit on only one statement, so this never counts it twice.
+  const charges = statements.flatMap((s) => s.charges).filter((c) => inYear(c.date) && c.amount_sen > 0).sort((a, b) => a.date.localeCompare(b.date))
+  const fromCards = (key: string, pattern: RegExp, relief: string, item: string, why: (count: string) => string) => {
+    const mine = charges.filter((c) => pattern.test(c.description))
+    if (mine.length === 0) return false
+    const count = `${mine.length} ${mine.length === 1 ? 'charge' : 'charges'} on your card statements`
+    add({ key, relief, item, date: mine.at(-1)!.date, amount_rm: round2(sum(mine.map((c) => c.amount_sen)) / 100), why: why(count) })
+    return true
+  }
+  fromCards('shop:sports', SPORT_SHOPS, 'sports', 'Sports shops and gym', (count) => `${count}. Only equipment, fees and gym count, not clothes: check the receipts.`)
+  fromCards('shop:books', BOOKSHOPS, 'lifestyle', 'Bookshops', (count) => `${count}. Only books, journals and newspapers count here: check the receipts.`)
+
+  const internet = 'Claimable when the bill is in your name.'
+  if (!fromCards('internet:home', HOME_INTERNET, 'lifestyle', 'Home internet', (count) => `${count}. A month with no statement line is not in it. ${internet}`)) {
+    // With no statement to go by, the months the bill was ticked as paid.
+    for (const c of setup.commitments.filter((x) => (x.kind === 'bill' || x.kind === 'subscription') && /internet|unifi|broadband|fib(re|er)/i.test(x.name))) {
+      for (const log of logs.filter((l) => l.month.startsWith(`${year}-`) && l.month <= today.slice(0, 7) && l.settled.includes(c.id))) {
+        const day = dayIn(log.month, c.due_day ?? lastDay(log.month))
+        add({ key: 'internet:home', relief: 'lifestyle', item: 'Home internet', date: day > today ? today : day, amount_rm: log.amounts[c.id] ?? c.amount_rm, why: `The months your internet bill was ticked as paid. ${internet}` })
+      }
+    }
+  }
+
+  for (const c of setup.commitments) {
+    if (c.kind !== 'installment' || c.for_someone || (c.ends && c.ends < `${year}-01`)) continue
+    const relief = SPORT_THINGS.test(c.name) ? 'sports' : DEVICES.test(c.name) ? 'lifestyle' : null
+    if (!relief) continue
+    // A purchase counts in the year it was made: the first payment says which, when the records show it.
+    const first = c.started ?? firstPayment(c.amount_rm, statements)
+    if (first && !first.startsWith(`${year}-`)) continue
+    if (first && first > today.slice(0, 7)) continue
+    const bought = first ? '' : ` Add it only if you bought it in ${year}.`
+    const price = c.price_rm ?? null
+    add({ key: `item:${c.id}`, relief, item: c.name, date: first ? `${first}-01` : today, amount_rm: price, why: `On instalments.${bought}${price === null ? ' The price is not in your records.' : ''}` })
+  }
+
+  const taken = new Set([...entries.flatMap((e) => (e.from ? [e.from] : [])), ...dismissed])
+  return [...found.values()].map((f) => ({ ...f, amount_rm: f.amount_rm === null ? null : round2(f.amount_rm) })).filter((f) => !taken.has(f.key)).sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
 }

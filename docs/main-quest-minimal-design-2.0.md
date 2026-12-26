@@ -59,6 +59,12 @@ In this order:
 
 ## 4. Body
 
+### Figures with a limit
+
+A figure with a limit shows both, a thin bar and what is left. When the records may be incomplete, say “at most RM X left” and how to confirm it, with a dimmer bar. Never hide the limit.
+
+A page of amounts against limits has one total card under To do.
+
 ### One column or two
 
 - **Two** when there is a long main thing (a list, a plan) and short things to glance at or act on beside it.
@@ -175,6 +181,8 @@ What is read after the page has done its job: Claude's view, links elsewhere, "S
 
 Claude's view starts with **when it was written and Refresh**, so an old view is known before it is read. Then score and summary in view, up to three spotlights, tabs of equal weight and questions. The small disclaimer ends it. It is open, not folded.
 
+Build Claude's view with `Verdict`: a title with the `ai` symbol, then Refresh, the summary and tabs.
+
 ## 6. No blank space
 
 - A column must not end far above its neighbour (more than about half a screen on a laptop).
@@ -221,6 +229,8 @@ No gradients, shadows or accent colour.
 | Section title | `text-base font-medium` (`Section`, `Fold`) |
 | Card label | `text-xs uppercase tracking-wider text-zinc-500` |
 | Row | `text-sm`, details `text-xs` |
+
+Titles use `Section` or `Fold`, never a heading made by hand. A group inside a list is a small uppercase grey label, without symbol or rule, and its rows are not bold, so a group never reads like one of its items.
 
 Figures use `tabular-nums`. Cards are `rounded-xl p-4` with 16px between them; 32px between header, body and footer (`Card`, `PageHeader`, `PageFooter`).
 
@@ -280,7 +290,8 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 6. Every colour is red, amber or the rare green, with words.
 7. It works with no data, little data and a lot.
    Each card's tone matches its job.
-8. Seen on a laptop screenshot with invented data; `test:run`, `lint`, `typecheck`, `check:screens` pass.
+8. Put beside Savings: titles, symbols, rows and Claude's view match.
+9. Seen on a laptop screenshot with invented data; `test:run`, `lint`, `typecheck`, `check:screens` pass.
 
 ## 13. Where it stands
 
@@ -289,7 +300,8 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 | Savings | Yes, the reference for body and footer |
 | Life › Goals | Header and footer; the reference for the header |
 | Setup | Yes. Its side column is short beside a long form, so it stays in view (sticky) |
-| This month, Planning, Loans, Tax, Credit, Finance › Year, Life › Year, Career, Health | Not yet |
+| Tax | Yes. No score; the large words are the days left. |
+| This month, Planning, Loans, Credit, Finance › Year, Life › Year, Career, Health | Not yet |
 | Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |
 
 Refresh already leads every Claude view built with `Verdict` or `ClaudeNote`. This month still shows "due within 3 days" in red; it turns amber when the screen is moved.

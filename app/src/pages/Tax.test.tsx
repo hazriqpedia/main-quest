@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
-import { accountsFileSchema } from '../../../domains/money/schemas.ts'
+import { accountsFileSchema, setupSchema } from '../../../domains/money/schemas.ts'
 import { readJson, writeJson } from '../../../core/files.ts'
 import { readTax, saveTax } from '../../server/tax.ts'
 import { Tax } from './Tax.tsx'
@@ -70,9 +70,15 @@ describe('Tax', () => {
 
     const section = await screen.findByRole('region', { name: 'Reliefs' })
     await waitFor(() => expect(section.textContent).toContain('PRS and deferred annuity'))
-    expect(section.textContent).toContain('RM 1,250.40')
+    expect(section.textContent).toContain('RM 1,250.40 of RM 3,000.00')
+    // PRS can be paid in without showing here, so no room is claimed until the statement's total is in.
+    expect(section.textContent).toContain('At most RM 1,749.60 left · total not confirmed')
+    fireEvent.click(within(section).getByRole('button', { name: /PRS and deferred annuity/ }))
+    fireEvent.change(within(section).getByLabelText('PRS and deferred annuity total for the year'), { target: { value: '1900.15' } })
+    fireEvent.click(within(section).getByRole('button', { name: 'Save total' }))
+    await waitFor(() => expect(section.textContent).toContain('RM 1,099.85 left'))
     expect(section.textContent).toContain('of RM 3,000.00')
-    expect(section.textContent).toContain('RM 1,749.60 left.')
+    expect(section.textContent).toContain('Your entries add to RM 1,250.40.')
     expect(saved()).toEqual([expect.objectContaining({ relief: 'prs', item: 'Test fund', amount_rm: 1250.4, receipt: true })])
   })
 
@@ -93,15 +99,17 @@ describe('Tax', () => {
   it('marks a receipt kept, and warns about what is above a cap and what has no receipt', async () => {
     saveTax(paths, 2026, { schema_version: 1, year: 2026, entries: [entry('a', { relief: 'sports', item: 'Test gym', amount_rm: 1411.9 })] }, null)
     await open()
-    expect((await screen.findByRole('region', { name: 'Reliefs' })).textContent).toContain('RM 411.90 above the cap does not count.')
-    expect(screen.getByLabelText('Worth a look') ? screen.getByLabelText('Worth a look').textContent : '').toContain('no receipt marked')
+    expect((await screen.findByRole('region', { name: 'Reliefs' })).textContent).toContain('RM 411.90 above the cap does not count')
+    const todo = screen.getByRole('region', { name: 'To do' })
+    expect(todo.textContent).toContain('Find the receipt')
+    fireEvent.click(within(todo).getByRole('button', { name: 'Test gym' }))
     fireEvent.click(screen.getByLabelText('Receipt kept for Test gym'))
     await waitFor(() => expect(saved()[0]!.receipt).toBe(true))
   })
 
   it('offers what the records hold and adds it only when asked, remembering where it came from', async () => {
     const accounts = readJson(paths.accounts, accountsFileSchema)
-    accounts.accounts.push({ id: 'test-prs', name: 'Test PRS', unit: 'RM', purpose: 'retirement', holds: 'retirement_fund', entries: [{ id: 'in1', date: '2026-05-20', type: 'in', amount: 733.15 }] })
+    accounts.accounts.push({ id: 'test-prs', name: 'Test PRS', unit: 'RM', purpose: 'retirement', holds: 'retirement_fund', entries: [{ id: 'in1', date: '2026-04-05', type: 'in', amount: 733.15 }] })
     writeJson(paths.accounts, accounts)
     await open()
     const found = screen.getByRole('region', { name: 'Found in your records' })
@@ -113,10 +121,36 @@ describe('Tax', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Found in your records' })).toBeNull())
   })
 
+  it('says how many days are left, and sets aside a found record until asked back', async () => {
+    const accounts = readJson(paths.accounts, accountsFileSchema)
+    accounts.accounts.push({ id: 'test-prs', name: 'Test PRS', unit: 'RM', purpose: 'retirement', holds: 'retirement_fund', entries: [{ id: 'in1', date: '2026-04-05', type: 'in', amount: 733.15 }] })
+    writeJson(paths.accounts, accounts)
+    await open()
+    expect(screen.getByText('26 days left in 2026')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Not for tax: Test PRS' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Found in your records' })).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Show the 1 set aside again' }))
+    expect((await screen.findByRole('region', { name: 'Found in your records' })).textContent).toContain('Test PRS')
+  })
+
+  it('asks for the price when the records do not hold it, and takes the row once saved', async () => {
+    const setup = readJson(paths.setup, setupSchema)
+    setup.commitments.push({ id: 'test-walker', name: 'Dumbbell set', kind: 'installment', amount_rm: 211.3, ends: '2027-01', active: true, variable: false })
+    writeJson(paths.setup, setup)
+    await open()
+    const found = screen.getByRole('region', { name: 'Found in your records' })
+    fireEvent.click(within(found).getByRole('button', { name: 'Enter price' }))
+    const form = within(found).getByRole('form', { name: 'New entry' })
+    fireEvent.change(within(form).getByLabelText('Amount (RM)'), { target: { value: '1267.8' } })
+    fireEvent.click(within(form).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(saved()).toContainEqual(expect.objectContaining({ relief: 'sports', item: 'Dumbbell set', amount_rm: 1267.8, from: 'item:test-walker' })))
+  })
+
   it('removes an entry', async () => {
     saveTax(paths, 2026, { schema_version: 1, year: 2026, entries: [entry('a'), entry('b', { item: 'Second fund', amount_rm: 51.75 })] }, null)
     await open()
-    fireEvent.click(await screen.findByRole('button', { name: /Second fund/ }))
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Reliefs' })).getByRole('button', { name: /PRS and deferred annuity/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Jan|Apr.*Second fund/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(saved().map((e) => e.item)).toEqual(['Test fund']))
   })

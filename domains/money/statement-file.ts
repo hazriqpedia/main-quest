@@ -137,6 +137,11 @@ export function readStatements(paths: DataPaths, months: Iterable<string>, cards
   return { read, unread }
 }
 
+/** The statements that can hold a year's purchases: its own months, and the two that are paid after it. */
+export function statementsForYear(paths: DataPaths, year: number, cards: { id: string; name: string }[]) {
+  return readStatements(paths, Array.from({ length: 14 }, (_, i) => addMonths(`${year}-01`, i)), cards).read
+}
+
 /** Regular payments against the statements, for each month asked. Statements that do not add up are left out. */
 export function regularFor(paths: DataPaths, months: string[]): Record<string, RegularPayments> {
   if (!months.length || !existsSync(paths.setup)) return {}
