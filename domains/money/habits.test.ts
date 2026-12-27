@@ -53,15 +53,36 @@ describe('payments you did not plan', () => {
 describe('categories over time', () => {
   const past = [buy('2026-07-05', 'A', 100), buy('2026-08-05', 'A', 120), buy('2026-09-05', 'A', 110)]
 
-  it('compares with the usual of earlier months and says when it is the highest on record', () => {
+  const older = [buy('2026-04-05', 'A', 110), buy('2026-05-05', 'A', 100), buy('2026-06-05', 'A', 120)]
+
+  it('judges nothing under six months, but still says when it is the highest on record', () => {
     const h = habits([...past, buy('2026-10-05', 'A', 300)])
-    expect(h.categories[0]).toMatchObject({ category: 'food', this_sen: 30000, usual_sen: 11000, usual_months: 3, highest_ever: true, lowest_ever: false })
-    expect(h.opportunities.find((o) => o.id === 'category:food')!.per_year_sen).toBe((30000 - 11000) * 12)
+    expect(h.categories[0]).toMatchObject({ category: 'food', this_sen: 30000, usual_sen: null, usual_months: 3, above_usual: false, highest_ever: true, lowest_ever: false })
+    expect(h.opportunities.find((o) => o.id === 'category:food')).toBeUndefined()
+  })
+
+  it('calls a kind above usual only after two months running, and sizes it by the smaller', () => {
+    const one = habits([...older, ...past, buy('2026-10-05', 'A', 300)])
+    expect(one.categories[0]).toMatchObject({ usual_sen: 11000, usual_months: 6, above_usual: false })
+    const two = habits([...older, ...past.slice(0, 2), buy('2026-09-05', 'A', 260), buy('2026-10-05', 'A', 300)])
+    expect(two.categories[0]!.above_usual).toBe(true)
+    const found = two.opportunities.find((o) => o.id === 'category:food')!
+    expect(found.per_year_sen).toBe((26000 - two.categories[0]!.usual_sen!) * 12)
+  })
+
+  it('does not compare with a month whose records are not complete', () => {
+    const h = habits([...older, ...past, buy('2026-10-05', 'A', 300)], { full: ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08'] })
+    expect(h.categories[0]).toMatchObject({ usual_sen: null, usual_months: 5 })
   })
 
   it('says when it is the lowest, and gives the same month last year', () => {
     const h = habits([buy('2025-10-05', 'A', 200), ...past, buy('2026-10-05', 'A', 50)])
     expect(h.categories[0]).toMatchObject({ lowest_ever: true, same_month_last_year_sen: 20000 })
+  })
+
+  it('does not call a month the lowest while it is still running', () => {
+    expect(habits([...past, buy('2026-10-05', 'A', 50)], { running: true }).categories[0]!.lowest_ever).toBe(false)
+    expect(habits([...past, buy('2026-10-05', 'A', 300)], { running: true }).categories[0]!.highest_ever).toBe(true)
   })
 
   it('does not call anything a record with fewer than three months to compare', () => {
@@ -160,9 +181,9 @@ describe('what is worth most', () => {
       buy('2026-08-12', 'Stream Plus', 29.9, 'entertainment'), buy('2026-09-12', 'Stream Plus', 29.9, 'entertainment'), buy('2026-10-12', 'Stream Plus', 29.9, 'entertainment'),
       ...Array.from({ length: 8 }, (_, i) => buy(`2026-10-${String(i + 15).padStart(2, '0')}`, `Kiosk ${i}`, 10)),
     ])
-    // Food was never bought in the earlier months, so this month's food also stands out.
-    expect(h.opportunities.map((o) => o.id)).toEqual(['category:food', 'small', 'quiet:stream plus'])
-    expect(h.opportunities.map((o) => o.per_year_sen)).toEqual([96000, 96000, 35880])
+    // Food is new this month: two earlier months are too few to call that unusual.
+    expect(h.opportunities.map((o) => o.id)).toEqual(['small', 'quiet:stream plus'])
+    expect(h.opportunities.map((o) => o.per_year_sen)).toEqual([96000, 35880])
     expect(h.opportunities.find((o) => o.id === 'small')).toMatchObject({ per_year_sen: 8 * 1000 * 12 })
     expect(h.opportunities.every((o) => o.basis.length > 0)).toBe(true)
   })

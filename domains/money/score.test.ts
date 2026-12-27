@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { lastDay } from '../../core/month.ts'
 import { accountSchema, draftMonthSchema, type DraftMonth } from './schemas.ts'
 import { curve, FORMULA_VERSION, improvements, keptSen, monthScore, OVERSPENT_CAP, reachableAt, safetyCurve, scoreDelta, scoreMonths, scoreRun, yearScore, yearScoreView, type ScoreContext } from './score.ts'
 
@@ -47,12 +48,14 @@ function month(change: (m: DraftMonth) => void = () => {}, name = '2026-09'): Dr
     trend: { months_used: ['2026-06', '2026-07', '2026-08'], average_spend_sen: sen(2900), average_by_category_sen: { food: sen(700), transport: sen(300) } },
     upcoming_events: [],
     flags: [],
+    // Synced through the last day, so every purchase is in.
+    belanja_sync: { synced_on: `${name}-28T10:00:00.000Z`, through: `${name}-${lastDay(name)}`, entries: 40, belanja_spending_sen: sen(1000), month_ended: true, days_left: 0 },
   })
   change(m)
   return m
 }
 
-const context: ScoreContext = { safety_months: 6, usual_month_sen: sen(2900) }
+const context: ScoreContext = { safety_months: 6, usual_month_sen: sen(2900), usual_shop: { sen: sen(1000), months: 6 } }
 const part = (s: ReturnType<typeof monthScore>, id: string) => s.parts.find((p) => p.id === id)!
 
 describe('curve', () => {
@@ -105,9 +108,59 @@ describe('monthScore', () => {
   it('allows for a known event in usual spending instead of punishing it', () => {
     const spendy = (m: DraftMonth) => (m.variable_by_category_sen = { food: sen(700), transport: sen(300), travel: sen(900) })
     const plain = monthScore(month(spendy), context)
-    const known = monthScore(month((m) => { spendy(m); m.upcoming_events = [{ id: 'trip', name: 'Trip', month: '2026-09', estimated_cost_sen: sen(900), set_aside_per_month_sen: null }] }), context)
+    const known = monthScore(month((m) => { spendy(m); m.events_sen = sen(900) }), context)
     expect(part(plain, 'spending').value!).toBeLessThan(part(known, 'spending').value!)
-    expect(part(known, 'spending').detail).toContain('Shop spending was about usual.')
+    expect(part(known, 'spending').detail).toContain('plus RM 900.00 for a planned event')
+  })
+
+  it('judges shop spending against the usual of complete months, not the old three-month average', () => {
+    const s = monthScore(month((m) => { m.trend.average_by_category_sen = { food: sen(5000) }; m.variable_by_category_sen = { food: sen(1200) } }), context)
+    expect(part(s, 'spending').detail).toContain('Shop spending was RM 200.00 above usual (going by 6 months).')
+  })
+
+  it('judges only the plan while there are too few months to say what is usual', () => {
+    const s = monthScore(month((m) => (m.variable_by_category_sen = { food: sen(5000) })), { ...context, usual_shop: null })
+    expect(part(s, 'spending')).toMatchObject({ value: 100, detail: '70% of pay went on spending; the plan says 80%.' })
+  })
+
+  it('works out each month’s usual from the complete months before it', () => {
+    const full = ['03', '04', '05', '06', '07', '08'].map((m) => ({ month: `2026-${m}`, categories: { food: sen(1000) } }))
+    const spent = (name: string) => month((m) => (m.variable_by_category_sen = { food: sen(1400) }), name)
+    const { views } = scoreMonths([spent('2026-08'), spent('2026-09')], [], [], { full })
+    expect(part(views['2026-08']!.score, 'spending').detail).not.toContain('usual')
+    expect(part(views['2026-09']!.score, 'spending').detail).toContain('RM 400.00 above usual')
+  })
+
+  it('lets the plan decide once spending is past it, however generous usual is', () => {
+    const s = monthScore(month((m) => (m.budget![0]!.actual_pct = 104)), context)
+    expect(part(s, 'spending').value).toBeCloseTo(0)
+  })
+
+  it('shows what was allowed for a planned event', () => {
+    const s = monthScore(month((m) => { m.variable_by_category_sen = { food: sen(1900) }; m.events_sen = sen(900) }), context)
+    expect(part(s, 'spending').detail).toContain('Shop spending was about usual: usual is RM 1,000.00 (going by 6 months), plus RM 900.00 for a planned event.')
+  })
+
+  it('says how far the records reach when an ended month is missing some', () => {
+    const s = monthScore(month((m) => { m.belanja_sync = { ...m.belanja_sync!, through: '2026-09-20' }; m.variable_by_category_sen = { food: sen(60) } }), context)
+    expect(part(s, 'spending')).toMatchObject({ value: null, detail: 'Purchases are recorded to 20 September. Add the rest to judge spending.' })
+  })
+
+  const running = (m: DraftMonth) => (m.belanja_sync = { ...m.belanja_sync!, through: `${m.month}-05`, month_ended: false, days_left: 25 })
+
+  it('does not praise spending while the month is still running', () => {
+    const s = monthScore(month((m) => { running(m); m.variable_by_category_sen = { food: sen(60) } }), context)
+    expect(part(s, 'spending')).toMatchObject({ value: null, detail: 'Too early to say: not all of this month’s spending is in yet.' })
+    expect(s.known).toBe(4)
+  })
+
+  it('judges a running month that is already over usual, or over the plan', () => {
+    const usual = monthScore(month((m) => { running(m); m.variable_by_category_sen = { food: sen(1200) } }), context)
+    expect(part(usual, 'spending').value).toBe(50)
+    expect(part(usual, 'spending').detail).toBe('Shop spending was RM 200.00 above usual (going by 6 months).')
+    const plan = monthScore(month((m) => { running(m); m.variable_by_category_sen = { food: sen(60) }; m.budget![0]!.actual_pct = 92 }), context)
+    expect(part(plan, 'spending').value).toBeCloseTo(50)
+    expect(part(plan, 'spending').detail).toBe('92% of pay went on spending; the plan says 80%.')
   })
 
   it('leaves out what it cannot measure and says how much it covers', () => {

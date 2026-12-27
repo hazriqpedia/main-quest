@@ -5,9 +5,12 @@ import { addMonths, isMonth } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { markBills, markUnlogged } from './bill-match.ts'
+import { isComplete } from './complete.ts'
 import { categorize, type Categorized } from './categorize.ts'
 import { habitsFor, type Habits } from './habits.ts'
 import { parseBelanja } from './parse.ts'
+import { readBelanjaSync } from './belanja-sync.ts'
+import type { MonthSpend } from './usual.ts'
 import { merchantRulesSchema, setupSchema, type ClosedMonth, type Commitment, type DraftMonth } from './schemas.ts'
 import { readLines } from './statement-file.ts'
 
@@ -49,6 +52,30 @@ export function purchasesOf(paths: DataPaths, months: (DraftMonth | ClosedMonth)
     })
 }
 
+/**
+ * The months whose purchases are all in, and so can say what is usual: not the one recording began in
+ * too late, and each synced through its last day or exported to near it.
+ */
+export function fullMonths(paths: DataPaths, purchases: Categorized[]): string[] {
+  const half = halfMonth(purchases)
+  return [...new Set(purchases.map((p) => p.date.slice(0, 7)))].sort().filter((month) => {
+    if (month === half) return false
+    const through = readBelanjaSync(paths, month)?.through
+    const last = purchases.filter((p) => p.date.startsWith(month)).map((p) => p.date).sort().at(-1)!
+    return isComplete({ month, status: 'draft', ...(through ? { belanja_sync: { through, month_ended: true } } : {}), spending: { recorded_to: last } })
+  })
+}
+
+/** Purchases by kind of each complete month, bills left out. */
+export function fullSpending(paths: DataPaths, months: (DraftMonth | ClosedMonth)[], planned: Commitment[]): MonthSpend[] {
+  const purchases = purchasesOf(paths, months, planned)
+  return fullMonths(paths, purchases).map((month) => {
+    const categories: Record<string, number> = {}
+    for (const p of purchases) if (!p.commitmentId && p.date.startsWith(`${month}-`)) categories[p.category] = (categories[p.category] ?? 0) + p.amountSen
+    return { month, categories }
+  })
+}
+
 /** The habits of each month given, from one reading of the records. `months` is every month known. */
 export function loadHabits(paths: DataPaths, months: (DraftMonth | ClosedMonth)[]): Record<string, Habits> {
   if (!existsSync(paths.setup)) return {}
@@ -58,18 +85,20 @@ export function loadHabits(paths: DataPaths, months: (DraftMonth | ClosedMonth)[
   const half = halfMonth(all)
   const purchases = half && !months.some((m) => m.month === half) ? all.filter((p) => !p.date.startsWith(half)) : all
   const known = [...setup.commitments.map((c) => c.name), ...(setup.savings_plan ?? []).map((s) => s.name), ...setup.cards.map((c) => c.name)]
+  const full = fullMonths(paths, all)
   const list = [...months].sort((a, b) => a.month.localeCompare(b.month))
   const summary = list.map((m) => ({ month: m.month, income_sen: m.totals.income_sen, spend_sen: m.totals.spend_sen, saved_pct: m.shares?.saved_pct ?? null }))
 
   const result: Record<string, Habits> = {}
-  for (const { month } of list) {
+  for (const entry of list) {
+    const { month } = entry
     const statements = Array.from({ length: 13 }, (_, i) => addMonths(month, -i)).flatMap((m) =>
       setup.cards.flatMap((card) => {
         const read = readLines(paths, m, card.id)
         return read ? [{ month: m, card: card.id, lines: read.lines }] : []
       }),
     )
-    result[month] = habitsFor({ month, purchases, statements, months: summary, known, saved_target_pct: setup.budget.savings })
+    result[month] = habitsFor({ month, purchases, statements, months: summary, known, saved_target_pct: setup.budget.savings, running: !isComplete(entry), full })
   }
   return result
 }

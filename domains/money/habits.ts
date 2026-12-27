@@ -6,6 +6,7 @@
  */
 import { addMonths } from '../../core/month.ts'
 import type { Categorized } from './categorize.ts'
+import { categoryUsual } from './usual.ts'
 
 export interface StatementLine {
   date: string
@@ -28,12 +29,15 @@ export interface HabitsInput {
   known: string[]
   /** The saving goal, in percent of income. */
   saved_target_pct: number
+  /** The month's purchases are not all in, so nothing in it can be a low yet. */
+  running?: boolean
+  /** The months with complete records. Left out, every month with purchases counts as one. */
+  full?: string[]
 }
 
 /** A purchase under this is "small". */
 export const SMALL_SEN = 2000
 const LOOK_BACK = 12
-const USUAL_MONTHS = 6
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
@@ -70,24 +74,29 @@ export function habitsFor(input: HabitsInput) {
   }
 
   const monthly = withData.map((m) => ({ month: m, total_sen: total(inMonth(m)), categories: byCategory(m) }))
-  const usualMonths = before.slice(-USUAL_MONTHS)
+  // Part months would make anything look high or low, so only complete ones are compared with.
+  const whole = input.full ? before.filter((m) => input.full!.includes(m)) : before
   const yearAgo = addMonths(month, -12)
 
+  const usual = categoryUsual(month, byCategory(month), whole.map((m) => ({ month: m, categories: byCategory(m) })))
   const categories = Object.entries(byCategory(month))
     .sort(([, a], [, b]) => b - a)
     .map(([category, this_sen]) => {
-      const past = usualMonths.map((m) => byCategory(m)[category] ?? 0)
-      const usual = past.length ? Math.round(sum(past) / past.length) : null
-      const all = before.map((m) => byCategory(m)[category] ?? 0)
+      const kind = usual.categories[category]
+      const all = whole.map((m) => byCategory(m)[category] ?? 0)
       return {
         category,
         this_sen,
         share_pct: now.length ? pct(this_sen, total(now)) : 0,
-        usual_sen: usual,
-        usual_months: past.length,
+        /** Null until there are enough complete months (`usual.ts`). */
+        usual_sen: kind?.usual_sen ?? null,
+        usual_months: usual.months.length,
+        /** Above usual two months running. Nothing else may be called that. */
+        above_usual: kind?.above ?? false,
+        repeated_excess_sen: kind?.excess_sen ?? 0,
         /** Higher than every earlier month on record (at least three of them). */
         highest_ever: all.length >= 3 && this_sen > Math.max(...all),
-        lowest_ever: all.length >= 3 && this_sen < Math.min(...all),
+        lowest_ever: !input.running && all.length >= 3 && this_sen < Math.min(...all),
         same_month_last_year_sen: before.includes(yearAgo) ? (byCategory(yearAgo)[category] ?? 0) : null,
       }
     })
@@ -233,12 +242,12 @@ export function habitsFor(input: HabitsInput) {
       basis: `${q.monthly_sen} sen a month, three months in a row, times 12`,
     })),
     ...categories
-      .filter((c) => c.usual_sen !== null && c.this_sen - c.usual_sen > 5000 && c.this_sen - c.usual_sen > c.usual_sen * 0.25)
+      .filter((c) => c.above_usual)
       .map((c) => ({
         id: `category:${c.category}`,
-        title: `${c.category} ran above your usual`,
-        per_year_sen: (c.this_sen - c.usual_sen!) * 12,
-        basis: `${c.this_sen - c.usual_sen!} sen above usual this month, if it happened every month`,
+        title: `${c.category} ran above your usual two months running`,
+        per_year_sen: c.repeated_excess_sen * 12,
+        basis: `at least ${c.repeated_excess_sen} sen above usual in each of the last two months, if it happened every month`,
       })),
     ...(fees12 > 0 ? [{ id: 'fees', title: 'Fees and interest on your cards', per_year_sen: fees12, basis: 'Added up over the last 12 months of read statements' }] : []),
     ...(small.length >= 8

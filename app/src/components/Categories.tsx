@@ -1,3 +1,6 @@
+import { isComplete } from '../../../domains/money/complete.ts'
+import { USUAL } from '../../../domains/money/usual.ts'
+import { addMonths } from '../../../core/month.ts'
 import type { MonthView } from '../../shared.ts'
 import { monthLabel, rm, wholeRm } from '../format.ts'
 import { Card } from './ui.tsx'
@@ -6,19 +9,28 @@ import { Card } from './ui.tsx'
 const WORTH_SAYING_SEN = 5000
 
 /** What the shops got, by kind, biggest first, and how each differs from usual. */
-export function SpentOn({ month }: { month: MonthView }) {
+export function SpentOn({ month, before }: { month: MonthView; before?: MonthView | undefined }) {
   const now = month.variable_by_category_sen
-  const { average_by_category_sen: usual, months_used: used } = month.trend
+  const known = month.category_usual ?? { months: [], categories: {} }
   const names = Object.keys(now).filter((n) => now[n]! > 0).sort((a, b) => now[b]! - now[a]!)
   if (names.length === 0) return null
   const max = now[names[0]!]!
-  const change = (name: string) => (used.length === 0 ? 0 : now[name]! - (usual[name] ?? 0))
+  const complete = isComplete(month)
+  const compared = known.months.length >= USUAL.from
+  // Until there is a usual, the month before stands beside it, when its records are whole: a fact, not a verdict.
+  const last = !compared && before && before.month === addMonths(month.month, -1) && before.totals.transaction_count > 0 && isComplete(before) ? before : undefined
+  const against = (name: string) => (compared ? (known.categories[name]?.usual_sen ?? 0) : last!.variable_by_category_sen[name] ?? 0)
+  // While purchases are still coming in, only "more" can be said.
+  const change = (name: string) => {
+    const by = compared || last ? now[name]! - against(name) : 0
+    return complete ? by : Math.max(by, 0)
+  }
   return (
     <section aria-label="What you spent on">
       <Card className="p-5">
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className="text-xs uppercase tracking-wider text-zinc-500">What you spent on</h2>
-          {used.length > 0 && <span className="text-xs text-zinc-500">against {used.length === 1 ? monthLabel(used[0]!).split(' ')[0] : 'usual'}</span>}
+          <span className="text-xs text-zinc-500">{compared ? 'against usual' : `${last ? `against ${monthLabel(last.month).split(' ')[0]} · ` : ''}no usual yet: ${known.months.length} of ${USUAL.from} full months`}</span>
         </div>
         <ul className="space-y-2.5">
           {names.map((name) => {

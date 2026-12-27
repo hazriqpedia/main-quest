@@ -727,6 +727,12 @@ const monthShape = {
     }),
   ),
   flags: z.array(flagSchema),
+  /** Usual spending by kind (`usual.ts`). Missing on months closed before it was worked out. */
+  category_usual: z
+    .strictObject({ months: z.array(monthSchema), categories: z.record(z.string(), z.strictObject({ usual_sen: sen, above: z.boolean(), excess_sen: sen })) })
+    .optional(),
+  /** What the events dated in this month were expected to cost. Left out when there are none. */
+  events_sen: sen.optional(),
 }
 
 export const draftMonthSchema = z.strictObject({

@@ -249,7 +249,7 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
   const aside = (
     <>
       {score && <ScoreCard view={score} />}
-      <SpentOn month={view} />
+      <SpentOn month={view} before={history.at(-2)} />
       {score && <ScoreParts view={score} before={scoreBefore} run={run ?? null} />}
       <FunFacts facts={fun} />
       <ComingUp events={coming} month={view.month} />
