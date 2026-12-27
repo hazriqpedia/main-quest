@@ -26,9 +26,9 @@ One private repo that runs a monthly review across money, health, career and goa
 ## Monthly flow
 
 1. Salary, savings and fixed payments are assumed from Setup.
-2. Type variable bills and card statements as they arrive; add the Belanja export if you keep one.
-3. In Claude Code run `/money-close`.
-4. Scripts compute totals and compare with up to 3 earlier months; Claude writes the analysis.
+2. Type variable bills and attach card statements as they arrive. Sync from Belanja brings in the purchases.
+3. On Review, press Close. It syncs Belanja, refreshes Claude's advice if the figures moved, then locks the month.
+4. Scripts compute totals and compare with earlier months; Claude writes the analysis.
 5. The month is validated and saved once, with a copy of its inputs.
 
 ## Data files
@@ -40,8 +40,7 @@ One private repo that runs a monthly review across money, health, career and goa
 
 ## Later
 
-- Encrypted backup of `data/`.
-- Resting heart rate, if it proves useful.
+What comes next is in [the one list](roadmap-2027.md#the-list).
 
 ## Safeguards
 

@@ -233,10 +233,10 @@ Run `npm run guard` to audit every file and the whole history, including branche
 |---|---|
 | `app/` | The screens and the local save service |
 | `core/`, `domains/money/` | Scripts and schemas |
-| `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `life-year-review`, `merchant-rules`, `life-events`, `design-review` |
-| `.claude/agents/` | Personas: `user`, `product-designer`, `ui-ux`, `product-builder`, and `coach` (ask about your own history: `claude --agent coach`) |
+| `.claude/skills/` | `money-close`, `receipts-scan`, `plan-review`, `savings-review`, `zakat-review`, `loans-review`, `tax-review`, `credit-review`, `year-review`, `life-review`, `life-year-review`, `merchant-rules`, `life-events`, `design-review`, `deliver` |
+| `.claude/agents/` | The team, each owning part of the app ([who owns what](docs/ownership.md)): `product-owner`, `data-scientist`, `life-coach`, `financial-advisor`, `security`, `designer`, `engineer`; plus `user` (the voice of the person using it) and `coach` (ask about your own history: `claude --agent coach`) |
 | `fixtures/` | Invented data for tests and the demo |
-| `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Data science](docs/data-science.md) |
+| `docs/` | [Product](docs/product.md) · [Plan](docs/plan.md) · [Decisions](docs/decisions.md) · [Design](docs/design.md) · [Categories](docs/categories.md) · [Data science](docs/data-science.md) · [Who owns what](docs/ownership.md) · [Roadmap 2027](docs/roadmap-2027.md) |
 | `scripts/` | `setup.mjs`: first-time setup and `npm run doctor` |
 | `data/` | Your data, usually elsewhere (see above). Never committed |
 

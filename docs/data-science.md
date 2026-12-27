@@ -347,13 +347,15 @@ The vision behind them: **a coach that can say "last three times this happened, 
 
 ### By quarter
 
-| When | Do | Done when |
-|---|---|---|
-| **Before 1 January** | R1 | A tick and a view made on 1 January can still be read in December |
-| **Q1** | R2, R4, R6, S1, S3; user requests 3, 4, 5 | False alarms under 10% on the simulation; first outcomes recorded |
-| **Q2** | S2, R3, R5, S4; user requests 1, 2 | 12 months behind "usual"; H1 answered |
-| **Q3** | S5, S6, S7; H2 to H6 as they become ready | Ranges pass their check, or are not shown |
-| **Q4** | Bets reviewed; first `pattern-review`; Your year with what worked | Each bet is started, parked or dropped, with a reason |
+When each item is done, and in what order, is in [the one list](roadmap-2027.md#the-list), beside everyone else's work. What must be true at the end of each quarter:
+
+| When | Done when |
+|---|---|
+| **Before 1 January** | A tick and a view made on 1 January can still be read in December |
+| **Q1** | False alarms under 10% on the simulation; first outcomes recorded. User requests 3, 4, 5 |
+| **Q2** | 12 months behind "usual"; H1 answered. User requests 1, 2 |
+| **Q3** | Ranges pass their check, or are not shown |
+| **Q4** | Each bet is started, parked or dropped, with a reason. Your year says what worked |
 
 If only three things happen in 2027: **R1, S1, S2.**
 
