@@ -10,4 +10,4 @@
 - [ ] Browser extensions: remove any allowed on all sites that are not needed
 - [ ] Apple, Google and GitHub: no device or session you do not know
 
-Every six months: `npm run restore -- --drill --copy`. After each Claude Code update: the hand checks in `CLAUDE.md`.
+Every six months: `npm run restore -- --drill --copy`. After each Claude Code update: the hand checks in `.claude/rules/claude-runs.md` and `connectors.md`.

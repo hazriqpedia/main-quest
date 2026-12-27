@@ -1,0 +1,30 @@
+---
+paths:
+  - "domains/life/**"
+  - "domains/home/**"
+  - "app/src/pages/{Life,LifeYear,Goals,Career,Health}*"
+  - "app/src/components/life/**"
+  - "app/server/{life,yearData,rollover}*"
+---
+
+## A year of life
+
+Life opens on the year (`#/life`, `#/life/2025`), then Goals, Career and Health under it (`#/life/goals/2025`). Old addresses forward (`MOVED` in `App.tsx`). Worked out in `domains/life/`, joined by `life-year-file.ts`, sent by `app/server/yearData.ts`:
+
+- **A missing day is never a zero.** A month needs 15 nights before its sleep is compared (`NIGHTS_FROM`), and which way a year went is judged only on months recorded in both years, while the figures shown are of whole years. Sleep begun by day has no bedtime.
+- **Put by** (`life-years.ts`) is the ringgit accounts at the end of the year. When most of it was last checked in an earlier year it is `stale`: shown with a mark, never compared.
+- **What it says about you** (`life-portrait.ts`): body, work and goals, by script; Claude may only add a quip. Each line has a least amount of history. “A late night is a short night” (`late-nights.ts`) must beat shuffled weeks and hold in the first two thirds and the last third. For a past year it uses only what was known by 31 December of it.
+- **Chapters** (`chapters.ts`): one per employer, roles merged. How long they stayed is told, never what to do next. An internship is not the shortest stay.
+- **How the year felt** is asked in December and January. An older copy of the app refuses a `life.json` that has it: update every Mac first.
+- **Proverbs** (`proverbs.ts`) are Malay sayings with their meaning. No quotes from named people: they are too often credited wrongly.
+
+## Goals through the year
+
+Goals (`#/life/goals/2027`) is the one place where a year's goals are chosen; Start 2027 only closes the old year. The rows (`app/src/components/life/GoalRow.tsx`, `Track.tsx`) are the same on Goals, Career and Health.
+
+- **How a goal moved is worked out, never stored** (`domains/life/goal-track.ts`, pure): the balance it started from, each month's share, pace, quiet since, next up. Screens only draw it.
+- **A pace word needs enough records;** without them the plan is stated. Never compare a balance with zero: count from last December.
+- **Weight and habits are read from `life.health`,** never copied into goals, and take none of the five places.
+- **A year's done count must not fall.** A target reached once in its year stays reached, and only a `done_on` in the goal's own year counts as finished then.
+- **A carried goal keeps its open steps only,** never the done ones, `set_on` or `was`.
+- **Claude judges each thing once:** goals under Goals, weight and habits under Health, loose learning under Career. `goals_to_check` holds the running year only. Ticking a step does not make its view old.
