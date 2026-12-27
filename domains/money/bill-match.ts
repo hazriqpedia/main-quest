@@ -19,7 +19,7 @@ const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ??
 const within = (some: string[], all: string[]) => some.length > 0 && some.every((word) => all.includes(word))
 
 /** "Car loan" names "Car loan (Demo Bank)", and so does "Demo Bank Dec": either part of the name is enough. */
-function names(text: string, bill: string): boolean {
+export function names(text: string, bill: string): boolean {
   const said = wordsOf(text)
   return within(said, wordsOf(bill)) || bill.split(/[()]/).some((part) => within(wordsOf(part), said))
 }

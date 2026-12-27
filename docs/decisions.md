@@ -494,3 +494,9 @@ The user on the running year: ugly, and the months do not fit the product, while
 - **Month score, formula 4** (the user chose it, knowing past scores can change): shop spending is compared with the median total of up to 12 earlier complete months, not the three-month average. Under 6, only the plan is judged. Every month, closed ones too, is scored this way, so there is one “usual”. No weight or curve changed.
 - **From a product and an adviser review of the above:** past the plan, the spending part takes the worse of plan and usual, so a high usual cannot soften a broken plan (still formula 4, not yet released). The event allowance is shown in figures. With too few months for a usual, the month is set beside the one before with no verdict. An ended month with records missing says how far they reach. The bank payments average is called “your recent average”, so “usual” means one thing. **Later:** naming a large one-off, and a check for slow drift.
 
+## 2026-12-27 (Belanja's bills beside the ticks)
+
+- **A hint, never a tick.** Sync now also reads `get_bills` for the month, and This month says “Belanja says paid”. The user ticks, and nothing from a bill is counted.
+- **Matched by name only,** with the amount to break a tie. Paid bills that match nothing are listed. Remembering a match by hand is left out until names are seen to differ.
+- **No “paid on time”:** `get_bills` gives no payment date. Every tick is now timed, not only savings, which says when it was marked.
+- **One tool at a time.** The other Belanja tools stay off until something reads them (`docs/belanja.md`).

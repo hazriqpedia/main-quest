@@ -16,7 +16,7 @@ import type { PdfReader } from '../../../core/pdf-text.ts'
 import { markLookedOver } from '../../server/documents.ts'
 import { previewStatement, readStatements } from '../../server/refresh.ts'
 import { applySync, forgetPending, syncMonth } from '../../server/belanjaSync.ts'
-import { BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
+import { BELANJA_BILLS, BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
 import { decideReceipt, readReceiptsFor } from '../../server/receipts.ts'
 import { addReceipts, EMPTY_RECEIPTS, writeReceipts } from '../../../domains/money/receipts.ts'
 import { shortDate } from '../format.ts'
@@ -32,7 +32,7 @@ let reader: Runner
 const page: PdfReader = async () => [{ from: 'text', words: ['PUAN CONTOH BINTI REKAAN', '20 OCT CONTOH MART 267.50', 'Total balance 267.50'].map((text, i) => ({ text, x: 0.1, y: (i + 1) / 50, h: 0.01 })) }]
 const SYNC_NOW = new Date(2026, 10, 15)
 
-const pulled = (entries: object[], spending: number, entriesCount = entries.length, owed: object[] = []): Runner =>
+const pulled = (entries: object[], spending: number, entriesCount = entries.length, owed: object[] = [], bills: object[] = []): Runner =>
   async function* () {
     const lines = [
       { type: 'system', subtype: 'init', tools: ['ToolSearch'], mcp_servers: [] },
@@ -42,6 +42,8 @@ const pulled = (entries: object[], spending: number, entriesCount = entries.leng
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 's', content: JSON.stringify({ start: '2026-11-01', end: '2026-11-15', spending, entries: entriesCount }) }] } },
       { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'i', name: BELANJA_IOUS, input: {} }] } },
       { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'i', content: JSON.stringify({ people: owed.map((record) => ({ open_records: 1, oldest_open: [record] })) }) }] } },
+      { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'b', name: BELANJA_BILLS, input: {} }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'b', content: JSON.stringify({ month: '2026-11', bills }) }] } },
       { type: 'result', is_error: false, result: 'done' },
     ]
     for (const line of lines) yield JSON.stringify(line)
@@ -489,6 +491,25 @@ describe('This month: Sync from Belanja', () => {
     expect(await screen.findByText('Added 2 purchases from Belanja.')).toBeTruthy()
     expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain('Kedai Contoh')
     expect(screen.getByText(/Belanja: 2 purchases added/)).toBeTruthy()
+  })
+
+  it('says which bills Belanja has as paid, and leaves the tick and the amount to you', async () => {
+    const paid = (name: string, amount: number) => ({ id: name, name, paid: amount, left: 0, status: 'anything' })
+    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34, 1, [], [paid('Electricity', 143.21), paid('Kelab Contoh', 58.73)])
+    await open()
+    press('Sync from Belanja')
+    fireEvent.click(await screen.findByRole('button', { name: 'Add them' }))
+
+    expect(await screen.findByText('Belanja says paid')).toBeTruthy()
+    expect(screen.getByText('Paid in Belanja, not matched here: Kelab Contoh.')).toBeTruthy()
+    const box = screen.getByRole('checkbox', { name: 'Electricity paid' }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+
+    press(/Electricity: use Belanja’s RM 143.21/)
+    expect((screen.getByRole('textbox', { name: 'Electricity amount' }) as HTMLInputElement).value).toContain('143.21')
+    expect(box.checked).toBe(false)
+    fireEvent.click(box)
+    expect(screen.queryByText('Belanja says paid')).toBeNull()
   })
 
   it('says so when nothing is new, and changes nothing', async () => {

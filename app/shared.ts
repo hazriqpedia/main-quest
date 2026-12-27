@@ -40,7 +40,7 @@ import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
 import type { creditFacts } from '../domains/money/credit.ts'
-import type { CreditReport, CreditView, About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
+import type { BelanjaBill, CreditReport, CreditView, About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 import type { Receipt } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
@@ -370,6 +370,8 @@ export interface Records {
   /** The day that export was added or last replaced. */
   belanjaAddedOn: string | null
   closed: boolean
+  /** Belanja's bills from the last sync of this month. */
+  belanjaBills: BelanjaBill[]
   /** Card statements attached for this month and what checking them found. */
   statements: CardStatement[]
   /** Latest entered amount of each variable bill, as a hint. */

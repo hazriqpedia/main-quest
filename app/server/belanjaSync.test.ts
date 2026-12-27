@@ -3,13 +3,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
-import { BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY, readBelanjaSync } from '../../domains/money/belanja-sync.ts'
+import { BELANJA_BILLS, BELANJA_FIND, BELANJA_IOUS, BELANJA_SUMMARY, readBelanjaSync } from '../../domains/money/belanja-sync.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
 import { facts, preview } from '../../domains/money/pipeline.ts'
 import type { Runner } from './assist.ts'
 import { applySync, forgetPending, syncArgs, syncMonth, syncPrompt } from './belanjaSync.ts'
-import { saveBelanja } from './records.ts'
+import { readRecords, saveBelanja } from './records.ts'
 
 let root: string
 let paths: DataPaths
@@ -94,11 +94,11 @@ const sync = (run: Runner, month = MONTH, now = NOW, signal = new AbortControlle
 const FIRST = () => fake(pull([[A, B, C, D, SAVED]], summaryOf(664.67, 5)))
 
 describe('what the sync run is allowed to do', () => {
-  it('may use Belanja’s three read tools and nothing else, and does not hide the connector', () => {
+  it('may use Belanja’s four read tools and nothing else, and does not hide the connector', () => {
     const args = syncArgs()
     expect(args).toContain('--restricted')
     expect(args.slice(args.indexOf('--permission-mode'), args.indexOf('--permission-mode') + 2)).toEqual(['--permission-mode', 'dontAsk'])
-    expect(args[args.indexOf('--allowed-tools') + 1]).toBe(`${BELANJA_FIND},${BELANJA_SUMMARY},${BELANJA_IOUS}`)
+    expect(args[args.indexOf('--allowed-tools') + 1]).toBe(`${BELANJA_FIND},${BELANJA_SUMMARY},${BELANJA_IOUS},${BELANJA_BILLS}`)
     for (const hidden of ['Read', 'Write', 'Edit', 'mcp__claude_ai_Gmail', 'mcp__claude_ai_Notion', 'mcp__claude_ai_Google_Calendar']) expect(args).toContain(hidden)
     // --safe-mode and --strict-mcp-config would hide the connector itself.
     expect(args).not.toContain('--safe-mode')
@@ -380,6 +380,32 @@ describe('checking what came back against Belanja', () => {
     const failing = [init(), use('f', BELANJA_FIND, {}), { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'f', is_error: true, content: 'Not signed in' }] } }, done]
     await expect(sync(fake(failing))).rejects.toMatchObject({ status: 502 })
     expect(existsSync(paths.csv(MONTH))).toBe(false)
+  })
+})
+
+describe('the month’s bills', () => {
+  const answer = (value: object) => [use('bills', BELANJA_BILLS, { month: MONTH }), out('bills', value)]
+  const water = { month: MONTH, currency: 'MYR', bills: [{ id: 'w', name: 'Water', paid: 31.17, left: 0, status: 'anything' }] }
+  const withBills = (value: object) => fake(pull([[A]], summaryOf(9.41, 1), answer(value)))
+
+  it('are asked for, and kept once the pull is confirmed', async () => {
+    expect(syncPrompt(MONTH, '2026-11-15')).toContain(`get_bills once, with month ${MONTH}`)
+    await sync(withBills(water))
+    expect(readBelanjaSync(paths, MONTH)).toBeNull()
+    applySync(paths, { month: MONTH }, NOW)
+    expect(readBelanjaSync(paths, MONTH)!.bills).toEqual([{ id: 'w', name: 'Water', paid_sen: 3117, left_sen: 0 }])
+    expect(readRecords(paths, MONTH).belanjaBills).toHaveLength(1)
+    expect(preview(paths, MONTH, NOW).belanja_sync).not.toHaveProperty('bills')
+  })
+
+  it('never stop the month coming in, and the last answer is kept', async () => {
+    await sync(withBills(water))
+    applySync(paths, { month: MONTH }, NOW)
+    const failed = [use('bills', BELANJA_BILLS), { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'bills', is_error: true, content: 'unavailable' }] } }]
+    for (const before of [failed, answer({ something: 'else' })]) {
+      expect((await sync(fake(pull([[A]], summaryOf(9.41, 1), before)))).state).toBe('unchanged')
+      expect(readBelanjaSync(paths, MONTH)!.bills).toHaveLength(1)
+    }
   })
 })
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { addMonths } from '../../../core/month.ts'
+import { billHints } from '../../../domains/money/belanja-bills.ts'
 import { cardDueDate, dayIn, isAuto, isCurrent, isDue, isOnce, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
 import { amountNote, endingIn, fitOf, nextUp, paceOf } from '../../../domains/money/next.ts'
 import type { CardStatement, Commitment, MonthLog, Records, Summary } from '../../shared.ts'
@@ -252,6 +253,32 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
       </p>
     )
 
+  // What Belanja said at the last sync. A hint beside the tick: the tick stays yours.
+  const hints = billHints(
+    records.belanjaBills,
+    due.map((c) => ({ id: c.id, name: c.name, amount_sen: Math.round((Number(form.amounts[c.id]?.replaceAll(',', '') || c.amount_rm) || 0) * 100) })),
+  )
+  const belanjaHint = (c: Commitment) => {
+    const bill = hints.paid.get(c.id)
+    if (!bill || locked || isAuto(c) || form.settled.includes(c.id)) return null
+    const typed = form.amounts[c.id]?.trim()
+    const counted = typed ? Math.round(Number(typed.replaceAll(',', '')) * 100) : c.variable ? null : Math.round(c.amount_rm * 100)
+    return (
+      <span className="text-xs text-zinc-500" title={`Belanja calls it “${bill.name}”`}>
+        {bill.left_sen > 0 ? (
+          `Belanja: ${rm(bill.left_sen)} left`
+        ) : (
+          <>
+            <span className="text-zinc-300">Belanja says paid</span>
+            {counted !== bill.paid_sen && (
+              <button type="button" className={`${quiet} ml-2`} aria-label={`${c.name}: use Belanja’s ${rm(bill.paid_sen)}`} onClick={() => setAmount(c.id, show(bill.paid_sen / 100))}>use {rm(bill.paid_sen)}</button>
+            )}
+          </>
+        )}
+      </span>
+    )
+  }
+
   const paymentRow = (c: Commitment) => {
     const auto = isAuto(c)
     const last = records.recent[c.id]
@@ -292,6 +319,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         {needsAmount && last !== undefined && !locked && !before && (
           <button type="button" className={quiet} aria-label={`${c.name}: same as last time, ${formatRm(last)}`} onClick={() => setAmount(c.id, show(last))}>same as last</button>
         )}
+        {belanjaHint(c)}
         {note && (
           <span role="status" className={`text-xs ${note.odd ? 'text-zinc-200' : 'text-zinc-500'}`}>
             {note.odd ? `Last time was ${formatRm(last!)}. Is this right?` : `${formatRm(Math.abs(note.change_sen) / 100)} ${note.change_sen > 0 ? 'more' : 'less'} than last time`}
@@ -471,6 +499,9 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
             {manual.length === 0 && <p className="pl-8 text-sm text-zinc-500">Nothing to pay yourself this month.</p>}
             {removedLine(removed.filter((c) => !isAuto(c)))}
           </Card>
+          {!locked && hints.unmatched.length > 0 && (
+            <p className="mt-2 px-1 text-xs text-zinc-500">Paid in Belanja, not matched here: {hints.unmatched.map((bill) => bill.name).join(', ')}.</p>
+          )}
           {manual.some((c) => c.card_id) && (
             <p className="mt-2 px-1 text-xs text-zinc-500">Bills you pay by card come out of your money with that card’s next statement.</p>
           )}
@@ -578,6 +609,10 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                   setRecords({ ...records, belanjaRows: result.rows ?? records.belanjaRows, belanjaAddedOn: result.added_on ?? records.belanjaAddedOn })
                   setTotals(result)
                   setError(undefined)
+                  // The sync also brought the month's bills.
+                  api<Records>('records', { month })
+                    .then((next) => setRecords((now) => now && { ...now, belanjaBills: next.belanjaBills }))
+                    .catch((reason: Error) => setError(reason.message))
                 }}
               />
             </div>
