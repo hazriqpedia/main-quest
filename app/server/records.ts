@@ -8,6 +8,7 @@ import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
 import { isAuto } from '../../domains/money/assemble.ts'
 import { checklistOf } from '../../domains/money/checklist.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
+import { readBelanjaSync } from '../../domains/money/belanja-sync.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
@@ -119,6 +120,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
     belanjaAddedOn: belanjaAddedOn(paths, month),
     closed: existsSync(paths.monthFile(month)),
+    belanjaBills: readBelanjaSync(paths, month)?.bills ?? [],
     statements: statementsOf(paths, month),
     recent: recentAmounts(paths, month),
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
@@ -187,11 +189,11 @@ export function saveProfile(paths: DataPaths, value: unknown, version: unknown) 
   return save(paths, paths.profile, profile, version)
 }
 
-/** Keeps when each saving was first ticked; the browser cannot set it. */
+/** Keeps when each thing was first ticked; the browser cannot set it. A tick is when it was marked, not when it was paid. */
 function stampTicks(paths: DataPaths, month: string, log: MonthLog, now: Date): MonthLog {
   const before = existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema) : null
   const ticked_at = Object.fromEntries(
-    log.settled.filter((id) => id.startsWith('saving-')).flatMap((id) => {
+    log.settled.flatMap((id) => {
       // A tick saved before times were kept stays without one: stamping it now would date it wrongly.
       const at = before?.ticked_at[id] ?? (before?.settled.includes(id) ? undefined : now.toISOString())
       return at ? [[id, at]] : []

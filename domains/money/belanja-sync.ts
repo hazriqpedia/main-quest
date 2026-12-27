@@ -9,17 +9,18 @@
  */
 import { existsSync } from 'node:fs'
 import { z } from 'zod'
-import { SCHEMA_VERSION } from '../../core/schemas.ts'
+import { monthSchema, SCHEMA_VERSION } from '../../core/schemas.ts'
 import { readJson, writeJson } from '../../core/files.ts'
 import { lastDay, monthEnded, monthIndex } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { belanjaSyncFileSchema, type BelanjaSync, type BelanjaSyncFile } from './schemas.ts'
+import { belanjaSyncFileSchema, type BelanjaBill, type BelanjaSync, type BelanjaSyncFile } from './schemas.ts'
 import { parseBelanja, type Transaction } from './parse.ts'
 
 /** The only connector tools the sync may use, all of them for reading. */
 export const BELANJA_FIND = 'mcp__claude_ai_Belanja__find_transactions'
 export const BELANJA_SUMMARY = 'mcp__claude_ai_Belanja__get_spending_summary'
 export const BELANJA_IOUS = 'mcp__claude_ai_Belanja__get_ious'
+export const BELANJA_BILLS = 'mcp__claude_ai_Belanja__get_bills'
 
 /** What Belanja sends for one entry. Only what is used is checked; the rest is let through. */
 const entrySchema = z.looseObject({
@@ -70,6 +71,23 @@ export const iousResultSchema = z.looseObject({
   ),
 })
 
+/**
+ * The month's bills. There is no payment date. `status` is free text whose values are not all known, so
+ * whether a bill is paid is read from `paid` and `left`.
+ */
+export const billsResultSchema = z.looseObject({
+  month: monthSchema,
+  currency: z.string().optional(),
+  bills: z.array(
+    z.looseObject({
+      id: z.string().min(1),
+      name: z.string(),
+      paid: z.number().finite().nonnegative(),
+      left: z.number().finite().nonnegative(),
+    }),
+  ),
+})
+
 export type BelanjaEntry = z.infer<typeof entrySchema>
 export type BelanjaSummary = z.infer<typeof summaryResultSchema>
 export type BelanjaIous = z.infer<typeof iousResultSchema>
@@ -77,6 +95,12 @@ export type BelanjaIous = z.infer<typeof iousResultSchema>
 const pad = (n: number) => String(n).padStart(2, '0')
 export const dateOf = (now: Date) => `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 const toSen = (rm: number) => Math.round(rm * 100)
+
+/** The bills to keep, or null when the answer is for another month or another currency. */
+export function billsFrom(result: z.infer<typeof billsResultSchema>, month: string): BelanjaBill[] | null {
+  if (result.month !== month || (result.currency !== undefined && result.currency !== 'MYR')) return null
+  return result.bills.map((b) => ({ id: b.id, name: b.name.trim().slice(0, 120), paid_sen: toSen(b.paid), left_sen: toSen(b.left) }))
+}
 /** 18360 -> "183.60". */
 const rmText = (sen: number) => `${Math.trunc(sen / 100)}.${pad(sen % 100)}`
 
@@ -345,7 +369,7 @@ export function readBelanjaSync(paths: DataPaths, month: string): BelanjaSyncFil
 export function writeBelanjaSync(
   paths: DataPaths,
   month: string,
-  record: { through: string; entries: number; belanja_spending_sen: number; shared_bills: number; others_sen: number; shared: Record<string, number> },
+  record: { through: string; entries: number; belanja_spending_sen: number; shared_bills: number; others_sen: number; shared: Record<string, number>; bills?: BelanjaBill[] },
   now: Date,
 ): void {
   writeJson(paths.belanjaSync(month), { schema_version: SCHEMA_VERSION, month, synced_on: now.toISOString(), ...record })

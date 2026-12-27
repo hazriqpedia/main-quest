@@ -174,7 +174,7 @@ describe('checkWrite', () => {
   })
 })
 
-describe('when a saving was ticked', () => {
+describe('when something was ticked', () => {
   const read = () => readRecords(paths, '2026-10')
   const put = (settled: string[]) => {
     const { log, logVersion } = read()
@@ -194,5 +194,10 @@ describe('when a saving was ticked', () => {
     const first = put(['saving-emergency-fund'])
     expect(first.ticked_at['saving-emergency-fund']).toBeTruthy()
     expect(put(['saving-emergency-fund']).ticked_at).toEqual(first.ticked_at)
+  })
+
+  it('is stamped for a bill too', () => {
+    put([])
+    expect(put(['electricity']).ticked_at['electricity']).toBeTruthy()
   })
 })

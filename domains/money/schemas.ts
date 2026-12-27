@@ -527,7 +527,7 @@ export const logSchema = z.strictObject({
   /** Absent means the savings plan. */
   savings: z.array(savingEntry).optional(),
   card_statements: z.array(cardStatement).default([]),
-  /** When each saving was ticked, set by the server: decides whether a balance check already included it. */
+  /** When each thing was ticked, set by the server. For a saving it decides whether a balance check already included it. */
   ticked_at: z.record(idSchema, z.iso.datetime()).default({}),
   notes: z.string().optional(),
 })
@@ -577,6 +577,15 @@ const spending = z.strictObject({
   recorded_to: z.iso.date().nullable(),
 })
 
+/** One of Belanja's bills for a month, as kept: only what is needed to say it looks paid. */
+export const belanjaBillSchema = z.strictObject({
+  id: z.string().min(1),
+  name: z.string(),
+  paid_sen: sen,
+  left_sen: sen,
+})
+export type BelanjaBill = z.infer<typeof belanjaBillSchema>
+
 /** What the sync button wrote the last time it pulled a month from Belanja (stored under money/belanja-sync/). */
 export const belanjaSyncFileSchema = z.strictObject({
   schema_version: version,
@@ -592,10 +601,12 @@ export const belanjaSyncFileSchema = z.strictObject({
   others_sen: sen.default(0),
   /** Per expense id: what others' part was, kept so it stays off after an IOU is closed. */
   shared: z.record(z.string(), sen).default({}),
+  /** The month's bills, as a hint beside This month's ticks. Never counted. Absent until Belanja has answered for them. */
+  bills: z.array(belanjaBillSchema).optional(),
 })
 
 /** The same, read into a preview with what the scripts add: is the month over, and how many days are left. */
-export const belanjaSyncSchema = belanjaSyncFileSchema.omit({ schema_version: true, month: true, shared: true }).extend({
+export const belanjaSyncSchema = belanjaSyncFileSchema.omit({ schema_version: true, month: true, shared: true, bills: true }).extend({
   month_ended: z.boolean(),
   days_left: z.number().int().nonnegative(),
 })
