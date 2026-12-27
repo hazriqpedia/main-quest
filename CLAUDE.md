@@ -10,13 +10,15 @@ A private life review: goals, career, health and money. The user enters things o
 | `product-designer` | What to build and why | Decide scope, flows and data for a feature |
 | `ui-ux` | How a screen looks and behaves | Review layout, wording, states, accessibility |
 | `product-builder` | How it is built | Implement an agreed change by these rules |
+| `data-scientist` | What a figure means and how far to trust it | Define or check a comparison, score, threshold, forecast, facts file or new data |
 | `coach` | The user's coach | Answer questions from the user's own history |
 
-`/design-review` runs `user`, `product-designer` and `ui-ux` together and merges their findings.
+`/design-review` runs `user`, `product-designer` and `ui-ux` together and merges their findings, adding `data-scientist` when a figure or new data is involved.
 
 ## House rules
 
 - **Scripts do the math, Claude does the judgment.** Never add, average or estimate figures yourself. Quote numbers from the draft or month file. If a number you need is missing, add it to the script (with a test).
+- **A figure says what is behind it.** A comparison names the months or days it rests on, never counts a missing month as zero or a part month as whole, and only describes when there is too little. One word, such as "usual", has one definition.
 - **What Claude produces shows in the app.** Advice, questions and suggestions go into the narrative file, which Review displays for previews too; never only in the chat. Changes to the user's data are suggestions the user saves on screen.
 - **History lives in files.** Before writing any analysis, read the previous month's `reviews/` and `months/` files.
 - **The sealed note is the user's alone.** Never open `data/money/year-YYYY.json` or its copies in `history/`; the year's facts already hold the answers.
