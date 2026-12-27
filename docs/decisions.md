@@ -500,3 +500,30 @@ The user on the running year: ugly, and the months do not fit the product, while
 - **Matched by name only,** with the amount to break a tie. Paid bills that match nothing are listed. Remembering a match by hand is left out until names are seen to differ.
 - **No “paid on time”:** `get_bills` gives no payment date. Every tick is now timed, not only savings, which says when it was marked.
 - **One tool at a time.** The other Belanja tools stay off until something reads them (`docs/belanja.md`).
+
+## 2026-12-27 (Each part has an owner)
+
+- **A team instead of a panel.** The personas reviewed work and none was accountable for it. Now every screen, skill, rule and doc has one owner (`docs/ownership.md`, kept complete by `core/ownership.test.ts`), who writes the brief, consults the others and signs off.
+- **Renamed:** `product-designer` is now `product-owner`, `ui-ux` is `designer` and also holds the flow across screens, `product-builder` is `engineer`. **New:** `life-coach`, `financial-advisor`, `security`. `user` and `coach` are unchanged and own nothing. Older entries keep the old names.
+- **`life-coach` and `financial-advisor` never read records.** They design the app; `coach` and the review skills speak about the user's own life and money. It is an instruction, not a lock: locking it is on the list.
+- **One list for all work** (the user's idea), in `docs/roadmap-2027.md`: owner, status and order live there and nowhere else. Sections 4 to 10 of the roadmap moved word for word to `docs/owners/2027/`; their headings stay, since older entries point to them.
+- **Each open item has a priority,** High, Medium or Low, that only `product-owner` fills in (the user's idea). It says how much an item matters; Now, Next and Later say when.
+- **`product-owner` settles disagreements,** except its own and a security block on a hard rule, which go to the user. Nobody but the user can loosen "Never loosen these" or `SECURITY.md`.
+- **`/deliver`** runs one item from brief to done. A small fix takes a short path, as a full one costs several Claude runs.
+- **Each year gets its own roadmap,** made by the owners ("Planning a year" in `docs/ownership.md`).
+
+## 2026-12-27 (A smaller 2027, agreed)
+
+Every owner proposed its part, `product-owner` compiled the list, and the user agreed to it all. None of this is built yet: each item replaces the older choice named here when it ships.
+
+- **Fewer items, in one order.** The first quarter holds nine items, not twenty. The theme gains "with no bill missed in between". What was dropped or merged is at the foot of the list, each with its reason.
+- **The backup plan is a section in Career,** not a Safety net tab: nothing new to open while it is still empty.
+- **One kind of notification** (item 10): a bill nearly due and not ticked, with no names or amounts. Every other reminder stays in the app ("no notifications", confirmed 2026-12-25).
+- **Bills Belanja says are paid can be ticked in one tap** the user confirms (item 6). Replaces "a hint, never a tick" (2026-12-27, Belanja's bills beside the ticks) for bills only.
+- **The Dashboard opens on the next unpaid bill,** without the fun fact and the large suggestion (item 70). Changes 2026-12-25, Dashboard moved to design 2.0. Review keeps its fun facts.
+- **Review takes Credit's tab,** and Credit opens from Loans (items 30, 104): one is needed at every close, the other about once a year.
+- **The app backs itself up at each close** (item 102), in place of a typed command every two months (2026-12-19, backup and restore).
+- **A card statement's PDF may be deleted once its lines are confirmed,** as an offer each time (item 52). Credit reports are kept.
+- **Who owes the user stays in Belanja** (items 7 and 24 dropped): a copy would keep friends' names in one more place.
+- **How the month felt is one optional tap, never scored** (item 5), and "People" becomes a part of life for goals, with no contact tracking (item 83).
+- **Between owners,** `product-owner` decided: last month's unpaid bills stay until resolved, not until the month is closed (`financial-advisor` over `designer`); a festive plan is an event, not a season (`life-coach` over `financial-advisor`); bills on time stays asked (`financial-advisor` and `engineer` over `data-scientist`).

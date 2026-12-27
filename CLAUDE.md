@@ -2,18 +2,23 @@
 
 A private life review: goals, career, health and money. The user enters things on screens, scripts do the math, Claude does the judgment, files are the memory. What it is for and where it is going: `docs/product.md` (read it before designing screens or data). Plan: `docs/plan.md`. Choices already made: `docs/decisions.md`.
 
-## Personas (`.claude/agents/`)
+## The team (`.claude/agents/`)
 
-| Agent | Hat | Use it to |
-|---|---|---|
-| `user` | The person using the app | Walk through a task and hear what it is like |
-| `product-designer` | What to build and why | Decide scope, flows and data for a feature |
-| `ui-ux` | How a screen looks and behaves | Review layout, wording, states, accessibility |
-| `product-builder` | How it is built | Implement an agreed change by these rules |
-| `data-scientist` | What a figure means and how far to trust it | Define or check a comparison, score, threshold, forecast, facts file or new data |
-| `coach` | The user's coach | Answer questions from the user's own history |
+Every screen, skill, rule and doc has one owner, accountable for each delivery there: `docs/ownership.md`. What comes next, from every owner, is one list: `docs/roadmap-2027.md`.
 
-`/design-review` runs `user`, `product-designer` and `ui-ux` together and merges their findings, adding `data-scientist` when a figure or new data is involved.
+| Agent | Owns |
+|---|---|
+| `product-owner` | What to build, in what order, what to cut; Dashboard, Ask Claude; settles disagreements |
+| `data-scientist` | What a figure means, which data is kept; Setup |
+| `life-coach` | Goals, Career, Health, Life › Year, Start 2027 |
+| `financial-advisor` | The money screens and public money facts |
+| `security` | Private data never leaks or is lost; can block |
+| `designer` | How screens look, read and connect; About |
+| `engineer` | Builds what was agreed; tests, CI, cost of Claude runs |
+| `user` | Nothing: the voice of the person using the app |
+| `coach` | Nothing: answers the user from their own records, and the only one that opens the data folder |
+
+`/deliver` takes one item from brief to done with its owner. `/design-review` reviews a screen from several sides.
 
 ## House rules
 
@@ -79,6 +84,7 @@ The app is local only: no build or deploy. Every write goes through `app/server/
 - **Dashboard** (`app/server/home.ts`): a Claude view gets a "Claude suggests" line (`Said`, and `KIND_OF` in `UpdateAll.tsx`; a test fails if a refresh kind has none); something with a deadline or season gets a To do task (`yearEnd`, with its date in `due` so it sorts; `domains/home/front.ts`).
 - **Life › Year** (`app/server/yearData.ts`, `app/src/pages/LifeYear.tsx`): anything kept by year gets a short line there with a link to its screen.
 - **Navigation**: a tab in the right row of `App.tsx`, with the App test's tab list; pages that choose a year use the header's `picker-slot`.
+- **Ownership** (`docs/ownership.md`, tested): a new screen, skill, rule or doc gets its owner's row.
 - **About** (`SKILLS` in `About.tsx`, tested) for a new skill, and the related skills (for example `year-review`) told to read the new files.
 
 After any code change, all four must pass:

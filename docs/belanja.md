@@ -62,7 +62,7 @@ The rules for the locked run are in `.claude/rules/connectors.md`. The allow lis
 | 5 | A balance check offered on Savings | `get_accounts` | `accounts.json` checks | Belanja balances not kept up | M |
 | 6 | What is still owed to the user, and for how long | `get_ious` (already fetched) | `shareOut` | Not spendable money; the list of open records may be cut short | S |
 
-Always: suggest, never tick or overwrite; never add a Belanja figure on top of one already counted.
+Always: suggest, tick only what the user confirms, never overwrite; never add a Belanja figure on top of one already counted.
 
 ## Before building one
 

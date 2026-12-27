@@ -94,9 +94,16 @@ export const SKILLS = [
   },
   {
     name: 'design-review',
-    what: 'Reviews a screen from three sides: you, product and design. For improving the app, not about your records.',
+    what: 'Reviews a screen from several sides: you, product, design and whoever owns the page. For improving the app, not about your records.',
     makes: 'One ranked list of improvements in the chat; nothing changes until you pick.',
     when: 'When a screen feels wrong.',
+  },
+  {
+    name: 'deliver',
+    argument: 'number or idea',
+    what: 'Takes one improvement to the app from idea to done: its owner writes a short brief, the others check it, it is built and signed off. For improving the app, not about your records.',
+    makes: 'A finished change on its own branch, and an up-to-date roadmap. You agree to the brief first.',
+    when: 'When you want something from the roadmap built, or have a new idea.',
   },
 ]
 
