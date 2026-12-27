@@ -5,13 +5,13 @@ import type { Goal } from '../../core/schemas.ts'
 import { cardDueDate, dayIn, savingKey } from './assemble.ts'
 import { markBills } from './bill-match.ts'
 import type { Categorized } from './categorize.ts'
+import { categoryUsual, type MonthSpend } from './usual.ts'
 import type { ClosedMonth, DraftMonth, Flag, Snapshot } from './schemas.ts'
 
 export const THRESHOLDS = {
   /** "other" above this share of variable spend gets a warning. */
   otherShare: 0.15,
-  /** A category is flagged when it beats its average by both of these. */
-  categoryRise: 0.25,
+  /** A rise from the month before smaller than this is not named. */
   categoryRiseSen: 5000,
   /** Last transaction this many days before month end suggests an early export. */
   exportGapDays: 5,
@@ -166,6 +166,19 @@ function upcomingEvents(month: string, snapshot: Snapshot): DraftMonth['upcoming
     }))
 }
 
+/**
+ * Expected cost of the events dated in the month. Not renewals: those are bills, never shop spending.
+ * A yearly one may already have been moved on to next year by the time the month is closed.
+ */
+function eventsIn(month: string, snapshot: Snapshot): number {
+  const nextYear = addMonths(month, 12)
+  return sum(
+    snapshot.events
+      .filter((e) => e.date.startsWith(`${month}-`) || (e.yearly && e.date.startsWith(`${nextYear}-`)))
+      .map((e) => toSen(e.estimated_cost_rm ?? 0)),
+  )
+}
+
 /** Averages over whichever of the previous months are closed. */
 function trend(month: string, history: ClosedMonth[]): DraftMonth['trend'] {
   const wanted = Array.from({ length: THRESHOLDS.trendMonths }, (_, i) =>
@@ -195,6 +208,8 @@ export interface ComputeInput {
   transactions: Categorized[] | null
   snapshot: Snapshot
   history: ClosedMonth[]
+  /** Purchases by kind of every earlier month with complete records, closed or not. */
+  full?: MonthSpend[]
 }
 
 export type MonthNumbers = Pick<
@@ -215,6 +230,8 @@ export type MonthNumbers = Pick<
   | 'budget'
   | 'trend'
   | 'upcoming_events'
+  | 'events_sen'
+  | 'category_usual'
   | 'flags'
 >
 
@@ -229,7 +246,7 @@ function cardTotals(snapshot: Snapshot): DraftMonth['cards'] {
   })
 }
 
-export function computeMonth({ month, transactions, snapshot, history }: ComputeInput): MonthNumbers {
+export function computeMonth({ month, transactions, snapshot, history, full }: ComputeInput): MonthNumbers {
   const rows = transactions ?? []
   const commitments = commitmentStatus(month, snapshot)
   const inMonth = markBills(rows.filter((t) => t.date.startsWith(`${month}-`)), commitments)
@@ -328,13 +345,11 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     warn('other_share_high', `${Math.round((other / logged) * 100)}% of your purchases are filed under “other”, so it is hard to see where they went.`)
   }
 
+  const usual = full && categoryUsual(month, byCategory, full)
   for (const [category, total] of Object.entries(byCategory)) {
-    const usual = past.average_by_category_sen[category]
-    if (usual === undefined) continue
-    const rise = total - usual
-    if (rise > THRESHOLDS.categoryRiseSen && rise > usual * THRESHOLDS.categoryRise) {
-      warn('category_up', `${capital(category)} cost ${rmText(rise)} more than usual (usually ${rmText(usual)}).`)
-    }
+    const kind = usual?.categories[category]
+    if (!kind?.above) continue
+    warn('category_up', `${capital(category)} has been above your usual two months running: ${rmText(total)} this month (usually ${rmText(kind.usual_sen)}, going by ${usual!.months.length} months).`)
   }
 
   for (const c of commitments.filter((c) => c.status === 'unpaid')) {
@@ -402,8 +417,12 @@ export function computeMonth({ month, transactions, snapshot, history }: Compute
     }
   }
 
+  const events = eventsIn(month, snapshot)
+
   return {
     spending,
+    ...(events > 0 ? { events_sen: events } : {}),
+    ...(usual ? { category_usual: usual } : {}),
     totals: {
       income_sen: income,
       bank_sen: bank,

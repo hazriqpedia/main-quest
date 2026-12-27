@@ -484,3 +484,13 @@ The user on the running year: ugly, and the months do not fit the product, while
 - **Bigger where it matters:** dated to-dos, the first suggestion and Claude's parts of life are large; the rest stay rows.
 - **Claude's view is open, with a spotlight and tabs.** “When each was last updated” left for Setup.
 - **Ask Claude to explain more sends by itself** (the user's choice). One tap uses the plan and sends to Anthropic; the chat page still says what is sent. A question started from a goal still waits to be finished.
+
+## 2026-12-27 (A running month is not praised, and known events count)
+
+- **Spending is judged one way until a month's purchases are all in:** only when already over usual or the plan. Spending little so far used to score full marks and read as less than usual. Arrows down and “lowest in your records” wait too.
+- **The allowance for a known event had never applied:** the score looked for the month's events in a list that only holds later months. A month now saves their expected cost (`events_sen`). Renewals are left out, since they are bills. Months closed earlier keep their score.
+- **No weight or curve changed,** so this alone does not change the formula number. A copy of the app older than this refuses a month file that has `events_sen`, so update every Mac.
+- **“Above usual” is one rule** (`usual.ts`): the median of up to 12 earlier complete months, at least 6, and only after two high months in a row, sized by the smaller. A simulation on spending that never changes is now a test. **The cost:** a moderate rise is noticed later or not at all; a slower check for drift is not built. Warnings already saved on closed months stay.
+- **Month score, formula 4** (the user chose it, knowing past scores can change): shop spending is compared with the median total of up to 12 earlier complete months, not the three-month average. Under 6, only the plan is judged. Every month, closed ones too, is scored this way, so there is one “usual”. No weight or curve changed.
+- **From a product and an adviser review of the above:** past the plan, the spending part takes the worse of plan and usual, so a high usual cannot soften a broken plan (still formula 4, not yet released). The event allowance is shown in figures. With too few months for a usual, the month is set beside the one before with no verdict. An ended month with records missing says how far they reach. The bank payments average is called “your recent average”, so “usual” means one thing. **Later:** naming a large one-off, and a check for slow drift.
+

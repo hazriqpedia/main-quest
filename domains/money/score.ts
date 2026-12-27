@@ -12,12 +12,14 @@
 import { monthIndex } from '../../core/month.ts'
 import type { Transfer } from './accounts.ts'
 import { PUBLIC } from './benchmarks.ts'
+import { isComplete } from './complete.ts'
 import { reachAt } from './reach.ts'
 import type { Account, ClosedMonth, DraftMonth } from './schemas.ts'
 import { usualSpending } from './insights.ts'
 import { rm } from './story.ts'
+import { shopUsual, type MonthSpend } from './usual.ts'
 
-export const FORMULA_VERSION = 3
+export const FORMULA_VERSION = 4
 
 export const PARTS = {
   saving: { title: 'Saving', weight: 25 },
@@ -47,6 +49,8 @@ export interface ScoreContext {
   safety_months: number | null
   /** Usual money out in a month, to size a step of emergency money. */
   usual_month_sen: number | null
+  /** What the shops usually get (`usual.ts`). Null or left out with too few complete months. */
+  usual_shop?: { sen: number; months: number } | null
 }
 
 export interface ScorePart {
@@ -107,12 +111,12 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 const round1 = (value: number) => Math.round(value * 10) / 10
 
 /** What was spent on things that vary, and what is usual for it, with a known event this month allowed for. */
-function variable(month: Month) {
+function variable(month: Month, context: ScoreContext) {
   const spent = sum(Object.values(month.variable_by_category_sen))
-  const average = sum(Object.values(month.trend.average_by_category_sen))
-  const events = sum(month.upcoming_events.filter((e) => e.month === month.month).map((e) => e.estimated_cost_sen ?? 0))
-  if (month.totals.transaction_count === 0 || month.trend.months_used.length === 0 || average <= 0) return null
-  return { spent, usual: average + events, over: spent - (average + events), events, months: month.trend.months_used.length }
+  const shop = context.usual_shop
+  const events = month.events_sen ?? 0
+  if (month.totals.transaction_count === 0 || !shop || shop.sen <= 0) return null
+  return { spent, usual: shop.sen + events, over: spent - (shop.sen + events), events, months: shop.months }
 }
 
 function planned(month: Month) {
@@ -152,26 +156,44 @@ function savingPart(month: Month): { value: number | null; detail: string } {
   }
 }
 
-function spendingPart(month: Month): { value: number | null; detail: string } {
-  const usual = variable(month)
+/** Why spending is not judged yet: the month is still running, or it has ended and records stop short. */
+function notAllIn(month: Month): string {
+  const running = month.belanja_sync?.month_ended === false
+  const reach = month.belanja_sync?.through ?? month.spending?.recorded_to
+  if (running || !reach) return 'Too early to say: not all of this month’s spending is in yet.'
+  const day = new Date(`${reach}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+  return `Purchases are recorded to ${day}. Add the rest to judge spending.`
+}
+
+function spendingPart(month: Month, context: ScoreContext): { value: number | null; detail: string } {
+  const usual = variable(month, context)
   const plan = planned(month)
   const values: number[] = []
   const said: string[] = []
-  if (usual) {
+  // Until every purchase is in, only being over can be told: more spending cannot undo it.
+  const complete = isComplete(month)
+  if (usual && (complete || usual.over > 0)) {
     values.push(usualCurve(usual.spent / usual.usual))
     const gap = usual.over
+    const size = Math.abs(gap) <= usual.usual * 0.05 ? 'about' : `${rm(gap)} ${gap > 0 ? 'above' : 'below'}`
+    // The allowance is shown, since an event paid some other way would otherwise hide spending unseen.
     said.push(
-      Math.abs(gap) <= usual.usual * 0.05
-        ? 'Shop spending was about usual.'
-        : `Shop spending was ${rm(gap)} ${gap > 0 ? 'above' : 'below'} usual${usual.events > 0 ? ' (counting a known event)' : ''}.`,
+      usual.events > 0
+        ? `Shop spending was ${size} usual: usual is ${rm(usual.usual - usual.events)} (going by ${usual.months} months), plus ${rm(usual.events)} for a planned event.`
+        : `Shop spending was ${size} usual (going by ${usual.months} months).`,
     )
   }
-  if (plan) {
+  const past = plan !== null && plan.actual > plan.target
+  if (plan && (complete || past)) {
     values.push(planCurve(plan.actual / plan.target))
     said.push(`${plan.actual}% of pay went on spending; the plan says ${plan.target}%.`)
   }
-  if (!values.length) return { value: null, detail: 'Nothing to compare spending with yet.' }
-  return { value: sum(values) / values.length, detail: said.join(' ') }
+  if (!values.length) {
+    const unfinished = !complete && (usual || plan)
+    return { value: null, detail: unfinished ? notAllIn(month) : 'Nothing to compare spending with yet.' }
+  }
+  // Past the plan, the worse of the two counts: a high usual must not soften a broken plan.
+  return { value: past ? Math.min(...values) : sum(values) / values.length, detail: said.join(' ') }
 }
 
 function billsPart(month: Month): { value: number | null; detail: string } {
@@ -207,7 +229,7 @@ const BANDS = { healthy: 'Doing well', coping: 'Getting by', vulnerable: 'Needs 
 export function monthScore(month: Month, context: ScoreContext = { safety_months: null, usual_month_sen: null }): MonthScore {
   const made: Record<PartId, { value: number | null; detail: string }> = {
     saving: savingPart(month),
-    spending: spendingPart(month),
+    spending: spendingPart(month, context),
     bills: billsPart(month),
     safety: safetyPart(context),
     debt: debtPart(month),
@@ -351,7 +373,7 @@ export function improvements(month: Month, score: MonthScore, context: ScoreCont
     if (short > 0) list.push({ id: 'saving', text: `Put ${rm(short)} more into savings to reach your ${target}% goal.`, points: worth('saving', 100), effort_sen: short })
   }
 
-  const usual = variable(month)
+  const usual = variable(month, context)
   if (value('spending') !== null && value('spending')! < 100 && usual && usual.over > 0) {
     // Back at usual lifts that one signal to full marks; the other (the plan) stays as it is.
     const plan = planned(month)
@@ -456,7 +478,7 @@ export interface ScoreView {
  * Scores for a run of months, oldest first, each against the one before. The month's own emergency
  * money and usual spending are worked out here, from the savings records, as they stood at its end.
  */
-export function scoreMonths(months: Month[], accounts: Account[], transfers: Transfer[], options: { keep_rm?: number; birthday?: string | null } = {}) {
+export function scoreMonths(months: Month[], accounts: Account[], transfers: Transfer[], options: { keep_rm?: number; birthday?: string | null; full?: MonthSpend[] } = {}) {
   const views: Record<string, ScoreView> = {}
   const scored: MonthScore[] = []
   let previous: MonthScore | null = null
@@ -469,6 +491,7 @@ export function scoreMonths(months: Month[], accounts: Account[], transfers: Tra
     const context: ScoreContext = {
       safety_months: reachable !== null && usual > 0 ? reachable / usual : null,
       usual_month_sen: usual > 0 ? usual : null,
+      usual_shop: shopUsual(month.month, options.full ?? []),
     }
     const score = monthScore(month, context)
     views[month.month] = {

@@ -73,9 +73,9 @@ describe('story', () => {
 
   it('says how paying out compares with usual', () => {
     // Earlier months paid out 1,540, 1,550 and 1,560, on average RM 1,550.
-    expect(story().usual).toEqual({ tone: 'more', text: 'You paid out RM 250.00 more than usual (your last 3 months).' })
+    expect(story().usual).toEqual({ tone: 'more', text: 'You paid out RM 250.00 more than your recent average (your last 3 months).' })
     expect(story((log) => (log.card_statements[0].amount_rm = 300)).usual.tone).toBe('less')
-    expect(story((log) => (log.card_statements[0].amount_rm = 540)).usual).toEqual({ tone: 'same', text: 'You paid out about the same as usual.' })
+    expect(story((log) => (log.card_statements[0].amount_rm = 540)).usual).toEqual({ tone: 'same', text: 'You paid out about the same as your recent average.' })
   })
 
   it('says what the bank will hold, card statement included', () => {

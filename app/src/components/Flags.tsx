@@ -12,7 +12,7 @@ const WHY: Record<string, string> = {
   statement_missing: 'The card bill is often the biggest payment of the month, so leaving it out makes the month look better than it is.',
   still_unpaid: 'A bill you forget can cost a late fee, and anything not ticked is left out of the totals.',
   commitment_unpaid: 'It is not counted yet, so what is left looks higher than it really is.',
-  category_up: 'One high month is normal. If it happens again it becomes your new usual, so it is better to know early.',
+  category_up: 'One high month is normal. Two in a row is more than the usual ups and downs.',
   other_share_high: 'When too much is filed as “other”, you cannot see where the money went.',
   export_may_be_incomplete: 'Purchases after that date are missing, so the month looks cheaper than it was.',
   no_transactions: 'Without purchases, spending money left only counts your bills.',

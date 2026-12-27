@@ -10,6 +10,7 @@ import { loadHabits } from '../../domains/money/habits-file.ts'
 import { transfersFrom } from '../../domains/money/accounts.ts'
 import { monthLogs, preview, scoreSettings, yearBuying } from '../../domains/money/pipeline.ts'
 import { scoreMonths, type ScoreView } from '../../domains/money/score.ts'
+import { categoryUsual } from '../../domains/money/usual.ts'
 import type { RegularPayments } from '../../domains/money/regular.ts'
 import type { Check } from '../../domains/money/checks.ts'
 import { checksOf } from '../../domains/money/checks-file.ts'
@@ -189,7 +190,12 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   try {
     const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
     const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : setupSchema.parse({ schema_version: 1, cards: [], commitments: [] })
-    scored = scoreMonths(months, accounts, transfersFrom(monthLogs(paths), setup), scoreSettings(paths))
+    const settings = scoreSettings(paths)
+    scored = scoreMonths(months, accounts, transfersFrom(monthLogs(paths), setup), settings)
+    // Months closed before usual by kind was saved are compared the same way, so the page has one "usual".
+    months.forEach((m, i) => {
+      if (!m.category_usual) months[i] = { ...m, category_usual: categoryUsual(m.month, m.variable_by_category_sen, settings.full) }
+    })
   } catch (error) {
     problems.push((error as Error).message)
   }

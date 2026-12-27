@@ -29,7 +29,7 @@ import { computeMonth } from './compute.ts'
 import { parseBelanja } from './parse.ts'
 import { syncState } from './belanja-sync.ts'
 import { checksOf } from './checks-file.ts'
-import { loadHabits } from './habits-file.ts'
+import { fullSpending, loadHabits } from './habits-file.ts'
 import { funFacts } from './funfacts.ts'
 import { scoreFacts, scoreMonths, yearScoreFacts, yearScoreView } from './score.ts'
 import { yearForReview } from './year.ts'
@@ -125,6 +125,7 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
         : null,
       snapshot: inputs,
       history: closedMonths(paths),
+      full: fullSpending(paths, closedMonths(paths), setup.commitments),
     }),
   }
 
@@ -162,11 +163,12 @@ export function draft(paths: DataPaths, month: string, now = new Date()): DraftM
 const today = (now: Date) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
-/** What the scores need besides the accounts: the Hajj amount kept for the queue, and the birthday for EPF ages. */
+/** What the scores need besides the accounts: the Hajj amount kept for the queue, the birthday for EPF ages, and the complete months that say what is usual. */
 export function scoreSettings(paths: DataPaths) {
   const file = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema) : null
   const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
-  return { ...(file?.hajj_keep_rm !== undefined ? { keep_rm: file.hajj_keep_rm } : {}), birthday: profile?.about.birthday ?? null }
+  const commitments = existsSync(paths.setup) ? readJson(paths.setup, setupSchema).commitments : []
+  return { ...(file?.hajj_keep_rm !== undefined ? { keep_rm: file.hajj_keep_rm } : {}), birthday: profile?.about.birthday ?? null, full: fullSpending(paths, closedMonths(paths), commitments) }
 }
 
 /** The savings as they stand, and a mark that changes whenever the records do. */

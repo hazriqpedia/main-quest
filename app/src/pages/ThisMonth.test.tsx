@@ -276,7 +276,7 @@ describe('This month: a checklist', () => {
     const closed = await open('2026-10')
     const teaser = await closed.findByRole('link', { name: 'Month review' })
     expect(teaser.getAttribute('href')).toBe('#/review/2026-10')
-    expect(within(teaser).getByRole('progressbar', { name: 'Month review' }).getAttribute('aria-valuenow')).toBe('72')
+    expect(within(teaser).getByRole('progressbar', { name: 'Month review' }).getAttribute('aria-valuenow')).toBe('82')
     expect(within(teaser).getByText('You had RM 1,599.90 of spending money left.')).toBeTruthy()
     expect(within(teaser).getByText('Read the review')).toBeTruthy()
     // Only a taste: the parts, the graph and the long advice stay on the Review screen.

@@ -55,13 +55,14 @@ describe('a year of buying, from the records', () => {
   })
 
   it('marks the month recording began as part of a month, and keeps it out of Review’s usual', () => {
-    const before = loadHabits(paths, closedMonths(paths))['2026-10']!
-    csv('2026-06', [['19', '3.10', 'food', 'Kedai Contoh']])
+    const compared = () => loadHabits(paths, closedMonths(paths))['2026-10']!.categories[0]!.usual_months
+    const before = compared()
+    csv('2026-06', [['19', '3.10', 'food', 'Kedai Contoh'], ['28', '3.10', 'food', 'Kedai Contoh']])
     expect(month('2026-06')).toMatchObject({ cover: 'part', days: { from: '2026-06-19', to: '2026-06-30' } })
-    expect(loadHabits(paths, closedMonths(paths))['2026-10']!.categories).toEqual(before.categories)
-    csv('2026-06', [['01', '3.10', 'food', 'Kedai Contoh']])
+    expect(compared()).toBe(before)
+    csv('2026-06', [['01', '3.10', 'food', 'Kedai Contoh'], ['28', '3.10', 'food', 'Kedai Contoh']])
     expect(month('2026-06').cover).toBe('full')
-    expect(loadHabits(paths, closedMonths(paths))['2026-10']!.categories).not.toEqual(before.categories)
+    expect(compared()).toBe(before + 1)
   })
 
   it('takes each day from one source only: Belanja once it begins, statements before', () => {

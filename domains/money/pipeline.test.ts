@@ -101,6 +101,25 @@ describe('draft', () => {
     ])
   })
 
+  it('adds up the events dated in the month itself, without the yearly renewals', () => {
+    editJson(paths.goals, (file) => {
+      file.events = [
+        { id: 'feast', name: 'Feast', date: '2026-10-07', estimated_cost_rm: 317 },
+        // Already moved on a year, after this October's one passed.
+        { id: 'visit', name: 'Visit', date: '2027-10-02', estimated_cost_rm: 45, yearly: true },
+        { id: 'later', name: 'Later', date: '2027-10-02', estimated_cost_rm: 999 },
+      ]
+    })
+    editJson(paths.setup, (file) => {
+      file.commitments.find((c: { id: string }) => c.id === 'road-tax').due_months = [10]
+    })
+
+    const result = draft(paths, '2026-10', NOW)
+
+    expect(result.events_sen).toBe(36200)
+    expect(result.upcoming_events.map((e) => e.month)).not.toContain('2026-10')
+  })
+
   it('records sources and keeps no raw transactions', () => {
     const result = draft(paths, '2026-10', NOW)
     expect(result.sources.csv?.file).toBe(join('money', 'raw', 'belanja', '2026-10.csv'))
@@ -439,9 +458,22 @@ describe('close', () => {
     const october = closeMonth('2026-10')
 
     expect(october.trend.months_used).toEqual(MONTHS.slice(0, 3))
-    expect(codes(october.flags)).toContain('category_up')
+    // Four months are too few to call anything above usual.
+    expect(codes(october.flags)).not.toContain('category_up')
     expect(readJson(paths.review('2026-10'), reviewSchema).domains.money.summary).toBe('Fine.')
     expect(readJson(paths.state, stateSchema)).toMatchObject({ months: MONTHS, latest_month: '2026-10' })
+  })
+
+  it('warns of a kind only after two high months, going by older months too', () => {
+    const food = (month: string, amount: number) =>
+      writeFileSync(paths.csv(month), `Date,Time,Amount,Type,Category,Subcategory,Notes\n${month}-02,12:00,${amount},expense,food,,Kedai Contoh\n${month}-28,12:00,1.00,expense,food,,Kedai Contoh\n`)
+    for (const month of ['2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08']) food(month, 100)
+    food('2026-09', 400)
+    food('2026-10', 463.37)
+
+    const flag = draft(paths, '2026-10', NOW).flags.find((f) => f.code === 'category_up')!
+
+    expect(flag.message).toBe('Food has been above your usual two months running: RM 464.37 this month (usually RM 101.00, going by 8 months).')
   })
 
   it('refuses a month that has not ended', () => {

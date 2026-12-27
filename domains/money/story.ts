@@ -66,10 +66,10 @@ function usual(month: DraftMonth | ClosedMonth): Story['usual'] {
     return { tone: 'unknown', text: 'Nothing to compare with yet. This appears after your first closed month.' }
   }
   const difference = month.totals.spend_sen - average
-  if (Math.abs(difference) <= average * STORY.sameShare) return { tone: 'same', text: 'You paid out about the same as usual.' }
+  if (Math.abs(difference) <= average * STORY.sameShare) return { tone: 'same', text: 'You paid out about the same as your recent average.' }
   const basis = used.length === 1 ? 'your last closed month' : `your last ${used.length} months`
   const tone = difference > 0 ? 'more' : 'less'
-  return { tone, text: `You paid out ${rm(difference)} ${tone} than usual (${basis}).` }
+  return { tone, text: `You paid out ${rm(difference)} ${tone} than your recent average (${basis}).` }
 }
 
 function saving(month: DraftMonth | ClosedMonth): Story['saving'] {

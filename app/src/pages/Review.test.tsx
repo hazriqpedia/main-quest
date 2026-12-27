@@ -147,7 +147,7 @@ describe('Review', () => {
     const page = await open('2026-10')
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You had RM 1,599.90 of spending money left.')
-    expect(screen.getByText('You paid out RM 250.00 more than usual (your last 3 months).')).toBeTruthy()
+    expect(screen.getByText('You paid out RM 250.00 more than your recent average (your last 3 months).')).toBeTruthy()
     expect(screen.getByText('See the details').closest('details')!.open).toBe(false)
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
   })
@@ -452,17 +452,40 @@ describe('Review', () => {
     expect(JSON.parse(readFileSync(paths.merchantRules, 'utf8')).rules.at(-1).category).toBe('health')
   })
 
+  it('says nothing was spent less until the month’s purchases are all in', async () => {
+    const csv = readFileSync(paths.csv('2026-10'), 'utf8').split('\n')
+    writeFileSync(paths.csv('2026-10'), csv.filter((line, i) => i === 0 || line.slice(0, 10) <= '2026-10-12').join('\n'))
+    reopen()
+    await open('2026-10')
+
+    const spent = within(screen.getByRole('region', { name: 'What you spent on' }))
+    expect(spent.queryByText('less by')).toBeNull()
+  })
+
+  it('shows amounts without comparing until there are six full months', async () => {
+    reopen()
+    await open('2026-10')
+
+    const spent = within(screen.getByRole('region', { name: 'What you spent on' }))
+    // Too little to judge, so the month is set beside the one before, with no verdict.
+    expect(spent.getByText('against September · no usual yet: 3 of 6 full months')).toBeTruthy()
+    expect(spent.getAllByText(/^(more|less) by$/).length).toBeGreaterThan(0)
+  })
+
   it('has no finance jargon on the page', async () => {
     const page = await open('2026-10')
     expect(page.textContent).not.toMatch(/\bdraft\b|\bflags?\b|budget split|variable|merchant|commitment/i)
   })
 
   it('scores the month, says what changed since the last one and why, and what would raise it', async () => {
+    // Older months like July, so there is enough to say what is usual.
+    const july = readFileSync(paths.csv('2026-07'), 'utf8')
+    for (const month of ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']) writeFileSync(paths.csv(month), july.replaceAll('2026-07-', `${month}-`))
     await open('2026-10')
     const card = within(side())
     expect(card.getByRole('progressbar', { name: 'Month score' }).getAttribute('aria-valuenow')).toBe('72')
     expect(card.getByText('Getting by')).toBeTruthy()
-    expect(card.getByText('▼ 15 down from September')).toBeTruthy()
+    expect(card.getByText('▼ 14 down from September')).toBeTruthy()
     // What changed: the biggest part first, with this month's reason and last month's.
     const changed = behind().getByText('What changed the score').nextElementSibling!
     expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Spending')

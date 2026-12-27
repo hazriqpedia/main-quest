@@ -72,6 +72,8 @@ I simulated six spending categories that vary by about 35% from month to month a
 
 When today's rule did speak, its largest "per year" figure averaged several thousand ringgit of saving that did not exist. Real spending is lumpier than this in places and steadier in others, so read the table as the size of the problem, not as a forecast.
 
+**Built 2026-12-27** (`domains/money/usual.ts`), without the slower drift check or the naming of a large one-off. The findings in rows 1 and 2 of the table above, and most of row 3, are fixed.
+
 **Proposed rule.** Compare with the median of up to 12 earlier full months. Speak only when the month is more than 2 robust spreads above it (on a log scale, with a floor on the spread), more than RM50 over the average, **and** the same category did it two months running. A large one-off is still named, as a one-off, with no yearly figure. Under six months of history, describe and do not judge.
 
 **What it costs.** Quieter also means slower. In the same kind of simulation, with 12 months of history and a rise that is real and stays:

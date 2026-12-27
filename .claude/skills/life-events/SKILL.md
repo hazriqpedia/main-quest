@@ -14,7 +14,7 @@ Follow `CLAUDE.md`. Events live in `data/goals.json` under `events`. You propose
 ## 2. Work out changes for the next 12 months
 
 - A past event with `yearly: true`: move it to its next date. Keep the `id` and estimated cost; remove `saved_rm` after confirming it was spent.
-- A past one-off event: ask whether to remove it.
+- A past one-off event: ask whether to remove it, but only once the month it fell in is closed (`data/money/months/YYYY-MM.json` exists), or is more than three months old. Removing it sooner takes away the allowance that month's score makes for it. A yearly one can move on at any time: the score still finds it.
 - Festivals the user tracks or asks for (such as Raya): look up the date with a web search that contains nothing personal. Give the source. If it depends on moon sighting or is not announced, set `notes` to `estimated`.
 - New events only from what the user has said. Suggest at most a few, as questions.
 - Do not add yearly payments: they come from Planning automatically.
