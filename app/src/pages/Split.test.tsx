@@ -110,6 +110,13 @@ describe('the list', () => {
     expect(texts[1]).toContain('Aina, Ben · birthday')
     expect(texts[2]).toContain('18 Oct 2025')
   })
+
+  it('hands a question about them to Ask Claude, unsent', async () => {
+    keep(bill())
+    await list()
+    fireEvent.click(screen.getByRole('link', { name: 'Ask Claude about your splits' }))
+    expect(sessionStorage.getItem('main-quest-ask')).toContain('shared bills')
+  })
 })
 
 describe('one bill', () => {

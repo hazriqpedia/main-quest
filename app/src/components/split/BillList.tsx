@@ -5,6 +5,7 @@ import { newestFirst, splitTotals, workOut } from '../../../../domains/money/spl
 import { demo } from '../../api.ts'
 import { field, primary, quiet } from '../../form.ts'
 import { dayLabel, rm, shortDate } from '../../format.ts'
+import { ASK_ABOUT } from '../life/words.ts'
 import { LARGE } from '../life/Theme.tsx'
 import { PageFooter, PageHeader } from '../Page.tsx'
 import { Section } from '../ui.tsx'
@@ -117,6 +118,7 @@ export function BillList({ bills, unreadable, name, today, onStart, onFile, mess
               </>
             )}
           </span>
+          {bills.length > 0 && <a href="#/ask" className={quiet} onClick={() => sessionStorage.setItem(ASK_ABOUT, `Looking at my shared bills in ${year}: `)}>Ask Claude about your splits</a>}
         </div>
       </PageFooter>
     </>

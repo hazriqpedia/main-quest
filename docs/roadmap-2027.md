@@ -22,7 +22,7 @@ Underneath all five: **protect the data** (a real backup) and **spend the Claude
 
 - **main-quest is for one person.** No onboarding for others. Instead, Setup asks only for what a script or a review really uses (section 4).
 - **Belanja records what happened; main-quest knows what is due.** Bills, instalments and savings are logged in Belanja when paid. main-quest reminds, then ticks them from Belanja (section 8).
-- **Group meals:** money_splitter works out the split, proves it against the receipt and makes the picture for friends. Belanja's IOUs track who has paid back (section 8).
+- **Group meals:** Split works out each part, proves it against the receipt and makes the picture for friends (its own app, money_splitter, until 2026-12-30). Belanja's IOUs track who has paid back (section 8).
 
 ## The list
 
@@ -83,6 +83,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 104 | Credit as one short page, with each card and loan shown once | financial-advisor | Low | planned | Q3 | 1 | M | 30, security |
 | 8 | Setup asks only for what a script or review really reads | data-scientist | Low | planned | Q3 | 1 | S | nothing |
 | 32 | Setup shows when Belanja last arrived, and how many full months are ready | data-scientist | Low | planned | Q3 | 3 | S | nothing |
+| 107 | Review says when Belanja does not have the full price of a bill you shared | financial-advisor | Low | proposed | Q3 | 3 | S | data-scientist, product-owner |
 | 72 | Your plan beside the last three months of real spending | financial-advisor | Low | planned | Q3 | 5 | S | data-scientist |
 | 103 | One place to write what you did; last week's habits can still be ticked | life-coach | Low | planned | Q3 | 2 | S | designer, data-scientist |
 | 87 | After a trip or festival, what it really cost beside your guess | life-coach | Low | planned | Q3 | 5 | S | 101, data-scientist |
@@ -121,6 +122,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 27 | Update balances as one short flow, from a statement, screenshot or Belanja | financial-advisor | built | 2026-12-27 | 3 |
 | 68 | Packages looked at once a month | security | built | 2026-12-27 | data |
 | 78 | Savings: what a dated goal needs each month, and this year's change | financial-advisor | built | 2026-12-27 | 5 |
+| 106 | Split a bill with friends, inside the app, for Claude to read too | financial-advisor | built | 2026-12-30 | 3 |
 | 7 | Who owes you, on the Dashboard, with a reminder to copy. Belanja's own list of who owes you is enough | financial-advisor | dropped | 2026-12-27 | 3 |
 | 9 | Last updated on Home, and a Belanja nudge. Now part of 32. Dates moved to Setup on 25 December; only the Belanja row is missing (`setup/Footer.tsx:7`) | product-owner | merged | 2026-12-27 | 3 |
 | 13 | A festive plan and a bonus plan. Now part of 101. A festive plan is a dated event with an estimate; the bonus reminder goes in 12 | financial-advisor | merged | 2026-12-27 | 5 |

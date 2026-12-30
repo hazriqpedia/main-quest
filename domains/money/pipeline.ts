@@ -20,6 +20,7 @@ import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
 import { loansFacts } from './loans-facts.ts'
 import { taxFacts } from './tax-facts.ts'
+import { refreshSplitsFacts } from './split-file.ts'
 import { bandOf, creditFacts } from './credit.ts'
 import { planFor } from './plan.ts'
 import { assemble, isOwed } from './assemble.ts'
@@ -354,6 +355,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]
   if (habits) writeJson(paths.habitsFacts, { ...habits, fun_candidates: funFacts(habits) })
+  refreshSplitsFacts(paths, now)
   return result
 }
 
@@ -390,6 +392,7 @@ export function writeYearFacts(paths: DataPaths, year: number, now = new Date())
   // Added after `based_on` is worked out, so a review is not marked out of date by the score alone.
   const result = { ...base, score: view ? yearScoreFacts(view) : null, spending: spendingFacts(spending, answers) }
   writeJson(paths.yearFacts(year), result)
+  refreshSplitsFacts(paths, now)
   return result
 }
 
