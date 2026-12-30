@@ -38,6 +38,8 @@ Every file in the data folder, and who writes it.
 | `profile.json` | Name, birthday, height, jobs with highlights, skills; weight history | Setup screen (weight: Health) |
 | `merchant_rules.json` | Merchant to category | Claude, after approval |
 | `money/receipts.json` | Receipts inbox: bills and receipts found in email, each waiting, filed into a bill on This month, or dismissed. The scan only adds (`npm run money:scan`) | The receipts scan, This month screen |
+| `money-splitter/projects/<id>.json` | One bill shared with friends: people, receipts, items and each person's amount in RM, the tax percentage and the printed total. The shape money_splitter wrote, plus `me` (which person is the user). What it adds up to is never stored | Split screen |
+| `money/splits.facts.json` | Those bills worked out (`domains/money/split.ts`): each person's part, whether each receipt adds up, and totals by month, year and tag. Rewritten after every change and before every review that reads them. Holds friends' names. **Never added to spending** | script |
 | `money/send-seen.json` | Cards whose statement the user has looked over as it is sent to Claude, with the day | This month |
 | `money/checked.json` | Checks on Review the user marked fine, by month | Review |
 | `money/months/YYYY-MM.draft.json` | Preview numbers | script |

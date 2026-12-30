@@ -138,19 +138,19 @@ const historyPrefix = (path: string) => `${basename(dirname(path))}-${basename(p
  * Keeps the previous copy of a file before the app replaces it. Screens save as you type,
  * so one copy per ten minutes: enough to get back to how it was before this sitting.
  */
-function backUp(paths: DataPaths, path: string, now = new Date()) {
+export function backUp(paths: DataPaths, path: string, { now = new Date(), always = false }: { now?: Date; /** For a delete or a replacement: the last edits must be in the copy. */ always?: boolean } = {}) {
   if (!existsSync(path)) return
   const prefix = historyPrefix(path)
   mkdirSync(paths.history, { recursive: true })
   const recent = readdirSync(paths.history).some(
     (name) => name.startsWith(prefix) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
   )
-  if (recent) return
+  if (recent && !always) return
   const stamp = now.toISOString().replace(/[:.]/g, '-')
   copyFileSync(path, join(paths.history, `${prefix}${stamp}${extname(path)}`))
 }
 
-function checkVersion(path: string, expected: unknown) {
+export function checkVersion(path: string, expected: unknown) {
   if (versionOf(path) !== (expected ?? null)) {
     throw new RequestError(409, 'This changed somewhere else. Reload the page before saving.')
   }
@@ -162,11 +162,11 @@ export function checkOpen(paths: DataPaths, month: string, correcting: boolean) 
   }
 }
 
-export function save(paths: DataPaths, path: string, value: unknown, version: unknown) {
+export function save(paths: DataPaths, path: string, value: unknown, version: unknown, { always = false } = {}) {
   checkVersion(path, version)
   const next = `${JSON.stringify(value, null, 2)}\n`
   if (existsSync(path) && readFileSync(path, 'utf8') === next) return versionOf(path)
-  backUp(paths, path)
+  backUp(paths, path, { always })
   writeJson(path, value)
   return versionOf(path)
 }

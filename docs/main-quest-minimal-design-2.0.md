@@ -252,6 +252,7 @@ Every section title has one white line symbol in front (`Icon`), and so does eve
 | Calendar | `calendar` | What happened, what is coming |
 | Sparkles | `ai` | Anything from Claude: its view, advice, suggestions, Ask Claude |
 | Chart | `analysis` | A comparison or trend in the records |
+| One line becoming two | `split` | Bills shared with friends |
 | Other sections | `income`, `bills`, `cards`, `transactions`, `loans`, `work`, `notes`, `flags` | as named |
 
 One symbol means one thing across the app. A new meaning gets a new symbol in `icons.tsx` (Lucide paths).
@@ -301,6 +302,7 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 | Life › Goals | Header and footer; the reference for the header |
 | Setup | Yes. Its side column is short beside a long form, so it stays in view (sticky) |
 | Tax | Yes. No score; the large words are the days left. |
+| Split | Yes. No score, and one column: the table needs the width. The picture button is its one white button |
 | This month, Planning, Loans, Credit, Finance › Year, Life › Year, Career, Health | Not yet |
 | Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |
 

@@ -26,6 +26,7 @@ Every screen, skill, rule and doc has one owner, who is accountable for each del
 | Tax | `#/tax` | financial-advisor | security |
 | Credit | `#/credit` | financial-advisor | security; data-scientist for trends |
 | Finance › Year | `#/money-year` | financial-advisor | data-scientist; security for the sealed note |
+| Split | `#/split` | financial-advisor | data-scientist; security for names, files brought in and what Claude reads |
 | Ask Claude | `#/ask` | product-owner | security, data-scientist |
 | Setup | `#/setup` | data-scientist | security, product-owner; financial-advisor for pay, cards and the split |
 | About | `#/about` | designer | product-owner |

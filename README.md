@@ -115,6 +115,13 @@ Accounts are grouped by what they are for: emergency, hajj, growing, retirement,
 - **Gold** is kept as GAP, physical and Wealth Card. Add purchases, and type the buy-back price per gram to see what it is worth.
 - The top of the page gives a score out of 100 and says whether to worry. `/savings-review` in Claude Code adds how you compare for your age, what to do for each account and a few options, using public figures. Answer its questions on screen; everything you tell it is listed under Setup.
 
+### Split a bill
+
+The icon beside ✳ opens **Split**. Give the bill a name, add who was there, and type each item. Press Enter after a name to type its price and share it evenly, or type each amount yourself; a discount is a minus. Tax and service go on top as one percentage. Type the **total on the receipt** to see whether everything adds up. **Save picture** makes an image to send, in RM, without anything meant only for you.
+
+- Your part of the year is at the top of the list. It is never added to your spending, which comes from Belanja.
+- **Save to a file** and **Bring in a file** move bills between computers or friends; files from money_splitter work too.
+
 ### Dashboard and Ask Claude
 
 The app opens on the **Dashboard**. Three tiles say how this month is going, when pay comes and whether next month fits. Under them is one list of what to do, the soonest first (bills, tax dates, a new Apple Health export, old balances), with a few suggestions from Claude. Beside it are the months ahead and how you stand.
@@ -176,7 +183,7 @@ The Belanja export is read as it comes. The columns used are `Date`, `Amount`, `
 
 ### Guard against committing personal data
 
-Git hooks check every commit, commit message and push. They reject data folders, exports (CSV, PDF, spreadsheets, backups), screenshots, IC numbers, private Notion links, tokens, email addresses, and what they learn from your `data/` folder: distinctive figures; bills, payments and balances with sen from RM 20, and any such figure from RM 100; the people you pay for or split with, employers, and shop names of more than one word; and any word listed in `data/private-terms.txt` (birthday, nicknames). A name that is public anyway goes in `.githooks/allowed-terms.txt`.
+Git hooks check every commit, commit message and push. They reject data folders, exports (CSV, PDF, spreadsheets, backups), screenshots, IC numbers, private Notion links, tokens, email addresses, and what they learn from your `data/` folder: distinctive figures; bills, payments and balances with sen from RM 20, and any such figure from RM 100; the people you pay for or split with (deleted bills too), employers, and shop names of more than one word; and any word listed in `data/private-terms.txt` (birthday, nicknames). A name that is public anyway goes in `.githooks/allowed-terms.txt`.
 
 Run `npm run guard` to audit every file and the whole history, including branches you have fetched. A machine without your data folder (a cloud session, a fresh clone) can only check file types and patterns, and says so: after fetching a branch made there, run `npm run guard` on your own machine before merging it. It is a safety net, not a guarantee: round or unlisted values can get through, the hooks only work after `npm run setup`, and `--no-verify` skips them. Packages are installed without their scripts, so after a fresh clone use `npm run setup`, or `npm run prepare`, to switch the hooks on. More in [SECURITY.md](SECURITY.md).
 

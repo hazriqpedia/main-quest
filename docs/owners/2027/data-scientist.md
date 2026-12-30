@@ -48,7 +48,7 @@ Decided 2026-12-13: **Belanja records what happened. main-quest knows what is du
 | What is due: bills, instalments, the savings plan | main-quest (Plan, Loans) | Already there | Stays here: it is the reminder list |
 | What was paid: bills, instalments, savings | Belanja, logged when paid | Ticks typed by hand | **Ticked from Belanja** (below) |
 | Who owes you, who has paid back | Belanja's IOUs | The same sync (`get_ious`) | **Owed to you** on Home (below) |
-| The split of a group bill | money_splitter | Not read | Checked against Belanja's IOUs (below) |
+| The split of a group bill | main-quest (Split), since 2026-12-30 | Already there, as facts | Detail only, never spending; the full price checked against Belanja is item 107 |
 | Card statements | Bank email (PDF) | Attach, then Read it | One drop for all cards; a Gmail courier only if this stays the top chore |
 | Balances | Bank, EPF, TH and ASNB apps | Typed | A statement or screenshot, read once and confirmed |
 | Payslip | Employer | Not yet | Read once (section 6) |

@@ -810,6 +810,59 @@ export const receiptsFileSchema = z
   .refine((f) => new Set(f.receipts.map((r) => r.id)).size === f.receipts.length, { message: 'two receipts share an id' })
   .refine((f) => new Set(f.receipts.map((r) => r.from)).size === f.receipts.length, { message: 'two receipts come from the same mail' })
 
+/** Ids become file names and keys, so they start with a letter or digit: never "__proto__", a path or a hidden file. */
+export const splitIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/, 'has an id this app does not accept')
+/** RM, below zero for a discount. Bounded, so a slip or a bad file cannot make totals meaningless. */
+const splitAmount = z.number().min(-1_000_000).max(1_000_000)
+/** Control, zero-width and text-direction characters: one inside a name could hide it from the user's private terms. A joined emoji still works. */
+export const HIDDEN_CHARACTERS = '[\\p{Cc}\\p{Zl}\\p{Zp}\\u200B\\u202A-\\u202E\\u2060\\u2066-\\u2069\\uFEFF]'
+/** Typed by the user, or by whoever made the copy that was brought in: one plain line, nothing hidden in it. */
+const splitName = z.string().max(80).refine((text) => !new RegExp(HIDDEN_CHARACTERS, 'u').test(text), 'has characters that cannot be shown')
+
+/**
+ * One bill split with friends (`money-splitter/projects/<id>.json`). The shape is the one money_splitter wrote, so its files and
+ * saved copies still open. Names may be empty while the user is typing. What it adds up to is worked out in `split.ts`, never kept.
+ */
+export const splitSchema = z
+  .strictObject({
+    id: splitIdSchema,
+    name: splitName.refine((name) => name.trim() !== '', 'needs a name'),
+    /** A moment, as money_splitter saved it. The bill's day is the local day of it: use `billDay`. */
+    date: z.iso.datetime({ offset: true }),
+    friends: z.array(z.strictObject({ id: splitIdSchema, name: splitName })).min(1).max(30),
+    receipts: z
+      .array(
+        z.strictObject({
+          id: splitIdSchema,
+          name: splitName,
+          /** What the paper says, tax and service included. 0 means not typed. */
+          expectedTotal: splitAmount,
+          /** Added on top of every item. */
+          taxPercentage: z.number().min(0).max(100),
+          items: z.array(z.strictObject({ id: splitIdSchema, name: splitName, splits: z.record(splitIdSchema, splitAmount) })).max(200),
+        }),
+      )
+      .max(50),
+    tags: z.array(splitName).max(30).optional(),
+    /** Which of the friends is the user, when the name alone does not say. */
+    me: splitIdSchema.optional(),
+  })
+  .superRefine((bill, ctx) => {
+    const issue = (message: string) => ctx.addIssue({ code: 'custom', message })
+    const people = new Set(bill.friends.map((f) => f.id))
+    if (people.size !== bill.friends.length) issue('two people share an id')
+    if (new Set(bill.receipts.map((r) => r.id)).size !== bill.receipts.length) issue('two receipts share an id')
+    for (const receipt of bill.receipts) {
+      if (new Set(receipt.items.map((i) => i.id)).size !== receipt.items.length) issue('two items share an id')
+      if (receipt.items.some((i) => Object.keys(i.splits).some((id) => !people.has(id)))) issue('an amount belongs to nobody on the bill')
+    }
+    if (bill.me !== undefined && !people.has(bill.me)) issue('"me" is nobody on the bill')
+  })
+export type Split = z.infer<typeof splitSchema>
+export type SplitReceipt = Split['receipts'][number]
+export type SplitItem = SplitReceipt['items'][number]
+export type SplitFriend = Split['friends'][number]
+
 /** Checks on Review the user found fine, so they are not raised again. The checks themselves are worked out each time. */
 export const checkedFileSchema = z.strictObject({
   schema_version: version,

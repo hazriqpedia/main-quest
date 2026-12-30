@@ -15,6 +15,8 @@ const EMAIL = ['someone', 'mail.com'].join('@')
 const NOTION = `https://app.notion.com/p/Page-${'a1'.repeat(16)}`
 const FRIEND = ['Zaph', 'od'].join('')
 const SPLIT_FRIEND = ['Triv', 'ian'].join('')
+const PAST_FRIEND = ['Quill', 'ora'].join('')
+const PAST_BILL = ['61', '.35'].join('')
 const EMPLOYER = ['Initech', 'Holdings'].join(' ')
 const SHOP = ['Kedai', 'Rekaan', 'Besar'].join(' ')
 const RELATIVE_SHOP = ['Warung', 'Pak', 'Contoh'].join(' ')
@@ -151,6 +153,7 @@ describe('guard', () => {
     beforeEach(() => {
       write('data/money/setup.json', JSON.stringify({ commitments: [{ amount_rm: Number(BILL), for_someone: { who: FRIEND } }, { amount_rm: Number(ROUND_BILL) }] }))
       write('data/money-splitter/projects/a.json', JSON.stringify({ friends: [{ name: SPLIT_FRIEND }, { name: 'Mum' }], receipts: [] }))
+      write('data/history/projects-gone.2030-01-01.json', JSON.stringify({ friends: [{ name: PAST_FRIEND }], receipts: [{ name: 'Lunch', expectedTotal: Number(PAST_BILL) }] }))
       write('data/profile.json', JSON.stringify({ career: [{ employer: `${EMPLOYER} Sdn Bhd` }] }))
       write(
         'data/money/raw/belanja/2030-04.csv',
@@ -161,6 +164,8 @@ describe('guard', () => {
     it.each([
       ['a person you pay for', `Ask ${FRIEND} first.\n`],
       ['a friend from a split', `${SPLIT_FRIEND} owes a share.\n`],
+      ['a friend from a split deleted since', `${PAST_FRIEND} owes a share.\n`],
+      ['a figure from a split deleted since', `Lunch RM ${PAST_BILL}.\n`],
       ['an employer, without its Sdn Bhd', `Worked at ${EMPLOYER}.\n`],
       ['a shop of more than one word', `Lunch at ${SHOP}.\n`],
       ['someone who paid you back', `From ${RELATIVE_SHOP}.\n`],
