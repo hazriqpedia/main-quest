@@ -534,6 +534,7 @@ Every owner proposed its part, `product-owner` compiled the list, and the user a
 - **Claude may read shared bills with friends’ names** (the user chose it), through a facts file a script writes. The bills themselves stay out of the masked copy. An exception to “other people’s data” in `docs/data-science.md`.
 - **A split never adds to spending,** and says nothing of who paid or owes. Who has paid back stays in Belanja; items 7 and 24 stay dropped.
 - **No Dashboard row and no line on Life › Year** (`product-owner`): the Dashboard is being shortened (item 70). Whether Belanja has the full price of a shared bill is item 107.
+- **The skills read them from the start.** `product-owner` would have waited; the user asked for it.
 - **Rounding** (`data-scientist`): tax is rounded once per receipt and shared so the parts make the total. money_splitter did not round, so a part can differ from its old picture by a sen.
 - **Tags are not in the picture** (`security` over `designer`): they are the user’s own notes, and a picture cannot be taken back.
 - **Always RM.** Never “owes you” anywhere.

@@ -121,6 +121,7 @@ The icon beside ✳ opens **Split**. Give the bill a name, add who was there, an
 
 - Your part of the year is at the top of the list. It is never added to your spending, which comes from Belanja.
 - **Save to a file** and **Bring in a file** move bills between computers or friends; files from money_splitter work too.
+- Ask Claude and the month and year reviews can read your shared bills, friends' names included. Names in `data/private-terms.txt` are hidden from the app's own Claude runs.
 
 ### Dashboard and Ask Claude
 
