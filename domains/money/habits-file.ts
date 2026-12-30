@@ -26,6 +26,12 @@ export function halfMonth(purchases: { date: string }[]): string | null {
   return first && Number(first.slice(8)) > FIRST_DAYS ? first.slice(0, 7) : null
 }
 
+/** A closed month keeps its figures: a bill found only by a newer rule stays the purchase it was then. */
+function asClosed(rows: Categorized[], month: ClosedMonth): Categorized[] {
+  const leftOut = new Set(month.excluded_as_commitment.map((m) => m.merchant.toLowerCase()))
+  return rows.map((row) => (row.commitmentId && !leftOut.has(row.merchant.toLowerCase()) ? { ...row, commitmentId: undefined } : row))
+}
+
 /**
  * Each export counts for its own month only, as it does when a month is worked out. With `planned`, a month
  * that was never entered here has its bills found from Planning; without, its rows are left as they are.
@@ -43,6 +49,7 @@ export function purchasesOf(paths: DataPaths, months: (DraftMonth | ClosedMonth)
           .filter((p) => p.date.startsWith(`${month}-`))
           .map((p) => categorize(p, rules))
         const entered = months.find((m) => m.month === month)
+        if (entered?.status === 'closed') return asClosed(markBills(rows, entered.commitments), entered)
         if (entered || !planned) return markBills(rows, entered?.commitments ?? [])
         return markUnlogged(rows, plannedIn(planned, month).map((c) => ({ id: c.id, name: c.name, amount_sen: Math.round(c.amount_rm * 100), variable: c.variable })))
       } catch {

@@ -539,3 +539,13 @@ Every owner proposed its part, `product-owner` compiled the list, and the user a
 - **Tags are not in the picture** (`security` over `designer`): they are the user’s own notes, and a picture cannot be taken back.
 - **Always RM.** Never “owes you” anywhere.
 - **The old repository is archived** after a real bill has been split here and the user says yes again.
+
+## 2026-12-30 (A subscription logged in Belanja counts once, even when its price moves)
+
+A subscription charged in another currency costs a little more or less each month, and card statements run names together. The exact amount and name asked for on 2026-12-22 can miss both, and such a subscription would count as a bill and as a purchase.
+
+- **A subscription may be up to 5% off** what is counted for it, when the note or subcategory names it. The same 5% as for months never entered here. Every other bill still needs the exact amount.
+- **Spaces in a name do not matter.**
+- **The closest price wins, one row for each bill in a month.** Anything else from the same company still counts as a purchase, which a merchant rule cannot do: it takes every row it matches.
+- **What it can get wrong:** a one-off purchase from the same company at nearly the same price, in a month the subscription itself was not logged. The month's flags name every row left out.
+- **Closed months keep their figures,** on Finance › Year too: only what was left out at the close is left out.
