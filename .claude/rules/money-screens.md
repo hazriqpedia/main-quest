@@ -1,9 +1,9 @@
 ---
 paths:
   - "domains/money/**"
-  - "app/src/pages/{Planning,Loans,Tax,Credit,Review,ThisMonth}*"
+  - "app/src/pages/{Planning,Loans,Tax,Credit,Review,ThisMonth,Split}*"
   - "app/src/components/**"
-  - "app/server/{plan,loanLook,tax,credit,receipts}*"
+  - "app/server/{plan,loanLook,tax,credit,receipts,splits}*"
 ---
 
 ## Planning
@@ -24,3 +24,17 @@ A usual month (`domains/money/plan.ts`): take-home − payments (yearly ones spr
 - **Credit has its own tab, one file for every report** (`domains/money/credit.ts`, `app/server/credit.ts`, `app/src/pages/Credit.tsx`). The user buys a MyCTOS Score Report about once a year and attaches the PDF; Claude reads it **once** into figures (`CREDIT_SYSTEM` in `refresh.ts`, the same shape as card statements), the facilities must add up to the report's totals (one re-read, then flagged), nothing is saved if a copied word holds a 12-digit run or a term from `private-terms.txt`, and the figures wait as `confirmed: false` until the user looks them over. Facts, reviews, Dashboard and Your year use confirmed reports only. The PDF stays in `money/raw/credit/` (`source_sha` ties the figures to it). **No Claude run can open `money/raw/`**: it is not in the masked copy, `claudeArgs` also adds `--disallowed-tools Read(money/raw/**)`, and the two steps that read an attached PDF get text, not the file. CTOS is shown beside the asked `credit` answer in the health score and never replaces it. `domains/money/credit-history.ts` (pure) works out the whole run once, matching facilities across reports by lender and kind, because ids are only each report's print order; the review reads `history` and never adds up itself. `/credit-review` writes Claude's view: `working` (what improved, up to 4), `questioning` (what can be better), and a `journey` line per report (a line for a date with no report is dropped).
 - **Planning opens folded:** each section is one line with what is inside it; an instant check opens the section it is about.
 - **This month is a checklist:** totals (`domains/money/checklist.ts`, everything with an amount, ticked or not) but never a balance or “left”. **“Bills” there means utility bills only** (kind bill unless `utility: false`), by card or bank; installments, insurance and subscriptions are not bills to this user. A figure is compared with last month only when both months have every amount. Review is opened from it and has no tab. Review and the Dashboard keep the balances.
+
+## Split
+
+Bills shared with friends (`domains/money/split.ts`, `app/src/pages/Split.tsx`), moved in from money_splitter. Opened from the icon beside Ask Claude, not from a tab.
+
+- **It never touches spending.** Belanja is the only source of what was spent, so nothing here enters This month, Review, a score, a year or any view's `based_on`. A dinner would count twice.
+- **It says what each person's part is,** never who paid, owes or has paid back: a bill does not record that. Belanja's IOUs do.
+- **Rounding:** everything in sen. Tax on a receipt is rounded once, then shared so the parts always make the total (`shareTax`), also with a discount larger than what someone ate.
+- **Adds up** is within 1 sen of the printed total, or 2 when that ends in 0 or 5 (cash). No printed total is "not checked", which is not a fault. How much is short or too much is red beside the receipt (the user's choice: a receipt that does not tally is the one thing that must be seen).
+- **Your part of the year** counts bills by their day in Kuala Lumpur (`billDay`). A bill that does not add up counts, and is named. One that does not say which person is the user is left out and counted, never shown as RM 0.00.
+- **Names are saved when finished** (Enter, or leaving the field), not letter by letter: the git guard looks for every saved name, and half a name can be an ordinary word.
+- **A file brought in may come from anyone:** all of it is checked with `splitSchema` before any of it is saved, its `me` is dropped (it means the sender), and a bill already here is replaced only after asking.
+- **The picture** gets one bill and nothing else: no "you", tags, printed total or warning.
+- **Deleting or replacing** always keeps the last copy in `history/`.

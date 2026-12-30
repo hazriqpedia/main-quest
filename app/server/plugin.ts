@@ -32,6 +32,7 @@ import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
 import { closeMonth, previewCredit, previewStatement, readCreditReports, readStatements, refresh } from './refresh.ts'
 import { applySync, syncMonth } from './belanjaSync.ts'
 import { readTax, saveTax } from './tax.ts'
+import { readSplitPage, removeSplit, saveSplit } from './splits.ts'
 import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from './credit.ts'
 import { markChecked } from './checked.ts'
 import { decideReceipt, readReceiptsFor } from './receipts.ts'
@@ -91,6 +92,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
  *   GET  /api/receipts?month=      bills found in email, waiting to be filed; PUT /api/receipt {id, decision, version}
  *   PUT  /api/check?month=         mark a check on Review as fine, or bring it back: {key, done}
+ *   GET  /api/splits               bills shared with friends; PUT /api/split {value, version, replace?} saves one, POST /api/split-remove {id, version}
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month, save_new?}
  *   POST /api/belanja-sync/apply   save what was pulled, once the person has seen it: {month}
@@ -115,7 +117,7 @@ export function localApi(): Plugin {
           const month = url.searchParams.get('month') ?? ''
           const route = `${request.method} ${url.pathname}`
           checkRead(request.headers)
-          if (demo) runDemo(DEMO, { loans: true, life: true })
+          if (demo) runDemo(DEMO, { loans: true, life: true, splits: true })
           const paths = demo ? dataPaths(DEMO) : dataPaths()
 
           if (route === 'GET /dashboard') {
@@ -148,6 +150,7 @@ export function localApi(): Plugin {
           if (route === 'GET /life') return send(200, readLife(paths))
           if (route === 'GET /credit') return send(200, readCredit(paths))
           if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year'))))
+          if (route === 'GET /splits') return send(200, readSplitPage(paths))
           if (route === 'GET /receipts') return send(200, readReceiptsFor(paths, month))
 
           if (request.method === 'GET') return send(404, { error: 'No such address.' })
@@ -318,6 +321,8 @@ export function localApi(): Plugin {
             return send(200, { statements: statementsOf(paths, month) })
           }
           if (route === 'PUT /check') return send(200, markChecked(paths, month, body))
+          if (route === 'PUT /split') return send(200, saveSplit(paths, body))
+          if (route === 'POST /split-remove') return send(200, removeSplit(paths, body))
           if (route === 'PUT /receipt') return send(200, decideReceipt(paths, body))
           if (route === 'POST /statement-remove') {
             removeStatement(paths, month, body.card, body.for_good === true)

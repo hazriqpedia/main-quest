@@ -20,6 +20,7 @@ import { MoneyYear } from './pages/MoneyYear.tsx'
 import { Tax } from './pages/Tax.tsx'
 import { Credit } from './pages/Credit.tsx'
 import { Setup } from './pages/Setup.tsx'
+import { Split } from './pages/Split.tsx'
 import { MonthForm } from './pages/ThisMonth.tsx'
 
 /** The second row: the pages within each area. */
@@ -38,8 +39,8 @@ const FINANCE = [
   ['credit', 'Credit'],
   ['money-year', 'Year'],
 ] as const
-type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'rollover' | 'ask' | 'setup' | 'about'
-const PAGES: string[] = ['life', 'life/goals', 'life/career', 'life/health', 'month', 'planning', 'review', 'rollover', 'savings', 'loans', 'tax', 'credit', 'money-year', 'ask', 'setup', 'about']
+type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'rollover' | 'split' | 'ask' | 'setup' | 'about'
+const PAGES: string[] = ['life', 'life/goals', 'life/career', 'life/health', 'month', 'planning', 'review', 'rollover', 'savings', 'loans', 'tax', 'credit', 'money-year', 'split', 'ask', 'setup', 'about']
 
 const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
 
@@ -57,9 +58,9 @@ const YEARLY: string[] = ['life', 'life/goals', 'tax', 'money-year']
 /**
  * #/ (Dashboard), #/life, #/life/2026, #/life/goals, #/life/goals/2027, #/life/career, #/life/health,
  * #/month/2026-11, #/planning, #/review/2026-11, #/rollover, #/savings, #/loans, #/tax, #/tax/2026, #/credit,
- * #/money-year/2026, #/ask, #/setup, #/about
+ * #/money-year/2026, #/split, #/split/<bill>, #/ask, #/setup, #/about
  */
-function readHash(): { page: Page; month: string | undefined; year: number | undefined } {
+function readHash(): { page: Page; month: string | undefined; year: number | undefined; bill: string | undefined } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/')
   const nested = parts.slice(0, 2).join('/')
   const page = parts.length > 1 && PAGES.includes(nested) ? nested : (parts[0] ?? '')
@@ -75,6 +76,7 @@ function readHash(): { page: Page; month: string | undefined; year: number | und
     page: PAGES.includes(page) ? (page as Page) : 'home',
     month: rest && isMonth(rest) ? rest : undefined,
     year: YEARLY.includes(page) ? year : undefined,
+    bill: page === 'split' && rest ? rest : undefined,
   }
 }
 
@@ -136,6 +138,9 @@ export function App() {
             <a href={`#/month/${month}`} aria-current={finance ? 'page' : undefined} className={link(finance)}>
               Finance
             </a>
+            <a href="#/split" aria-label="Split a bill" title="Split a bill" aria-current={route.page === 'split' ? 'page' : undefined} className={link(route.page === 'split')}>
+              <Icon name="split" size={17} className="text-current" />
+            </a>
             <a href="#/ask" aria-label="Ask Claude" title="Ask Claude" aria-current={route.page === 'ask' ? 'page' : undefined} className={link(route.page === 'ask')}>
               <Icon name="ai" size={17} className="text-current" />
             </a>
@@ -169,6 +174,7 @@ export function App() {
           </p>
         )}
         {route.page === 'home' && <Dashboard />}
+        {route.page === 'split' && <Split id={route.bill} today={demo ? '2026-10-31' : today()} />}
         {route.page === 'ask' && <Assist />}
         {route.page === 'setup' && <Setup month={THIS_MONTH} today={demo ? '2026-10-31' : today()} />}
         {route.page === 'about' && <About />}

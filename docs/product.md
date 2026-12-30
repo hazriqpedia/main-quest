@@ -82,6 +82,6 @@ What would most help Claude review better, suggest better, cover more and score 
 | 6 | **Health from the existing export:** steps and waking beside sleep and walking (**built 2026-12-25**, with a sentence on Health); resting heart rate left out | Health trends beyond weight | Code only |
 | 7 | **Why a goal was missed,** and the why behind each goal, including goals that are not about money | Goals sized so they get kept, not just repeated | One line per goal |
 
-Also worth having later: a money_splitter JSON import for the user's exact share of a shared bill and what friends still owe (`docs/product-review.md`, section 3).
+Bills shared with friends are split in the app since 2026-12-30 (Split, `.claude/rules/money-screens.md`). They are detail for the coach, never spending, and who still owes stays in Belanja.
 
 **Avoid:** anything that needs daily or weekly typing (mood, food logs); data that goes stale is worse than none. Do not change score weights or curves until item 1 gives enough months to check the change against.

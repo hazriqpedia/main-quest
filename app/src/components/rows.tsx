@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-/** Delete: hidden until the row is hovered or focused, as in money_splitter. Always shown on touch. */
+/** Delete: hidden until the row is hovered or focused. Always shown on touch. */
 export function TrashButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button

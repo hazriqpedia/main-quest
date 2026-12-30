@@ -65,14 +65,16 @@ Anything ambiguous is shown and asked, never guessed: two accounts with the same
 
 What it needs from you: log each payment in Belanja when you make it. A missed log is safe, because the line simply stays under Still to pay.
 
-### Group meals: money_splitter and Belanja's IOUs (items 7, 24)
+### Group meals: Split and Belanja's IOUs (items 7, 24, 106, 107)
+
+**Since 2026-12-30 money_splitter is a page here, `#/split` (item 106).** Read "money_splitter" below as that page. It marks which friend is you; who paid is still not kept. The check against Belanja is item 107.
 
 Decided 2026-12-13: **money_splitter works out the split, proves it against the receipt and makes the picture for friends. Belanja's IOUs track who has paid back.**
 
 - **Use Belanja's own split.** Log the full bill in Belanja and split it there, with each friend's amount from money_splitter. That creates the "<shop> — their share" IOUs that Sync from Belanja already reads. `belanja-sync.ts` counts only IOUs that Belanja made from a split, so Spending money left counts only your part, with no change to main-quest.
-- **Owed to you on Home:** the open IOUs from the sync (who, how much, since when, oldest first), with **Copy a reminder**: a short, polite message with the meal, the date and the amount, for you to send yourself. Nothing is sent from the app.
-- **Check the split:** money_splitter's disk mode saves projects in the main-quest data folder, so a script can read a project and compare it with Belanja (the bill total, and each friend's IOU): "two friends match; no IOU yet for the third". main-quest only reads those files.
-- **money_splitter's part:** mark which friend is you and who paid, and save each friend's total in sen with a `schemaVersion` (`product-review.md` §3).
+- **Owed to you on Home:** dropped (item 7). Belanja's own list is enough.
+- **Check against Belanja:** item 107, the full price only.
+- **Split's part:** it marks which friend is you. Who paid is not kept, and totals are worked out, never stored.
 - **Not yet:** main-quest creating IOUs in Belanja. That needs a write tool (`add_iou`), which `CLAUDE.md` rules out, and an IOU made that way may not count as a split. Revisit it only if typing the split into Belanja stays the slow part. If it is ever built, it gets its own runner allowed only `add_iou`, with arguments built by the app and checked against the tool call before it runs, and one confirm per meal.
 
 ### The money screens (items 26, 27, 73, 72, 78, 77, 14, 79)

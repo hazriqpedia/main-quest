@@ -132,7 +132,7 @@ const linesOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('
 const PUBLIC_WORDS = new Set([...FAMILY, ...linesOf(join(ROOT, '.githooks', 'allowed-terms.txt'))].map((word) => word.toLowerCase()))
 
 /** Bills, payments and balances: figures that are yours, even when small. */
-const BILLED = /(^|\/)(money\/(setup|receipts|credit)\.json|money\/log\/[^/]+\.json|accounts\.json|profile\.json|money-splitter\/projects\/[^/]+\.json)$/
+const BILLED = /(^|\/)(money\/(setup|receipts|credit)\.json|money\/log\/[^/]+\.json|accounts\.json|profile\.json|money-splitter\/projects\/[^/]+\.json|history\/projects-[^/]+\.json)$/
 /** From this many ringgit a billed figure is checked, and any figure from the second. Both need sen: round ones match ordinary code. */
 const BILLED_FROM_RM = 20
 const ANY_FROM_RM = 100
@@ -153,7 +153,8 @@ function addPlace(names, place, kind) {
 
 function fromJson(file, value, names, small) {
   const billed = BILLED.test(file)
-  const splitter = /money-splitter\/projects\//.test(file)
+  // Earlier copies too: a bill that was deleted still names people.
+  const splitter = /money-splitter\/projects\/|\/history\/projects-/.test(file)
   const statement = /money\/statements\//.test(file)
   // Earlier copies in history/ are named after the file they replaced.
   const inbox = /money[/-]receipts\b/.test(file)
@@ -164,11 +165,11 @@ function fromJson(file, value, names, small) {
     if (typeof node === 'number') return addSmall(small, /_sen$/.test(key) ? node / 100 : node, billed)
     if (typeof node !== 'string') return
     if (path.endsWith('.for_someone.who')) names.set(node.trim(), 'a person you pay for (Setup)')
-    else if (splitter && path === '.friends[].name') names.set(node.trim(), 'a friend in money_splitter')
+    else if (splitter && path === '.friends[].name') names.set(node.trim(), 'a friend on a shared bill')
     else if (/^employer$/i.test(key)) names.set(node.trim().replace(/\s+(sdn\.?\s*bhd|bhd|berhad|plt|ltd|inc|llc)\.?$/i, ''), 'your employer')
     else if (key === 'merchant') addPlace(names, node, inbox ? 'a shop in your receipts inbox' : 'a shop in your records')
     else if (statement && key === 'description') addPlace(names, node, 'a line on a card statement')
-    else if (splitter && path === '.receipts[].name') addPlace(names, node, 'a receipt in money_splitter')
+    else if (splitter && path === '.receipts[].name') addPlace(names, node, 'a receipt on a shared bill')
   }
   visit(value, '')
 }

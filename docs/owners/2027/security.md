@@ -29,7 +29,7 @@ Owners are told never to open the data folder, but only originals, `history/`, p
 
 | Connector | Verdict | How |
 |---|---|---|
-| Belanja | Extend, read-only | `get_bills` is in use. `find_transfers` and `get_loans` are added only if item 23 goes ahead, in one review. Still never a write tool: group meals use Belanja's own split |
+| Belanja | Extend, read-only | `get_bills` is in use. `find_transfers` and `get_loans` are added only if item 23 goes ahead, in one review. Still never a write tool: group meals use Belanja's own split; Split (`#/split`, item 106) works out the parts, and friends' names reach Claude only through `money/splits.facts.json` in the masked copy |
 | Gmail | In use for the receipts scan | Read-only and locked, as above. Statements by the same route only if attaching them stays the top chore |
 | Google Calendar | Optional | Write only to a "main-quest" calendar, after a batch is confirmed; or stay with local notifications |
 | Apple Health in Claude's app | Not a fit | US only since January 2026, and it reads into Claude, not into these files |

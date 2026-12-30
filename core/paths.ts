@@ -64,6 +64,10 @@ export function dataPaths(root = configuredDataFolder()) {
     yearView: (year: number | string) => join(money, `year-${year}.view.json`),
     /** What the user said about a year: which big buys were worth it, and the note to the next year. */
     yearAnswers: (year: number | string) => join(money, `year-${year}.json`),
+    /** Bills split with friends, one file each, and what is worked out from them for Claude. The folder keeps the name of the app it came from. */
+    splits: join(base, 'money-splitter', 'projects'),
+    split: (id: string) => join(base, 'money-splitter', 'projects', `${id}.json`),
+    splitsFacts: join(money, 'splits.facts.json'),
     profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     /** Bills and receipts found in email, waiting for the user to file them on This month. */

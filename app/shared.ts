@@ -37,6 +37,7 @@ import type { Story } from '../domains/money/story.ts'
 import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
 import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
+import type { SplitFiles } from '../domains/money/split-file.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
 import type { creditFacts } from '../domains/money/credit.ts'
@@ -446,3 +447,8 @@ export interface SentPreview {
   kept: number
 }
 export type { CardStatement }
+
+/** The Split page. `name` is the user's own from Setup, to find them among the people on a bill. */
+export interface SplitsData extends SplitFiles {
+  name: string | null
+}
