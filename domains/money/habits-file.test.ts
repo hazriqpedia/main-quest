@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from './demo.ts'
-import { loadHabits } from './habits-file.ts'
+import { loadHabits, purchasesOf } from './habits-file.ts'
 import { closedMonths, facts } from './pipeline.ts'
+import type { ClosedMonth } from './schemas.ts'
 import { readFileSync } from 'node:fs'
 
 let root: string
@@ -43,5 +44,16 @@ describe('habits from the records', () => {
   it('says nothing when nothing is set up', () => {
     rmSync(paths.setup)
     expect(loadHabits(paths, [])).toEqual({})
+  })
+
+  it('leaves out of a closed month only what was left out when it closed', () => {
+    const [first] = closedMonths(paths)
+    const month = first!.month
+    writeFileSync(paths.csv(month), `Date,Amount,Type,Category,Notes\n${month}-03,31.17,expense,Entertainment,Contoh Films\n`)
+    const sub = { id: 'films', name: 'CONTOHFILMS', kind: 'subscription', status: 'paid' as const, expected_sen: 3109, paid_sen: 3109 }
+    const closed: ClosedMonth = { ...first!, commitments: [sub], excluded_as_commitment: [] }
+    const link = (m: ClosedMonth) => purchasesOf(paths, [m]).filter((p) => p.date.startsWith(month)).map((p) => p.commitmentId)
+    expect(link(closed)).toEqual([undefined])
+    expect(link({ ...closed, excluded_as_commitment: [{ merchant: 'Contoh Films', total_sen: 3117, count: 1 }] })).toEqual(['films'])
   })
 })
