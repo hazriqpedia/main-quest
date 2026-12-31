@@ -169,6 +169,28 @@ Location history, message content, contacts, screen time, a food diary, daily mo
 
 `npm run data:check` (new) prints, for each source: the last day that arrived, the share of days or months covered, gaps over 14 days, duplicates, device changes, and which questions in section 4 are ready. It prints locally and is never committed. Setup's planned Sources part shows the same thing in one line each.
 
+## Does the plan support a goal?
+
+Built 2026-12-31 (`domains/life/fit.ts`, `uncovered` in `domains/money/plan.ts`). Sums about the plan, for a ringgit goal that follows a saving. **Not a forecast:** dividends, top-ups, withdrawals, bonuses and raises not typed in are left out.
+
+| Figure | What it is |
+|---|---|
+| Payments | Planned transfers to December of the goal's year. This month's counts only while it is not ticked and the balance was not checked since payday |
+| Year end at plan | Held now, plus planned × payments |
+| Spare transfers | How many could be missed and still reach the target. Below zero: how many are lacking |
+| A short month | A month nothing covers, even with what the months after this one have left so far. A yearly bill that earlier months cover is money to keep aside, not a short month |
+| If it took the shortfall | The year end if this goal **alone** gave up, in each short month, the smaller of the shortfall and its transfer. Goals share one shortfall, so it is never taken from two |
+
+**Words,** first match wins: does not reach (year end under the target); tight (no spare transfer, or it fails if it took the shortfall); early (half the payments or more are spare); reaches. The cut-offs are conventions, not statistics. **No word** on a balance checked over 35 days ago or with no transfer planned. Gold and the Hajj cost have none: one has no known price, the other is not chosen. A goal that follows a Tabung Haji account has its word like any other.
+
+**One suggested target:** the lower of the year end less one transfer and the year end if it took the shortfall, rounded down to RM 100, 500 or 1,000 by size. Never at or under what is held, never within one step of the target, never for Emergency money under the cushion target, and none at all, lower or higher, for a Tabung Haji saving. A higher one only when no month of the year is short and what is left over covers the **known** dated costs: one with no amount holds nothing back, since some dates cost nothing.
+
+**What it gets wrong:** too hopeful where a card is planned under its statement, a varying bill runs high, or money others give back does not come; too careful where a bonus arrives. Dated costs are named and not taken off, because some are planned payments already and would count twice.
+
+**What makes a draft old** is looked at from the year's January: which months cost more than the pay and whether they are covered, the pay by December, and each goal's transfer and word. A month beginning or a balance moving does not.
+
+**Habits:** quiet, and the middle of the last eight known weeks is lower: that number. Met in seven of eight **at today's number**: one more, so a habit just raised is not raised again. Otherwise nothing. Conventions too.
+
 ## 6. Connections: finding what goes together, without fooling ourselves
 
 Linking money, sleep, work and goals is the most exciting part of this product and the easiest to get wrong. Test 100 pairs and about five will look "significant" by luck.

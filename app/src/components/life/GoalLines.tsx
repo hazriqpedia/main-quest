@@ -16,7 +16,7 @@ import { AREA } from './words.ts'
 /** Shown on hover or focus, and always on touch, like the trash icon. */
 export const onHover = 'opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100'
 
-function Line({ label, add, value, onSave, editable, always }: {
+function Line({ label, add, name, value, onSave, editable, always, look }: {
   /** What the line is, read before its text: "Why". */
   label: string
   /** The link that adds it: "+ Why". */
@@ -26,6 +26,9 @@ function Line({ label, add, value, onSave, editable, always }: {
   editable: boolean
   /** Show the add link without hovering, where filling it in is the point of the page. */
   always?: boolean
+  /** The add link's name for a screen reader, when its words alone do not say which goal. */
+  name?: string
+  look?: string
 }) {
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(value ?? '')
@@ -75,10 +78,18 @@ function Line({ label, add, value, onSave, editable, always }: {
   }
   if (!editable) return null
   return (
-    <button ref={trigger} type="button" className={`${quiet} ${always ? '' : onHover}`} onClick={() => { setText(''); setEditing(true) }}>
+    <button ref={trigger} type="button" aria-label={name} className={look ?? `${quiet} ${always ? '' : onHover}`} onClick={() => { setText(''); setEditing(true) }}>
       {add}
     </button>
   )
+}
+
+const saveLine = (goal: GoalView | LifeGoal, write: Write, key: 'why' | 'slipped', onSaved?: () => void) => (text: string) =>
+  void write((life) => ({ ...life, goals: life.goals.map((g) => (g.id === goal.id ? withGoalLine(g, key, text) : g)) })).then(onSaved, () => undefined)
+
+/** Settling a goal as it is: the reason is the answer, and once written it is not asked again. */
+export function KeepAndWhy({ goal, write, look, onSaved }: { goal: GoalView; write: Write; look: string; /** The link is gone once saved, so the keyboard needs somewhere to go. */ onSaved?: () => void }) {
+  return <Line label="Why" add="Keep it, and say why" name={`Keep it, and say why: ${goal.title}`} value={undefined} onSave={saveLine(goal, write, 'why', onSaved)} editable look={look} />
 }
 
 /**
@@ -86,13 +97,12 @@ function Line({ label, add, value, onSave, editable, always }: {
  * wraps: what is written goes underneath, and the "+" links sit beside the title, so a goal with
  * nothing written takes no extra height.
  */
-export function GoalLines({ goal, write, editable, always }: { goal: GoalView | LifeGoal; write: Write; editable: boolean; always?: boolean }) {
-  const set = (key: 'why' | 'slipped') => (text: string) =>
-    void write((life) => ({ ...life, goals: life.goals.map((g) => (g.id === goal.id ? withGoalLine(g, key, text) : g)) })).catch(() => undefined)
+export function GoalLines({ goal, write, editable, always, asked = false }: { goal: GoalView | LifeGoal; write: Write; editable: boolean; always?: boolean; /** Claude's box asks for the why already. */ asked?: boolean }) {
+  const set = (key: 'why' | 'slipped') => saveLine(goal, write, key)
   const open = editable && !goal.done
   return (
     <span className="contents">
-      <Line label="Why" add="+ Why" value={goal.why} onSave={set('why')} editable={editable} always={always && open} />
+      {!asked && <Line label="Why" add="+ Why" value={goal.why} onSave={set('why')} editable={editable} always={always && open} />}
       {(goal.slipped || goal.carried_from) && (
         <Line label="Slipped because" add="+ Why it slipped" value={goal.slipped} onSave={set('slipped')} editable={editable && goal.carried_from !== undefined} />
       )}

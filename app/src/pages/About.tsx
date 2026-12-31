@@ -70,7 +70,7 @@ export const SKILLS = [
   },
   {
     name: 'life-review',
-    what: 'Judges each goal (does it make sense, can it be done, is it healthy) and offers a plan with small steps, using goals, work, money and health. Picks up a newer Apple Health export.',
+    what: 'Judges each goal (does it make sense, can it be done, does your monthly plan support it, is it healthy), says whether to keep, ease, raise or change it, and offers a plan with small steps, using goals, work, money and health. Picks up a newer Apple Health export.',
     makes: 'Claude’s view on Goals, Career, Health and the Dashboard, with suggestions you can add and questions to answer.',
     when: 'Monthly, or after changing goals or answering questions.',
   },

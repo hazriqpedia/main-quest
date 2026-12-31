@@ -7,6 +7,7 @@
       "request": "launch",
       "url": "http://localhost:5175/",
       "webRoot": "${workspaceFolder}/app",
+      "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
       "preLaunchTask": "Dashboard server"
     },
     {
@@ -16,6 +17,7 @@
       "request": "launch",
       "url": "http://localhost:5175/?data=fixtures",
       "webRoot": "${workspaceFolder}/app",
+      "resolveSourceMapLocations": ["**", "!**/node_modules/**"],
       "preLaunchTask": "Dashboard server"
     },
     {

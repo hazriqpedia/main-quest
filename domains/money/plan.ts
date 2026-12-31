@@ -153,6 +153,11 @@ export interface Plan {
    * lands only then: yearly payments, and purchases paid in one go.
    */
   forecast: { month: string; left_sen: number | null; due: string[]; finished: string[]; freed_sen: number }[]
+  /**
+   * After this month, to the December of the last month in `forecast`: the months the plan does not
+   * cover, even with what the months before them leave. Null without pay or everyday spending.
+   */
+  short: { through: string; months: { month: string; short_sen: number }[]; total_sen: number } | null
   /** Yearly bills and last installments coming up, by month. */
   ahead: {
     month: string
@@ -219,9 +224,37 @@ const CARD_PARTS: [string, (c: Commitment) => boolean][] = [
   ['Subscriptions', (c) => c.kind === 'subscription'],
 ]
 
-function forecastOf(setup: Setup, month: string): Plan['forecast'] {
+/**
+ * How much of each month nothing covers: a yearly bill is no trouble when the months before it leave
+ * enough, so what is left is carried forward, starting from nothing.
+ */
+export function uncovered(months: { month: string; left_sen: number }[]): { month: string; short_sen: number }[] {
+  let kept = 0
+  return months.map(({ month, left_sen }) => {
+    kept += left_sen
+    const short_sen = Math.max(-kept, 0)
+    kept = Math.max(kept, 0)
+    return { month, short_sen }
+  })
+}
+
+function shortOf(setup: Setup, month: string): Plan['short'] {
+  if (!setup.everyday.length) return null
+  const through = `${addMonths(month, AHEAD_MONTHS - 1).slice(0, 4)}-12`
+  const coming = forecastTo(setup, month, through).slice(1)
+  const known = coming.flatMap((m) => (m.left_sen === null ? [] : [{ month: m.month, left_sen: m.left_sen }]))
+  if (known.length < coming.length) return null
+  const months = uncovered(known).filter((m) => m.short_sen > 0)
+  return { through, months, total_sen: sum(months.map((m) => m.short_sen)) }
+}
+
+/** The same forecast, as far as a chosen month: a goal needs the plan to its own December. */
+export const forecastTo = (setup: Setup, month: string, through: string): Plan['forecast'] =>
+  forecastOf(setup, month, Math.max(monthIndex(through) - monthIndex(month) + 1, 0))
+
+function forecastOf(setup: Setup, month: string, count = AHEAD_MONTHS): Plan['forecast'] {
   const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm))) + sum(everydayOf(setup).map((e) => toSen(e.amount_rm)))
-  return Array.from({ length: AHEAD_MONTHS }, (_, i) => {
+  return Array.from({ length: count }, (_, i) => {
     const at = addMonths(month, i)
     const due = setup.commitments.filter((c) => isCurrent(c, at) && (!c.due_months || c.due_months.includes(Number(at.slice(5)))))
     const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1) && !isOnce(c))
@@ -253,7 +286,8 @@ function checksOf(setup: Setup, plan: Omit<Plan, 'checks'>): Plan['checks'] {
       add(`under_${card.id}`, `${card.name} is planned at ${rm(estimate_sen)}, but ${said} ${rm(last.sen)}.`)
     }
   }
-  const short = plan.budget ? plan.budget.savings_sen - savings_sen : 0
+  // Saving more is no advice for a plan that some months cannot carry already.
+  const short = plan.budget && !plan.short?.months.length ? plan.budget.savings_sen - savings_sen : 0
   if (short > 0) add('savings', `Savings are ${rm(short)} short of your ${setup.budget.savings}% target.`)
   const pay = plan.totals.pay_sen
   for (const part of plan.split?.parts ?? []) {
@@ -436,6 +470,7 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     spread,
     sheet,
     forecast: forecastOf(setup, month),
+    short: shortOf(setup, month),
     ahead: aheadOf(setup.commitments, month),
     commute: commuteOf(setup),
     split: paySen === null ? null : splitOf(setup, live, lines, commitments, savingsSen, balanceSen!, paySen),

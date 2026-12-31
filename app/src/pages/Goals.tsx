@@ -111,8 +111,6 @@ export function Goals({ year: asked }: { year: number | undefined }) {
   // Unfinished goals from before are one tap away, not a pile on this page.
   const behind = over ? [] : years.filter((o) => o.year < now && unfinished(o.goals, life.goals).length > 0)
   const behindCount = behind.reduce((total, o) => total + unfinished(o.goals, life.goals).length, 0)
-  // A plan drafted before the year stays on offer only where the goal has no step of its own yet.
-  const advice = (own?.advice ?? []).filter((a) => planning || (year === now && data.tracks[a.ref]?.next === null))
   // The theme leads. A year over, or finished without one, is not asked for it.
   const themed = Boolean(theme) || planning || (!over && (left.length > 0 || y.total === 0 || starting === null))
   const sentence = yearSentence(y.goals, data.tracks, today)
@@ -150,8 +148,6 @@ export function Goals({ year: asked }: { year: number | undefined }) {
           data={data}
           write={write}
           year={year}
-          checks={year === now ? (data.view?.goals.checks ?? []) : over ? (own?.checks ?? []) : []}
-          advice={advice}
           ask={over || planning ? null : quietest(y.goals, data.tracks)}
           body={over ? null : planning ? 'words' : 'year'}
         />

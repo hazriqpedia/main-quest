@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_OPEN_GOALS, addGoal, addSuggested, bringBack, carryGoal, goalYears, openGoals, park, renameGoal, unfinished, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot } from './goals.ts'
+import { MAX_OPEN_GOALS, addGoal, addSuggested, bringBack, carryGoal, goalYears, openGoals, park, renameGoal, unfinished, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot, retitle } from './goals.ts'
 import { lifeSchema } from './schemas.ts'
 
 // All invented.
@@ -187,5 +187,16 @@ describe('a why, a first step, five open goals and Someday', () => {
     const g = withGoalLine(plain('x', 2027), 'why', ' So it lasts ')
     expect(g.why).toBe('So it lasts')
     expect(withGoalLine(g, 'why', '')).not.toHaveProperty('why')
+  })
+})
+
+describe('a name that says its target', () => {
+  it('follows the target however the amount is written, and leaves other numbers alone', () => {
+    expect(retitle('Jar to RM 12,000', 12000, 9500)).toBe('Jar to RM 9,500')
+    expect(retitle('Jar to 12000 by 2031', 12000, 9500)).toBe('Jar to 9500 by 2031')
+    expect(retitle('Save RM12k', 12000, 9500)).toBe('Save RM9.5k')
+    expect(retitle('Save RM12K', 12000, 9450)).toBe('Save RM9,450')
+    expect(retitle('Jar to 112,000 or 12,000.50', 12000, 9500)).toBe('Jar to 112,000 or 12,000.50')
+    expect(retitle('Fill the jar', 12000, 9500)).toBe('Fill the jar')
   })
 })

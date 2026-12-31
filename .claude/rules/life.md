@@ -24,6 +24,10 @@ Goals (`#/life/goals/2027`) is the one place where a year's goals are chosen; St
 
 - **How a goal moved is worked out, never stored** (`domains/life/goal-track.ts`, pure): the balance it started from, each month's share, pace, quiet since, next up. Screens only draw it.
 - **A pace word needs enough records;** without them the plan is stated. Never compare a balance with zero: count from last December.
+- **Whether the plan supports a goal** is worked out in `fit.ts` (pure), for ringgit goals that follow a saving: where the plan ends the year, transfers to spare, the word, and one suggested target. It is a sum about the plan, never a forecast. No word on a balance over 35 days old. Dated costs are named, never taken off.
+- **Claude gives every goal a verdict and a call** (`VERDICTS`, `CALLS` in `schemas.ts`; words in `words.ts`). It never types an amount: the app fills its own figure into Edit, and only Save changes a target, with the name (`retitle`) and the old target kept.
+- **What makes a view old:** a changed goal, planned transfer, fit word or, for a year being planned, its short months. Not a balance that moved a little, a step, or a why.
+- **A habit's times a week keep their history** (`was`): each week is judged by its own number (`timesIn`). Its word looks at the last eight known weeks across New Year.
 - **Weight and habits are read from `life.health`,** never copied into goals, and take none of the five places.
 - **A year's done count must not fall.** A target reached once in its year stays reached, and only a `done_on` in the goal's own year counts as finished then.
 - **A carried goal keeps its open steps only,** never the done ones, `set_on` or `was`.

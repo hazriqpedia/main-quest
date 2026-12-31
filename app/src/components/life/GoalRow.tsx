@@ -19,38 +19,40 @@ import {
   takePlan,
   tickStep,
 } from '../../../../domains/life/goals.ts'
-import type { GoalView, LifeData, LifeView } from '../../../shared.ts'
+import type { GoalFit } from '../../../../domains/life/fit.ts'
+import type { GoalView, LifeData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { field, quiet, secondary, shortMonth, today } from '../../form.ts'
-import { shortDate } from '../../format.ts'
+import { shortDate, wholeRm } from '../../format.ts'
+import { Questions } from '../about/Questions.tsx'
 import { Firework } from '../AllPaid.tsx'
 import { Check, TrashButton } from '../rows.tsx'
+import { held } from '../savings/words.ts'
 import { Tag } from '../ui.tsx'
 import { EditGoal } from './GoalForm.tsx'
-import { GoalLines } from './GoalLines.tsx'
-import { standing } from './goalWords.ts'
+import { GoalLines, KeepAndWhy } from './GoalLines.tsx'
+import { planSteps, tookPlan, type Advice, type GoalSaid } from './goalSaid.ts'
+import { monthsNamed, planDetail, standing } from './goalWords.ts'
 import { MonthByMonth } from './MonthByMonth.tsx'
 import { GoalLane, beside } from './Track.tsx'
 import type { Write } from './useLife.ts'
-import { ASK_ABOUT, NEEDS_LOOK, VERDICT_WORDS } from './words.ts'
-
-type Verdict = LifeView['goals']['checks'][number]
-type Advice = NonNullable<LifeData['year_views'][string]['view']>['advice'][number]
+import { ASK_ABOUT, VERDICT_WORDS, needsLook, saidWords } from './words.ts'
 
 const link = `${quiet} underline underline-offset-4`
-const CALL = { keep: 'Keep it', sharpen: 'Make it clearer', shrink: 'Make it smaller', someday: 'It could wait' }
+const bright = 'cursor-pointer py-1 text-xs text-zinc-300 underline underline-offset-4 hover:text-white disabled:opacity-40'
 
 /** What is left of Claude's plan for a goal: nothing once it was taken. */
 export function planLeft(goal: GoalView, item: Advice | undefined) {
   if (!item || goal.done || goal.let_go) return null
-  const title = item.title?.trim().slice(0, 200)
-  const steps = (item.steps?.length ? item.steps : item.first_step ? [item.first_step] : []).map((s) => s.trim().slice(0, 200)).filter(Boolean)
-  // One of its steps is here already: it was taken, and what changed since is the user's own.
-  if (steps.some((s) => s === goal.first_step || goal.steps?.some((own) => own.text === s))) return null
+  // The name of a goal that follows a saving says its target, which only the user changes, in Edit.
+  const title = goal.link?.kind === 'account' ? undefined : item.title?.trim().slice(0, 200)
+  if (tookPlan(goal, item)) return null
+  const steps = planSteps(item)
   const wanted = {
     title: title && title !== goal.title && (steps.length > 0 || !goal.renamed_from) ? title : undefined,
     steps: steps.length ? steps : undefined,
-    by: item.by?.startsWith(`${goal.year}-`) && !goal.by && !goal.link ? item.by : undefined,
+    // A month the user set is moved only as part of a plan, and the row shows both.
+    by: item.by?.startsWith(`${goal.year}-`) && item.by !== goal.by && !goal.link && (!goal.by || steps.length > 0) ? item.by : undefined,
   }
   return wanted.title || wanted.steps || wanted.by ? wanted : null
 }
@@ -126,19 +128,49 @@ function Steps({ goal, write, adding, setAdding }: { goal: GoalView; write: Writ
   )
 }
 
-function Said({ goal, check, advice, write }: { goal: GoalView; check: Verdict | undefined; advice: Advice | undefined; write: Write }) {
+/** What the user did answers it: a target changed after Claude wrote, or, for a goal with no saving behind it, the plan taken. */
+export const answered = (goal: GoalView, said: GoalSaid | undefined) =>
+  Boolean(said && (goal.link?.kind === 'account' ? said.old && goal.link.was?.some((w) => w.until >= said.on) : said.taken))
+
+/** What to do with a goal. More of a saving only while the app's own sums find room, which an older view cannot know. */
+const callOf = (goal: GoalView, said: GoalSaid | undefined, suggested: GoalFit['suggested'] | undefined) => {
+  const call = (said?.check ?? said?.advice)?.call
+  return call === 'raise' && goal.link?.kind === 'account' && suggested?.direction !== 'raise' ? undefined : call
+}
+const CHANGES = ['shrink', 'raise', 'sharpen']
+
+/** Claude's two answers about a goal, whether it can be done and what to do with it, one reason, and the ways to act on it. */
+function Said({ goal, said, suggested, write, onTarget, onEdit, onKept }: {
+  goal: GoalView
+  said: GoalSaid
+  /** The app's own figure for another target, from the plan. */
+  suggested: GoalFit['suggested'] | undefined
+  write: Write
+  onTarget: (suggested_sen?: number) => void
+  onEdit: () => void
+  onKept: () => void
+}) {
+  const { check, advice } = said
+  const { verdict, question } = (check ?? advice)!
+  const call = callOf(goal, said, suggested)
   const plan = planLeft(goal, advice)
   const change = (next: Parameters<Write>[0]) => void write(next).catch(() => undefined)
   const offer = check?.next?.trim().slice(0, 200)
   const has = offer !== undefined && (goal.steps ?? []).some((s) => s.text === offer)
-  if (!check && !advice) return null
+  const isOpen = !goal.done && !goal.let_go
+  const asks = isOpen && verdict === 'unclear' ? question : undefined
+  const acts = isOpen && !demo && call !== undefined && verdict !== 'unclear' && !answered(goal, said)
+  const saving = goal.link?.kind === 'account'
+  const changes = call !== undefined && CHANGES.includes(call)
+  // The figure is offered only where it goes the way Claude says.
+  const figure = suggested && suggested.direction === (call === 'shrink' ? 'lower' : call === 'raise' ? 'raise' : null) ? suggested.target_sen : undefined
   return (
     <div className="border-l border-zinc-800 pl-4 text-sm leading-relaxed">
-      <h4 className="mb-1 text-xs text-zinc-500">
-        Claude: <span className="text-zinc-200">{check ? VERDICT_WORDS[check.verdict] : CALL[advice!.call]}</span>
-      </h4>
-      <p className="text-zinc-300">{check ? check.judgement : advice!.why}</p>
-      {offer && !has && !goal.done && !goal.let_go && (
+      <h4 className="text-xs text-zinc-500">Claude</h4>
+      <p className="mb-1 font-medium text-zinc-100">{saidWords({ verdict, call: isOpen ? call : undefined })}</p>
+      {asks ? <Questions one questions={[`${goal.title}: ${asks}`]} /> : <p className="text-zinc-300">{check ? check.judgement : advice!.why}</p>}
+      {said.old && isOpen && <p className="mt-1 text-xs text-zinc-500">Written before your last changes.</p>}
+      {offer && !has && isOpen && !asks && (
         <p className="mt-1 text-zinc-400">
           Next: {offer}{' '}
           {!demo && openSteps(goal).length < MAX_OPEN_STEPS && (
@@ -148,11 +180,11 @@ function Said({ goal, check, advice, write }: { goal: GoalView; check: Verdict |
           )}
         </p>
       )}
-      {plan && (
+      {plan && !asks && (
         <div className="mt-2 rounded-lg border border-zinc-800 p-3">
           {plan.title && <p className="text-zinc-100">{plan.title}</p>}
           {plan.steps && <ol className="list-decimal space-y-0.5 pl-5 text-zinc-400">{plan.steps.map((s) => <li key={s}>{s}</li>)}</ol>}
-          {plan.by && <p className="mt-1 text-xs text-zinc-500">Done by {shortMonth(plan.by)}</p>}
+          {plan.by && <p className="mt-1 text-xs text-zinc-500">Done by {shortMonth(plan.by)}{goal.by && `, was ${shortMonth(goal.by)}`}</p>}
           <button
             type="button"
             disabled={demo}
@@ -163,9 +195,26 @@ function Said({ goal, check, advice, write }: { goal: GoalView; check: Verdict |
           </button>
         </div>
       )}
-      <a href="#/ask" aria-label={`Ask about ${goal.title}`} className={`${quiet} mt-2 inline-block`} onClick={() => sessionStorage.setItem(ASK_ABOUT, `About “${goal.title}”: `)}>
-        Ask about it →
-      </a>
+      {acts && (
+        <div className="mt-1 flex flex-wrap items-center gap-x-4">
+          {saving && changes && (
+            <button type="button" className={bright} aria-label={`Change target${figure === undefined ? '' : ` to RM ${wholeRm(figure)}`}: ${goal.title}`} onClick={() => onTarget(figure)}>
+              Change target{figure !== undefined && ` to RM ${wholeRm(figure)}`}
+            </button>
+          )}
+          {!saving && changes && !plan && <button type="button" className={bright} aria-label={`Change this goal: ${goal.title}`} onClick={onEdit}>Change this goal</button>}
+          {call === 'someday' && goal.year >= Number(today().slice(0, 4)) && (
+            <button type="button" className={bright} onClick={() => change((l) => park(l, goal.id))}>Put it in Someday</button>
+          )}
+          {changes && !goal.why && <KeepAndWhy goal={goal} write={write} look={bright} onSaved={onKept} />}
+          {saving && changes && <a href="#/planning" className={bright}>Open Planning</a>}
+        </div>
+      )}
+      {!asks && (
+        <a href="#/ask" aria-label={`Ask about ${goal.title}`} className={`${quiet} mt-2 inline-block`} onClick={() => sessionStorage.setItem(ASK_ABOUT, `About “${goal.title}”: `)}>
+          Ask about it →
+        </a>
+      )}
     </div>
   )
 }
@@ -181,14 +230,12 @@ function newlyReached(goal: GoalView, met: boolean) {
   }
 }
 
-export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = false, area }: {
+export function GoalRow({ goal, data, write, said, lanes = true, ask = false, area }: {
   goal: GoalView
   data: LifeData
   write: Write
-  /** Claude's judgement of it, from its own year's view. */
-  check?: Verdict
-  /** Claude's plan for it, drafted before its year. */
-  advice?: Advice
+  /** What Claude said of it, if anything. */
+  said?: GoalSaid
   /** Draw its year beside it. */
   lanes?: boolean
   /** It has been quiet longest: ask about this one. */
@@ -198,7 +245,7 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
 }) {
   const [open, setOpen] = useState(false)
   const [adding, setAdding] = useState<'next' | 'done' | null>(null)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<false | 'all' | { suggested_sen?: number }>(false)
   const track = data.tracks[goal.id]
   const numbers = data.numbers[goal.id] ?? null
   const [ticked, setTicked] = useState(false)
@@ -215,15 +262,27 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
   const row = useRef<HTMLButtonElement>(null)
   if (!track) return null
 
+  /** After the link that was used is gone, but never away from where the user went since. */
+  const toRow = () => requestAnimationFrame(() => { if (document.activeElement === document.body) row.current?.focus() })
   const now = Number(data.today.slice(0, 4))
   const all = data.life.goals
   const change = (next: Parameters<Write>[0]) => void write(next).catch(() => undefined)
   const isOpen = !goal.done && !goal.let_go
   // Reached by the figures: there is nothing to untick.
   const byFigures = goal.reached !== undefined || goal.progress?.percent === 100
-  const look = check && isOpen && NEEDS_LOOK.includes(check.verdict)
-  const plan = planLeft(goal, advice)
-  const line = standing(goal, track, numbers, data.today)
+  const judged = said?.check ?? said?.advice
+  const fit = data.fits[goal.id]
+  const call = callOf(goal, said, fit?.suggested)
+  // A stretch kept with a reason is settled; one at risk is still worth a look.
+  const settled = answered(goal, said) || (judged?.verdict === 'stretch' && Boolean(goal.why))
+  const look = judged?.verdict && isOpen && !settled && needsLook(judged.verdict, call) ? judged.verdict : null
+  const plan = planLeft(goal, said?.advice)
+  const line = standing(goal, track, numbers, data.today, { fit, plan: data.plan_years[goal.year] })
+  const details = planDetail(goal, track, numbers, fit)
+  const account = goal.link?.kind === 'account' ? data.accounts.find((a) => a.id === (goal.link as { account: string }).account) : undefined
+  const elsewhere = isOpen && goal.year >= now && account?.goal && account.goal.target !== goal.progress?.target ? account.goal : null
+  const whyAsked = Boolean(isOpen && !demo && !goal.why && said && !answered(goal, said) && call && CHANGES.includes(call) && judged?.verdict !== 'unclear')
+  const short = isOpen && track.to_go !== 0 && fit && numbers?.planned_monthly_sen ? (data.plan_years[goal.year]?.short ?? []) : []
   const full = (data.years.find((y) => y.year === goal.year)?.goals ?? []).filter((g) => !g.done && !g.let_go).length >= MAX_OPEN_GOALS
 
   return (
@@ -252,8 +311,8 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
                 <span className={`text-sm font-medium ${goal.let_go ? 'text-zinc-500' : 'text-zinc-100'} group-hover:text-white`}>{goal.title}</span>
                 {area && <Tag>{area}</Tag>}
                 {goal.carried_from && <span className="text-xs text-zinc-500">since {goal.carried_from}</span>}
-                {look && <span className="rounded border border-zinc-300 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-zinc-100">{VERDICT_WORDS[check.verdict]}</span>}
-                {plan && !open && <span className="text-xs text-zinc-300 underline decoration-zinc-600 underline-offset-4">Claude has a plan</span>}
+                {look && !open && <span className="rounded border border-zinc-300 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-zinc-100">{VERDICT_WORDS[look]}</span>}
+                {plan && !look && !open && <span className="text-xs text-zinc-300 underline decoration-zinc-600 underline-offset-4">Claude has a plan</span>}
                 {goal.done && (ticked || reached) && <><Firework /><span role="status" className="text-xs text-zinc-300">Finished. Well done.</span></>}
               </span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`mt-1 shrink-0 text-zinc-500 group-hover:text-zinc-200 ${lanes ? 'sm:absolute sm:right-0 sm:top-3' : ''} ${open ? 'rotate-90' : ''}`}>
@@ -280,19 +339,34 @@ export function GoalRow({ goal, data, write, check, advice, lanes = true, ask = 
       {open && (
         <div id={panel} className="space-y-4 pb-5 pl-7">
           {editing ? (
-            <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} write={write} onClose={() => { setEditing(false); row.current?.focus() }} />
+            <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} write={write} unit={track.unit ?? 'RM'} toTarget={editing === 'all' ? undefined : editing} onClose={() => { setEditing(false); row.current?.focus() }} />
           ) : (
             <>
+              {(details.length > 0 || short.length > 0 || elsewhere) && (
+                <div className="space-y-0.5 text-xs leading-relaxed tabular-nums text-zinc-400">
+                  {details.map((d) => <p key={d}>{d}</p>)}
+                  {short.length > 0 && (
+                    <p>
+                      {monthsNamed(short.map((m) => m.month), goal.year)} {short.length === 1 ? 'costs' : 'cost'} more than your pay and what the months before leave. See <a href="#/planning" className="text-zinc-300 underline underline-offset-4">Planning</a>.
+                    </p>
+                  )}
+                  {elsewhere && (
+                    <p>
+                      <a href="#/savings" className="text-zinc-300 underline underline-offset-4">Savings</a> has {held(elsewhere.target, account!.unit)} as its own target{elsewhere.by && `, by ${shortMonth(elsewhere.by)}`}.
+                    </p>
+                  )}
+                </div>
+              )}
               <MonthByMonth track={track} />
               <div className="grid gap-x-8 gap-y-4 empty:hidden lg:grid-cols-2">
                 {(isOpen || Boolean(goal.steps?.length)) && <Steps goal={goal} write={write} adding={adding} setAdding={setAdding} />}
-                <Said goal={goal} check={check} advice={advice} write={write} />
+                {said && <Said goal={goal} said={said} suggested={fit?.suggested} write={write} onTarget={(suggested_sen) => setEditing(suggested_sen === undefined ? {} : { suggested_sen })} onEdit={() => setEditing('all')} onKept={toRow} />}
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                {(isOpen || goal.why || goal.slipped) && <GoalLines goal={goal} write={write} editable={!demo} always />}
+                {(isOpen || goal.why || goal.slipped) && <GoalLines goal={goal} write={write} editable={!demo} always asked={whyAsked} />}
                 {!demo && (
                   <>
-                    <button type="button" className={quiet} onClick={() => setEditing(true)}>Edit</button>
+                    <button type="button" className={quiet} onClick={() => setEditing('all')}>Edit</button>
                     {isOpen && goal.year >= now && <button type="button" className={quiet} onClick={() => change((l) => park(l, goal.id))}>Put in Someday</button>}
                     {isOpen && <button type="button" className={quiet} onClick={() => change((l) => letGo(l, goal.id))}>Let go</button>}
                     {goal.let_go && (

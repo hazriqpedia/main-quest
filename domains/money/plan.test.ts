@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { planBasis } from './plan-facts.ts'
-import { planFor, type LastStatement } from './plan.ts'
+import { forecastTo, planFor, uncovered, type LastStatement } from './plan.ts'
 import { setupSchema, type Setup } from './schemas.ts'
 
 // All invented.
@@ -257,5 +257,28 @@ describe('a purchase paid on a later bill', () => {
   it('is never called money freed', () => {
     expect(plan.ahead).toEqual(plain.ahead)
     expect(plan.forecast.map((m) => [m.finished, m.freed_sen])).toEqual(plain.forecast.map((m) => [m.finished, m.freed_sen]))
+  })
+})
+
+describe('months nothing covers, to December', () => {
+  it('leaves a yearly bill alone when earlier months cover it, and names it when they do not', () => {
+    expect(uncovered([{ month: 'a', left_sen: 500 }, { month: 'b', left_sen: -700 }, { month: 'c', left_sen: 100 }, { month: 'd', left_sen: -100 }]).map((m) => m.short_sen)).toEqual([0, 200, 0, 0])
+    // Enough is left in a usual month, so road tax is no trouble.
+    expect(planFor(setup(), MONTH).short).toEqual({ through: '2027-12', months: [], total_sen: 0 })
+    const big = setup({ commitments: [...base.commitments, { id: 'roof', name: 'Roof', kind: 'bill', variable: false, active: true, amount_rm: 9000, due_months: [2] }] })
+    const { short } = planFor(big, MONTH)
+    expect(short!.months.map((m) => m.month)).toEqual(['2027-02'])
+  })
+
+  it('looks past the six months on the page, to the December they end in', () => {
+    const late = setup({ commitments: [...base.commitments, { id: 'trip', name: 'Trip', kind: 'bill', variable: false, active: true, amount_rm: 40000, due_months: [11] }] })
+    expect(planFor(late, '2026-12').short!.months.map((m) => m.month)).toEqual(['2027-11'])
+    expect(forecastTo(late, '2026-12', '2027-12')).toHaveLength(13)
+  })
+
+  it('does not say to save more while a month is short, and knows nothing without everyday spending', () => {
+    const tight = setup({ savings_plan: [{ name: 'Rainy day', amount_rm: 900 }], commitments: [...base.commitments, { id: 'roof', name: 'Roof', kind: 'bill', variable: false, active: true, amount_rm: 9000, due_months: [2] }] })
+    expect(codes(tight)).not.toContain('savings')
+    expect(planFor(setup({ everyday: [] }), MONTH).short).toBeNull()
   })
 })

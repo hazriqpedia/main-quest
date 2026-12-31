@@ -72,7 +72,7 @@ Written 2026-12-27, from the code, as the starting point for a brief. Letters (n
 
 Two more gaps:
 - `product.md` says Ask reads past conversations. They are in its folder, but its instructions never mention them; only the last 12 messages of the open chat are sent.
-- Its instructions do not name the plan facts, and only life and savings facts are refreshed first. Yet "What would you question in my plan?" is a starter.
+- Its instructions do not name the plan facts, and only life and savings facts are refreshed first. Yet "What would you question in my plan?" is a starter. Since 2026-12-31 Ask gets the plan's effect on savings goals, and the plan and loans facts are refreshed with the life facts.
 
 Text for `product.md` now: "It may suggest a goal, habit, learning step, win, something that happened, or a note about them; each is saved only when they tap Save. It cannot yet save a dated event."
 

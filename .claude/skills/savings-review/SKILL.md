@@ -68,11 +68,11 @@ Use `public` from the facts. If `as_of` is more than six months old, a season or
 - **Put in against earned** (`growth`, `rate_pct`). With less than 12 months of known put-in, do not judge returns.
 - **Goal**, and overlap with other accounts. **Gold:** cost against value only where prices are typed in.
 
-Verdicts: `keep` (doing its job), `add` (worth more, and why now), `hold` (leave it), `look` (check or decide).
+Verdicts: `keep` (doing its job), `add` (worth more, and why now), `hold` (leave it), `look` (check or decide). `add` never goes against the goal that follows the account: if Goals said to ease it, or the plan has short months (`before_saving_more.short_to_december`), say that first.
 
 ### Options for new money
 
-Up to 4, fitted to this person: their purpose gaps, dates, tax position and preferences.
+Up to 4, fitted to this person: their purpose gaps, dates, tax position and preferences. New money goes, in order, to the short months to December (`before_saving_more.short_to_december`); then Emergency money, up to the user's cushion target; then instalments that cost extra (`before_saving_more.instalments_with_extra_cost`), while free short plans run on; then dated costs not yet saved for. Only then offer to raise a savings goal. Name the first that applies, with its figure from the facts and its trade-off; if a figure is missing, say so and ask. The user decides.
 
 - Respect their wishes (for example Shariah-compliant only). If you cannot confirm that something qualifies, leave it out or say it needs checking.
 - Name kinds of saving and public institutions (Tabung Haji, EPF, PRS). Do not name a private fund company or a particular fund.

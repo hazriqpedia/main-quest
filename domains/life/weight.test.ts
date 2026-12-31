@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { habitWeek, weightPlan, weightTrend } from './weight.ts'
+import { changeTimes, habitWeek, timesIn, weightPlan, weightTrend } from './weight.ts'
 
 // All invented.
 const weigh = (date: string, kg: number) => ({ date, kg })
@@ -78,5 +78,18 @@ describe('weight trend', () => {
   it('has none from one weigh-in or ones too close together', () => {
     expect(weightTrend([weigh('2026-11-12', 95)], '2026-11-15')).toBeNull()
     expect(weightTrend([weigh('2026-11-08', 96), weigh('2026-11-12', 95)], '2026-11-15')).toBeNull()
+  })
+})
+
+describe('changing how often a habit is done', () => {
+  const habit = { id: 'h', per_week: 3, done: ['2026-11-03', '2026-11-10'] }
+  it('counts from this week, keeps the number before it, and only once a week', () => {
+    const once = changeTimes(habit, 1, '2026-11-11')
+    expect(once).toMatchObject({ per_week: 1, was: [{ until: '2026-11-11', per_week: 3 }] })
+    expect([timesIn(once, '2026-11-08'), timesIn(once, '2026-11-09'), timesIn(once, '2026-12-01')]).toEqual([3, 1, 1])
+    // Met this week by the new number; the week before is still judged by three.
+    expect(habitWeek(once, '2026-11-11')).toMatchObject({ met: true, streak: 1 })
+    expect(changeTimes(once, 2, '2026-11-13')).toMatchObject({ per_week: 2, was: [{ until: '2026-11-11', per_week: 3 }] })
+    expect(changeTimes(habit, 3, '2026-11-11')).toBe(habit)
   })
 })

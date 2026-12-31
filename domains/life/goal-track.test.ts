@@ -147,6 +147,37 @@ describe('weight and habits beside the goals', () => {
     expect([of(mondays), of(mondays.slice(0, 2)), of(mondays.slice(0, 1))]).toEqual(['steady', 'on and off', 'quiet'])
   })
 
+  it('keeps its word across New Year, while the year’s own count starts again', () => {
+    const mondays = ['2030-11-18', '2030-11-25', '2030-12-02', '2030-12-09', '2030-12-16', '2030-12-23', '2030-12-30']
+    const t = habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, mondays, mondays, '2031-01-08')
+    expect(t).toMatchObject({ word: 'steady', met: 0, recorded: 0, suggested: null })
+    expect(t.weeks.map((w) => w.monday)).toEqual(['2031-01-06'])
+  })
+
+  it('points to fewer times when quiet, to one more when nearly always met, and to nothing on a short record', () => {
+    const mondays = Array.from({ length: 8 }, (_, i) => new Date(Date.UTC(2031, 2, 3 + i * 7)).toISOString().slice(0, 10))
+    const next = (date: string) => new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10)
+    const of = (per_week: number, done: string[], recorded = mondays) => habitTrack({ id: 'h', title: 'Lift', per_week }, done, recorded, '2031-04-30').suggested
+    expect(of(4, [...mondays, ...mondays.map(next)])).toEqual({ per_week: 2, direction: 'lower' })
+    expect(of(1, mondays.slice(0, 7))).toEqual({ per_week: 2, direction: 'raise' })
+    expect(of(1, mondays.slice(0, 5), [])).toBeNull()
+  })
+
+  it('does not ask for more again right after the times a week were changed', () => {
+    const mondays = Array.from({ length: 8 }, (_, i) => new Date(Date.UTC(2031, 2, 3 + i * 7)).toISOString().slice(0, 10))
+    const next = (date: string) => new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10)
+    const twice = [...mondays, ...mondays.map(next)]
+    const changed = (from: number, to: number) => habitTrack({ id: 'h', title: 'Lift', per_week: to, was: [{ until: '2031-04-29', per_week: from }] }, twice, mondays, '2031-04-30').suggested
+    expect(changed(2, 3)).toBeNull()
+    expect(changed(4, 2)).toBeNull()
+  })
+
+  it('judges each week by the times a week it had then', () => {
+    const habit = { id: 'h', title: 'Lift', per_week: 1, was: [{ until: '2031-01-22', per_week: 3 }] }
+    const t = habitTrack(habit, ['2031-01-06', '2031-01-13', '2031-01-20', '2031-01-27'], [], '2031-02-05')
+    expect(t.weeks.map((w) => w.state)).toEqual(['some', 'some', 'met', 'met', 'running'])
+  })
+
   it('does not count the weeks before a habit was taken up', () => {
     const t = habitTrack({ id: 'h', title: 'Lift', per_week: 1 }, ['2031-01-20'], ['2031-01-06', '2031-01-13', '2031-01-27'], '2031-02-05')
     expect(t.weeks.map((w) => w.state)).toEqual(['unknown', 'unknown', 'met', 'none', 'running'])

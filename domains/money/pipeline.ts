@@ -18,6 +18,7 @@ import type { SavingsAccount } from './savings.ts'
 import { savingsInsights, savingsTodos } from './savings-insights.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
+import { extraCosts } from './loans.ts'
 import { loansFacts } from './loans-facts.ts'
 import { taxFacts } from './tax-facts.ts'
 import { refreshSplitsFacts } from './split-file.ts'
@@ -274,9 +275,13 @@ export function savingsFacts(paths: DataPaths, now = new Date()) {
   const { file, overview, based_on, today: date, health, age: years, spread, about, hajj_turn, body, net, insights, todos, usual_from } = savings(paths, now)
   const holds = new Map(file.accounts.map((a) => [a.id, holdsOf(a)]))
   const named = (list: SavingsAccount[]) => list.map((a) => a.name)
+  const setup = existsSync(paths.setup) ? readJson(paths.setup, setupSchema) : null
+  const month = date.slice(0, 7)
   const result = {
     based_on,
     today: date,
+    /** What new money goes to before a higher savings goal. Null when nothing is set up. */
+    before_saving_more: setup && { short_to_december: planFor(setup, month).short, instalments_with_extra_cost: extraCosts(setup, month) },
     age: years,
     health,
     spread,

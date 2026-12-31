@@ -366,6 +366,181 @@ describe('Goals: planning a year', () => {
     await waitFor(() => expect(stored().themes).toEqual([{ year: 2027, text: 'Invented theme' }]))
   })
 
+  describe('whether it can be done', () => {
+    /** The fund held RM 2,132 on 2 December, and the plan puts in so much a month. */
+    const planned = (monthly: number, extra: { pay?: number; purpose?: string; own?: object } = {}) => {
+      const accounts = JSON.parse(readFileSync(paths.accounts, 'utf8'))
+      const account = accounts.accounts.find((a: { id: string }) => a.id === 'demo-fund')
+      account.entries.push({ id: 'now', date: '2026-12-02', type: 'check', amount: 2132 })
+      Object.assign(account, extra.own)
+      writeFileSync(paths.accounts, JSON.stringify(accounts))
+      const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+      setup.savings_plan = [{ name: 'Demo unit trust', amount_rm: monthly, account_id: 'demo-fund' }]
+      setup.pay = [{ from: '2026-01', net_rm: extra.pay ?? 9000 }]
+      writeFileSync(paths.setup, JSON.stringify(setup))
+    }
+    const saving = (target: number, extra: object = {}) => fund(target, { year: 2027, title: `Fill the fund to RM ${target.toLocaleString('en-MY')}`, ...extra })
+    const said = (advice: object) => draft({ advice: [{ ref: 'fund', why: 'Invented reason.', ...advice }] })
+
+    it('says where the plan ends the year, and opens the target with the app’s own figure, saved only on Save', async () => {
+      planned(170)
+      life({ goals: [saving(9000)] })
+      said({ verdict: 'stretch', call: 'shrink', title: 'Not this name' })
+      await open()
+      const title = 'Fill the fund to RM 9,000'
+      // December's transfer is still to come, so thirteen of them.
+      expect(row(title).getByText('RM 6,868 to go · plan ends the year near RM 4,342')).toBeTruthy()
+      expect(row(title).getByText('A stretch')).toBeTruthy()
+      unfold(title)
+      expect(row(title).getByText('A stretch · Ease it')).toBeTruthy()
+      expect(row(title).getByText(/a month gets there, your plan is RM 170/)).toBeTruthy()
+      // The name says the target, so Claude's wording of it is not offered.
+      expect(screen.queryByText('Not this name')).toBeNull()
+      expect(row(title).getByRole('link', { name: 'Open Planning' }).getAttribute('href')).toBe('#/planning')
+      fireEvent.click(row(title).getByRole('button', { name: `Change target to RM 4,100: ${title}` }))
+      const field = screen.getByLabelText('Target') as HTMLInputElement
+      expect(document.activeElement).toBe(field)
+      expect((screen.getByLabelText('Goal') as HTMLInputElement).value).toBe('Fill the fund to RM 4,100')
+      expect(storedGoal('fund').link.target).toBe(9000)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(storedGoal('fund')).toMatchObject({ title: 'Fill the fund to RM 4,100', link: { target: 4100, was: [{ target: 9000 }] } }))
+    })
+
+    it('asks for nothing more once the target was changed', async () => {
+      planned(170)
+      life({ goals: [saving(4100, { link: { kind: 'account', account: 'demo-fund', target: 4100, was: [{ until: '2026-12-05', target: 9000 }] } })] })
+      said({ verdict: 'stretch', call: 'shrink' })
+      await open()
+      expect(screen.queryByText('A stretch')).toBeNull()
+      unfold('Fill the fund to RM 4,100')
+      expect(screen.getByText('Written before your last changes.')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /^Change target/ })).toBeNull()
+    })
+
+    it('settles a goal by saying why, and then stops asking', async () => {
+      planned(170)
+      life({ goals: [saving(3000)] })
+      said({ verdict: 'stretch', call: 'sharpen' })
+      await open()
+      const title = 'Fill the fund to RM 3,000'
+      expect(row(title).getByText('RM 868 to go · reached in May at your plan')).toBeTruthy()
+      expect(row(title).getByText('A stretch')).toBeTruthy()
+      unfold(title)
+      expect(screen.queryByRole('button', { name: '+ Why' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: `Keep it, and say why: ${title}` }))
+      type('Why', 'For a rainy year')
+      fireEvent.keyDown(screen.getByLabelText('Why'), { key: 'Enter' })
+      await waitFor(() => expect(storedGoal('fund').why).toBe('For a rainy year'))
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Keep it, and say why/ })).toBeNull())
+      await waitFor(() => expect(document.activeElement).toBe(row(title).getByRole('button', { name: new RegExp(`^${title}`) })))
+      unfold(title)
+      expect(screen.queryByText('A stretch')).toBeNull()
+    })
+
+    it('asks for nothing when the answer is to keep it, and offers more only where the plan has room', async () => {
+      planned(170, { pay: 100 })
+      life({ goals: [saving(3000)] })
+      said({ verdict: 'doable', call: 'keep' })
+      await open()
+      unfold('Fill the fund to RM 3,000')
+      expect(screen.getByText('Doable · Keep it')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Keep it, and say why/ })).toBeNull()
+      expect(screen.getByRole('button', { name: '+ Why' })).toBeTruthy()
+      cleanup()
+      said({ verdict: 'doable', call: 'raise' })
+      await open()
+      unfold('Fill the fund to RM 3,000')
+      expect(screen.queryByText(/Room for more/)).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Change target/ })).toBeNull()
+    })
+
+    it('opens Edit for a goal with no plan to use, and stops asking once a plan is used', async () => {
+      life({ goals: [next('a'), next('b')] })
+      draft({ advice: [{ ref: 'a', verdict: 'stretch', call: 'shrink', why: 'Big.' }, { ref: 'b', verdict: 'stretch', call: 'sharpen', why: 'Vague.', steps: ['Invented step'] }] })
+      await open()
+      unfold('Invented b')
+      expect(screen.queryByRole('button', { name: /^Change this goal/ })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Use this plan' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: /Keep it, and say why/ })).toBeNull())
+      unfold('Invented b')
+      expect(row('Invented b').queryByText('A stretch')).toBeNull()
+      expect(row('Invented a').getByText('A stretch')).toBeTruthy()
+      unfold('Invented a')
+      fireEvent.click(screen.getByRole('button', { name: 'Change this goal: Invented a' }))
+      expect((screen.getByLabelText('Goal') as HTMLInputElement).value).toBe('Invented a')
+    })
+
+    it('names the months the plan does not cover, and Savings’ own target when it differs', async () => {
+      planned(170, { pay: 100, own: { goal: { target: 7000, by: '2028-03' } } })
+      life({ goals: [saving(3000)] })
+      await open()
+      expect(screen.getByText(/money is short in Jan and 11 more months$/)).toBeTruthy()
+      unfold('Fill the fund to RM 3,000')
+      expect(screen.getByText(/^Jan and 11 more months cost more than your pay/)).toBeTruthy()
+      expect(screen.getByText(/has RM 7,000\.00 as its own target, by Mar 2028/)).toBeTruthy()
+    })
+
+    it('asks one question when it cannot tell, with no advice beside it', async () => {
+      life({ goals: [next('a')] })
+      draft({ advice: [{ ref: 'a', verdict: 'unclear', call: 'keep', why: 'Hidden reason.', question: 'How many hours will it take?' }] })
+      await open()
+      unfold('Invented a')
+      expect(row('Invented a').getByText('Can’t tell yet')).toBeTruthy()
+      expect(await row('Invented a').findByLabelText('Answer: Invented a: How many hours will it take?')).toBeTruthy()
+      expect(screen.queryByText('Hidden reason.')).toBeNull()
+      expect(screen.queryByRole('button', { name: /Keep it/ })).toBeNull()
+    })
+
+    it('moves a month already set only with the plan, and shows both', async () => {
+      life({ goals: [next('a', { by: '2027-03' }), next('b', { by: '2027-03' })] })
+      draft({ advice: [{ ref: 'a', verdict: 'stretch', call: 'shrink', why: 'Late.', steps: ['One'], by: '2027-08' }, { ref: 'b', call: 'keep', why: 'Fine.', by: '2027-08' }] })
+      await open()
+      unfold('Invented a')
+      expect(screen.getByText('Done by Aug 2027, was Mar 2027')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Use this plan' }))
+      await waitFor(() => expect(storedGoal('a').by).toBe('2027-08'))
+      unfold('Invented b')
+      expect(screen.queryByRole('button', { name: 'Use this plan' })).toBeNull()
+    })
+
+    it('offers Someday for a goal that could wait', async () => {
+      life({ goals: [next('a')] })
+      draft({ advice: [{ ref: 'a', verdict: 'doable', call: 'someday', why: 'Later.' }] })
+      await open()
+      unfold('Invented a')
+      fireEvent.click(screen.getByRole('button', { name: 'Put it in Someday' }))
+      await waitFor(() => expect(storedGoal('a').someday).toBe(true))
+    })
+
+    it('shows what Health said of weight and habits, and never offers faster weight loss', async () => {
+      life({
+        goals: [next('a')],
+        health: { weight_goal: { target_kg: 70, start_kg: 80, start_date: '2026-02-06' }, habits: [{ id: 'h', title: 'Stretch', per_week: 3, done: [] }] },
+      })
+      writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: [{ date: '2026-02-06', kg: 80 }] }))
+      view({}, { health: { summary: 'h', checks: [{ ref: 'weight_goal', verdict: 'doable', call: 'raise', judgement: 'x' }, { ref: 'h', verdict: 'stretch', call: 'shrink', judgement: 'y' }] } })
+      await open()
+      expect(screen.getByText('Claude: Doable')).toBeTruthy()
+      expect(screen.getByText('Claude: A stretch · Ease it')).toBeTruthy()
+    })
+
+    it('keeps the draft’s judgement when the year begins, until the year has its own', async () => {
+      life({ goals: [next('a', { steps: [{ id: 's', text: 'Mine' }] })] })
+      draft({ advice: [{ ref: 'a', verdict: 'rethink', call: 'sharpen', why: 'From the draft.', steps: ['Not again'] }] })
+      at('2027-01-04')
+      await open(2027)
+      unfold('Invented a')
+      expect(screen.getByText('From the draft.')).toBeTruthy()
+      expect(screen.queryByText('Not again')).toBeNull()
+      cleanup()
+      view({ checks: [{ ref: 'a', verdict: 'doable', call: 'keep', judgement: 'From the year.' }] })
+      await open(2027)
+      unfold('Invented a')
+      expect(screen.getByText('From the year.')).toBeTruthy()
+      expect(screen.queryByText('From the draft.')).toBeNull()
+    })
+  })
+
   it('reads a draft from before plans, which had only a first step', async () => {
     life({ goals: [next('a')] })
     draft({ advice: [{ ref: 'a', call: 'keep', why: 'Invented reason.', first_step: 'Only step' }] })

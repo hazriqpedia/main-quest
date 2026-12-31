@@ -148,6 +148,8 @@ export interface SavingsData extends SavingsOverview {
   /** A few things worth knowing, worked out from the records. */
   insights: Insight[]
   todos: Todo[]
+  /** What Goals aims for in an account this year or next, by its id: a target of its own, not the account's. */
+  goal_aims: Record<string, { target: number; year: number }>
   /** How many closed months "usual spending" rests on; 0 means it is this month so far. Null when unknown. */
   usual_months: number | null
   /** What you own minus what you owe. */

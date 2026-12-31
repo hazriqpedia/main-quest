@@ -57,6 +57,12 @@ describe('the chat is locked down', () => {
     expect(seen.input).toContain('Hello there from •••')
   })
 
+  it('is told that weight and habits are goals they already have', () => {
+    const system = claudeArgs().at(-1)!
+    expect(system).toContain('weight_goal')
+    expect(system).toMatch(/never say a health goal is missing/i)
+  })
+
   it('stops if Claude starts with any other tool', async () => {
     const events = await send('Hello', fake([init(['Read', 'Bash']), delta('x'), result('x')]))
     expect(events.at(-1)).toMatchObject({ type: 'error' })

@@ -43,6 +43,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 |---|---|---|---|---|---|---|---|---|
 | 99 | **Every unpaid bill by name on the Dashboard,** last month's too | product-owner | High | planned | Now | 1 | S | financial-advisor, designer, data-scientist |
 | 1 | Claude's past views, the figures behind them and Belanja's entry ids are all kept | data-scientist | High | planned | Now | 2 | S | security |
+| 110 | A goal you already have can follow a saving, from Edit | life-coach | Medium | proposed | Now | 2 | S | financial-advisor, data-scientist, designer |
 | 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Now | 1 | S | nothing |
 | 83 | "People" as a part of life a goal can belong to | life-coach | Low | planned | Now | 2 | S | nothing |
 
@@ -123,6 +124,8 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 68 | Packages looked at once a month | security | built | 2026-12-27 | data |
 | 78 | Savings: what a dated goal needs each month, and this year's change | financial-advisor | built | 2026-12-27 | 5 |
 | 106 | Split a bill with friends, inside the app, for Claude to read too | financial-advisor | built | 2026-12-30 | 3 |
+| 108 | Claude says if each goal can be done, and whether to keep, ease, raise or change it | life-coach | built | 2026-12-31 | 2 |
+| 109 | Goals are tested against the plan to December, and a habit's weekly times can change | data-scientist | built | 2026-12-31 | 5 |
 | 7 | Who owes you, on the Dashboard, with a reminder to copy. Belanja's own list of who owes you is enough | financial-advisor | dropped | 2026-12-27 | 3 |
 | 9 | Last updated on Home, and a Belanja nudge. Now part of 32. Dates moved to Setup on 25 December; only the Belanja row is missing (`setup/Footer.tsx:7`) | product-owner | merged | 2026-12-27 | 3 |
 | 13 | A festive plan and a bonus plan. Now part of 101. A festive plan is a dated event with an estimate; the bonus reminder goes in 12 | financial-advisor | merged | 2026-12-27 | 5 |
@@ -177,7 +180,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | Career | Thin | Wins and learning depend on remembering them at the Mac |
 | Health | Thin | A monthly manual export; four measures |
 | Dashboard | Working | Many reminders, each its own chore |
-| Ask Claude | Working | Cannot save a dated event, and is not told about the plan's figures |
+| Ask Claude | Working | Cannot save a dated event, and knows the plan only through savings goals |
 | Safety net (insurance, estate, plan B) | Missing | Asked in the score, never recorded |
 | Setup | Working | Asks for a few things no script or review reads ([data-scientist](owners/2027/data-scientist.md)) |
 | Backup | Working | Since 2026-12-19: encrypted archives and restore drills. The live folder itself is not encrypted |

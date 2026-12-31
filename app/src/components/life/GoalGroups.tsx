@@ -5,39 +5,43 @@ import { startYear } from '../../../../core/month.ts'
 import { MAX_OPEN_GOALS } from '../../../../domains/life/goals.ts'
 import { NewGoal } from './GoalForm.tsx'
 import { GoalRow } from './GoalRow.tsx'
+import { goalSaid } from './goalSaid.ts'
 import { habitStanding, habitTitle, weightStanding, weightTitle } from './goalWords.ts'
 import { HabitLane, MonthHead, WeightLane, beside, hasMarks } from './Track.tsx'
 import type { Write } from './useLife.ts'
-import { AREA, AREA_ORDER } from './words.ts'
+import { AREA, AREA_ORDER, saidWords } from './words.ts'
 
 const PAGE: Partial<Record<Area, string>> = { career: '#/life/career', health: '#/life/health', money: '#/savings' }
 
 /** Weight and habits stand beside the goals but live on Health, and take none of the five places. */
-function BodyRow({ title, line, lane, grid }: { title: string; line: string; lane: ReactNode; /** How the words and the line share the row. */ grid: string }) {
+function BodyRow({ title, line, said, lane, grid }: { title: string; line: string; /** The verdict and call from Health, where the reason is. */ said: string; lane: ReactNode; /** How the words and the line share the row. */ grid: string }) {
   return (
     <li className={`border-b border-zinc-800/50 last:border-0 ${lane ? grid : ''}`}>
       <a href="#/life/health" className="group block py-3 pl-7">
         <span className="text-sm font-medium text-zinc-100 group-hover:text-white">{title}</span>
         <span className="mt-0.5 block text-xs leading-relaxed tabular-nums text-zinc-400">{line}</span>
+        {said && <span className="mt-0.5 block text-xs leading-relaxed text-zinc-400">Claude: {said}</span>}
       </a>
       {lane && <div className="hidden pr-9 sm:block">{lane}</div>}
     </li>
   )
 }
 
-export function GoalGroups({ goals, data, write, year, checks, advice, ask, body }: {
+export function GoalGroups({ goals, data, write, year, ask, body }: {
   goals: GoalView[]
   data: LifeData
   write: Write
   year: number
-  checks: NonNullable<LifeData['view']>['goals']['checks']
-  advice: NonNullable<LifeData['year_views'][string]['view']>['advice']
   /** The one goal to ask about, quiet the longest. */
   ask: string | null
   /** Show weight and habits: with their year drawn, or only in words. */
   body: 'year' | 'words' | null
 }) {
   const { weight, habits } = data.body_track
+  const bodySaid = (ref: string) => {
+    const check = data.view?.health.checks.find((c) => c.ref === ref)
+    return check ? saidWords(check) : ''
+  }
   const extra = body && (weight || habits.length > 0)
   const drawn = body === 'year' && Boolean(extra)
   const grid = beside(year, data.today)
@@ -61,13 +65,13 @@ export function GoalGroups({ goals, data, write, year, checks, advice, ask, body
             </h3>
             <ul>
               {goals.filter((g) => g.area === a).map((g) => (
-                <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} check={checks.find((c) => c.ref === g.id)} advice={advice.find((c) => c.ref === g.id)} ask={ask === g.id} />
+                <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} said={goalSaid(data, year, g.id)} ask={ask === g.id} />
               ))}
               {a === 'health' && extra && (
                 <>
-                  {weight && <BodyRow title={weightTitle(weight)} line={weightStanding(weight)} lane={lanes && drawn && <WeightLane weight={weight} year={year} />} grid={grid} />}
+                  {weight && <BodyRow title={weightTitle(weight)} line={weightStanding(weight)} said={bodySaid('weight_goal')} lane={lanes && drawn && <WeightLane weight={weight} year={year} />} grid={grid} />}
                   {habits.map((h) => (
-                    <BodyRow key={h.id} title={habitTitle(h)} line={drawn ? habitStanding(h) : 'Goes on from this year'} lane={lanes && drawn && <HabitLane habit={h} year={year} />} grid={grid} />
+                    <BodyRow key={h.id} title={habitTitle(h)} line={drawn ? habitStanding(h) : 'Goes on from this year'} said={bodySaid(h.id)} lane={lanes && drawn && <HabitLane habit={h} year={year} />} grid={grid} />
                   ))}
                 </>
               )}
@@ -93,14 +97,12 @@ export function AreaGoals({ area, data, write }: { area: Area; data: LifeData; w
   const all = data.years.find((y) => y.year === year)?.goals ?? []
   const goals = all.filter((g) => g.area === area)
   const lanes = goals.some((g) => data.tracks[g.id] && hasMarks(g, data.tracks[g.id]!))
-  const checks = year === now ? (data.view?.goals.checks ?? []) : []
-  const advice = (data.year_views[year]?.view?.advice ?? []).filter((a) => year > now || data.tracks[a.ref]?.next === null)
   return (
     <div>
       {lanes && year > now && <div className="hidden pb-1.5 sm:block"><div className={beside(year, data.today)}><span /><div className="pr-9"><MonthHead /></div></div></div>}
       {goals.length > 0 && (
         <ul className={`border-zinc-800 ${lanes ? 'border-y' : 'border-b'}`}>
-          {goals.map((g) => <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} check={checks.find((c) => c.ref === g.id)} advice={advice.find((c) => c.ref === g.id)} />)}
+          {goals.map((g) => <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} said={goalSaid(data, year, g.id)} />)}
         </ul>
       )}
       <div className="mt-3"><NewGoal year={year} accounts={data.accounts} write={write} area={area} full={all.filter((g) => !g.done && !g.let_go).length >= MAX_OPEN_GOALS} /></div>

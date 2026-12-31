@@ -181,6 +181,11 @@ describe('Claude’s answer', () => {
     for (const list of lists) expect(list?.length).toBeGreaterThan(0)
   })
 
+  it('tells Claude, when a year is planned, that weight and habits are goals already there', () => {
+    const skill = readFileSync(join(import.meta.dirname, '..', '..', '.claude', 'skills', 'life-review', 'SKILL.md'), 'utf8')
+    expect(skill.split('### `looking: "ahead"`')[1]!.split('## Reply')[0]).toContain('weight_goal')
+  })
+
   it('is saved as advice for an open month, tied to that month’s numbers', async () => {
     await go({ kind: 'money', month: '2026-10' }, saying(advice))
     const saved = JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8'))

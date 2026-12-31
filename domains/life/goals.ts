@@ -340,6 +340,20 @@ export function editGoal(life: Life, id: string, edit: { title: string; area: Li
   })
 }
 
+/** A goal's name with its amount changed, where the name says the old one: "RM 12,000", "12000" or "RM12k". */
+export function retitle(title: string, from: number, to: number): string {
+  const comma = (n: number) => n.toLocaleString('en-MY', { maximumFractionDigits: 2 })
+  const thousands = (n: number) => String(Math.round(n) / 1000)
+  const forms: [string, string][] = [[comma(from), comma(to)], [String(from), String(to)]]
+  for (const [old, next] of forms) {
+    const found = title.replace(new RegExp(`(?<![\\d.,])${old.replaceAll('.', '\\.')}(?![\\dk]|[.,]\\d)`, 'i'), next)
+    if (found !== title) return found
+  }
+  // "12.5k" is still easy to read; "12.345k" is not.
+  const next = to % 100 === 0 ? (k: string) => `${thousands(to)}${k}` : () => comma(to)
+  return title.replace(new RegExp(`(?<![\\d.,])${thousands(from).replaceAll('.', '\\.')}(\\s?k)\\b`, 'i'), (_, k: string) => next(k))
+}
+
 /** Moves a loose learning step into a goal, so one piece of work is not ticked twice. */
 export function learningToGoal(life: Life, learning: string, goal: string): Life {
   const step = life.learning.find((l) => l.id === learning)

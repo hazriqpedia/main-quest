@@ -116,6 +116,14 @@ function loanOf(c: Commitment, plan: Plan, month: string): Loan {
   }
 }
 
+/** Loans still owed that cost more than their price, the dearest first: repaid before anything new is saved, while free ones run on. */
+export const extraCosts = (setup: Setup, month: string) =>
+  loansOf(setup, month)
+    .lenders.flatMap((group) => group.loans)
+    .filter((l) => owed(l) && l.extra !== null && l.extra.sen > 0)
+    .map((l) => ({ name: l.name, ...l.extra!, owed_sen: l.left?.sen ?? null, last_payment: l.ends }))
+    .toSorted((a, b) => b.pct_of_price - a.pct_of_price)
+
 const owed = (loan: Loan) => loan.status === 'current' || loan.status === 'upcoming'
 
 function groupsOf(loans: Loan[]): LenderGroup[] {
