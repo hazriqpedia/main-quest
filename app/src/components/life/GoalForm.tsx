@@ -1,10 +1,12 @@
 /** Adding a goal, and changing one. Only the title is needed. */
 import { useId, useState } from 'react'
-import { MAX_OPEN_GOALS, addGoal, editGoal } from '../../../../domains/life/goals.ts'
+import { MAX_OPEN_GOALS, addGoal, editGoal, retitle } from '../../../../domains/life/goals.ts'
 import { AREAS } from '../../../../domains/life/schemas.ts'
 import type { Area, LifeData, LifeGoal } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { field, quiet, required, show, today } from '../../form.ts'
+import { wholeRm } from '../../format.ts'
+import { MoneyInput } from '../MoneyInput.tsx'
 import { MonthInput } from '../MonthInput.tsx'
 import { Choices, Form } from '../savings/forms.tsx'
 import type { Write } from './useLife.ts'
@@ -118,11 +120,25 @@ export function NewGoal({ year, accounts, write, area: fixed, full = false }: {
   )
 }
 
-export function EditGoal({ goal, write, onClose }: { goal: LifeGoal; write: Write; onClose: () => void }) {
+const focusTarget = (box: HTMLDivElement | null) => box?.querySelector('input')?.focus()
+
+export function EditGoal({ goal, write, onClose, unit, toTarget }: {
+  goal: LifeGoal
+  write: Write
+  onClose: () => void
+  /** What the target is counted in. */
+  unit: 'RM' | 'g'
+  /** Opened to change the target, with the app's own figure filled in when it has one. Nothing is saved until Save. */
+  toTarget?: { suggested_sen?: number }
+}) {
   const link = goal.link?.kind === 'account' ? goal.link : undefined
-  const [title, setTitle] = useState(goal.title)
+  const suggested = link && toTarget?.suggested_sen !== undefined ? toTarget.suggested_sen / 100 : undefined
+  // The name follows the target until the user writes one of their own.
+  const [own, setOwn] = useState<string>()
   const [area, setArea] = useState<Area>(goal.area)
-  const [target, setTarget] = useState(show(link?.target))
+  const [target, setTarget] = useState(show(suggested ?? link?.target))
+  const typed = Number(target.replaceAll(',', ''))
+  const title = own ?? (link && typed > 0 ? retitle(goal.title, link.target, typed) : goal.title)
   const [by, setBy] = useState(goal.by ?? '')
   return (
     <Form
@@ -135,13 +151,20 @@ export function EditGoal({ goal, write, onClose }: { goal: LifeGoal; write: Writ
         return write((life) => editGoal(life, goal.id, { title: words, area, ...(amount !== undefined ? { target: amount } : {}), ...(month ? { by: month } : {}) }, today()))
       }}
     >
-      <input autoFocus aria-label="Goal" maxLength={200} className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input autoFocus={!toTarget} aria-label="Goal" maxLength={200} className={`${field} w-full`} value={title} onChange={(e) => setOwn(e.target.value)} />
       <Choices label="Part of life" options={AREA_CHOICES} value={area} onChange={setArea} />
       {link && (
-        <label className="block text-xs text-zinc-500">
+        <div ref={toTarget && focusTarget} className="text-xs text-zinc-500">
           Target
-          <input aria-label="Target" inputMode="decimal" className={`${field} mt-1 block w-40 text-right`} value={target} onChange={(e) => setTarget(e.target.value)} />
-        </label>
+          {unit === 'RM'
+            ? <MoneyInput label="Target" className="mt-1 !block w-40" value={target} onChange={setTarget} />
+            : <input aria-label="Target" inputMode="decimal" className={`${field} mt-1 block w-40 text-right`} value={target} onChange={(e) => setTarget(e.target.value)} />}
+          {suggested !== undefined && (
+            <p className="mt-1 text-zinc-400">
+              Now RM {wholeRm(link.target * 100)}. Your plan reaches RM {wholeRm(suggested * 100)} even if one transfer is missed.
+            </p>
+          )}
+        </div>
       )}
       {!goal.link && <ByMonth year={goal.year} value={by} onChange={setBy} />}
     </Form>

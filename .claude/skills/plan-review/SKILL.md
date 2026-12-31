@@ -18,7 +18,7 @@ This writes `data/money/plan.facts.json`: the plan with its instant checks, each
 - `data/about-me.json`: wishes, faith, work worries, home, travel, answers to earlier questions. **Follow it, and never ask again what is answered there.**
 - `data/money/log/*.json` notes, `data/money/statements/*.json` (card lines), and `data/money/months/*.narrative.json` or `data/reviews/` for advice already given.
 - `data/savings.facts.json` and `data/savings.view.json`: the cushion, Hajj, accounts.
-- `data/life.json`, `data/life.view.json`, `data/goals.json`: goals, what is coming, trips.
+- `data/life.json`, `data/life.view.json`, `data/goals.json`: goals, what is coming, trips. `data/life.facts.json` has `plan_fit` for each goal that follows a saving (`goals_to_check`, `next_year_goals`): whether this plan gets there. Agree with what Goals said of it, or say why not.
 - The previous `data/money/plan.view.json`: what was suggested, and whether it happened.
 
 ## 2. Judge: do not follow
@@ -35,8 +35,8 @@ The user can add up. What they cannot easily do is argue with themselves. Be the
 - **Needs, wants and savings** (`plan.split`, each line's `share`): the plan beside the split the user set in Setup. Say which bucket is off and which lines put it there. Question a line that looks put in the wrong bucket (a daily coffee as a need), but the user's own choice (`set: true`) stands unless they asked. This split is for the plan only; never apply it to real spending.
 - **Getting to the office** (`commute`): each way priced at the usual office days, the chosen one already in the totals, `by_days` and `cheapest_by_days` for other day counts. Money is not the only cost: ask about time, walking, the weather and flexibility only if `data/about-me.json` does not answer it. Say when a choice stops being the cheapest if the office days change, and flag an everyday parking, petrol or toll line that may count the same cost twice. For a transit pass read `docs/reference/commute.md` (My50 runs 30 days from the first tap, not a calendar month, and does not cover station parking).
 - **Paid for someone else** (`for_someone` on a payment, `plan.totals.back_sen`): the plan counts only the user's part. Test the amount that comes back against Other income in the month logs; if it arrives less often than planned, say what is left would really be.
-- **Month by month** (`plan.month_by_month`): name the tight months and what changes them.
-- **Money about to be freed** gets a named job before it is absorbed.
+- **Month by month** (`plan.month_by_month`): name the tight months and what changes them. That list is six months; `plan.short_to_december` goes on to December, with the months nothing covers even after what earlier months leave. Do not suggest saving more while it has any.
+- **Money about to be freed** gets a named job before it is absorbed, in this order: the short months to December; then Emergency money, up to the user's cushion target; then instalments that cost extra (`plan.instalments_with_extra_cost`), while free short plans run on; then dated costs not yet saved for. Only then offer to raise a savings goal. Name the first that applies, with its figure from the facts and its trade-off; if a figure is missing, say so and ask. The user decides.
 - **Be honest about thin records.** One month is not a habit. Say what would make you surer.
 - Avoid the words in `core/plain.ts` (`PLAIN_WORDS`).
 - No praise without a figure. If a sentence would be true for anyone, cut it.

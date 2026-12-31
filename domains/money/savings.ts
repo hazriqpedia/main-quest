@@ -4,6 +4,7 @@
  */
 import { addMonths, monthIndex } from '../../core/month.ts'
 import { growth, ledger, series, type Growth, type Movement, type Transfer } from './accounts.ts'
+import { payDate } from './assemble.ts'
 import { PUBLIC } from './benchmarks.ts'
 import { placesOf, type Place } from './places.ts'
 import { goalProgress } from './compute.ts'
@@ -133,6 +134,20 @@ function putInLine(moves: Movement[], points: SavingsAccount['series'], known: G
     .map((p) => ({ month: p.month, value: oldest[start]!.after + sum(later.filter((m) => m.date.slice(0, 7) <= p.month).map(own)) }))
 }
 
+/**
+ * Whether this month's planned transfer is still to come. A balance checked since payday already holds
+ * it, ticked or not, so it is never counted twice.
+ */
+export function transferWaiting(book: { history: { type: string; date: string }[]; checked: string | null }, planned_sen: number, payday: number | undefined, today: string): boolean {
+  const month = today.slice(0, 7)
+  if (planned_sen <= 0 || book.history.some((h) => h.type === 'transfer' && h.date.startsWith(month))) return false
+  return !(book.checked?.startsWith(month) && book.checked >= payDate(month, payday))
+}
+
+/** What each month still has to bring, counting this one while its transfer is to come, as Goals does. The month's score keeps its own count. */
+const perMonth = (progress: { target: number; current: number; months_left: number | null; required_per_month: number | null }, waiting: boolean) =>
+  progress.months_left === null || !waiting ? progress.required_per_month : Math.ceil(Math.max(progress.target - progress.current, 0) / (progress.months_left + 1))
+
 export function savingsOverview({ file, transfers, setup, today, usualMonthlySen, birthday = null }: {
   file: AccountsFile
   transfers: Transfer[]
@@ -201,7 +216,7 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
               by: account.goal.by ?? null,
               percent: progress.percent,
               remaining: Math.max(toSen(account.goal.target) - book.balance, 0),
-              per_month: account.unit === 'RM' ? progress.required_per_month : null,
+              per_month: account.unit === 'RM' ? perMonth(progress, transferWaiting(book, monthly, setup.payday, today)) : null,
             }
           : null,
       gold: account.unit === 'g' ? goldByKind(account, today) : null,

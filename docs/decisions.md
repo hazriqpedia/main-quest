@@ -549,3 +549,18 @@ A subscription charged in another currency costs a little more or less each mont
 - **The closest price wins, one row for each bill in a month.** Anything else from the same company still counts as a purchase, which a merchant rule cannot do: it takes every row it matches.
 - **What it can get wrong:** a one-off purchase from the same company at nearly the same price, in a month the subscription itself was not logged. The month's flags name every row left out.
 - **Closed months keep their figures,** on Finance › Year too: only what was left out at the close is left out.
+
+## 2026-12-31 (Claude judges whether a goal can be done)
+
+Claude's view of a year had the plan's figures but was not told to test goals against them, and said nothing of whether other goals could be done. Items 108 and 109, built together.
+
+- **Two answers for every goal:** whether it can be done, and what to do with it (Keep it, Ease it, Room for more, Change it, It could wait). Before, there was no way to say “more”, and the plan's figures were given to Claude without being asked about.
+- **Weight and habits count as goals.** Ask Claude and the draft of a year did not count what the screen shows under Health.
+- **Early is not “too easy”.** Freed money goes first to short months, emergency money, instalments that cost extra and dated costs (`financial-advisor`).
+- **No “confirmed” state.** Keeping a goal and saying why, or changing it, settles it. Saying why does not make Claude's view old.
+- **`product-owner` settled two points on targets and hours.** A target is a script's figure filled into Edit and saved by the user (`data-scientist` wanted one tap, `life-coach` only a link). A guess of hours by Claude is never saved (`data-scientist` over `life-coach`), and there is no hours field.
+- **Dated costs are named, not taken off** (`product-owner` settled it, `data-scientist` over `financial-advisor`): some are planned payments already, and counting one twice would lower a goal for nothing. Once they have an amount they hold back a higher target. Look again when item 101 can say which are already in the plan.
+- **A Tabung Haji saving is judged but never given another target.** `product-owner` settled it: `financial-advisor` wanted no answer for it at all, since Hajj's cost is published; but whether the plan reaches a target is worth knowing whatever it is for.
+- **A row never invites to raise a goal already met** (`product-owner` over `life-coach`): “Keep it, or choose something else?”
+- **Two targets for one account stay two** (`financial-advisor`): both screens show the difference, and neither writes the other, since the account's own feeds the month's score.
+- **A habit's times a week can change,** counted from that week; earlier weeks keep their number. Its word no longer disappears each January.

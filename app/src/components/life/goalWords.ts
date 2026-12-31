@@ -1,4 +1,5 @@
 /** What a goal's row says in one line. The figures come worked out; here they only get their words. */
+import type { GoalFit, PlanYear } from '../../../../domains/life/fit.ts'
 import type { GoalNumbers } from '../../../../domains/life/progress.ts'
 import type { GoalTrack, HabitTrack, WeightTrack } from '../../../../domains/life/goal-track.ts'
 import type { GoalView } from '../../../shared.ts'
@@ -25,28 +26,52 @@ function finished(goal: GoalView, track: GoalTrack): string {
   return said ? said[0]!.toUpperCase() + said.slice(1) : ''
 }
 
-/** Where a goal stands. Pace words only when the script gave one; otherwise what the plan does. */
-export function standing(goal: GoalView, track: GoalTrack, numbers: GoalNumbers | null, today: string): string {
+/** "Jan", "Jan and Feb", or the first and how many more from three on. */
+export const monthsNamed = (months: string[], year: number) =>
+  months.length > 2 ? `${monthOf(months[0]!, year)} and ${months.length - 1} more months` : months.map((m) => monthOf(m, year)).join(' and ')
+
+/** What the plan does for a goal, for its row. */
+export interface PlanSide {
+  fit: GoalFit | undefined
+  plan: PlanYear | null | undefined
+}
+
+/** Where a goal stands, in three parts at most. Pace words only when the script gave one; otherwise what the plan does. */
+export function standing(goal: GoalView, track: GoalTrack, numbers: GoalNumbers | null, today: string, { fit, plan }: PlanSide = { fit: undefined, plan: undefined }): string {
   const { year } = goal
   if (goal.let_go) return 'Let go'
-  if (track.met_before_year) return `Met before the year began${today.slice(0, 4) === String(year) && today.slice(5, 7) <= '03' ? '. Keep it or raise it?' : ''}`
+  if (track.met_before_year) return `Met before the year began${today.slice(0, 4) === String(year) && today.slice(5, 7) <= '03' ? '. Keep it, or choose something else?' : ''}`
   if (goal.done) return finished(goal, track)
   const now = Number(today.slice(0, 4))
   if (goal.progress && track.unit) {
-    if (track.to_go === 0) return year > now ? 'Already there today. Raise it, or choose something else?' : 'Reached'
+    if (track.to_go === 0) return year > now ? 'Already there today. Keep it, or choose something else?' : 'Reached'
     const parts = [`${about(track.to_go!, track.unit)} to go`]
     if (year < now) return parts[0]!
     if (track.pace) parts.push(PACE[track.pace])
-    else if (track.lands && track.lands <= `${year}-12`) parts.push(`at your plan, reached in ${monthOf(track.lands, year)}`)
-    if (track.needed_monthly_sen !== null && !(track.lands && track.lands <= `${year}-12`)) {
-      if (track.lands) parts.push(`at your plan, reached in ${shortMonth(track.lands)}`)
-      parts.push(`RM ${wholeRm(track.needed_monthly_sen)} a month gets there${numbers?.planned_monthly_sen ? `, your plan is RM ${wholeRm(numbers.planned_monthly_sen)}` : ''}`)
-    }
+    else if (track.lands && track.lands <= `${year}-12`) parts.push(`reached in ${monthOf(track.lands, year)} at your plan`)
+    else if (fit && numbers?.planned_monthly_sen) parts.push(`plan ends the year near RM ${wholeRm(fit.year_end_at_plan_sen)}`)
+    else if (track.needed_monthly_sen !== null) parts.push(`RM ${wholeRm(track.needed_monthly_sen)} a month gets there`)
+    if (fit && numbers?.planned_monthly_sen && plan?.short.length) parts.push(`money is short in ${monthsNamed(plan.short.map((m) => m.month), year)}`)
     return parts.join(' · ')
   }
   const steps = track.steps_done > 0 ? `${track.steps_done} ${track.steps_done === 1 ? 'step' : 'steps'} done` : null
   if (year < now) return steps ?? ''
   return [goal.by ? `By ${monthOf(goal.by, year)}` : null, steps, track.next ? `Next: ${track.next.text}` : 'No next step yet'].filter(Boolean).join(' · ')
+}
+
+/** The rest of what the plan says, once a row is opened. */
+export function planDetail(goal: GoalView, track: GoalTrack, numbers: GoalNumbers | null, fit: GoalFit | undefined): string[] {
+  if (!fit || goal.done || goal.let_go || track.to_go === 0) return []
+  const needed = track.needed_monthly_sen
+  const planned = numbers?.planned_monthly_sen ?? 0
+  if (fit.silent === 'no_transfer') return [`No monthly amount is planned for ${track.follows ?? 'this saving'}.${needed === null ? '' : ` RM ${wholeRm(needed)} a month gets there.`}`]
+  const lines: string[] = []
+  if (fit.spare_transfers! < 0) {
+    if (needed !== null) lines.push(`RM ${wholeRm(needed)} a month gets there, your plan is RM ${wholeRm(planned)}.${track.lands ? ` At your plan, reached in ${shortMonth(track.lands)}.` : ''}`)
+  } else if (fit.spare_transfers === 0) lines.push(`It needs all ${fit.payments} planned transfers: one missed and it falls short.`)
+  else lines.push(`${fit.spare_transfers} of the ${fit.payments} planned transfers could be missed.`)
+  if (fit.silent === 'old_balance') lines.push(fit.balance_checked ? `The balance was last checked on ${shortDate(fit.balance_checked)}. Check it to be sure.` : 'The balance was never checked. Check it to be sure.')
+  return lines
 }
 
 export const weightTitle = (w: WeightTrack) => `Weight, ${w.start_kg} to ${w.target_kg} kg`
@@ -57,4 +82,4 @@ export const weightStanding = (w: WeightTrack) =>
 
 export const habitTitle = (h: HabitTrack) => `${h.title}, ${h.per_week} a week`
 export const habitStanding = (h: HabitTrack) =>
-  h.recorded === 0 ? 'No full week recorded yet' : [`Met in ${h.met} of ${h.recorded} recorded ${h.recorded === 1 ? 'week' : 'weeks'}`, h.word && `lately ${h.word}`].filter(Boolean).join(' · ')
+  h.recorded === 0 ? (h.word ? `Lately ${h.word}` : 'No full week recorded yet') : [`Met in ${h.met} of ${h.recorded} recorded ${h.recorded === 1 ? 'week' : 'weeks'}`, h.word && `lately ${h.word}`].filter(Boolean).join(' · ')

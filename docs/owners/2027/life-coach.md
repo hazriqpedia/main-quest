@@ -10,7 +10,7 @@ The app knows what happened and what was planned. It does not know **why**, or *
 
 **Keep:** goals by year with what happened, a verdict per goal, habits that tick themselves from Apple Health, and long-term goals tied across money and health.
 
-### What to add (items 5, 22, 39, 40, 82, 83, 84, 28, 91, 92)
+### What to add (items 5, 22, 39, 40, 82, 83, 84, 28, 91, 92, 108, 109, 110)
 
 **Add, ranked by value for the effort**
 
@@ -39,7 +39,7 @@ The app knows what happened and what was planned. It does not know **why**, or *
 
 | Tab | Change |
 |---|---|
-| **Goals** | Built 2026-12-25 (`decisions.md`). Left: a half-year summary, goals to stay above a figure |
+| **Goals** | Built 2026-12-25 (`decisions.md`); since 2026-12-31 each goal says whether it can be done and what to do with it (108, 109). Left: a half-year summary (35) |
 | **Career** | The wins inbox; Prepare my appraisal; learning with dates; a CV never updated says so plainly; the runway moves to Safety net |
 | **Health** | "Updated today" once health syncs itself; a monthly summary like the money one (walking, strength, sleep, resting heart rate); check-ups as dated items; fitness for a long-term goal |
 | **Your year** | Check-ins, month feelings, decisions made, minutes to close each month, net worth |
@@ -56,10 +56,10 @@ The estimate first, then what it cost in the end (`product.md`, data ranking 4).
 Written 2026-12-27, from the code, as the starting point for a brief. Letters (new A, B, C) are the owner's own; items 99 to 105 in the list came from them. **Where this differs from the list, the list wins.**
 
 - **5** KEEP. S, Q1. One optional tap at the close, never scored. Read by `life-year-review` and shown on Year.
-- **22** MERGE into 35. The eight parts already exist, asked in December and January (`app/src/components/life-year/Felt.tsx`, `domains/life/schemas.ts:70`). Four rounds a year plus a monthly feeling is too much asking.
+- **22** MERGE into 35. The eight parts already exist, asked in December and January (`app/src/components/life-year/Felt.tsx`, `domains/life/schemas.ts:71`). Four rounds a year plus a monthly feeling is too much asking.
 - **35** CHANGE: "In June, one half-year look: what moved on each goal, keep or let go, and the same eight taps." M, Q2. `felt` allows one answer a year today, so it needs a schema change.
 - **39** CHANGE: "Draft my self-review from my wins, learning and finished goals", as a seasonal Ask question. S, Q4. No longer needs 28; needs product-owner (71).
-- **40** CHANGE: "Learning moved into a goal still counts as learning." S, Q1. Done dates and "Move into a goal" are built (`Career.tsx:60`, `goals.ts:344`). But the readiness check reads only loose learning (`domains/life/readiness.ts:35`), so a moved step stops counting. Drop the rest.
+- **40** CHANGE: "Learning moved into a goal still counts as learning." S, Q1. Done dates and "Move into a goal" are built (`Career.tsx:60`, `goals.ts:358`). But the readiness check reads only loose learning (`domains/life/readiness.ts:35`), so a moved step stops counting. Drop the rest.
 - **41** DROP. Health already has a written summary and the last 4 weeks against the 4 before and a year ago (`Activity.tsx:57`, `:115`). A check-up can be an event (new A).
 - **49** CHANGE: "One path to close the year: look back, tax, goals, pay, savings plan, with your place kept." M, Q4. Year and the rollover already work for any year. Drop the five-year look. Needs product-owner, financial-advisor.
 - **82** MERGE into 12: long weekends as a seasonal reminder. Drop the leave count: it is typing nothing else reads.
@@ -93,6 +93,7 @@ Result: 13 items become 9.
 
 - `data-scientist`: whether a check-in or a month's feeling can be compared over time, and after how long.
 - `financial-advisor`: the money half of a Hajj or trip readiness card, and the runway when it moves to Safety net.
+- **110** (2026-12-31) Following a saving starts only on Save in Edit, and the goal keeps its why, steps and first name. If the saving already holds the target, say so before saving, because the goal would be ticked at once. With it: an edit made after Claude's view was written could count as an answer, as a changed target does.
 
 ## Open questions
 

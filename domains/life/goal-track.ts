@@ -6,7 +6,7 @@
 import { addMonths } from '../../core/month.ts'
 import { doneSteps, openSteps, type GoalView } from './goals.ts'
 import type { GoalNumbers } from './progress.ts'
-import type { WeighIn, WeightPlan } from './weight.ts'
+import { timesIn, type HabitTimes, type WeighIn, type WeightPlan } from './weight.ts'
 
 /** Nothing moved for this long, and we looked: the goal is quiet. */
 export const QUIET_DAYS = 60
@@ -18,6 +18,10 @@ const PACE_DAYS = 60
 const FRESH_DAYS = 35
 const WEIGH_FRESH_DAYS = 28
 const HABIT_WEEKS = 4
+/** A habit is judged on this many of its latest known weeks, whichever year they fell in. */
+const LATEST_WEEKS = 8
+/** Met in this many of them, once more a week is worth asking about. A convention. */
+const MET_TO_RAISE = 7
 
 const day = (date: string) => Date.parse(date) / 86_400_000
 const dateOf = (days: number) => new Date(days * 86_400_000).toISOString().slice(0, 10)
@@ -238,9 +242,11 @@ export interface HabitTrack {
   met: number
   recorded: number
   word: 'steady' | 'on and off' | 'quiet' | null
+  /** Another number of times a week that its record points to: what the quiet weeks really held, or one more. */
+  suggested: { per_week: number; direction: 'lower' | 'raise' } | null
 }
 
-export function habitTrack(habit: { id: string; title: string; per_week: number }, done: string[], recorded: string[], today: string): HabitTrack {
+export function habitTrack(habit: { id: string; title: string } & HabitTimes, done: string[], recorded: string[], today: string): HabitTrack {
   const monday = (date: string) => day(date) - ((new Date(date).getUTCDay() + 6) % 7)
   const days = new Map<number, number>()
   for (const date of new Set(done)) days.set(monday(date), (days.get(monday(date)) ?? 0) + 1)
@@ -248,26 +254,39 @@ export function habitTrack(habit: { id: string; title: string; per_week: number 
   const year = today.slice(0, 4)
   const weeks: HabitTrack['weeks'] = []
   const current = monday(today)
-  let week = monday(`${year}-01-01`)
-  // Before its first day this year the habit may not have been taken up yet, so those weeks were not missed.
-  const began = Math.min(...[...days.keys()].filter((m) => m + 6 >= day(`${year}-01-01`)))
-  if (week < day(`${year}-01-01`)) week += 7
-  for (; week <= current; week += 7) {
+  const first = monday(`${year}-01-01`) + (monday(`${year}-01-01`) < day(`${year}-01-01`) ? 7 : 0)
+  // The latest weeks are judged across New Year, or every habit would lose its word each January.
+  const from = first - LATEST_WEEKS * 7
+  // Before its first day in this stretch the habit may not have been taken up yet, so those weeks were not missed.
+  const began = Math.min(...[...days.keys()].filter((m) => m >= from))
+  for (let week = from; week <= current; week += 7) {
     const count = days.get(week) ?? 0
-    const state = count >= habit.per_week ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) && week > began ? 'none' : 'unknown'
+    const state = count >= timesIn(habit, dateOf(week)) ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) && week > began ? 'none' : 'unknown'
     weeks.push({ monday: dateOf(week), days: count, state })
   }
-  const known = weeks.filter((w) => w.state !== 'unknown' && w.monday !== dateOf(current))
-  const last = known.slice(-8)
-  const share = last.filter((w) => w.state === 'met').length / (last.length || 1)
+  const finished = weeks.filter((w) => w.state !== 'unknown' && w.monday !== dateOf(current))
+  const known = finished.filter((w) => day(w.monday) >= first)
+  const last = finished.slice(-LATEST_WEEKS)
+  const met = last.filter((w) => w.state === 'met').length
+  const share = met / (last.length || 1)
+  const word = last.length < HABIT_WEEKS ? null : share >= 0.75 ? 'steady' : share >= 0.375 ? 'on and off' : 'quiet'
+  const middle = last.map((w) => w.days).toSorted((a, b) => a - b)[Math.floor((last.length - 1) / 2)] ?? 0
+  const less = Math.max(middle, 1)
+  // Weeks met at a smaller number say nothing about today's, or a habit just raised would be raised again.
+  const held = last.filter((w) => w.state === 'met' && w.days >= habit.per_week).length
   return {
     id: habit.id,
     title: habit.title,
     per_week: habit.per_week,
-    weeks,
+    weeks: weeks.filter((w) => day(w.monday) >= first),
     met: known.filter((w) => w.state === 'met').length,
     recorded: known.length,
-    word: last.length < HABIT_WEEKS ? null : share >= 0.75 ? 'steady' : share >= 0.375 ? 'on and off' : 'quiet',
+    word,
+    suggested: word === 'quiet' && less < habit.per_week
+      ? { per_week: less, direction: 'lower' }
+      : last.length === LATEST_WEEKS && held >= MET_TO_RAISE && habit.per_week < 7
+        ? { per_week: habit.per_week + 1, direction: 'raise' }
+        : null,
   }
 }
 

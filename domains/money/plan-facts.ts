@@ -5,6 +5,7 @@
 import { sha256 } from '../../core/files.ts'
 import { isCurrent, payFor } from './assemble.ts'
 import type { AdviceFacts } from './insights.ts'
+import { extraCosts } from './loans.ts'
 import { planFor, shareOfEveryday, shareOfPayment, type LastStatement } from './plan.ts'
 import type { ClosedMonth, DraftMonth, Setup } from './schemas.ts'
 
@@ -61,6 +62,10 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
       checks: plan.checks,
       ahead: plan.ahead,
       month_by_month: plan.forecast,
+      /** Past those six months, to December: the months nothing covers, after what earlier months leave. */
+      short_to_december: plan.short,
+      /** Before saving more. The rest about loans is in the loans facts. */
+      instalments_with_extra_cost: extraCosts(setup, month),
       cards: setup.cards.map((card) => ({ name: card.name, ...plan.cards[card.id]! })),
       bank: plan.bank,
     },

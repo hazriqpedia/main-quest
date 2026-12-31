@@ -53,6 +53,7 @@ export const lifeGoalSchema = z.strictObject({
   set_on: z.iso.date().optional(),
 })
 
+const timesAWeek = z.number().int().min(1).max(7)
 const kilograms = z.number().min(30).max(300)
 
 export const healthSchema = z.strictObject({
@@ -62,7 +63,7 @@ export const healthSchema = z.strictObject({
     .optional(),
   /** Things done a few times a week, ticked day by day. */
   habits: z
-    .array(z.strictObject({ id, title: text, per_week: z.number().int().min(1).max(7), done: z.array(z.iso.date()) }))
+    .array(z.strictObject({ id, title: text, per_week: timesAWeek, done: z.array(z.iso.date()), /** Times a week it had before, and the day each was changed. */ was: z.array(z.strictObject({ until: z.iso.date(), per_week: timesAWeek })).optional() }))
     .default([]),
 })
 
@@ -127,6 +128,11 @@ const point = z.strictObject({ title: text, detail: text })
 const headline = text
 const points = z.array(point).max(3).default([])
 
+/** What Claude would do with a goal, in words the app shows (`CALL_WORDS`). `shrink` is ease, `sharpen` is change. */
+export const CALLS = ['keep', 'shrink', 'raise', 'sharpen', 'someday'] as const
+/** Before its year a goal has no pace, so only these can be said of it. */
+const AHEAD_VERDICTS = ['doable', 'stretch', 'rethink', 'unclear'] as const
+
 export const VERDICTS = ['done', 'on_track', 'doable', 'stretch', 'at_risk', 'rethink', 'unclear'] as const
 
 /** Claude's judgement of one goal, habit or learning step. */
@@ -138,7 +144,11 @@ const check = z.strictObject({
   now: text.optional(),
   /** Whether it makes sense, can be done and is healthy. */
   judgement: text,
+  /** What to do with it. Left out when it cannot be told yet, or in a view from before calls. */
+  call: z.enum(CALLS).optional(),
   next: text.optional(),
+  /** The one thing Claude needs to know, when it cannot tell yet. */
+  question: text.optional(),
 })
 
 const steps = z.array(text).max(3).default([])
@@ -200,7 +210,7 @@ export const goalsYearViewSchema = z.strictObject({
   themes: z.array(z.strictObject({ title: text, why: text })).max(3).default([]),
   /** What to do with each goal the year already has. */
   advice: z
-    .array(z.strictObject({ ref: text, call: z.enum(['keep', 'sharpen', 'shrink', 'someday']), why: text, title: text.optional(), first_step: text.optional(), ...plan }))
+    .array(z.strictObject({ ref: text, /** Left out in a draft from before verdicts. */ verdict: z.enum(AHEAD_VERDICTS).optional(), call: z.enum(CALLS).optional(), why: text, question: text.optional(), title: text.optional(), first_step: text.optional(), ...plan }))
     .max(8)
     .default([]),
   /** Asked when the answer would change the draft. Answers are kept under Setup and read next time. */

@@ -5,7 +5,7 @@
  */
 import { addMonths } from '../../core/month.ts'
 import type { GoalView } from './goals.ts'
-import type { WeighIn } from './weight.ts'
+import { timesIn, type HabitTimes, type WeighIn } from './weight.ts'
 
 /** "Lately" is the last six weeks. */
 const LATELY_DAYS = 42
@@ -57,26 +57,27 @@ export function goalNumbers(goal: GoalView, { today, plan, hajj, waiting = false
   }
 }
 
-export function habitRecord(habit: { per_week: number; done: string[] }, today: string) {
+export function habitRecord(habit: HabitTimes & { done: string[] }, today: string) {
+  const wanted = (week: number) => timesIn(habit, new Date(week * 86_400_000).toISOString().slice(0, 10))
   const done = new Set(habit.done)
   const weeks = new Map<number, number>()
   for (const date of done) weeks.set(monday(date), (weeks.get(monday(date)) ?? 0) + 1)
   const current = monday(today)
-  const last = Array.from({ length: WEEKS }, (_, i) => weeks.get(current - (i + 1) * 7) ?? 0)
+  const last = Array.from({ length: WEEKS }, (_, i) => ({ days: weeks.get(current - (i + 1) * 7) ?? 0, wanted: wanted(current - (i + 1) * 7) }))
 
   let best = 0
   let run = 0
   const first = Math.min(...weeks.keys(), current)
   for (let week = first; week < current; week += 7) {
-    run = (weeks.get(week) ?? 0) >= habit.per_week ? run + 1 : 0
+    run = (weeks.get(week) ?? 0) >= wanted(week) ? run + 1 : 0
     best = Math.max(best, run)
   }
   return {
-    weeks_met_of_last_8: last.filter((n) => n >= habit.per_week).length,
-    days_last_8_weeks: last.reduce((a, b) => a + b, 0),
+    weeks_met_of_last_8: last.filter((w) => w.days >= w.wanted).length,
+    days_last_8_weeks: last.reduce((total, w) => total + w.days, 0),
     best_streak: best,
     /** Weeks with anything at all, so a short record is not read as a poor one. */
-    weeks_recorded: last.filter((n) => n > 0).length,
+    weeks_recorded: last.filter((w) => w.days > 0).length,
   }
 }
 

@@ -18,6 +18,8 @@ function Amount({ label, value }: { label: string; value: string }) {
 }
 
 export function PlanSummary({ plan }: { plan: Plan | null }) {
+  const short = plan?.short?.months.length ?? 0
+  const inMonths = `is short in ${short} ${short === 1 ? 'month' : 'months'}`
   return (
     <>
       <section aria-label="Left in this plan">
@@ -65,7 +67,7 @@ export function PlanSummary({ plan }: { plan: Plan | null }) {
 
       {plan && plan.forecast.length > 0 && (
         <details aria-label="Month by month" className="rounded-xl border border-zinc-800/50 px-5 py-3 text-sm">
-          <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">Next {plan.forecast.length} months</summary>
+          <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-300">Next {plan.forecast.length} months{short > 0 && <span className="text-zinc-300"> · money {inMonths} up to {monthLabel(plan.short!.through)}</span>}</summary>
           <div className="mt-3 space-y-2">
             {plan.forecast.map((m) => (
               <div key={m.month}>
@@ -77,6 +79,11 @@ export function PlanSummary({ plan }: { plan: Plan | null }) {
                 {m.finished.length > 0 && <p className="text-xs text-zinc-500">Finished: {m.finished.join(', ')} · {rm(m.freed_sen)} a month back</p>}
               </div>
             ))}
+            {plan.short && plan.short.months.length > 0 && (
+              <p className="border-t border-zinc-800/50 pt-2 text-xs text-zinc-300">
+                Money {inMonths} up to {monthLabel(plan.short.through)}, even after using what earlier months leave: {plan.short.months.map((m) => monthLabel(m.month)).join(', ')}. {rm(plan.short.total_sen)} in all.
+              </p>
+            )}
             <p className="border-t border-zinc-800/50 pt-2 text-xs text-zinc-500">If nothing else changes. Yearly ones land in their own month here, not spread, so a month can differ from the figure above. All the loans are on the <a href="#/loans" className="text-zinc-300 underline">Loans</a> tab.</p>
           </div>
         </details>

@@ -132,6 +132,27 @@ export function weightPlan({ weighIns, goal, height_cm, screening_bmi, today }: 
   }
 }
 
+/** How often a habit is meant to be done, and what it was before each change. */
+export interface HabitTimes {
+  per_week: number
+  was?: { until: string; per_week: number }[]
+}
+
+/** The times a week that held in the week of a date. A change counts from the week it was made. */
+export function timesIn(habit: HabitTimes, date: string): number {
+  const week = monday(date)
+  const before = [...(habit.was ?? [])].sort((a, b) => a.until.localeCompare(b.until)).find((w) => monday(w.until) > week)
+  return before?.per_week ?? habit.per_week
+}
+
+/** Changes how often, keeping what it was, so earlier weeks are still judged by their own number. */
+export function changeTimes<H extends HabitTimes>(habit: H, per_week: number, today: string): H {
+  if (per_week === habit.per_week) return habit
+  // Changed twice in a week: the weeks before keep the number they had.
+  const already = habit.was?.some((w) => monday(w.until) === monday(today))
+  return { ...habit, per_week, ...(already ? {} : { was: [...(habit.was ?? []), { until: today, per_week: habit.per_week }] }) }
+}
+
 export interface HabitWeek {
   days: { date: string; done: boolean }[]
   count: number
@@ -140,7 +161,7 @@ export interface HabitWeek {
   streak: number
 }
 
-export function habitWeek(habit: { per_week: number; done: string[] }, today: string): HabitWeek {
+export function habitWeek(habit: HabitTimes & { done: string[] }, today: string): HabitWeek {
   const start = monday(today)
   const done = new Set(habit.done)
   const countFrom = (from: number) => Array.from({ length: 7 }, (_, i) => dateOf(from + i)).filter((d) => done.has(d)).length
@@ -148,7 +169,7 @@ export function habitWeek(habit: { per_week: number; done: string[] }, today: st
   const count = days.filter((d) => d.done).length
   const met = count >= habit.per_week
   let streak = met ? 1 : 0
-  for (let from = start - 7; countFrom(from) >= habit.per_week; from -= 7) streak += 1
+  for (let from = start - 7; countFrom(from) >= timesIn(habit, dateOf(from)); from -= 7) streak += 1
   return { days, count, met, streak }
 }
 

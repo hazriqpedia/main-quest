@@ -99,7 +99,7 @@ export function writeDemoLife(paths: DataPaths) {
     summary: 'You finish what has a first step and drop what does not. Two goals leave room for something with other people in it.',
     themes: [{ title: 'Made by hand', why: 'What you were proudest of this year, you made yourself.' }, { title: 'Open the door', why: 'Your wins came from inviting people in.' }],
     history: [{ title: 'Small and dated gets done', detail: 'The kitchen and the islands both had a month beside them.' }],
-    advice: [{ ref: 'c1', call: 'sharpen', why: 'It has no place or date yet.', title: 'Hang six prints in a small show by June', steps: ['Pick the six prints', 'Ask two cafés for a wall', 'Hang them and invite five friends'], by: '2027-06' }],
+    advice: [{ ref: 'c2', verdict: 'stretch', call: 'shrink', why: 'At RM 100 a month the jar ends the year well short of this. A smaller jar you fill beats a bigger one you do not.' }, { ref: 'c1', verdict: 'doable', call: 'sharpen', why: 'It has no place or date yet.', title: 'Hang six prints in a small show by June', steps: ['Pick the six prints', 'Ask two cafés for a wall', 'Hang them and invite five friends'], by: '2027-06' }],
     suggested: [{ title: 'Cook for friends once a month', area: 'home', year: 2027, why: 'You wrote that the best evenings were at your own table.', steps: ['Choose the first four guests', 'Pick a date in January'] }],
     watch: [{ title: 'August is always full', detail: 'Two goals stopped there in both years.' }],
     questions: ['Which would you miss more next year: the bicycle or the talk?'],

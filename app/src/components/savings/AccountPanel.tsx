@@ -319,6 +319,11 @@ export function AccountPanel({ account, record, data, places, save, remove, onCl
           </p>
         </div>
       )}
+      {goal && data.goal_aims[account.id] && data.goal_aims[account.id]!.target !== goal.target && (
+        <p className="text-xs text-zinc-400">
+          <a href={`#/life/goals/${data.goal_aims[account.id]!.year}`} className="text-zinc-300 underline underline-offset-4">Goals</a> aims for {held(data.goal_aims[account.id]!.target, unit)} by December {data.goal_aims[account.id]!.year}{goal.by && `; this one is for ${shortMonth(goal.by)}`}. Both can be right; change this one under Name and goal.
+        </p>
+      )}
       {account.monthly_sen > 0 && <p className="text-xs text-zinc-500">{rm(account.monthly_sen)} goes in each month from your savings plan.</p>}
 
       <div className="flex flex-wrap gap-x-4 gap-y-1">

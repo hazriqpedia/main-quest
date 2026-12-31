@@ -6,13 +6,15 @@ import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/sche
 import { PUBLIC } from '../money/benchmarks.ts'
 import { isOnce, isOwed } from '../money/assemble.ts'
 import { age } from '../money/insights.ts'
-import { facts as moneyFacts, preview, savings, savingsFacts } from '../money/pipeline.ts'
-import { planFor } from '../money/plan.ts'
+import { facts as moneyFacts, preview, savings, savingsFacts, writeLoansFacts, writePlanFacts } from '../money/pipeline.ts'
+import { forecastTo, planFor, uncovered } from '../money/plan.ts'
+import { transferWaiting } from '../money/savings.ts'
 import { startYear } from '../../core/month.ts'
 import { savingsViewSchema, setupSchema } from '../money/schemas.ts'
 import { activitySummary, follows, healthTicks, moreThanSteps, weighInsOf } from './activity.ts'
 import { readActivity } from './activity-file.ts'
 import { activityStory } from './activity-story.ts'
+import { datedCosts, goalFit, planAhead, planYear, type GoalFit } from './fit.ts'
 import { goalTrack, habitTrack, weightTrack, type GoalTrack, type Held } from './goal-track.ts'
 import { MAX_OPEN_GOALS, goalYears, openGoals, somedayGoals, yearSnapshot, type GoalFacts, type GoalView } from './goals.ts'
 import { planHistory } from './history.ts'
@@ -55,9 +57,10 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
   const years = goalYears(life, goalFacts)
 
   /** Whether the transfer planned into an account this month is still to come. */
-  const waiting = (id: string) =>
-    setup.savings_plan.some((s) => s.account_id === id && s.amount_rm > 0) &&
-    !accounts.get(id)?.history.some((h) => h.type === 'transfer' && h.date.startsWith(month))
+  const waiting = (id: string) => {
+    const account = accounts.get(id)
+    return account !== undefined && transferWaiting(account, account.monthly_sen, setup.payday, today)
+  }
   const hajjAccounts = money.overview.accounts.filter((a) => a.purpose === 'hajj').map((a) => a.id)
   const waitingFor = (goal: GoalView) => (goal.link?.kind === 'account' ? waiting(goal.link.account) : goal.link ? hajjAccounts.some(waiting) : false)
   const numbersFor = (goal: GoalView) => goalNumbers(goal, { today, plan: setup.savings_plan, hajj: money.overview.hajj, waiting: waitingFor(goal) })
@@ -67,6 +70,38 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
     // Gold is never checked against a statement: each purchase is the record.
     const checks = account.history.filter((h) => h.type === 'check' || account.unit === 'g').map((h) => ({ date: h.date, value: h.after })).toReversed()
     return { name: account.name, unit: account.unit, balance: account.balance, series: account.series, checks }
+  }
+  // The plan as far as next year's December, for goals of this year and the next.
+  const thisYear = Number(today.slice(0, 4))
+  const ahead = planAhead(forecastTo(setup, month, `${thisYear + 1}-12`), setup.everyday.length > 0)
+  const events = quietly(() => (existsSync(paths.goals) ? readJson(paths.goals, goalsFileSchema).events : [])) ?? []
+  const plan_years = Object.fromEntries([thisYear, thisYear + 1].map((y) => [y, planYear(y, ahead, datedCosts(events, y, today))]))
+  /**
+   * What a view of either year rests on, looked at from its January whatever today is: a view must not
+   * turn old because a month began, a balance moved or a pay typed in ahead came round.
+   */
+  const year_basis = Object.fromEntries([thisYear, thisYear + 1].map((y) => {
+    const months = forecastTo(setup, `${y}-01`, `${y}-12`)
+    const known = months.flatMap((m) => (m.left_sen === null ? [] : [{ month: m.month, left_sen: m.left_sen }]))
+    // Pay is missing only before the first one typed in, so the year is looked at from there.
+    const over = !known.length || !setup.everyday.length
+      ? null
+      : uncovered(known).filter((_, i) => known[i]!.left_sen < 0).map((m) => [m.month, m.short_sen > 0])
+    return [y, { over, stood: yearSnapshot(y, { birthday: profile?.about.birthday, career: profile?.career ?? [], pay: setup.pay, saved: [], weight: [], today: `${y}-12-31` }) }]
+  }))
+  const fits: Record<string, GoalFit> = {}
+  for (const goal of years.flatMap((y) => y.goals)) {
+    const account = goal.link?.kind === 'account' ? accounts.get(goal.link.account) : undefined
+    const fit = account && goalFit(goal, numbersFor(goal), {
+      today,
+      ahead,
+      costs: plan_years[goal.year]?.dated_costs,
+      checked: account.checked,
+      waiting: waitingFor(goal),
+      set_cost: account.purpose === 'hajj',
+      floor_sen: account.purpose === 'emergency' ? Math.round((money.file.cushion_rm ?? 0) * 100) : 0,
+    })
+    if (fit) fits[goal.id] = fit
   }
   const tracks: Record<string, GoalTrack> = {}
   for (const goal of years.flatMap((y) => y.goals)) tracks[goal.id] = goalTrack(goal, { today, held: heldFor(goal), numbers: numbersFor(goal), waiting: waitingFor(goal) })
@@ -88,6 +123,11 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
     tracks,
     /** What each still needs, by its id. */
     numbers: Object.fromEntries(years.flatMap((y) => y.goals).map((g) => [g.id, numbersFor(g)])),
+    /** Whether the plan supports each goal that follows a ringgit saving, by its id (`fit.ts`). */
+    fits,
+    /** The plan over what is left of this year and over the next: short months and dated costs. */
+    plan_years,
+    year_basis,
     /** The weight goal and the weekly habits through this year, to stand beside the goals. */
     body_track: {
       weight: weightTrack(plan, life.health.weight_goal, weighIns, today),
@@ -118,10 +158,10 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
     profile,
     weigh_ins: weighIns,
     weight: plan,
-    habits: life.health.habits.map(({ id, title, per_week, done }) => {
+    habits: life.health.habits.map(({ id, title, per_week, was, done }) => {
       // Days Apple Health shows count too. They are worked out here, never written into the habit.
       const recorded = new Set(healthTicks(title, activity?.days ?? []))
-      const week = habitWeek({ per_week, done: [...done, ...recorded] }, today)
+      const week = habitWeek({ per_week, was, done: [...done, ...recorded] }, today)
       return {
         id,
         title,
@@ -133,11 +173,12 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
     activity: moved && { ...moved, story: activityStory(moved) },
     body: money.body,
     bmi_limit: PUBLIC.hajj.health_assessment_above_bmi,
-    accounts: money.overview.accounts.map(({ id, name, unit }) => ({ id, name, unit })),
+    /** `goal` is the account's own target on Savings, which may differ from a goal's. */
+    accounts: money.overview.accounts.map(({ id, name, unit, goal }) => ({ id, name, unit, goal: goal && { target: goal.target, by: goal.by } })),
     about: money.about,
     money_health: money.health,
     hajj_turn: money.hajj_turn,
-    based_on: sha256(JSON.stringify([withoutSteps(life), profile, money.about, ...(activity ? [activity.days, activity.weigh_ins] : [])])),
+    based_on: sha256(JSON.stringify([withoutSteps(life), profile, money.about, ...(activity ? [activity.days, activity.weigh_ins] : []), ...planBasisOf(years.filter((y) => y.year >= thisYear).flatMap((y) => y.goals), fits, numbersFor), year_basis[thisYear]!.over])),
   }
 }
 
@@ -157,14 +198,18 @@ function runwayOf(money: ReturnType<typeof savings>) {
   }
 }
 
-/** Ticking a step or taking a plan does not make what Claude wrote out of date. */
-const withoutSteps = (life: Life): Life => ({ ...life, goals: life.goals.map((g) => (g.steps ? { ...g, steps: undefined } : g)) })
+/** What the plan does for each goal it feeds: a changed transfer makes a judgement old, a balance a little higher does not. */
+const planBasisOf = (goals: GoalView[], fits: Record<string, GoalFit>, numbersOf: (goal: GoalView) => ReturnType<typeof goalNumbers>) =>
+  goals.filter((g) => fits[g.id]).map((g) => [g.id, numbersOf(g)?.planned_monthly_sen ?? null, fits[g.id]!.plan_word])
 
-/** A goal without its steps and what is worked out from them, so a view is out of date only when more than that changed. */
-const asWritten = (goal: GoalView) => ({ ...goal, steps: undefined, reached: undefined })
+/** Ticking a step, taking a plan or saying why does not make what Claude wrote out of date. */
+const withoutSteps = (life: Life): Life => ({ ...life, goals: life.goals.map((g) => (g.steps || g.why ? { ...g, steps: undefined, why: undefined } : g)) })
+
+/** A goal without its steps, its why and what is worked out from balances, so a view is out of date only when more than that changed. */
+const asWritten = (goal: GoalView) => ({ ...goal, steps: undefined, why: undefined, reached: undefined, progress: undefined })
 
 /** A goal as Claude reads it: what the user wrote, and what the scripts found. */
-const goalForClaude = (goal: GoalView, track: GoalTrack | undefined, numbers: ReturnType<typeof goalNumbers>) => ({
+const goalForClaude = (goal: GoalView, track: GoalTrack | undefined, numbers: ReturnType<typeof goalNumbers>, fit?: GoalFit) => ({
   id: goal.id,
   year: goal.year,
   title: goal.title,
@@ -187,6 +232,8 @@ const goalForClaude = (goal: GoalView, track: GoalTrack | undefined, numbers: Re
   follows: goal.link ?? null,
   progress: goal.progress,
   numbers,
+  /** Whether the plan supports it. Only for an open goal that follows a ringgit saving. */
+  plan_fit: fit ? { ...fit, plan_word: undefined } : null,
   /** How it moved this year. `pace` is the only pace word allowed; null means it cannot be told yet. */
   track: track && {
     kind: track.kind,
@@ -226,25 +273,34 @@ function said(paths: DataPaths, month: string) {
  * what the money side has found. Written to a file for Claude to read.
  */
 export function lifeFacts(paths: DataPaths, now = new Date()) {
-  const { life, profile, weigh_ins, activity, tracks, numbers, ...overview } = lifeOverview(paths, now)
+  const { life, profile, weigh_ins, activity, tracks, numbers, fits, plan_years, ...overview } = lifeOverview(paths, now)
   const { today } = overview
   const month = today.slice(0, 7)
   const money = quietly(() => moneyFacts(paths, month, now))
   const saved = quietly(() => savingsFacts(paths, now))
+  // Read beside these facts, so it must be as fresh.
+  quietly(() => writePlanFacts(paths, now))
+  quietly(() => writeLoansFacts(paths, now))
   const flags = quietly(() => preview(paths, month, now).flags.map((f) => f.message))
 
   // What the review judges goals from. Worked out here so Claude never has to.
   const days = readActivity(paths)?.days ?? []
   const year = Number(today.slice(0, 4))
   const goalsOf = (wanted: number) =>
-    overview.years.filter((y) => y.year === wanted).flatMap((y) => y.goals).map((goal) => goalForClaude(goal, tracks[goal.id], numbers[goal.id] ?? null))
+    overview.years.filter((y) => y.year === wanted).flatMap((y) => y.goals).map((goal) => goalForClaude(goal, tracks[goal.id], numbers[goal.id] ?? null, fits[goal.id]))
 
   const result = {
     ...overview,
+    /** Only for telling whether a view is old. */
+    year_basis: undefined,
     /** This year's goals only: each year is judged in its own view. */
     goals_to_check: goalsOf(year),
     /** Next year's, for whether everything fits. Their own view judges them. */
     next_year_goals: goalsOf(year + 1),
+    /** The plan over what is left of this year. */
+    plan_year: plan_years[year] ?? null,
+    /** And over the next, for `next_year_goals`. */
+    next_plan_year: plan_years[year + 1] ?? null,
     /** The theme the user set for this year and the next, if any. */
     themes: life.themes.filter((t) => t.year === year || t.year === year + 1),
     /** Goals parked for later: not open in any year, so not to be judged as behind. */
@@ -253,8 +309,9 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
       id: h.id,
       title: h.title,
       per_week: h.per_week,
+      was: h.was ?? [],
       follows: follows(h.title)?.kind ?? null,
-      ...habitRecord({ per_week: h.per_week, done: [...h.done, ...healthTicks(h.title, days)] }, today),
+      ...habitRecord({ per_week: h.per_week, was: h.was, done: [...h.done, ...healthTicks(h.title, days)] }, today),
     })),
     time_ahead: [timeAhead(year, today), timeAhead(year + 1, today)],
     recently: recently({
@@ -353,8 +410,10 @@ export function yearCanBeReviewed(overview: Overview, year: number): boolean {
 export function yearBasedOn(overview: Overview, year: number): string {
   const record = yearRecord(overview, year)
   // A year being planned draws on every year before it and on Someday, so a change there counts too.
-  const ahead = isPlanning(overview.today, year) ? [overview.years.filter((y) => y.year < year).map((y) => y.goals.map(asWritten)), overview.someday.map(asWritten)] : []
-  return sha256(JSON.stringify([year, record && { ...record.entry, goals: record.entry.goals.map(asWritten) }, record?.snapshot, overview.about, overview.life.themes.find((t) => t.year === year) ?? null, ...ahead]))
+  // The running year counts all year: its January draft still shows where the year's own review has not judged a goal.
+  const planning = isPlanning(overview.today, year) || year === Number(overview.today.slice(0, 4))
+  const ahead = planning ? [overview.years.filter((y) => y.year < year && y.goals.length > 0).map((y) => y.goals.map(asWritten)), overview.someday.map(asWritten), planBasisOf(record?.entry.goals ?? [], overview.fits, (g) => overview.numbers[g.id] ?? null), overview.year_basis[year] ?? null] : []
+  return sha256(JSON.stringify([year, record && { ...record.entry, goals: record.entry.goals.map(asWritten) }, planning ? null : record?.snapshot, overview.about, overview.life.themes.find((t) => t.year === year) ?? null, ...ahead]))
 }
 
 /**
@@ -379,7 +438,9 @@ export function lifeYearFacts(paths: DataPaths, year: number, now = new Date()) 
     looking: planning ? 'ahead' : 'back',
     today,
     // Only what is still to come can be planned by months left.
-    goals: entry.goals.map((goal) => goalForClaude(goal, overview.tracks[goal.id], planning ? (overview.numbers[goal.id] ?? null) : null)),
+    goals: entry.goals.map((goal) => goalForClaude(goal, overview.tracks[goal.id], planning ? (overview.numbers[goal.id] ?? null) : null, planning ? overview.fits[goal.id] : undefined)),
+    /** The plan over that year, for one being planned: months nothing covers, and dated costs. */
+    plan_year: planning ? (overview.plan_years[year] ?? null) : null,
     done: entry.done,
     total: entry.total,
     happened: entry.happened.map((h) => h.text),

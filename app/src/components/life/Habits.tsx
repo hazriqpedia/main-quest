@@ -1,8 +1,9 @@
 /** A few things done each week, ticked day by day, with the weeks met in a row. */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { changeTimes } from '../../../../domains/life/weight.ts'
 import type { LifeData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
-import { field, quiet, toggleOff, toggleOn } from '../../form.ts'
+import { field, quiet, today, toggleOff, toggleOn } from '../../form.ts'
 import { dayLabel } from '../../format.ts'
 import { TrashButton } from '../rows.tsx'
 import { Form } from '../savings/forms.tsx'
@@ -13,10 +14,27 @@ const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 const NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const IDEAS = ['Walk 30 minutes', 'Strength training', 'Sleep before midnight']
 
+function Times({ label, value, onPick, focus }: { label: string; value: number; onPick: (n: number) => void; focus?: boolean }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+      Times a week
+      {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+        <button key={n} type="button" autoFocus={focus && n === value} aria-pressed={value === n} className={value === n ? toggleOn : toggleOff} onClick={() => onPick(n)}>{n}</button>
+      ))}
+    </div>
+  )
+}
+
 export function Habits({ data, write }: { data: LifeData; write: Write }) {
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [times, setTimes] = useState(3)
+  /** The habit whose times a week are being changed, and the one just saved. */
+  const [changing, setChanging] = useState<string>()
+  const [saved, setSaved] = useState<string>()
+  /** The Change button that was opened: the numbers go away once one is picked, so the keyboard goes back to it. */
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => { setChanging(undefined); opener.current?.focus() }
   const names = new Set(data.habits.map((h) => h.title.toLowerCase()))
 
   const toggle = (id: string, date: string, done: boolean) =>
@@ -27,6 +45,11 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
         habits: life.health.habits.map((h) => (h.id === id ? { ...h, done: done ? [...h.done, date] : h.done.filter((d) => d !== date) } : h)),
       },
     })).catch(() => undefined)
+  const change = (id: string, per_week: number) =>
+    void write((life) => ({ ...life, health: { ...life.health, habits: life.health.habits.map((h) => (h.id === id ? changeTimes(h, per_week, today()) : h)) } })).then(
+      () => { close(); setSaved(id) },
+      () => undefined,
+    )
   const add = (name: string, per_week: number) =>
     write((life) => ({ ...life, health: { ...life.health, habits: [...life.health.habits, { id: crypto.randomUUID(), title: name, per_week, done: [] }] } }))
 
@@ -41,6 +64,18 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
               <span className="block text-xs tabular-nums text-zinc-500">
                 {habit.week.count} of {habit.per_week} this week{habit.week.met && ' ✓'}
                 {habit.week.streak > 1 && ` · ${habit.week.streak} weeks in a row`}
+                {!demo && (
+                  <button
+                    type="button"
+                    aria-expanded={changing === habit.id}
+                    aria-label={`Change times a week: ${habit.title}`}
+                    className={`${quiet} ml-2 underline underline-offset-4`}
+                    onClick={(e) => { opener.current = e.currentTarget; setSaved(undefined); setChanging(changing === habit.id ? undefined : habit.id) }}
+                  >
+                    Change
+                  </button>
+                )}
+                <span role="status" className="ml-2 text-zinc-400">{saved === habit.id && 'Saved'}</span>
               </span>
               <CheckLine checks={data.view?.health.checks} about={habit.id} />
               {habit.follows && (
@@ -65,6 +100,18 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
                 </button>
               ))}
             </span>
+            {changing === habit.id && (
+              <div className="order-last w-full space-y-1" onKeyDown={(e) => { if (e.key === 'Escape') close() }}>
+                <Times focus label={`Times a week: ${habit.title}`} value={habit.per_week} onPick={(n) => (n === habit.per_week ? close() : change(habit.id, n))} />
+                <p className="text-xs text-zinc-500">
+                  From this week. Earlier weeks stay as they were.{' '}
+                  {(() => {
+                    const other = data.body_track.habits.find((h) => h.id === habit.id)?.suggested
+                    return other && (other.direction === 'lower' ? `Your last weeks point to ${other.per_week}.` : `You met it nearly every week lately, so ${other.per_week} may fit.`)
+                  })()}
+                </p>
+              </div>
+            )}
             {!demo && (
               <TrashButton
                 label={`Remove habit ${habit.title}`}
@@ -87,12 +134,7 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
           }}
         >
           <input autoFocus aria-label="Habit" placeholder="What will you do?" className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
-          <div role="group" aria-label="Times a week" className="flex flex-wrap items-center gap-1.5 text-xs text-zinc-500">
-            Times a week
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <button key={n} type="button" aria-pressed={times === n} className={times === n ? toggleOn : toggleOff} onClick={() => setTimes(n)}>{n}</button>
-            ))}
-          </div>
+          <Times label="Times a week" value={times} onPick={setTimes} />
         </Form>
       ) : (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">

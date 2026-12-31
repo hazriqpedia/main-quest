@@ -259,6 +259,20 @@ describe('Life: weight goal and habits', () => {
 describe('Life: Apple Health', () => {
   const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('en-CA')
 
+  it('changes how often a habit is done, and keeps what it was', async () => {
+    const life = stored()
+    writeFileSync(paths.life, JSON.stringify({ ...life, health: { habits: [{ id: 'w', title: 'Stretch', per_week: 3, done: ['2025-01-06'] }] } }))
+    await open('health')
+    fireEvent.click(await screen.findByRole('button', { name: 'Change times a week: Stretch' }))
+    const times = within(screen.getByRole('group', { name: 'Times a week: Stretch' }))
+    expect(screen.getByText(/From this week. Earlier weeks stay as they were/)).toBeTruthy()
+    expect(document.activeElement).toBe(times.getByRole('button', { name: '3' }))
+    fireEvent.click(times.getByRole('button', { name: '2' }))
+    await waitFor(() => expect(stored().health.habits[0]).toMatchObject({ per_week: 2, was: [{ per_week: 3 }], done: ['2025-01-06'] }))
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved'))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change times a week: Stretch' }))
+  })
+
   it('ticks a walk habit from the records without writing into it', async () => {
     const life = stored()
     writeFileSync(paths.life, JSON.stringify({ ...life, health: { habits: [{ id: 'w', title: 'Walk 30 minutes', per_week: 3, done: [] }] } }))
