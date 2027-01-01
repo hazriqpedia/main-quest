@@ -331,6 +331,27 @@ export interface Diff {
 
 const keyOf = (t: Transaction) => [t.date, t.time ?? '', t.amountSen, t.rawCategory.toLowerCase(), t.subcategory ?? '', t.merchant, t.method ?? ''].join('|')
 
+/** What stays the same when a purchase is edited or part of it is repaid. */
+const sameBuy = (t: Transaction) => [t.date, t.time ?? '', t.merchant].join('|')
+
+/** The purchases in `next` that are really new: not in the current file, and not an edit of one that was. */
+export function newRows(current: Transaction[] | null, next: Transaction[]): Transaction[] {
+  const left = new Map<string, Transaction[]>()
+  for (const t of current ?? []) left.set(keyOf(t), [...(left.get(keyOf(t)) ?? []), t])
+  const unseen = next.filter((t) => !left.get(keyOf(t))?.pop())
+  // Rows of the old file with no match are the ones edited since, or dropped.
+  const changed = new Map<string, number>()
+  for (const t of [...left.values()].flat()) changed.set(sameBuy(t), (changed.get(sameBuy(t)) ?? 0) + 1)
+  return unseen.filter((t) => {
+    const edits = changed.get(sameBuy(t)) ?? 0
+    if (edits > 0) changed.set(sameBuy(t), edits - 1)
+    return edits === 0
+  })
+}
+
+/** Whether a file is one this app pulled, not an export the person dropped in. */
+export const isPull = (existing: string) => existing.split('\n', 1)[0] === HEADER.join(',')
+
 /** What replacing the current export with the new one would change, counting what the app counts (purchases). */
 export function diffRows(current: Transaction[] | null, next: Transaction[]): Diff {
   const have = new Map<string, number>()
@@ -355,7 +376,7 @@ export function diffRows(current: Transaction[] | null, next: Transaction[]): Di
  */
 export function onlyAdds(existing: string | null, current: Transaction[] | null, diff: Diff, checked: Check): boolean {
   if (!checked.matches || diff.removed > 0) return false
-  return existing === null || (current !== null && existing.split('\n', 1)[0] === HEADER.join(','))
+  return existing === null || (current !== null && isPull(existing))
 }
 
 /** The purchases a CSV holds, or null for no file. */

@@ -125,7 +125,7 @@ describe('Close a month', () => {
 
 /** What the server says about a pull. Invented. */
 const pulled = (state: BelanjaSyncResult['state'], extra: Partial<BelanjaSyncResult> = {}): BelanjaSyncResult => ({
-  state, month: '2026-10', through: '2026-10-31', entries: 5, purchases: 5, diff: { added: 2, removed: 0, unchanged: 3 },
+  state, month: '2026-10', through: '2026-10-31', entries: 5, purchases: 5, diff: { added: 2, removed: 0, unchanged: 3 }, came: { count: 2, total_sen: 2_000, kinds: [['food', 2]], biggest: null },
   total_matches: true, spending_sen: 10_000, belanja_spending_sen: 10_000, refunds_sen: 0, had_export: true,
   shared: { count: 0, others_sen: 0, bills: [], unmatched_repayments: 0, ambiguous: 0, over: 0, ious_checked: true, ious_incomplete: false },
   ...extra,

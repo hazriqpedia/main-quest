@@ -17,7 +17,7 @@ export interface PageScore {
 
 export function Score({ value, total, words, onOpen }: PageScore) {
   const blocks = Math.min(total, BLOCKS)
-  const filled = total > BLOCKS ? Math.round((value / total) * BLOCKS) : value
+  const filled = total > BLOCKS ? Math.floor((value / total) * BLOCKS) : value
   const inner = (
     <>
       <span className="block tabular-nums">

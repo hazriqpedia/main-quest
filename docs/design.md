@@ -97,7 +97,7 @@ Review and Savings answer a question, so they lead with the answer.
 
 ## Money figures
 
-- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: Next, then money in and out, cards, everyday buying against the plan, utility bills, savings against the target, each higher or lower than last month with an arrow and no colour, then the Review link; Review has a “← This month” link), and says what the month itself cost. Under it on Review, **Where your pay went** splits the pay by how it left: credit cards, paid from bank, savings, and what is left or **Short**. A bill paid by card is inside the card's part, never beside it, or it would count twice; a small line says how much of the statements was bills and pay later. A red line marks where the pay ran out, with the rest of the bar dimmed, not covered. The Dashboard shows only the headline figure.
+- **Spending money left** is the headline on Review and the Dashboard (This month shows totals but no balance: money in, money out ("at least" while an amount is missing) with the change from last month, what is moved to savings, then the Review link; Review has a “← This month” link), and says what the month itself cost. Under it on Review, **Where your pay went** splits the pay by how it left: credit cards, paid from bank, savings, and what is left or **Short**. A bill paid by card is inside the card's part, never beside it, or it would count twice; a small line says how much of the statements was bills and pay later. A red line marks where the pay ran out, with the rest of the bar dimmed, not covered. The Dashboard shows only the headline figure.
 - A card statement is attached under its card; one line says when it was attached and what the check found. **Read it and fill in the amount** puts the statement's total in an empty amount box; a typed amount is only replaced with **Use this amount**. The full check is on Review, each list folded with a sentence on why it matters.
 - About lists every skill: what it does, what it makes, when. A test keeps it complete.
 
@@ -158,7 +158,7 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 - It answers, in order: what have I put by, where is it, what is it for, is it growing; then what Claude thinks.
 - **Top:** the total, what was added since a fair month (one where most of the money had been checked), how much could be used; the money score as the header's score, which goes to its explanation. No line from Claude here: its steps are at the foot, and what needs a tap is in To do.
 - **Your savings:** grouped by **Where it is** (the default) or **What it is for**, remembered. Either way the order is by what the money is for (Emergency, Hajj, Growing, Retirement, as the side card lists them), then the largest first. One line per account, thin rules between, no boxes: name, the other grouping and the goal in words, a thin line of the checked balances, the change, the balance. A place gets a heading only when it holds two or more accounts, so no name is said twice. A dot after the name where Claude has something to say (grey; filled: look again; ring: add more), named in a key under the list; no badges. An account opens under its own line.
-- **Side column** (scrolls with the page, follows it on a narrow window): **To do** (everything that waits for a tap, by kind with the accounts named, as **Next** does on This month), the total over time with put in and earned, What it is for, **Worth knowing** (at most three facts, by script; nothing that is in To do).
+- **Side column** (scrolls with the page, follows it on a narrow window): **To do** (everything that waits for a tap, by kind with the accounts named, as To do does on This month), the total over time with put in and earned, What it is for, **Worth knowing** (at most three facts, by script; nothing that is in To do).
 - **Under the list:** Targets (emergency money and Hajj side by side, the share large).
 - **Folded under that, each with its answer shown large:** If your pay stopped (one months figure, the one the score uses), Retirement and EPF, What your money is in.
 - **Claude's view** is last, full width and open: the score, the summary, up to three spotlights, then tabs (What to do, Easy to ignore, Going well, Where new money could go), then questions.
@@ -203,15 +203,17 @@ Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 
 - **Focus is always visible.** Enter moves to the next field to fill.
 - Inputs are zinc-900 with a zinc-800 border and 8px radius.
 
-## Reminders
+## This month and its reminders
 
-One card, **Next**, on top of This month's side column, for everything not done. No second list.
+The rows are the only list of what is to pay or move. Nothing is named twice.
 
-- **Only what can be done today,** grouped by what you do (attach, enter, pay, move), in order of what presses. Every name shows; a tap goes to its row. A statement that is not out yet waits under Later.
-- **A small countdown** in the heading, not a card: to the month's payday, and once that has passed, to the next month ("8 days to January 2027").
-- **Before a month begins** it only says what comes when, and **As planned** replaces the totals: money in, money out and **Exceeds** when the plan is more than the pay, by Planning's own forecast. How to close it belongs on Planning.
-- Done, it says "✓ All paid" in one line.
-- A group can be ticked with one tap, with Undo. Nothing is ticked, filled in or moved without a tap.
+- **The answer first:** the large words say what is left ("7 to go"), what is late ("Water is 2 days late", red), **All paid**, **Ready to close**, what went out once closed, or when the month begins. The corner counts what is paid or moved, while the month is open.
+- **Rows** stay under Bills, Credit cards and Savings, by due date. What was ticked when the page opened sinks to the bottom of its group; a row never moves as it is ticked.
+- **To do** holds only what has no row: the limit warning, ticking what Belanja says is paid, last month's unticked, receipts, purchases (sync), card purchases missing from Belanja, closing.
+- **Your month** is a small calendar of payday and due days. A day fills once everything due on it is ticked. It never says a day had no spending.
+- **Colour:** late is red; due within 3 days is amber, on the most pressing one only.
+- **Before a month begins** it says when it starts, and **As planned** shows Planning's own forecast.
+- Nothing is ticked or filled in without a tap.
 
 ## Charts
 
@@ -219,4 +221,4 @@ Greys only, to keep the no-colour rule. Because identity cannot rest on colour, 
 
 ## Not doing
 
-No pixel fonts for body text or headings, no game wording ("quest log", "level up") apart from Your card on Setup, no sprites or sounds, and no animation except three: the Dashboard greeting changing language, a slow gleam on **Refresh** while a view of Claude's is behind the records, and a text-sized, multicolour firework beside "✓ All paid" (`AllPaid`). It bursts three times in three colours, then turns white and stays; it is white and still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.
+No pixel fonts for body text or headings, no game wording ("quest log", "level up") apart from Your card on Setup, no sprites or sounds, and no animation except these: the Dashboard greeting changing language, a slow gleam on **Refresh** while a view of Claude's is behind the records, This month's tick stroking in and its large words rising as the count changes, and a multicolour firework (beside **All paid** on This month, once a month; elsewhere as before). It bursts three times in three colours, then turns white and stays. All of it stands still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.

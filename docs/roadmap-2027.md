@@ -60,7 +60,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 3 | **Finish the month in one path:** statements, ticks, balances, then one press does the rest | product-owner | High | planned | Q2 | 1 | L | 100, financial-advisor, designer |
 | 102 | **The app backs itself up when you close a month,** and one button checks the backup opens | security | High | planned | Q2 | data | M | 100 |
 | 54 | Claude sessions that build the app cannot open or change your records | security | Medium | planned | Q2 | data | S | nothing |
-| 6 | Tick the bills Belanja says are paid, in one tap, with undo | financial-advisor | Medium | planned | Q2 | 3 | S | security, data-scientist, the user |
 | 10 | A Mac notification when a bill is nearly due and not ticked, without names or amounts | product-owner | Medium | planned | Q2 | 1 | M | 120, security |
 | 70 | A shorter Dashboard: one thing to do first, and every bill | product-owner | Medium | planned | Q2 | 1 | S | nothing |
 | 30 | Review is a tab again in Credit's place; Ask and Setup have words | designer | Medium | planned | Q2 | 1 | S | financial-advisor |
@@ -76,6 +75,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 |---|---|---|---|---|---|---|---|---|
 | 129 | Next month's review says whether spending stayed within the limit it set | financial-advisor | Low | proposed | Q2 | 2 | S | data-scientist; a new saved field older copies refuse |
 | 130 | A month synced to the 28th no longer counts as complete. Past scores may move, so it ships alone | data-scientist | Low | proposed | Q2 | 2 | S | financial-advisor |
+| 132 | A closed month's totals on This month stay as closed, instead of following today's Setup | financial-advisor | Low | proposed | Q2 | data | S | data-scientist |
 | 36 | **Try a trip or a new monthly payment beside today's plan,** then save it | financial-advisor | Medium | planned | Q3 | 5 | M | 101, data-scientist |
 | 16 | Every figure in Claude's monthly advice is checked against your records | data-scientist | Medium | planned | Q3 | 2 | M | nothing |
 | 11 | Health arrives daily by itself, if a one-week trial on the iPhone works | data-scientist | Medium | planned | Q3 | 3 | M | security |
@@ -104,7 +104,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 43 | Six invented months check that Claude's monthly advice is still right | data-scientist | Low | planned | Later | 2 | S | nothing |
 | 67 | GitHub also opens every screen before a change is accepted | engineer | Low | planned | Later | data | S | nothing |
 | 56 | The Dashboard says when sync has left two copies of a file | engineer | Low | planned | Later | data | S | nothing |
-| 23 | Ticks from Belanja for savings, instalments and card payments too | financial-advisor | Low | planned | Later | 3 | M | 6, security |
+| 23 | Ticks from Belanja for savings, instalments and card payments too | financial-advisor | Low | planned | Later | 3 | M | security |
 | 121 | Belanja's entry ids are kept, so a changed purchase can be told from a new one. Split from 1 | data-scientist | Low | proposed | Later | 3 | S | security |
 | 124 | Add a coffee from your phone, through an inbox you approve. First find out what can write there safely | product-owner | Low | proposed | Later | 3 | M | 122, security, the user |
 
@@ -112,6 +112,8 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 131 | This month: one list ticked in place, the answer first, a calendar, what came in after a sync, quicker typing and file drop | financial-advisor | built | 2027-01-01 | 1 |
+| 6 | Tick the bills Belanja says are paid, in one tap, with undo | financial-advisor | built | 2027-01-01 | 3 |
 | 126 | Review looks ahead: what next month has to spend, what lands and a limit; a month with nothing entered is useful | financial-advisor | built | 2027-01-01 | 2 |
 | 127 | Review in design 2.0, Claude's view at the foot | financial-advisor | built | 2027-01-01 | 1 |
 | 128 | A warning while the month can still change, on Review and the Dashboard | financial-advisor | built | 2027-01-01 | 2 |

@@ -7,12 +7,13 @@
  *  - Claude only fetches. What Belanja sent is read from the stream here, turned into the same CSV the
  *    export is, and checked against Belanja's own count and total. Claude's own words are ignored.
  *  - nothing is saved until the person has seen what would change and said so. The one exception is Refresh and
- *    Close on Review (`save_new`), where a pull that only adds purchases is saved at once (`onlyAdds`).
+ *    Close on Review, and This month’s button (`save_new`), where a pull that only adds purchases is saved at once (`onlyAdds`).
  */
 import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { DataPaths } from '../../core/paths.ts'
+import { readJson } from '../../core/files.ts'
 import { isMonth } from '../../core/month.ts'
 import {
   BELANJA_BILLS,
@@ -24,6 +25,8 @@ import {
   billsResultSchema,
   check,
   diffRows,
+  isPull,
+  newRows,
   findResultSchema,
   iousResultSchema,
   onlyAdds,
@@ -42,8 +45,12 @@ import {
   type Check,
   type Diff,
 } from '../../domains/money/belanja-sync.ts'
-import type { BelanjaBill } from '../../domains/money/schemas.ts'
-import type { BelanjaSyncResult } from '../shared.ts'
+import { isDue } from '../../domains/money/assemble.ts'
+import { markBills, type CountedBill } from '../../domains/money/bill-match.ts'
+import { categorize } from '../../domains/money/categorize.ts'
+import type { Transaction } from '../../domains/money/parse.ts'
+import { logSchema, merchantRulesSchema, setupSchema, type BelanjaBill, type MerchantRule } from '../../domains/money/schemas.ts'
+import type { BelanjaSyncResult, CameIn } from '../shared.ts'
 import { CONNECTOR_HIDDEN, extraBuiltIns, runClaude, type Runner } from './assist.ts'
 import { RequestError, belanjaAddedOn, checkMonth, checkOpen, saveBelanja, summarise } from './records.ts'
 
@@ -113,6 +120,7 @@ interface Pending {
   bills?: BelanjaBill[]
   correcting: boolean
   expires: number
+  came: CameIn
 }
 const pending = new Map<string, Pending>()
 const keyOf = (paths: DataPaths, month: string) => `${paths.base}|${month}`
@@ -268,6 +276,8 @@ export async function syncMonth(
     current = null
   }
   const diff: Diff = diffRows(current, rows)
+  // Beside a hand export nothing can be told apart as new, so nothing is called that.
+  const came = cameIn(paths, month, rows, existing === null || isPull(existing) ? newRows(current, rows) : [])
   const record = {
     // Kept from last time when Belanja could not say.
     bills: bills ?? readBelanjaNote(paths, month)?.bills,
@@ -285,6 +295,7 @@ export async function syncMonth(
     entries: summary.entries,
     purchases: rows.length,
     diff,
+    came,
     total_matches: checked.matches,
     spending_sen: checked.spending_sen,
     belanja_spending_sen: checked.belanja_spending_sen,
@@ -312,7 +323,7 @@ export async function syncMonth(
     writeBelanjaSync(paths, month, record, now)
     return { ...result, state: 'unchanged', ...summarise(paths, month, now) }
   }
-  pending.set(keyOf(paths, month), { csv, month, correcting, expires: now.getTime() + PENDING_MS, ...record })
+  pending.set(keyOf(paths, month), { csv, came, month, correcting, expires: now.getTime() + PENDING_MS, ...record })
   if (request.save_new === true && !correcting && onlyAdds(existing, current, diff, checked)) {
     const { summary: totals, problem } = applySync(paths, { month }, now)
     return { ...result, state: 'added', summary: totals, problem }
@@ -320,8 +331,37 @@ export async function syncMonth(
   return { ...result, state: existing === null ? 'new' : 'changed' }
 }
 
+/** The purchases this pull brought that were not here before, counted by kind. Bills logged there are not shopping. */
+function cameIn(paths: DataPaths, month: string, rows: Transaction[], added: Transaction[]): CameIn {
+  let rules: MerchantRule[] = []
+  let bills: CountedBill[] = []
+  try {
+    if (existsSync(paths.merchantRules)) rules = readJson(paths.merchantRules, merchantRulesSchema).rules
+    const amounts = existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema).amounts : {}
+    if (existsSync(paths.setup)) {
+      bills = readJson(paths.setup, setupSchema)
+        .commitments.filter((c) => isDue(c, month))
+        .map((c) => ({ id: c.id, name: c.name, kind: c.kind, paid_sen: amounts[c.id] === undefined && c.variable ? null : Math.round((amounts[c.id] ?? c.amount_rm) * 100) }))
+    }
+  } catch {
+    // A broken file is reported where it is read; here it only costs the kinds.
+  }
+  const marked = markBills(rows.map((p) => categorize(p, rules)), bills)
+  const fresh = new Set(added)
+  const bought = marked.filter((p, at) => fresh.has(rows[at]!) && !p.commitmentId)
+  const kinds = new Map<string, number>()
+  for (const p of bought) kinds.set(p.category, (kinds.get(p.category) ?? 0) + 1)
+  const biggest = [...bought].sort((a, b) => b.amountSen - a.amountSen)[0]
+  return {
+    count: bought.length,
+    total_sen: bought.reduce((total, p) => total + p.amountSen, 0),
+    kinds: [...kinds].sort((a, b) => b[1] - a[1]),
+    biggest: biggest && biggest.amountSen > 0 ? { shop: biggest.merchant, date: biggest.date, amount_sen: biggest.amountSen } : null,
+  }
+}
+
 /** Saves what was pulled, after the person has seen the difference. The browser says which month, never what to write. */
-export function applySync(paths: DataPaths, request: { month?: unknown }, now = new Date()): { rows: number; added_on: string | null } & ReturnType<typeof summarise> {
+export function applySync(paths: DataPaths, request: { month?: unknown }, now = new Date()): { rows: number; added_on: string | null; came: CameIn } & ReturnType<typeof summarise> {
   const month = typeof request.month === 'string' ? request.month : ''
   if (!isMonth(month)) throw new RequestError(400, 'Month must look like 2026-11.')
   const waiting = pending.get(keyOf(paths, month))
@@ -345,5 +385,5 @@ export function applySync(paths: DataPaths, request: { month?: unknown }, now = 
     now,
   )
   pending.delete(keyOf(paths, month))
-  return { rows, added_on: belanjaAddedOn(paths, month), ...summarise(paths, month, now) }
+  return { rows, came: waiting.came, added_on: belanjaAddedOn(paths, month), ...summarise(paths, month, now) }
 }

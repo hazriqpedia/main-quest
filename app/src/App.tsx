@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { addMonths, isMonth } from '../../core/month.ts'
+import { isMonth } from '../../core/month.ts'
 import type { MonthStates } from '../shared.ts'
 import { api, demo } from './api.ts'
 import { Icon } from './components/icons.tsx'
@@ -90,7 +90,6 @@ export function App() {
   const thisYear = Number(now.slice(0, 4))
   const [states, setStates] = useState<MonthStates>({})
   const month = route.month ?? thisMonth
-  const before = addMonths(thisMonth, -1)
 
   useEffect(() => {
     const update = () => setRoute(readHash())
@@ -198,11 +197,6 @@ export function App() {
             </a>
             <Review key={month} month={month} />
           </>
-        )}
-        {route.page === 'month' && month === thisMonth && states[before] === 'open' && (
-          <p className="mb-4 text-sm text-zinc-400">
-            {monthLabel(before)} is still open. <a href={`#/month/${before}`} className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-zinc-100">Finish it</a>
-          </p>
         )}
         {route.page === 'month' && <MonthForm key={month} month={month} today={now} onSaved={refreshStates} />}
       </main>

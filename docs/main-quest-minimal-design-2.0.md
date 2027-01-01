@@ -53,6 +53,7 @@ In this order:
 **Top right: the score, and only the score** (`PageHeader score`).
 
 - `value/total` (`text-4xl`, the total in `zinc-600`), what it counts, then blocks. Over ten parts, ten blocks, each a tenth.
+- Blocks round down: one short of the whole never shows full.
 - Tapping it goes to where it is explained, on the same page.
 - A score is **fair** when a script works it out from records, the user can change it by doing something, and there is a place that explains it. Without a fair score the corner stays empty. Never invent one to fill it.
 - No buttons in the header's corner. Actions live in the body or the side column.
@@ -127,6 +128,8 @@ Check old balances
 No bullets and no numbers: a thin rule between items, as with rows.
 
 Nothing in To do is repeated in Worth knowing or in an alert elsewhere. No card when there is nothing to do.
+
+Where the list in the main column is itself what is to do (This month's rows), To do holds only the jobs that have no row. Nothing is listed twice.
 
 ### Rows
 
@@ -273,7 +276,7 @@ One symbol means one thing across the app. A new meaning gets a new symbol in `i
 | Nothing written yet | a bordered button, as it starts something |
 | Claude at work | what it is doing, with **Stop** |
 
-The gleam is the one moving thing besides the firework, and stands still for people who prefer reduced motion.
+The gleam, the firework, and on This month the tick stroking in and the count rising, are all that moves. Each stands still for people who prefer reduced motion.
 
 - A plain link or quiet text first (`quiet`), a bordered button (`secondary`) when it starts something, the white button (`primary`) once per view.
 - Switches between two groupings are pressed buttons (`toggleOn`, `toggleOff`) beside the section title, and are remembered.
@@ -311,8 +314,9 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 | Coffee | Yes. No score, and one column. Add is its one white button |
 | Things | Yes. No score, and one column. Add is its one white button |
 | Review | Yes. The month score is in the corner once a month has ended. The month ahead is its raised card, and the only white button starts a month with nothing entered |
-| This month, Planning, Loans, Credit, Finance › Year, Life › Year, Career | Not yet |
+| This month | Yes. The corner counts what is paid or moved, while the month is open. The rows are the list, so To do holds only what has no row |
+| Planning, Loans, Credit, Finance › Year, Life › Year, Career | Not yet |
 | Health | Yes. No score: the way to a goal reads 0 for weeks and moves with water. The large words are the history while earlier losses came back, else the weight |
 | Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |
 
-Refresh already leads every Claude view built with `Verdict` or `ClaudeNote`. This month still shows "due within 3 days" in red; it turns amber when the screen is moved.
+Refresh already leads every Claude view built with `Verdict` or `ClaudeNote`.

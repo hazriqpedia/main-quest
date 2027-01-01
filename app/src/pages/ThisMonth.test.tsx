@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { loadMonths } from '../../server/dashboardData.ts'
-import { readRecords, saveLog, saveStatement, summarise } from '../../server/records.ts'
+import { readRecords, saveBelanja, saveLog, saveStatement, summarise } from '../../server/records.ts'
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
 import type { Runner } from '../../server/assist.ts'
@@ -85,6 +85,9 @@ beforeEach(() => {
       } catch (error) {
         return { ok: false, status: (error as { status?: number }).status ?? 500, json: async () => ({ error: (error as Error).message }) }
       }
+    } else if (pathname === '/api/belanja') {
+      const rows = saveBelanja(paths, month, JSON.parse(options!.body!).csv, false)
+      body = { rows, added_on: null, ...summarise(paths, month) }
     } else if (pathname === '/api/receipts') body = readReceiptsFor(paths, month)
     else if (pathname === '/api/receipt' && options?.method === 'PUT') body = decideReceipt(paths, JSON.parse(options.body!))
     else throw new Error(`Unexpected request ${pathname}`)
@@ -113,213 +116,199 @@ const type = (label: string, value: string) => {
 const tick = (label: string) => fireEvent.click(screen.getByRole('checkbox', { name: label }))
 const log = () => JSON.parse(readFileSync(paths.log('2026-11'), 'utf8'))
 
-describe('This month: next', () => {
-  it('lists cards and bills that have no amount yet, and never says all paid', async () => {
-    const summary = await open()
+const head = () => document.querySelector('header')!.textContent!
+const due = (id: string, day: number) => {
+  const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+  writeFileSync(paths.setup, JSON.stringify({ ...setup, commitments: setup.commitments.map((c: { id: string }) => (c.id === id ? { ...c, due_day: day } : c)) }))
+}
+const on = async (today: string, month = '2026-11') => {
+  cleanup()
+  render(<MonthForm month={month} today={today} onSaved={() => {}} />)
+  await screen.findByRole('complementary')
+}
 
-    expect(summary.getByText('4 to do')).toBeTruthy()
-    expect(summary.getByText('Attach the Demo card statement')).toBeTruthy()
-    expect(summary.getByRole('button', { name: 'Demo card statement: enter the amount' })).toBeTruthy()
-    expect(summary.getByRole('button', { name: 'Electricity: enter the amount' })).toBeTruthy()
-    // Every bill and saving is named, none folded away.
-    expect(summary.getByRole('button', { name: 'Rent: RM 900.00' })).toBeTruthy()
-    expect(summary.getByRole('button', { name: 'Transfer to Emergency fund: RM 500.00' })).toBeTruthy()
-    expect(summary.queryByText(/All paid/)).toBeNull()
-    expect(summary.queryByText(/Still to enter|Everything is entered/)).toBeNull()
+describe('This month: the answer first', () => {
+  it('says how many are left, and never all paid while an amount is missing', async () => {
+    await open()
+    expect(head()).toContain('4 to go')
+    expect(head()).toContain('2 amounts to come')
+    expect(head()).toContain('0/4')
+    expect(head()).not.toContain('All paid')
   })
 
-  it('jumps to the empty field when a missing amount is chosen', async () => {
-    const summary = await open()
-    fireEvent.click(summary.getByRole('button', { name: /Demo card statement/ }))
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Demo card statement' }))
+  it('names each payment once: the row is the only list', async () => {
+    const side = await open()
+    expect(screen.getAllByRole('checkbox', { name: 'Rent paid' })).toHaveLength(1)
+    expect(side.queryByText('Rent')).toBeNull()
   })
 
-  it('keeps a card listed after its amount is typed, until ticked', async () => {
-    const summary = await open()
-    type('Demo card statement', '700')
-
-    await waitFor(() => expect(summary.getByRole('button', { name: /Demo card statement.*RM 700.00/ })).toBeTruthy(), SAVED)
-    tick('Demo card paid')
-    await waitFor(() => expect(summary.queryByRole('button', { name: /Demo card statement/ })).toBeNull(), SAVED)
-    await waitFor(() => expect(log().settled).toContain('demo-card'), SAVED)
+  it('counts down to payday in the small line', async () => {
+    await open()
+    expect(head()).toContain('Payday in 15 days')
+    await on('2026-11-26')
+    expect(head()).toContain('5 days to December 2026')
+    expect(head()).not.toContain('Payday')
   })
 
-  it('ticks a group with one tap, only what has an amount, and takes it back', async () => {
-    const summary = await open()
-    type('Demo card statement', '700')
-    await waitFor(() => expect(summary.getByText('Pay 2 bills')).toBeTruthy(), SAVED)
-    fireEvent.click(summary.getByRole('button', { name: 'Paid both' }))
-
-    expect(summary.getByText(/2 ticked/)).toBeTruthy()
-    await waitFor(() => expect(log().settled.sort()).toEqual(['demo-card', 'rent']), SAVED)
-    // Electricity has no amount, so it was not ticked and is still asked for.
-    expect(summary.getByRole('button', { name: 'Electricity: enter the amount' })).toBeTruthy()
-    expect(summary.queryByText(/All paid/)).toBeNull()
-
-    fireEvent.click(summary.getByRole('button', { name: 'Undo' }))
-    await waitFor(() => expect(log().settled).toEqual([]), SAVED)
-    expect(summary.getByText('Pay 2 bills')).toBeTruthy()
-  })
-
-  it('counts down to payday, and turns red only once it has come', async () => {
-    const summary = await open() // the 10th; payday is the 25th
-    expect(summary.getByText('Payday in 15 days')).toBeTruthy()
-    expect(summary.getByText('4 to do').className).not.toContain('text-red-400')
-    cleanup()
-    render(<MonthForm month="2026-11" today="2026-11-25" onSaved={() => {}} />)
-    const later = within(await screen.findByRole('complementary'))
-    expect(later.getByText('Payday today')).toBeTruthy()
-    expect(later.getByText('4 to do').className).toContain('text-red-400')
-    cleanup()
-    // Payday has passed, so what counts now is how much of the month is left.
-    render(<MonthForm month="2026-11" today="2026-11-26" onSaved={() => {}} />)
-    const after = within(await screen.findByRole('complementary'))
-    expect(after.getByText('5 days to December 2026')).toBeTruthy()
-    expect(after.queryByText(/Payday/)).toBeNull()
-  })
-
-  it('says when a bill is due, in red when it is close or past, and plainly once it is paid', async () => {
-    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
-    writeFileSync(paths.setup, JSON.stringify({ ...setup, commitments: setup.commitments.map((c: { id: string }) => (c.id === 'rent' ? { ...c, due_day: 17 } : c)) }))
+  it('goes amber for what is due soon and red once late, and plain once paid', async () => {
+    due('rent', 17)
     const row = () => within(document.getElementById('row-rent')!)
-    const on = async (today: string, month = '2026-11') => {
-      cleanup()
-      render(<MonthForm month={month} today={today} onSaved={() => {}} />)
-      await screen.findByRole('complementary')
-    }
     await on('2026-11-13')
-    expect(row().getByText('due 17 Nov').className).not.toContain('red')
+    expect(row().getByText('due 17 Nov').className).toContain('zinc')
     await on('2026-11-14')
-    expect(row().getByText('due 17 Nov').className).toContain('red')
-    await on('2026-11-17')
-    expect(row().getByText('due today').className).toContain('red')
+    expect(row().getByText('due 17 Nov').className).toContain('amber')
     await on('2026-11-19')
     expect(row().getByText('overdue 2 days').className).toContain('red')
+    expect(head()).toContain('Rent is 2 days late')
     tick('Rent paid')
     expect(row().getByText('due 17 Nov').className).not.toContain('red')
-    await on('2026-11-30', '2026-12')
-    expect(row().getByText('due 17 Dec').className).not.toContain('red')
   })
 
-  it('asks for nothing in a month that has not begun, and says whether it fits', async () => {
-    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
-    writeFileSync(paths.setup, JSON.stringify({
-      ...setup,
-      cards: [{ ...setup.cards[0], statement_day: 9, due_day: 27 }],
-      everyday: setup.everyday.map((e: { id: string }) => (e.id === 'food' ? { ...e, amount_rm: 2300 } : e)),
-    }))
-    render(<MonthForm month="2026-12" today="2026-11-20" onSaved={() => {}} />)
-    const summary = within(await screen.findByRole('complementary'))
-    expect(summary.getByText(/Nothing to do yet\. December starts in 11 days/)).toBeTruthy()
-    expect(summary.getByText('9 Dec')).toBeTruthy()
-    expect(summary.queryByText(/to do$/)).toBeNull()
-    expect(summary.queryByRole('link', { name: /Review/ })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Transactions' })).toBeNull()
-
-    // Planning's own figure for the month, not another sum.
-    const forecast = readRecords(paths, '2026-12').plan!.forecast[0]!
-    expect(forecast.left_sen).toBeLessThan(0)
-    const planned = within(summary.getByRole('region', { name: 'As planned' }))
-    expect(planned.getByText(`RM ${(-forecast.left_sen! / 100).toFixed(2)} more than money in.`)).toBeTruthy()
-    expect(planned.getByText('Exceeds')).toBeTruthy()
-  })
-
-  it('drops the box and shows one line once everything is paid', async () => {
-    const summary = await open()
+  it('says all paid once everything is ticked, with one firework that is not repeated', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) })
+    await open()
     type('Electricity amount', '120')
     type('Demo card statement', '700')
-    await waitFor(() => expect(summary.queryByRole('button', { name: /enter the amount/ })).toBeNull(), SAVED)
+    await screen.findByText('Saved', {}, SAVED)
     for (const label of ['Rent paid', 'Electricity paid', 'Demo card paid', 'Emergency fund transferred']) tick(label)
-
-    await waitFor(() => expect(summary.getByText('All paid', { exact: false })).toBeTruthy(), SAVED)
-    expect(summary.queryByText(/to do$/)).toBeNull()
-    expect(summary.getByTestId('firework')).toBeTruthy()
-
-    // Unticking one ends the celebration.
-    tick('Rent paid')
-    await waitFor(() => expect(summary.getByText('1 to do')).toBeTruthy(), SAVED)
-    expect(summary.queryByTestId('firework')).toBeNull()
+    await waitFor(() => expect(head()).toContain('All paid'), SAVED)
+    expect(screen.getByTestId('firework')).toBeTruthy()
+    await waitFor(() => expect(log().settled).toHaveLength(4), SAVED)
+    await on('2026-11-10')
+    expect(head()).toContain('All paid')
+    expect(screen.queryByTestId('firework')).toBeNull()
   })
 
-  it('does not list what the card charges by itself', async () => {
-    const summary = await open()
-    expect(summary.queryByRole('button', { name: /Streaming/ })).toBeNull()
+  it('asks for nothing in a month that has not begun, and says when it starts', async () => {
+    await on('2026-11-20', '2026-12')
+    expect(head()).toContain('Begins in 11 days')
+    expect(head()).not.toContain('to go')
+    expect(screen.queryByRole('button', { name: 'Sync from Belanja' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Review/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'As planned' })).toBeTruthy()
+  })
+
+  it('names what was not ticked the month before, and where to finish it', async () => {
+    mkdirSync(dirname(paths.log('2026-11')), { recursive: true })
+    writeFileSync(paths.log('2026-11'), JSON.stringify({ schema_version: 1, month: '2026-11' }))
+    await on('2026-12-02', '2026-12')
+    const side = within(screen.getByRole('complementary'))
+    expect(side.getByRole('link', { name: /Not ticked in November/ }).getAttribute('href')).toBe('#/month/2026-11')
+    expect(side.getByText(/Rent RM 900\.00/)).toBeTruthy()
+  })
+
+  it('shows what is due on a small calendar, filled once ticked', async () => {
+    due('rent', 17)
+    await open()
+    expect(screen.getByRole('button', { name: '17 Nov: Rent, to pay' })).toBeTruthy()
+    tick('Rent paid')
+    expect(screen.getByRole('button', { name: '17 Nov: Rent, ticked' }).className).toContain('bg-zinc-100')
   })
 })
 
-describe('This month: a checklist', () => {
-  const part = (name: string) => within(screen.getByRole('region', { name: 'Totals' })).getByRole('group', { name }).textContent
+describe('This month: quick to record', () => {
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name })
 
-  it('counts utility bills only', async () => {
+  it('ticks from the name, and goes to the box when the amount is missing', async () => {
     await open()
-    // Rent is the one entered; the streaming subscription is not a bill and electricity waits.
-    expect(part('Bills')).toContain('RM 900.00')
-    expect(part('Bills')).toContain('1 not entered yet')
-    expect(screen.getByRole('region', { name: 'Totals' }).textContent).not.toMatch(/All bills|on cards|subscription/i)
+    fireEvent.click(within(document.getElementById('row-rent')!).getByText('Rent'))
+    await waitFor(() => expect(log().settled).toContain('rent'), SAVED)
+    fireEvent.click(within(document.getElementById('row-electricity')!).getByText('Electricity'))
+    expect(document.activeElement).toBe(box('Electricity amount'))
   })
 
-  it('totals what comes in and goes out, ticked or not, and the saved share', async () => {
-    const summary = await open()
+  it('takes an amount pasted with RM', async () => {
+    await open()
+    type('Electricity amount', 'RM 1,142.60')
+    await waitFor(() => expect(log().amounts.electricity).toBe(1142.6), SAVED)
+  })
+
+  it('saves the rest when one box cannot be read, and marks that one', async () => {
+    await open()
+    type('Electricity amount', '12O')
+    tick('Rent paid')
+    await waitFor(() => expect(log().settled).toContain('rent'), SAVED)
+    expect(log().amounts.electricity).toBeUndefined()
+    expect(screen.getByText('not an amount, so not saved')).toBeTruthy()
+  })
+
+  it('moves Enter to the next box below, not back to the first', async () => {
+    await open()
+    // Past the amounts already filled in, to the next one still wanted.
+    fireEvent.keyDown(box('Electricity amount'), { key: 'Enter' })
+    expect(document.activeElement).toBe(box('Demo card statement'))
+    fireEvent.keyDown(box('Rent amount'), { key: 'Enter' })
+    expect(document.activeElement).toBe(box('Electricity amount'))
+  })
+
+  it('keeps keyboard focus on a box once it is ticked', async () => {
+    await open()
+    const tickBox = screen.getByRole('checkbox', { name: 'Rent paid' })
+    tickBox.focus()
+    fireEvent.click(tickBox)
+    expect(document.activeElement).toBe(screen.getByRole('checkbox', { name: 'Rent paid' }))
+  })
+
+  it('takes a CSV dropped anywhere on the page', async () => {
+    await open()
+    const csv = new File(['Date,Type,Amount,Category,Notes\n2026-11-03,expense,12.34,food,Kedai Contoh\n'], 'belanja.csv', { type: 'text/csv' })
+    fireEvent.drop(document.body, { dataTransfer: { files: [csv], types: ['Files'] } })
+    await waitFor(() => expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain('Kedai Contoh'), SAVED)
+  })
+})
+
+describe('This month: money', () => {
+  const part = (name: string) => within(screen.getByRole('region', { name: 'Totals' })).getByRole('group', { name }).textContent
+
+  it('totals in and out, says what is still missing, and does not call money saved before it moves', async () => {
+    await open()
     expect(part('Money in')).toContain('RM 4,000.00')
-    expect(part('Savings')).toContain('13% of money in')
-    expect(part('Savings')).toContain('target 20%')
-    expect(part('Savings')).toContain('RM 300.00 more reaches 20%')
-    // Nothing moved or paid yet goes without saying.
-    expect(screen.getByRole('region', { name: 'Totals' }).textContent).not.toMatch(/RM 0\.00/)
-    expect(part('Credit cards')).toContain('1 card not entered yet, about RM 1,085')
+    expect(part('Money in')).toContain('Pay due 25 Nov')
+    expect(part('Money out')).toContain('at least RM 900.00')
+    expect(part('Money out')).toContain('1 card not entered yet, about RM 1,085')
+    expect(part('Savings')).toContain('RM 500.00 to move')
+    expect(part('Savings')).toContain('13% of money in once moved')
+    expect(part('Savings')).not.toContain('✓')
 
     type('Demo card statement', '700')
-    await waitFor(() => expect(part('Credit cards')).toContain('RM 700.00'), SAVED)
+    type('Electricity amount', '100')
+    await waitFor(() => expect(part('Money out')).not.toContain('at least'), SAVED)
     tick('Emergency fund transferred')
-    await waitFor(() => expect(part('Savings')).not.toContain('moved so far'), SAVED)
-    expect(summary.getByRole('link', { name: /Review/ }).getAttribute('href')).toBe('#/review/2026-11')
+    await waitFor(() => expect(part('Savings')).not.toContain('to move'), SAVED)
   })
 
   it('says so in red when money out exceeds money in, and then keeps savings from looking like good news', async () => {
     await open()
-    // Rent takes 900 of the 4,000 from the bank. Exactly what came in is not over.
-    type('Demo card statement', '3100')
-    await waitFor(() => expect(part('Money out')).toContain('RM 4,000.00'), SAVED)
-    expect(part('Money out')).not.toContain('Exceeds')
-
     type('Demo card statement', '3250')
     await waitFor(() => expect(part('Money out')).toContain('Exceeds'), SAVED)
-    expect(screen.getByText('RM 150.00 more than money in').className).toContain('text-red-400')
+    expect(screen.getByText('Money out is RM 150.00 more than money in.').className).toContain('text-red-400')
     type('Emergency fund amount', '1000')
+    tick('Emergency fund transferred')
     await waitFor(() => expect(part('Savings')).toContain('25% of money in'), SAVED)
     expect(part('Savings')).not.toContain('✓')
     expect(screen.getByText('25% of money in').className).not.toContain('green')
     expect(screen.getByRole('complementary').textContent).toContain('What pushed it over, and what to do')
   })
 
-  it('gives a closed month a short taste of its review, and an open one the plain link', async () => {
-    const open11 = await open('2026-11')
-    expect(open11.getByRole('link', { name: /Review/ }).getAttribute('href')).toBe('#/review/2026-11')
-    expect(open11.queryByText('Read the review')).toBeNull()
-    cleanup()
-
+  it('gives a closed month a short taste of its review, and shows its rows as plain figures', async () => {
     const closed = await open('2026-10')
     const teaser = await closed.findByRole('link', { name: 'Month review' })
     expect(teaser.getAttribute('href')).toBe('#/review/2026-10')
-    expect(within(teaser).getByRole('progressbar', { name: 'Month review' }).getAttribute('aria-valuenow')).toBe('82')
-    expect(within(teaser).getByText('You had RM 1,599.90 of spending money left.')).toBeTruthy()
     expect(within(teaser).getByText('Read the review')).toBeTruthy()
-    // Only a taste: the parts, the graph and the long advice stay on the Review screen.
-    expect(within(teaser).queryByText('Where the points came from')).toBeNull()
-    expect(within(teaser).queryByRole('img')).toBeNull()
+    expect(head()).toContain('went out')
+    expect(screen.queryByRole('textbox', { name: 'Rent amount' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Sync from Belanja' })).toBeNull()
   })
 
   it('shows no balances', async () => {
-    const summary = await open()
-    expect(screen.queryByRole('region', { name: 'Spending money left' })).toBeNull()
-    expect(summary.queryByText(/In your bank|Spending money left|after what’s still to pay/)).toBeNull()
+    const side = await open()
+    expect(side.queryByText(/In your bank|Spending money left|after what’s still to pay/)).toBeNull()
   })
 
   it('hints at the planned card bill without counting it', async () => {
-    const summary = await open()
-    // Streaming 35 charged to the card, plus food 620 and groceries 430 planned on it.
+    await open()
     expect(screen.getByRole('textbox', { name: 'Demo card statement' }).getAttribute('placeholder')).toBe('about 1,085')
-    expect(summary.getByRole('button', { name: /Demo card statement: enter the amount/ })).toBeTruthy()
   })
 })
 
@@ -434,22 +423,17 @@ describe('This month: card statement', () => {
     utimesSync(paths.csv('2026-10'), added, added)
     await open('2026-10')
     expect(await screen.findByText('Statement attached ✓ 3 Nov 2026')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Bought so far/ }))
     expect(screen.getByText(/purchases added 3 Nov 2026/)).toBeTruthy()
   })
 })
 
 describe('This month: layout', () => {
-  it('starts with income and keeps transactions separate from cards', async () => {
+  it('starts with the bills, and keeps money in folded under its figure', async () => {
     await open()
-    const main = document.querySelector('fieldset')!.querySelectorAll('h2')
-    expect([...main].map((h) => h.textContent)).toEqual([
-      'Income',
-      'Bills',
-      'Credit cards',
-      'Savings',
-      'Transactions',
-      'Notes',
-    ])
+    expect([...document.querySelectorAll('fieldset h2')].map((h) => h.textContent)).toEqual(['Bills', 'Credit cards', 'Savings'])
+    expect(screen.getByRole('button', { name: /Money in/ }).textContent).toContain('RM 4,000.00')
+    expect(screen.queryByRole('textbox', { name: 'Salary amount' })).toBeNull()
   })
 
   it('writes nothing just by opening a month', async () => {
@@ -499,67 +483,61 @@ describe('This month: savings and accounts', () => {
 describe('This month: Sync from Belanja', () => {
   const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
 
-  it('pulls the month, shows what it would add, and adds it once confirmed', async () => {
-    belanja = pulled([sold('x1', '2026-11-03', 12.34), sold('x2', '2026-11-08', 45.67)], 58.01)
+  const first = async () => {
     await open()
-
     press('Sync from Belanja')
-    expect(await screen.findByText(/Belanja has 2 entries for November 2026, counted through 15 Nov/)).toBeTruthy()
-    expect(screen.getByText('The total matches Belanja’s own figure.')).toBeTruthy()
-    expect(screen.getByText('2 purchases to add.')).toBeTruthy()
-    // Nothing is saved until it is confirmed.
-    expect(() => readFileSync(paths.csv('2026-11'), 'utf8')).toThrow()
+    await screen.findByText(/Added \d+ purchases? from Belanja/)
+  }
 
-    press('Add them')
-    expect(await screen.findByText('Added 2 purchases from Belanja.')).toBeTruthy()
+  it('saves a pull that only adds, and says what came in', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34), sold('x2', '2026-11-08', 45.67)], 58.01)
+    await first()
     expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain('Kedai Contoh')
-    expect(screen.getByText(/Belanja: 2 purchases added/)).toBeTruthy()
+    expect(screen.getByText('2 new here, RM 58.01: food 2.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add them' })).toBeNull()
   })
 
-  it('says which bills Belanja has as paid, and leaves the tick and the amount to you', async () => {
+  it('asks what the biggest was, and keeps the answer as a note', async () => {
+    belanja = pulled([sold('x1', '2026-11-03', 12.34), sold('x2', '2026-11-08', 45.67)], 58.01)
+    await first()
+    expect(screen.getByText(/Biggest: RM 45.67 at Kedai Contoh, 8 Nov/)).toBeTruthy()
+    press('Treat')
+    await waitFor(() => expect(log().notes).toBe('Treat: RM 45.67 on 8 Nov (Kedai Contoh).'), SAVED)
+    expect(screen.queryByRole('button', { name: 'Treat' })).toBeNull()
+  })
+
+  it('ticks what Belanja has as paid in one tap, and takes it back', async () => {
     const paid = (name: string, amount: number) => ({ id: name, name, paid: amount, left: 0, status: 'anything' })
-    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34, 1, [], [paid('Electricity', 143.21), paid('Kelab Contoh', 58.73)])
-    await open()
-    press('Sync from Belanja')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add them' }))
-
-    expect(await screen.findByText('Belanja says paid')).toBeTruthy()
+    belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34, 1, [], [paid('Rent', 900), paid('Electricity', 143.21), paid('Kelab Contoh', 58.73)])
+    await first()
+    expect(await screen.findByText('Belanja says 1 is paid')).toBeTruthy()
     expect(screen.getByText('Paid in Belanja, not matched here: Kelab Contoh.')).toBeTruthy()
-    const box = screen.getByRole('checkbox', { name: 'Electricity paid' }) as HTMLInputElement
-    expect(box.checked).toBe(false)
-
+    // Electricity has no amount of its own yet, so it is not ticked for you.
     press(/Electricity: use Belanja’s RM 143.21/)
-    expect((screen.getByRole('textbox', { name: 'Electricity amount' }) as HTMLInputElement).value).toContain('143.21')
-    expect(box.checked).toBe(false)
-    fireEvent.click(box)
-    expect(screen.queryByText('Belanja says paid')).toBeNull()
+    expect(screen.getByText('Belanja says 2 are paid')).toBeTruthy()
+    press('Tick both')
+    await waitFor(() => expect(log().settled.sort()).toEqual(['electricity', 'rent']), SAVED)
+    press('Undo')
+    await waitFor(() => expect(log().settled).toEqual([]), SAVED)
   })
 
   it('says so when nothing is new, and changes nothing', async () => {
     belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34)
-    await open()
-    press('Sync from Belanja')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add them' }))
-    await screen.findByText('Added 1 purchases from Belanja.')
-
+    await first()
     press('Sync from Belanja')
     expect(await screen.findByText('Up to date with Belanja, counted through 15 Nov.')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Add them' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Replace my export' })).toBeNull()
   })
 
-  it('offers to replace an export that differs, and says what differs', async () => {
+  it('still asks before a pull that would drop something, and says what differs', async () => {
     belanja = pulled([sold('x1', '2026-11-03', 12.34)], 12.34)
-    await open()
+    await first()
+    belanja = pulled([sold('x2', '2026-11-09', 7.77)], 7.77)
     press('Sync from Belanja')
-    fireEvent.click(await screen.findByRole('button', { name: 'Add them' }))
-    await screen.findByText('Added 1 purchases from Belanja.')
-
-    belanja = pulled([sold('x1', '2026-11-03', 12.34), sold('x2', '2026-11-09', 7.77)], 20.11)
-    press('Sync from Belanja')
-    expect(await screen.findByText('Against your export: 1 to add, 0 to drop, 1 the same.')).toBeTruthy()
+    expect(await screen.findByText('Against your export: 1 to add, 1 to drop, 0 the same.')).toBeTruthy()
+    expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain('12.34')
     press('Replace my export')
-    await screen.findByText(/Added 2 purchases/)
+    await waitFor(() => expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain('7.77'))
   })
 
   it('shows what went wrong and saves nothing when Belanja’s count and the entries disagree', async () => {
@@ -577,10 +555,7 @@ describe('This month: Sync from Belanja', () => {
     belanja = pulled([bill, back], 90, 2, [owed, owed])
     await open()
     press('Sync from Belanja')
-    expect(await screen.findByText(/1 bill is shared: RM 90.00 that others paid or still owe comes off/)).toBeTruthy()
-    expect(screen.getByText('Warung Contoh: you paid RM 120.00, your part is RM 30.00')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Add them' }))
-    await screen.findByText('Added 1 purchases from Belanja.')
+    await screen.findByText(/Added 1 purchase from Belanja/)
     expect(readFileSync(paths.csv('2026-11'), 'utf8')).toContain(',30.00,expense,')
   })
 
@@ -592,6 +567,8 @@ describe('This month: Sync from Belanja', () => {
         if (!line.includes('"id":"i"') && !line.includes('"tool_use_id":"i"')) yield line
       }
     }
+    // A pull the person has to look at, so what was not checked is said.
+    writeFileSync(paths.csv('2026-11'), 'Date,Type,Amount,Category,Notes\n2026-11-02,expense,5.00,food,Lain\n')
     await open()
     press('Sync from Belanja')
     expect(await screen.findByText(/could not say who owes you/)).toBeTruthy()
@@ -599,7 +576,7 @@ describe('This month: Sync from Belanja', () => {
 
   it('is not offered on a closed month', async () => {
     await open('2026-10')
-    expect((screen.getByRole('button', { name: 'Sync from Belanja' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Sync from Belanja' })).toBeNull()
   })
 })
 

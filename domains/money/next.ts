@@ -11,7 +11,7 @@ export const NEXT = {
   /** Due within this many days is pressing. */
   soonDays: 3,
   /** Purchases older than this are worth syncing again. */
-  syncDays: 7,
+  syncDays: 5,
   /** An amount this many times the last one, or this many times smaller, is asked about. */
   oddTimes: 3,
   /** A smaller change than this is not worth a word. */
@@ -191,23 +191,6 @@ export function fitOf(plan: Pick<Plan, 'forecast' | 'totals'> | null): Fit | nul
   const pay_sen = plan?.totals.pay_sen ?? null
   if (!now || now.left_sen === null || pay_sen === null) return null
   return { month: now.month, pay_sen, out_sen: pay_sen - now.left_sen, over_sen: now.left_sen < 0 ? -now.left_sen : null }
-}
-
-export interface Pace {
-  spent_sen: number
-  planned_sen: number
-  /** Above zero once more was bought than planned for the whole month. */
-  over_sen: number
-  day: number
-  days: number
-}
-
-/** Everyday buying against the plan, while there is still time to change it. Null without both. */
-export function paceOf(month: string, today: string, spent_sen: number | null | undefined, planned_sen: number | undefined): Pace | null {
-  if (spent_sen == null || !planned_sen) return null
-  const days = lastDay(month)
-  const day = today.slice(0, 7) > month ? days : today.slice(0, 7) < month ? 0 : Number(today.slice(8))
-  return { spent_sen, planned_sen, over_sen: Math.max(spent_sen - planned_sen, 0), day, days }
 }
 
 /** What to say about an amount just typed, against the last one. Null when it is close enough. */
