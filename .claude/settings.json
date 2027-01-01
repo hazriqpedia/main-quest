@@ -15,10 +15,6 @@
       "Bash(git add * data*)",
       "mcp__*",
       "Artifact"
-    ],
-    "ask": [
-      "WebSearch",
-      "WebFetch"
     ]
   }
 }
