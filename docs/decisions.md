@@ -617,3 +617,5 @@ Asked for: help to set, review and reach goals, with better guidance from Claude
 - **No habits for every goal, weekly check-ins, hours or confidence ratings.** A skill is counted in things finished.
 - **The psychologist is a checklist for `life-coach`,** not a tenth agent: it would own no screen, and its best points are rules to apply every time. What was read is in `reference/goals.md`.
 - **Belanja's entry ids leave item 1** and become 121: a later sync can still fetch them, while a lost view is gone.
+- **A copy of `life.view.json` no longer counts as a copy of `life.json`** (found while building item 1). The ten-minute rule matched names by how they begin, so after a Refresh the user's own file could be replaced without an earlier copy.
+- **The facts behind each view are taken before Claude reads, and kept once the view is saved** (`security`): other screens rewrite facts too, so a later copy may not be what Claude saw.

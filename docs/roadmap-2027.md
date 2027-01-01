@@ -45,23 +45,21 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Claude's past views and the figures behind them are kept, and a changed, parked or dropped goal keeps its date | data-scientist | High | planned | Now | 2 | S | security |
 | 116 | **Your goals on the Dashboard:** the next step for each, ticked there. One that slipped comes first, larger, with a plain signal | product-owner | High | planned | Now | 2 | M | life-coach, designer |
-| 83 | "People" as a part of life a goal can belong to | life-coach | Low | planned | Now | 2 | S | ships with the new fields of 1 |
 
 ### Next
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
 | 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | Medium | planned | Q1 | 2 | S | life-coach, security |
-| 118 | **Help after a slip:** after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | High | planned | Q1 | 2 | M | 1, 116, data-scientist, security |
+| 118 | **Help after a slip:** after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | High | planned | Q1 | 2 | M | 116, data-scientist, security |
 | 14 | Tax ready to file: what is counted, which receipts are missing, when you filed | financial-advisor | Medium | planned | Q1 | 1 | S | security, LHDN's new list and dates |
 | 110 | A goal you already have can follow a saving, from Edit | life-coach | Medium | planned | Q1 | 2 | S | financial-advisor, data-scientist, designer |
-| 119 | **A spending goal that follows real purchases,** one kind of spending, month by month | life-coach | High | planned | Q1 | 2 | M | 1, 110, 117, financial-advisor, data-scientist |
+| 119 | **A spending goal that follows real purchases,** one kind of spending, month by month | life-coach | High | planned | Q1 | 2 | M | 110, 117, financial-advisor, data-scientist |
 | 40 | Learning moved into a goal still counts as learning | life-coach | Low | planned | Q1 | 2 | S | nothing |
 | 120 | One Mac notification a week, only when a goal has slipped, without names or figures. Off until turned on | product-owner | Medium | planned | Q1 | 2 | M | 118, security |
 | 21 | The privacy locks are tested, and one command rechecks them after a Claude update | security | High | planned | Q1 | data | S | nothing |
-| 4 | **Last month's suggestions get one tap:** tried, skipped or worked. The next review reads it | data-scientist | High | planned | Q1 | 2 | M | 1 |
+| 4 | **Last month's suggestions get one tap:** tried, skipped or worked. The next review reads it | data-scientist | High | planned | Q1 | 2 | M | nothing |
 | 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Q2 | 1 | S | nothing |
 | 5 | One optional tap at the close: how the month felt | life-coach | Medium | planned | Q2 | 1 | S | nothing |
 | 17 | A log of each Claude run: how long, what it cost, whether it worked | engineer | Medium | planned | Q2 | plan | S | security |
@@ -120,6 +118,8 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 83 | "People" as a part of life a goal can belong to | life-coach | built | 2027-01-01 | 2 |
+| 1 | Claude's past views and the figures behind them are kept, and a changed, parked or dropped goal keeps its date | data-scientist | built | 2027-01-01 | 2 |
 | 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |
 | 115 | The way to the office can be a monthly bill, and a bill with a due day has its own line on the Dashboard | financial-advisor | built | 2027-01-01 | 1 |
 | 114 | The app turns over with the year: every screen checked on 1 January, and a New Year greeting | product-owner | built | 2027-01-01 | 1 |

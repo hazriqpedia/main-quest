@@ -108,7 +108,7 @@ export function StatementAttach({ found, month, typed, onChange, onUse }: {
             className={quiet}
             onClick={() => {
               if (!window.confirm(`Remove the attached ${found.card} statement?`)) return
-              const for_good = window.confirm('Delete its earlier copies too, for good?\n\nOK: nothing of this PDF stays in your records folder. Cancel: a copy stays in history. Backups already made still hold it.')
+              const for_good = window.confirm('Delete its earlier copies too, for good?\n\nOK: the PDF and its copies go. Lines already read from it, and reviews written from them, stay. Cancel: a copy of the PDF stays in history. Backups already made still hold it.')
               void send(() => api('statement-remove', { method: 'POST', month, body: { card: found.card_id, for_good } }))
             }}
           >

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_OPEN_GOALS, addGoal, addSuggested, bringBack, carryGoal, goalYears, openGoals, park, renameGoal, unfinished, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot, retitle } from './goals.ts'
+import { MAX_OPEN_GOALS, addGoal, addSuggested, bringBack, carryGoal, editGoal, goalYears, letGo, openGoals, park, takeBack, renameGoal, unfinished, somedayGoals, themeOf, withGoalLine, withTheme, yearIsFull, yearSnapshot, retitle } from './goals.ts'
 import { lifeSchema } from './schemas.ts'
 
 // All invented.
@@ -187,6 +187,35 @@ describe('a why, a first step, five open goals and Someday', () => {
     const g = withGoalLine(plain('x', 2027), 'why', ' So it lasts ')
     expect(g.why).toBe('So it lasts')
     expect(withGoalLine(g, 'why', '')).not.toHaveProperty('why')
+  })
+})
+
+describe('when a goal changed', () => {
+  const one = (extra: object = {}) => lifeSchema.parse({ schema_version: 1, goals: [goal('a', 2027, extra)], happened: [] })
+
+  it('keeps the day it was parked or let go, and drops it when it comes back', () => {
+    const parked = park(one(), 'a', '2027-03-04')
+    expect(parked.goals[0]).toMatchObject({ someday: true, parked_on: '2027-03-04' })
+    expect(bringBack(parked, 'a', 2027).goals[0]).not.toHaveProperty('parked_on')
+    const gone = letGo(one(), 'a', '2027-03-04')
+    expect(gone.goals[0]).toMatchObject({ let_go: true, let_go_on: '2027-03-04' })
+    expect(takeBack(gone, 'a').goals[0]).not.toHaveProperty('let_go_on')
+    expect(carryGoal(gone, 'a', 2028, () => 'b').goals[1]).not.toHaveProperty('let_go_on')
+    expect(lifeSchema.parse(parked)).toEqual(parked)
+  })
+
+  it('keeps the month it was to be done by before, only when that changes', () => {
+    const edit = { title: 'a', area: 'other' as const }
+    const moved = editGoal(one({ by: '2027-04' }), 'a', { ...edit, by: '2027-06' }, '2027-03-04')
+    expect(moved.goals[0]).toMatchObject({ by: '2027-06', was_by: [{ until: '2027-03-04', by: '2027-04' }] })
+    expect(editGoal(moved, 'a', { ...edit, by: '2027-06' }, '2027-03-05').goals[0]!.was_by).toHaveLength(1)
+    expect(editGoal(moved, 'a', edit, '2027-03-05').goals[0]!.was_by).toHaveLength(2)
+    expect(editGoal(one(), 'a', { ...edit, by: '2027-06' }, '2027-03-04').goals[0]).not.toHaveProperty('was_by')
+    expect(carryGoal(moved, 'a', 2028, () => 'b').goals[1]).not.toHaveProperty('was_by')
+  })
+
+  it('can be about people', () => {
+    expect(one({ area: 'people' }).goals[0]!.area).toBe('people')
   })
 })
 

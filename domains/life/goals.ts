@@ -200,7 +200,7 @@ export function renameGoal(life: Life, id: string, title: string): Life {
 }
 
 /** Parks a goal in Someday. Only on the user's tap. */
-export const park = (life: Life, id: string): Life => ({ ...life, goals: life.goals.map((g) => (g.id === id ? { ...g, someday: true } : g)) })
+export const park = (life: Life, id: string, on?: string): Life => changeGoal(life, id, (g) => ({ ...g, someday: true, ...(on ? { parked_on: on } : {}) }))
 
 /**
  * The copy of a goal for a later year. What happened to the old one stays with the old one: its
@@ -210,11 +210,14 @@ export function copyFor(goal: LifeGoal, year: number, id: string): LifeGoal {
   const copy: LifeGoal = { ...goal, id, year, done: false, carried_from: goal.carried_from ?? goal.year }
   delete copy.done_on
   delete copy.someday
+  delete copy.parked_on
   delete copy.let_go
+  delete copy.let_go_on
   delete copy.slipped
   // The new year starts with what is still to do, and a history of its own.
   delete copy.set_on
   delete copy.by
+  delete copy.was_by
   const open = goal.steps?.filter((s) => !s.done_on) ?? []
   delete copy.steps
   if (open.length) copy.steps = open
@@ -240,6 +243,7 @@ export function takeBack(life: Life, id: string): Life {
       if (g.id !== id) return g
       const rest = { ...g }
       delete rest.let_go
+      delete rest.let_go_on
       return rest
     }),
   }
@@ -259,6 +263,7 @@ export function bringBack(life: Life, id: string, year: number, newId: () => str
       if (g.id !== id) return g
       const rest = { ...g, year }
       delete rest.someday
+      delete rest.parked_on
       return rest
     }),
   }
@@ -325,14 +330,15 @@ export function removeStep(life: Life, id: string, step: string | null): Life {
 }
 
 /** Gives a goal up on purpose, while its year is running. Why it slipped is asked, never required. */
-export const letGo = (life: Life, id: string): Life => changeGoal(life, id, (g) => ({ ...g, let_go: true }))
+export const letGo = (life: Life, id: string, on?: string): Life => changeGoal(life, id, (g) => ({ ...g, let_go: true, ...(on ? { let_go_on: on } : {}) }))
 
-/** Changes what a goal says and follows. A target that moves keeps the one it had. */
+/** Changes what a goal says and follows. A target or a month that moves keeps the one it had. */
 export function editGoal(life: Life, id: string, edit: { title: string; area: LifeGoal['area']; target?: number; by?: string }, today: string): Life {
   return changeGoal(renameGoal(life, id, edit.title), id, (g) => {
     const next: LifeGoal = { ...g, area: edit.area }
     delete next.by
     if (edit.by) next.by = edit.by
+    if (g.by && g.by !== edit.by) next.was_by = [...(g.was_by ?? []), { until: today, by: g.by }]
     if (next.link?.kind === 'account' && edit.target !== undefined && edit.target !== next.link.target) {
       next.link = { ...next.link, target: edit.target, was: [...(next.link.was ?? []), { until: today, target: next.link.target }] }
     }

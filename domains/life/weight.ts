@@ -20,9 +20,11 @@ export interface WeighIn {
 
 export interface WeightGoal {
   target_kg: number
-  by?: string
+  by?: string | undefined
   start_kg: number
   start_date: string
+  /** Targets it had before, and the day each was changed. */
+  was?: { until: string; target_kg: number; by?: string | undefined }[] | undefined
 }
 
 export interface Milestone {
@@ -151,6 +153,15 @@ export function changeTimes<H extends HabitTimes>(habit: H, per_week: number, to
   // Changed twice in a week: the weeks before keep the number they had.
   const already = habit.was?.some((w) => monday(w.until) === monday(today))
   return { ...habit, per_week, ...(already ? {} : { was: [...(habit.was ?? []), { until: today, per_week: habit.per_week }] }) }
+}
+
+/** Sets or changes the weight goal. The start stays, so progress is not lost, and so does what was aimed for before. */
+export function changeWeightGoal(goal: WeightGoal | undefined, next: { target_kg: number; by?: string }, now: { kg: number; today: string }): WeightGoal {
+  if (!goal) return { ...next, start_kg: now.kg, start_date: now.today }
+  const same = goal.target_kg === next.target_kg && goal.by === next.by
+  const before = { until: now.today, target_kg: goal.target_kg, ...(goal.by ? { by: goal.by } : {}) }
+  const was = same ? goal.was : [...(goal.was ?? []), before]
+  return { ...next, start_kg: goal.start_kg, start_date: goal.start_date, ...(was ? { was } : {}) }
 }
 
 export interface HabitWeek {

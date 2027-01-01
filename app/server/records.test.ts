@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { RequestError, monthStates, readRecords, removeStatement, saveBelanja, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
+import { RequestError, backUp, monthStates, readRecords, removeStatement, saveBelanja, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
 import { checkRead, checkWrite } from './security.ts'
 
 let root: string
@@ -27,6 +27,20 @@ const status = (run: () => unknown) => {
   }
   return 200
 }
+
+describe('earlier copies', () => {
+  it('keeps one of a file even when a file with a longer name was copied a moment ago', () => {
+    writeFileSync(paths.life, '{"mine":1}')
+    writeFileSync(paths.lifeView, '{"view":1}')
+    backUp(paths, paths.lifeView)
+    backUp(paths, paths.life)
+    const kept = readdirSync(paths.history).map((name) => readFileSync(join(paths.history, name), 'utf8'))
+    expect(kept).toContain('{"mine":1}')
+    // Its own copy a moment ago is still enough.
+    backUp(paths, paths.life)
+    expect(readdirSync(paths.history)).toHaveLength(2)
+  })
+})
 
 describe('records', () => {
   it('saves setup and keeps the previous copy', () => {

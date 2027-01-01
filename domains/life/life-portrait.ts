@@ -140,7 +140,7 @@ function onWork({ year, over, chapters, pay }: LifePortraitInput): Trait[] {
   return traits
 }
 
-const AREA_WORDS: Record<Area, string> = { career: 'work', money: 'money', health: 'health', travel: 'travel', home: 'home', faith: 'faith', other: 'other things' }
+const AREA_WORDS: Record<Area, string> = { career: 'work', money: 'money', health: 'health', travel: 'travel', home: 'home', people: 'people', faith: 'faith', other: 'other things' }
 
 function onGoals({ year, goals }: LifePortraitInput): Trait[] {
   const traits: Trait[] = []
@@ -159,7 +159,8 @@ function onGoals({ year, goals }: LifePortraitInput): Trait[] {
     const count = (area: Area) => all.filter((g) => g.area === area).length
     const areas = (Object.keys(AREA_WORDS) as Area[]).filter((a) => a !== 'other').sort((a, b) => count(b) - count(a))
     const top = areas.slice(0, 2).filter((a) => count(a) > 0)
-    const missing = areas.filter((a) => count(a) === 0)
+    // People could not be chosen before 2027, so it is not named as left out.
+    const missing = areas.filter((a) => a !== 'people' && count(a) === 0)
     const share = pct(top.reduce((total, a) => total + count(a), 0), all.length)
     if (share >= 50) {
       traits.push({

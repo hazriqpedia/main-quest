@@ -204,7 +204,7 @@ function Said({ goal, said, suggested, write, onTarget, onEdit, onKept }: {
           )}
           {!saving && changes && !plan && <button type="button" className={bright} aria-label={`Change this goal: ${goal.title}`} onClick={onEdit}>Change this goal</button>}
           {call === 'someday' && goal.year >= Number(today().slice(0, 4)) && (
-            <button type="button" className={bright} onClick={() => change((l) => park(l, goal.id))}>Put it in Someday</button>
+            <button type="button" className={bright} onClick={() => change((l) => park(l, goal.id, today()))}>Put it in Someday</button>
           )}
           {changes && !goal.why && <KeepAndWhy goal={goal} write={write} look={bright} onSaved={onKept} />}
           {saving && changes && <a href="#/planning" className={bright}>Open Planning</a>}
@@ -324,8 +324,8 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
               <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-300">
                 Quiet since {shortDate(track.quiet_since)}. Still want it?
                 <button type="button" disabled={demo} className={link} onClick={() => { setOpen(true); setAdding('next') }}>Smaller step</button>
-                <button type="button" disabled={demo} className={link} onClick={() => change((l) => park(l, goal.id))}>Someday</button>
-                <button type="button" disabled={demo} className={link} onClick={() => change((l) => letGo(l, goal.id))}>Let go</button>
+                <button type="button" disabled={demo} className={link} onClick={() => change((l) => park(l, goal.id, today()))}>Someday</button>
+                <button type="button" disabled={demo} className={link} onClick={() => change((l) => letGo(l, goal.id, today()))}>Let go</button>
               </p>
             )}
             {goal.year < now && isOpen && !demo && !hasCopy(all, goal) && (
@@ -367,8 +367,8 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
                 {!demo && (
                   <>
                     <button type="button" className={quiet} onClick={() => setEditing('all')}>Edit</button>
-                    {isOpen && goal.year >= now && <button type="button" className={quiet} onClick={() => change((l) => park(l, goal.id))}>Put in Someday</button>}
-                    {isOpen && <button type="button" className={quiet} onClick={() => change((l) => letGo(l, goal.id))}>Let go</button>}
+                    {isOpen && goal.year >= now && <button type="button" className={quiet} onClick={() => change((l) => park(l, goal.id, today()))}>Put in Someday</button>}
+                    {isOpen && <button type="button" className={quiet} onClick={() => change((l) => letGo(l, goal.id, today()))}>Let go</button>}
                     {goal.let_go && (
                       <button type="button" disabled={full} title={full ? `${goal.year} already has ${MAX_OPEN_GOALS} open goals` : undefined} className={quiet} onClick={() => change((l) => takeBack(l, goal.id))}>
                         Take it back

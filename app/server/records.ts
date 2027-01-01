@@ -142,12 +142,23 @@ export function backUp(paths: DataPaths, path: string, { now = new Date(), alway
   if (!existsSync(path)) return
   const prefix = historyPrefix(path)
   mkdirSync(paths.history, { recursive: true })
+  // `life.view.json` begins like `life.json`: only a date straight after the name makes it a copy of this file.
   const recent = readdirSync(paths.history).some(
-    (name) => name.startsWith(prefix) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
+    (name) => name.startsWith(prefix) && /^\d{4}-\d\d-\d\dT/.test(name.slice(prefix.length)) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
   )
   if (recent && !always) return
   const stamp = now.toISOString().replace(/[:.]/g, '-')
   copyFileSync(path, join(paths.history, `${prefix}${stamp}${extname(path)}`))
+}
+
+/**
+ * Keeps the facts a view was written from. The name still ends in `.facts.json`, so the guard knows the
+ * public figures in it, and begins with `facts-`, so it is never taken for a copy of another file.
+ */
+export function keepFacts(paths: DataPaths, path: string, text: string, now = new Date()) {
+  mkdirSync(paths.history, { recursive: true })
+  const name = historyPrefix(path).replace(/\.facts\.$/, '.')
+  writeFileSync(join(paths.history, `facts-${name}${now.toISOString().replace(/[:.]/g, '-')}.facts.json`), text)
 }
 
 export function checkVersion(path: string, expected: unknown) {

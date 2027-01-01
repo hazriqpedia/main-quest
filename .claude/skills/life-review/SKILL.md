@@ -189,7 +189,7 @@ The page already shows the history, the next small step, the pace beside one kep
 - Specific to this person: if it would be true for anyone, cut it. Everyday words, "you", warm and plain, no guilt. Respect their faith without preaching; no religious rulings.
 - Quote only figures from the facts or references (sen shown as RM); never add, subtract or estimate your own. If you need a figure, add it to `domains/life/progress.ts` with a test.
 - Suggestions are added only when they tap them; never edit `life.json` unless asked.
-- **Suggest goals even when none are set.** Each year's `suggested` is how a blank page gets filled: ground every one in their own records (what they said they want, what slipped, health, savings, work) and say which in `why`. `area` is one of career, money, health, travel, home, faith, other. `year` is this year: ideas for next year belong in its own draft.
+- **Suggest goals even when none are set.** Each year's `suggested` is how a blank page gets filled: ground every one in their own records (what they said they want, what slipped, health, savings, work) and say which in `why`. `area` is one of career, money, health, travel, home, people, faith, other. `year` is this year: ideas for next year belong in its own draft.
 - **A plan** (`steps`, and `by` as `YYYY-MM`): three to five steps in order, each under 200 letters. The first is small enough for one week and the last says what done looks like. `by` is the month it can be done by, for a goal that follows no figure; leave it out for one that does.
 - Not professional career, medical or financial advice.
 
