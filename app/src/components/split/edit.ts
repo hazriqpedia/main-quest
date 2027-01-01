@@ -1,7 +1,7 @@
 /** Changes to one shared bill, each giving back a new bill. The sums are in `domains/money/split.ts`. */
 import type { Split, SplitFriend, SplitItem, SplitReceipt } from '../../../../domains/money/schemas.ts'
-import { HIDDEN_CHARACTERS } from '../../../../domains/money/schemas.ts'
 import { dayToDate, priceSen, shareSen, splitEvenly } from '../../../../domains/money/split.ts'
+import { cleanLine } from '../../form.ts'
 
 export type Edit = (change: (bill: Split) => Split) => void
 
@@ -9,7 +9,7 @@ export type Edit = (change: (bill: Split) => Split) => void
 export const MOST = { people: 30, receipts: 50, items: 200, tags: 30, name: 80, rm: 1_000_000 }
 
 /** A pasted name without characters nobody can see, which the saved file refuses. */
-export const cleanName = (text: string) => text.replace(new RegExp(HIDDEN_CHARACTERS, 'gu'), '').trim().slice(0, MOST.name)
+export const cleanName = (text: string) => cleanLine(text, MOST.name)
 
 const id = () => crypto.randomUUID()
 export const newItem = (): SplitItem => ({ id: id(), name: '', splits: {} })

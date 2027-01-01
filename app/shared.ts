@@ -39,6 +39,7 @@ import type { Story } from '../domains/money/story.ts'
 import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
 import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
+import type { CoffeeFiles } from '../domains/life/coffee-file.ts'
 import type { SplitFiles } from '../domains/money/split-file.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { Filing, TAX_SOURCES } from '../domains/money/tax-catalog.ts'
@@ -466,4 +467,5 @@ export type { CardStatement }
 export interface SplitsData extends SplitFiles {
   name: string | null
 }
+export type CoffeeData = CoffeeFiles
 export type { LastSuggestion }

@@ -50,6 +50,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
+| 123 | **A year of coffee:** cups, grams, spending and favourites; likely coffee found in Belanja; Ask Claude can read it | product-owner | Medium | planned | Q1 | 2 | M | 122, data-scientist, security |
 | 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Q2 | 1 | S | nothing |
 | 5 | One optional tap at the close: how the month felt | life-coach | Medium | planned | Q2 | 1 | S | nothing |
 | 17 | A log of each Claude run: how long, what it cost, whether it worked | engineer | Medium | planned | Q2 | plan | S | security |
@@ -103,11 +104,13 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 56 | The Dashboard says when sync has left two copies of a file | engineer | Low | planned | Later | data | S | nothing |
 | 23 | Ticks from Belanja for savings, instalments and card payments too | financial-advisor | Low | planned | Later | 3 | M | 6, security |
 | 121 | Belanja's entry ids are kept, so a changed purchase can be told from a new one. Split from 1 | data-scientist | Low | proposed | Later | 3 | S | security |
+| 124 | Add a coffee from your phone, through an inbox you approve. First find out what can write there safely | product-owner | Low | proposed | Later | 3 | M | 122, security, the user |
 
 ### Built or dropped
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 122 | Coffee: write down a bag or a café cup, with its price, label and whether you would have it again, and see the cheapest you liked | product-owner | built | 2027-01-01 | 2 |
 | 116 | Your goals on the Dashboard: the next step for each, ticked there; one that slipped comes first, larger and marked | product-owner | built | 2027-01-01 | 2 |
 | 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | built | 2027-01-01 | 2 |
 | 118 | Help after a slip: after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | built | 2027-01-01 | 2 |
@@ -289,7 +292,7 @@ What each quarter is for. Its work is in the list.
 - Claude on a timer. Scripts may run on a schedule; Claude runs only on a click.
 - Reading bank websites with the user's password. Wait for open finance through a licensed app.
 - "Buy this" advice. Only options with trade-offs and sources.
-- A new tab that does not replace or merge an old one.
+- A new tab that does not replace or merge an old one. (Coffee, 122, is the user's exception: an icon, not a tab.)
 - Reading payslips, projecting retirement or forecasting a month's end.
 
 ## 13. Where I would push back

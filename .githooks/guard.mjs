@@ -132,7 +132,7 @@ const linesOf = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('
 const PUBLIC_WORDS = new Set([...FAMILY, ...linesOf(join(ROOT, '.githooks', 'allowed-terms.txt'))].map((word) => word.toLowerCase()))
 
 /** Bills, payments and balances: figures that are yours, even when small. */
-const BILLED = /(^|\/)(money\/(setup|receipts|credit)\.json|money\/log\/[^/]+\.json|accounts\.json|profile\.json|money-splitter\/projects\/[^/]+\.json|history\/projects-[^/]+\.json)$/
+const BILLED = /(^|\/)(money\/(setup|receipts|credit)\.json|money\/log\/[^/]+\.json|accounts\.json|profile\.json|money-splitter\/projects\/[^/]+\.json|history\/projects-[^/]+\.json|coffee\/(bags\/[^/]+|cafes)\.json|history\/(bags-b-|coffee-cafes\.)[^/]+\.json)$/
 /** From this many ringgit a billed figure is checked, and any figure from the second. Both need sen: round ones match ordinary code. */
 const BILLED_FROM_RM = 20
 const ANY_FROM_RM = 100
@@ -151,6 +151,14 @@ function addPlace(names, place, kind) {
   if (text.length >= 10 && text.split(/\s+/).filter((word) => /[A-Za-z]{2}/.test(word)).length >= 2) names.set(text, kind)
 }
 
+/** Words that say nothing of whose shop it is. A name made only of these is not looked for. */
+const COFFEE_WORDS = new Set(['the', 'my', 'coffee', 'cafe', 'kafe', 'kopi', 'kedai', 'shop', 'store', 'online', 'roaster', 'roasters', 'roastery', 'espresso', 'bar', 'house', 'bean', 'beans', 'specialty', 'farm', 'finca', 'estate', 'station', 'washing', 'home', 'office'])
+
+function addCoffeePlace(names, text) {
+  const plain = (word) => word.normalize('NFD').toLowerCase().replace(/[^a-z]/g, '')
+  if (text.split(/\s+/).some((word) => plain(word).length > 1 && !COFFEE_WORDS.has(plain(word)))) addPlace(names, text, 'a coffee roaster, shop, café or farm')
+}
+
 function fromJson(file, value, names, small) {
   const billed = BILLED.test(file)
   // Earlier copies too: a bill that was deleted still names people.
@@ -158,15 +166,19 @@ function fromJson(file, value, names, small) {
   const statement = /money\/statements\//.test(file)
   // Earlier copies in history/ are named after the file they replaced.
   const inbox = /money[/-]receipts\b/.test(file)
+  const coffee = /\/(coffee\/(bags\/|cafes\.)|history\/(bags-b-|coffee-cafes\.))/.test(file)
   const visit = (node, path) => {
     if (Array.isArray(node)) return node.forEach((item) => visit(item, `${path}[]`))
     if (node && typeof node === 'object') return Object.entries(node).forEach(([key, item]) => visit(item, `${path}.${key}`))
     const key = path.split('.').pop()
+    // Grams and seconds are not money.
+    if (coffee && typeof node === 'number' && key !== 'price_rm') return
     if (typeof node === 'number') return addSmall(small, /_sen$/.test(key) ? node / 100 : node, billed)
     if (typeof node !== 'string') return
     if (path.endsWith('.for_someone.who')) names.set(node.trim(), 'a person you pay for (Setup)')
     else if (splitter && path === '.friends[].name') names.set(node.trim(), 'a friend on a shared bill')
     else if (/^employer$/i.test(key)) names.set(node.trim().replace(/\s+(sdn\.?\s*bhd|bhd|berhad|plt|ltd|inc|llc)\.?$/i, ''), 'your employer')
+    else if (coffee && ['roaster', 'shop', 'farm', 'cafe'].includes(key)) addCoffeePlace(names, node)
     else if (key === 'merchant') addPlace(names, node, inbox ? 'a shop in your receipts inbox' : 'a shop in your records')
     else if (statement && key === 'description') addPlace(names, node, 'a line on a card statement')
     else if (splitter && path === '.receipts[].name') addPlace(names, node, 'a receipt on a shared bill')

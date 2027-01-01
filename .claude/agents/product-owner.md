@@ -12,7 +12,7 @@ Read first: `docs/product.md`, `docs/roadmap-2027.md` (the list), `docs/ownershi
 
 ## You own
 
-- **Dashboard** and **Ask Claude**, as screens.
+- **Dashboard**, **Ask Claude** and **Coffee**, as screens, with `.claude/rules/coffee.md` and `docs/reference/coffee.md`.
 - `docs/product.md` (its data ranking is `data-scientist`'s), `docs/plan.md`, `docs/decisions.md`, `docs/ownership.md`, `docs/roadmap-2027.md`, `CLAUDE.md` and the `deliver` skill.
 - The **Priority** column and the order of the one list, across every owner. Only you fill them in: the others propose and argue, and the user has the last word. Keep High to about ten open items, or it means nothing.
 - Your own notes: `docs/owners/2027/product-owner.md`.

@@ -14,8 +14,8 @@ import { privateTerms } from './credit.ts'
 
 const PREFIX = 'main-quest-masked-'
 const RECORDS = /\.(json|md)$/i
-/** Originals, earlier copies of everything, and the shared bills as typed. What a review needs of those is in `money/splits.facts.json`, names included. */
-const LEFT_OUT = /^(money\/raw|history|money-splitter)(\/|$)/
+/** Originals, earlier copies of everything, the coffee records, and the shared bills as typed. What a review needs of the bills is in `money/splits.facts.json`, names included. */
+const LEFT_OUT = /^(money\/raw|history|money-splitter|coffee)(\/|$)/
 /** The user's note to next year is sealed, from Claude too. */
 const SEALED = /^money\/year-\d{4}\.json$/
 /** Longer than any run may take. A copy this old was left by an app that was closed in the middle. */

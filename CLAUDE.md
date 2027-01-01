@@ -8,7 +8,7 @@ Every screen, skill, rule and doc has one owner, accountable for each delivery t
 
 | Agent | Owns |
 |---|---|
-| `product-owner` | What to build, in what order, what to cut; Dashboard, Ask Claude; settles disagreements |
+| `product-owner` | What to build, in what order, what to cut; Dashboard, Ask Claude, Coffee; settles disagreements |
 | `data-scientist` | What a figure means, which data is kept; Setup |
 | `life-coach` | Goals, Career, Health, Life › Year, Start 2027 |
 | `financial-advisor` | The money screens and public money facts |
@@ -58,6 +58,7 @@ The detail lives in `.claude/rules/`. A rule loads by itself when a matching fil
 | `money.md` | How money is counted: the two headline figures, ticks, cards, scores, a year of buying |
 | `money-screens.md` | Planning, Loans, Tax, Credit, Review and This month |
 | `life.md` | A year of life and goals |
+| `coffee.md` | Coffee: bags, cafés, cups and prices |
 | `claude-runs.md` | Ask Claude, the Refresh buttons, what Claude may read, PDFs |
 | `connectors.md` | Sync from Belanja and the receipts scan |
 

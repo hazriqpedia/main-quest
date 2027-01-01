@@ -636,3 +636,20 @@ Asked for: help to set, review and reach goals, with better guidance from Claude
 - **After a file added by hand, the last sync's note is no longer trusted** for how far the month went, since a part file would pass as whole. It is marked, not removed: only it knows others' part of a shared bill once they have paid.
 - **Categories only, no single shops, and never "you saved"** (119): money not spent on one kind may be spent on another.
 - **Marking tax as filed is the user's tap.** The app files nothing and never says what is owed.
+
+## 2027-01-01 (Coffee)
+
+Asked for: a place to remember which coffees were bought, what they tasted of, which were liked and what was cheapest, and later a look back on the year. Items 122 to 124.
+
+- **An exception to two rules, by the user's choice:** no food logs (`data-science.md`, roadmap section 12), and almost no new screens early in 2027. Nothing in it is asked for daily or monthly, no cup is ever counted as missing, and it is an icon beside Split and Ask, not a tab.
+- **`product-owner` owns it** (the user's choice, over `life-coach`). **No barista persona:** as with the psychologist, what one would know is a checklist, in `reference/coffee.md`.
+- **A bag counts as drunk when it is ticked finished** (the user's choice, over a tap for each cup). Cups are whole cups, grams divided by grams per cup, 19 to begin with.
+- **A finished bag keeps its grams per cup** (`data-scientist`): looked up by date instead, a change later that day would rewrite it.
+- **Each coffee has an identity across its bags** (`data-scientist`), so one bought three times is compared once, by its latest price and its latest answer. A matching name only offers it.
+- **Tastes belong to the bag, not the brew** (`designer`): brews are optional, and most bags would end with none. What the packet says is kept apart from what was tasted.
+- **All café cups are in one file,** not one a year as planned: a cup moved across New Year would have changed two files.
+- **The label is read from pasted text by a script,** without Claude or a network. Text that is not recognised is not kept.
+- **Claude does not read coffee yet.** The folder is left out of the masked copy; 123 adds a summary without links.
+- **Farm and region are two fields** (`security`): the git guard looks for a farm, a roaster, a shop and a café, and a region is an ordinary word.
+- **Roast dates are shown as days ago, never as ready or too old:** the sources disagree, from about a week to a month.
+- **One page, not two** (the user's choice after trying it, over `designer`'s At home and Cafés). One form adds either. Finished bags are closed to one line, since few bags are at home at a time and the page is for what is there now.
