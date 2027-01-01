@@ -4,6 +4,7 @@
  * pace may be given need enough records first (docs/data-science.md). Pure. Money in hundredths.
  */
 import { addMonths } from '../../core/month.ts'
+import type { SpendingTrack } from '../money/spending-goal.ts'
 import { doneSteps, openSteps, type GoalView } from './goals.ts'
 import { pauseEnded, pausedUntil, restartedOn, type Look } from './looks.ts'
 import type { GoalNumbers } from './progress.ts'
@@ -52,7 +53,9 @@ export interface Held {
 
 export interface GoalTrack {
   id: string
-  kind: 'balance' | 'steps'
+  kind: 'balance' | 'spending' | 'steps'
+  /** Each month of the one kind of spending it follows. */
+  spending: SpendingTrack | null
   /** The account it follows, by name. */
   follows: string | null
   unit: 'RM' | 'g' | null
@@ -126,7 +129,7 @@ function balanceQuiet(held: Held, start: number, target: number, year: number, t
   return between(since, now.date) >= QUIET_DAYS ? since : null
 }
 
-export function goalTrack(goal: GoalView, { today, held, numbers, waiting = false, looks = [] }: {
+export function goalTrack(goal: GoalView, { today, held, numbers, waiting = false, looks = [], spending = null }: {
   today: string
   held: Held | null
   numbers: GoalNumbers | null
@@ -134,6 +137,7 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
   waiting?: boolean
   /** What the user answered about it before, oldest first. */
   looks?: Look[]
+  spending?: SpendingTrack | null
 }): GoalTrack {
   const { year } = goal
   const running = year === Number(today.slice(0, 4))
@@ -143,7 +147,8 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
   const month = today.slice(0, 7)
   const track: GoalTrack = {
     id: goal.id,
-    kind: goal.link ? 'balance' : 'steps',
+    kind: goal.link?.kind === 'spending' ? 'spending' : goal.link ? 'balance' : 'steps',
+    spending,
     follows: held?.name ?? null,
     unit: goal.progress?.unit ?? null,
     start: null,
@@ -200,6 +205,8 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
     const restarted = openStepsSet(goal).reduce(latest, restartedOn(looks))
     if (between(since, today) >= SLIPPED_DAYS && waited(restarted, today, SLIPPED_DAYS)) track.slipped_since = since
   }
+  // Going over is asked about once in its month, and not again once answered.
+  if (spending?.over_since && running && open && restartedOn(looks) < `${month}-01`) track.slipped_since = spending.over_since
   track.pause_ended = pauseEnded(looks, track.slipped_since, today)
   return track
 }

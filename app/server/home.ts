@@ -44,7 +44,7 @@ const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDa
 const FILING_MONTHS = 6
 const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
 /** A check is worded as a state ("CV up to date"), which reads as done in a list of things to do. */
-const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning step' }
+const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning or career step' }
 
 /** Backups live outside the data folder, so their place is passed in; by default where `npm run backup` puts them. */
 export function readHome(paths: DataPaths, now = new Date(), backups = configuredBackupFolder() ?? defaultBackupFolder(), everyMonths = backupEvery(configuredBackupEvery()).months, copy = configuredBackupCopyFolder()): HomeData {

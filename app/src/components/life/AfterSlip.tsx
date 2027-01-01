@@ -3,7 +3,7 @@
  * wants, what got in the way and what to do next time. Nothing counts what was missed.
  */
 import { useState, type FormEvent } from 'react'
-import { SLIPPED_DAYS, WEIGHT } from '../../../../domains/life/goal-track.ts'
+import { QUIET_DAYS, SLIPPED_DAYS, WEIGHT, type GoalTrack } from '../../../../domains/life/goal-track.ts'
 import { explainLook, firstPauseDay, lastPauseDay, makeSmaller, pauseGoal, stillOnIt, undoLook, type Look } from '../../../../domains/life/looks.ts'
 import type { Life } from '../../../../domains/life/schemas.ts'
 import { demo } from '../../api.ts'
@@ -17,10 +17,12 @@ export interface Answered {
   undo: (life: Life) => Life
 }
 
-export function AfterSlip({ goal, title, idea, last, write, onAnswered }: {
+export function AfterSlip({ goal, title, kind, idea, last, write, onAnswered }: {
   /** The goal's id, or `weight_goal`, which has no steps to make smaller. */
   goal: string
   title: string
+  /** How it is followed, which sets when it may be asked about again. */
+  kind: GoalTrack['kind']
   /** Claude's own next step, if it has one not used yet. */
   idea?: string
   /** The answer before this one. */
@@ -76,8 +78,8 @@ export function AfterSlip({ goal, title, idea, last, write, onAnswered }: {
         </form>
       ) : (
         <span className="flex flex-wrap gap-2">
-          {goal !== WEIGHT && <button type="button" autoFocus={back === 'smaller'} disabled={demo} className={secondary} onClick={() => setOpen('smaller')}>Make it smaller</button>}
-          <button type="button" disabled={demo} className={secondary} onClick={() => save((l) => stillOnIt(l, goal, today()), `Still on it. You are asked again only if nothing moves for ${SLIPPED_DAYS} days`)}>Still on it</button>
+          {goal !== WEIGHT && <button type="button" autoFocus={back === 'smaller'} disabled={demo} className={secondary} onClick={() => setOpen('smaller')}>{kind === 'spending' ? 'Add one small step' : 'Make it smaller'}</button>}
+          <button type="button" disabled={demo} className={secondary} onClick={() => save((l) => stillOnIt(l, goal, today()), `Still on it. ${kind === 'spending' ? 'This month is not asked about again' : `You are asked again only if nothing moves for ${kind === 'balance' ? QUIET_DAYS : SLIPPED_DAYS} days`}`)}>Still on it</button>
           <button type="button" autoFocus={back === 'pause'} disabled={demo} className={secondary} onClick={() => setOpen('pause')}>Pause</button>
         </span>
       )}

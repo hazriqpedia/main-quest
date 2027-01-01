@@ -303,3 +303,30 @@ describe('changing a goal', () => {
     expect(openSteps(a(moved)).map((s) => s.text)).toEqual(['Open it', 'Read the notes'])
   })
 })
+
+describe('a goal about one kind of spending', () => {
+  const link = { kind: 'spending' as const, category: 'food' as const, limit_rm: 600, since: '2031-01-03', before: { usual_rm: 720, months: 6, from: '2030-07', to: '2030-12' } }
+  const over = (over_since: string | null) => ({ category: 'food' as const, limit_sen: 60000, from: '2031-01', months: [], now: null, under: 0, over: 0, unknown: 0, over_since, before: null })
+  const at = (today: string, looks: Parameters<typeof goalTrack>[1]['looks'] = [], since: string | null = '2031-05-18') =>
+    goalTrack(plain('eat', { link }), { today, held: null, numbers: null, looks, spending: over(since) }).slipped_since
+
+  it('is asked about the day it goes over, once in that month', () => {
+    expect(at('2031-05-18')).toBe('2031-05-18')
+    expect(at('2031-05-30', [{ goal: 'eat', on: '2031-05-19', answer: 'keep' }])).toBeNull()
+    expect(at('2031-05-30', [{ goal: 'eat', on: '2031-04-19', answer: 'keep' }])).toBe('2031-05-18')
+    expect(at('2031-05-30', [{ goal: 'eat', on: '2031-04-19', answer: 'pause', until: '2031-06-10' }])).toBeNull()
+    expect(at('2031-05-30', [], null)).toBeNull()
+  })
+
+  it('starts to follow only on Save, keeps what was written, and keeps each limit it had', () => {
+    const life = lifeSchema.parse({ schema_version: 1, happened: [], goals: [{ id: 'eat', year: 2031, title: 'Eat in', area: 'money', done: false, by: '2031-09', why: 'Rest', steps: [{ id: 'a', text: 'Plan Sunday' }] }] })
+    const followed = editGoal(life, 'eat', { title: 'Eat in, RM 600', area: 'money', link }, '2031-01-03')
+    expect(followed.goals[0]).toMatchObject({ link, why: 'Rest', renamed_from: 'Eat in', steps: [{ id: 'a' }], was_by: [{ until: '2031-01-03', by: '2031-09' }] })
+    expect(followed.goals[0]).not.toHaveProperty('by')
+    const changed = editGoal(followed, 'eat', { title: 'Eat in, RM 600', area: 'money', target: 650 }, '2031-03-02')
+    expect(changed.goals[0]!.link).toMatchObject({ limit_rm: 650, was: [{ until: '2031-03-02', limit_rm: 600 }] })
+    // A later year has a history of its own.
+    expect(carryGoal(changed, 'eat', 2032, () => 'n').goals[1]!.link).toEqual({ kind: 'spending', category: 'food', limit_rm: 650 })
+    expect(lifeSchema.parse(changed)).toEqual(changed)
+  })
+})

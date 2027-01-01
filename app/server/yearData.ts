@@ -13,6 +13,7 @@ import type { YearData } from '../shared.ts'
 import { creditOfYear } from './credit.ts'
 import { loadMonths } from './dashboardData.ts'
 import { taxGlance } from './tax.ts'
+import { learningDone } from '../../domains/life/goals.ts'
 
 export function readYear(paths: DataPaths, year: number, now = new Date()): YearData {
   const data = loadLifeYear(paths, year, now)
@@ -47,7 +48,7 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
     start_next: startYear(overview.today) === year + 1 ? year + 1 : null,
     money: facts.enough ? { totals: facts.totals, months_closed: facts.months_closed } : null,
     score: facts.enough ? yearScoreView(year, Object.values(loadMonths(paths, now).scores).map((v) => v.score)) : null,
-    recap: yearRecap(year, { goals: overview.years[at], learning: overview.life.learning, wins: overview.life.wins }),
+    recap: yearRecap(year, { goals: overview.years[at], learning: learningDone(overview.life), wins: overview.life.wins }),
     tax: glance && { totals: glance.summary.totals, days_left: glance.summary.days_left },
     credit: attempt(() => creditOfYear(paths, year, now)),
     view,

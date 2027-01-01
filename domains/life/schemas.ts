@@ -1,6 +1,7 @@
 /** Goals year by year, what happened, learning and wins. */
 import { z } from 'zod'
 import { idSchema } from '../../core/schemas.ts'
+import { CATEGORIES } from '../money/categories.ts'
 
 export const AREAS = ['career', 'money', 'health', 'travel', 'home', 'people', 'faith', 'other'] as const
 
@@ -22,6 +23,18 @@ const linkSchema = z.discriminatedUnion('kind', [
     was: z.array(z.strictObject({ until: z.iso.date(), target: z.number().positive() })).optional(),
   }),
   z.strictObject({ kind: z.literal('hajj') }),
+  /** One kind of spending kept under a limit each month (`domains/money/spending-goal.ts`). */
+  z.strictObject({
+    kind: z.literal('spending'),
+    category: z.enum(CATEGORIES),
+    limit_rm: z.number().positive(),
+    /** The day it began to be followed. */
+    since: z.iso.date().optional(),
+    /** Limits it had before, and the day each was changed. */
+    was: z.array(z.strictObject({ until: z.iso.date(), limit_rm: z.number().positive() })).optional(),
+    /** What was usual when it began, kept as it was. */
+    before: z.strictObject({ usual_rm: z.number().positive(), months: z.number().int().positive(), from: month, to: month }).optional(),
+  }),
 ])
 
 export const lifeGoalSchema = z.strictObject({

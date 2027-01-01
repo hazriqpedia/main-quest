@@ -93,7 +93,7 @@ function Weight({ data, write, days, telling, onAnswer, onAnswered, onEnd }: Row
         <a href="#/life/health" data-goal={WEIGHT} className={`text-sm text-zinc-500 ${link}`}>{title}</a>
         {paused_until && <Paused id={WEIGHT} title={title} until={paused_until} write={write} onEnd={onEnd} />}
         {todo && <span className="block text-sm text-zinc-500">Claude suggests: {todo}</span>}
-        {days !== null && <AfterSlip goal={WEIGHT} title={title} last={looksOf(data.life, WEIGHT).at(-1)} write={write} onAnswered={onAnswer} />}
+        {days !== null && <AfterSlip kind="steps" goal={WEIGHT} title={title} last={looksOf(data.life, WEIGHT).at(-1)} write={write} onAnswered={onAnswer} />}
         {telling && <WhatHappened goal={WEIGHT} title={title} write={write} onDone={onAnswered} />}
       </span>
       <a href="#/life/health" className={`shrink-0 text-sm text-zinc-300 ${link}`}>Weigh in</a>
@@ -108,7 +108,7 @@ function Goal({ goal, data, write, days, telling, asking, onTick, onAnswer, onAn
 }) {
   const track = data.tracks[goal.id]!
   const step = track.next
-  const figure = goal.progress ? standing(goal, track, data.numbers[goal.id] ?? null, data.today, { fit: data.fits[goal.id], plan: data.plan_years[goal.year] }) : null
+  const figure = goal.progress || track.spending ? standing(goal, track, data.numbers[goal.id] ?? null, data.today, { fit: data.fits[goal.id], plan: data.plan_years[goal.year] }) : null
   return (
     <>
       {step && (
@@ -117,12 +117,12 @@ function Goal({ goal, data, write, days, telling, asking, onTick, onAnswer, onAn
         </span>
       )}
       <span className="min-w-0 flex-1">
-        {days !== null && <Signal>{track.pause_ended ? `Your pause ended ${shortDate(track.pause_ended)}` : goal.link ? `Quiet for ${howLong(days)}` : `No step ticked for ${howLong(days)}`}</Signal>}
+        {days !== null && <Signal>{track.pause_ended ? `Your pause ended ${shortDate(track.pause_ended)}` : track.spending ? 'This month went past the limit' : goal.link ? `Quiet for ${howLong(days)}` : `No step ticked for ${howLong(days)}`}</Signal>}
         {step && <span className={words(days !== null)}>{step.text}</span>}
         <a href={`#/life/goals/${goal.year}`} data-goal={goal.id} className={`${step ? 'text-sm text-zinc-500' : words(days !== null)} ${link}`}>{goal.title}</a>
         {figure && <span className="block text-sm text-zinc-500">{figure}</span>}
         {track.paused_until && <Paused id={goal.id} title={goal.title} until={track.paused_until} write={write} onEnd={onEnd} />}
-        {days !== null && <AfterSlip goal={goal.id} title={goal.title} idea={ideaFor(goal, data)} last={looksOf(data.life, goal.id).at(-1)} write={write} onAnswered={onAnswer} />}
+        {days !== null && <AfterSlip kind={track.kind} goal={goal.id} title={goal.title} idea={ideaFor(goal, data)} last={looksOf(data.life, goal.id).at(-1)} write={write} onAnswered={onAnswer} />}
         {telling && <WhatHappened goal={goal.id} title={goal.title} write={write} onDone={onAnswered} />}
         {!step && !goal.link && !track.paused_until && days === null && !telling && <WhatNext goal={goal} data={data} write={write} open={asking} onDone={onAnswered} />}
       </span>

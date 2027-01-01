@@ -627,4 +627,9 @@ Asked for: help to set, review and reach goals, with better guidance from Claude
 - **Ask can put a step into a goal that is open,** as a card. The app looks the goal up and names it, so Claude cannot put one anywhere else, and it is written only on Save.
 - **Tax for 2026 uses LHDN's payroll document** (14), since its relief page still ends at 2025. Each change names its source, and the page is to be read again in March. Filing dates are kept by year and never carried from one to the next.
 - **Medical reliefs of 2026 share one RM10,000** (14): LHDN's form says so for 2026 only, so 2025 is left as it was.
+- **A spending goal needs the whole month to say under** (119). A closed month without its purchases, one synced too early, or one written down much less than usual cannot be told. The other way, forgetting to log would pass the goal.
+- **The suggested limit is one about a quarter of full months already kept** (119), rounded up to RM10, shown with how many kept it, and never at or above usual. Our choice, not a published figure: in a simulation (`spending-goal.test.ts`), spending that did not change stays within it in just over a quarter of months (27% with twelve months to go by, 28% with six), so one month under says little and several say something.
+- **Logging is judged by the other kinds of spending** (119): fewer entries of the kind itself is what the goal is for. Logging that did not change still reads “cannot tell” in about 1 month in 13.
+- **A file added by hand drops the last sync's note** of how far the month went (a copy stays in `history/`), since a part file would pass as whole.
+- **Categories only, no single shops, and never "you saved"** (119): money not spent on one kind may be spent on another.
 - **Marking tax as filed is the user's tap.** The app files nothing and never says what is owed.

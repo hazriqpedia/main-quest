@@ -36,6 +36,7 @@ import { GoalLines, KeepAndWhy } from './GoalLines.tsx'
 import { planSteps, tookPlan, type Advice, type GoalSaid } from './goalSaid.ts'
 import { monthsNamed, planDetail, standing } from './goalWords.ts'
 import { MonthByMonth } from './MonthByMonth.tsx'
+import { SpendingMonths } from './SpendingMonths.tsx'
 import { GoalLane, beside } from './Track.tsx'
 import type { Write } from './useLife.ts'
 import { ASK_ABOUT, VERDICT_WORDS, needsLook, saidWords } from './words.ts'
@@ -46,8 +47,8 @@ const bright = 'cursor-pointer py-1 text-xs text-zinc-300 underline underline-of
 /** What is left of Claude's plan for a goal: nothing once it was taken. */
 export function planLeft(goal: GoalView, item: Advice | undefined) {
   if (!item || goal.done || goal.let_go) return null
-  // The name of a goal that follows a saving says its target, which only the user changes, in Edit.
-  const title = goal.link?.kind === 'account' ? undefined : item.title?.trim().slice(0, 200)
+  // The name of a goal that follows a saving or a kind of spending says its amount, which only the user changes, in Edit.
+  const title = goal.link && goal.link.kind !== 'hajj' ? undefined : item.title?.trim().slice(0, 200)
   if (tookPlan(goal, item)) return null
   const steps = planSteps(item)
   const wanted = {
@@ -132,7 +133,7 @@ function Steps({ goal, write, adding, setAdding }: { goal: GoalView; write: Writ
 
 /** What the user did answers it: a target changed after Claude wrote, or, for a goal with no saving behind it, the plan taken. */
 export const answered = (goal: GoalView, said: GoalSaid | undefined) =>
-  Boolean(said && (goal.link?.kind === 'account' ? said.old && goal.link.was?.some((w) => w.until >= said.on) : said.taken))
+  Boolean(said && (goal.link && goal.link.kind !== 'hajj' ? said.old && goal.link.was?.some((w: { until: string }) => w.until >= said.on) : said.taken))
 
 /** What to do with a goal. More of a saving only while the app's own sums find room, which an older view cannot know. */
 const callOf = (goal: GoalView, said: GoalSaid | undefined, suggested: GoalFit['suggested'] | undefined) => {
@@ -328,7 +329,8 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
             {ask && isOpen && (
               <div className="mt-1.5">
                 {track.quiet_since && <p className="text-xs text-zinc-300">{track.pause_ended ? `Your pause ended ${shortDate(track.pause_ended)}` : `Quiet since ${shortDate(track.quiet_since)}`}. Still want it?</p>}
-                <AfterSlip goal={goal.id} title={goal.title} idea={offer} last={looksOf(data.life, goal.id).at(-1)} write={write} onAnswered={() => setTelling(true)} />
+                {track.spending && <p className="text-xs text-zinc-300">This month went past the limit. Each month stands on its own. What would help?</p>}
+                <AfterSlip kind={track.kind} goal={goal.id} title={goal.title} idea={offer} last={looksOf(data.life, goal.id).at(-1)} write={write} onAnswered={() => setTelling(true)} />
                 {track.quiet_since && (
                   <p className="mt-2 flex gap-3">
                     <button type="button" disabled={demo} className={link} onClick={() => change((l) => park(l, goal.id, today()))}>Someday</button>
@@ -355,7 +357,7 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
       {open && (
         <div id={panel} className="space-y-4 pb-5 pl-7">
           {editing ? (
-            <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} write={write} unit={track.unit ?? 'RM'} toTarget={editing === 'all' ? undefined : editing} onClose={() => { setEditing(false); row.current?.focus() }} />
+            <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} data={data} write={write} unit={track.unit ?? 'RM'} toTarget={editing === 'all' ? undefined : editing} onClose={() => { setEditing(false); row.current?.focus() }} />
           ) : (
             <>
               {(details.length > 0 || short.length > 0 || elsewhere) && (
@@ -374,6 +376,7 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
                 </div>
               )}
               <MonthByMonth track={track} />
+              {track.spending && <SpendingMonths track={track.spending} />}
               <div className="grid gap-x-8 gap-y-4 empty:hidden lg:grid-cols-2">
                 {(isOpen || Boolean(goal.steps?.length)) && <Steps goal={goal} write={write} adding={adding} setAdding={setAdding} />}
                 {said && <Said goal={goal} said={said} suggested={fit?.suggested} write={write} onTarget={(suggested_sen) => setEditing(suggested_sen === undefined ? {} : { suggested_sen })} onEdit={() => setEditing('all')} onKept={toRow} />}

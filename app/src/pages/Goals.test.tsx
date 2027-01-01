@@ -658,3 +658,61 @@ describe('Goals: a year gone by', () => {
     expect(row('Fill the fund').getByText('RM 1,000 to RM 1,150')).toBeTruthy()
   })
 })
+
+describe('Goals: following a figure', () => {
+  /** Invented exports: seven full months of food, then one still running. */
+  const bought = (from: number, to: number, each: number, through?: string) => {
+    for (let m = from; m <= to; m++) {
+      const month = `2026-0${m}`
+      const last = through ?? new Date(2026, m, 0).toLocaleDateString('en-CA')
+      const days = Array.from({ length: 9 }, (_, i) => `${month}-${String(1 + i * 2).padStart(2, '0')}`).filter((d) => d <= last)
+      writeFileSync(paths.csv(month), ['Date,Amount,Type,Category,Notes', ...[...days, last].map((d) => `${d},${each + m},expense,Food,Contoh Kitchen`)].join('\n'))
+    }
+  }
+
+  it('lets a goal already written follow a kind of spending, and says each month plainly', async () => {
+    at('2026-08-05')
+    bought(1, 7, 61)
+    bought(8, 8, 70, '2026-08-04')
+    life({ goals: [goal('a', { title: 'Eat out less', area: 'money', why: 'Rest', by: '2026-11' })] })
+    await open()
+    unfold('Eat out less')
+    fireEvent.click(row('Eat out less').getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'A kind of spending' }))
+    type('Kind of spending', 'food')
+    fireEvent.click(screen.getByRole('button', { name: /^Use RM/ }))
+    expect(storedGoal('a')).not.toHaveProperty('link')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(storedGoal('a').link).toMatchObject({ kind: 'spending', category: 'food', since: '2026-08-05', before: { months: 7 } }))
+    expect(storedGoal('a')).toMatchObject({ why: 'Rest', was_by: [{ by: '2026-11' }] })
+    expect((await screen.findAllByText(/^RM \d+ of RM \d+, up to/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/^Under/)).toBeNull()
+  })
+
+  it('asks once when a month goes over, and never counts it against the goal', async () => {
+    at('2026-08-20')
+    bought(7, 7, 20)
+    bought(8, 8, 70, '2026-08-19')
+    life({ goals: [goal('a', { title: 'Eat out less', area: 'money', link: { kind: 'spending', category: 'food', limit_rm: 480, since: '2026-08-02' } })] })
+    await open()
+    expect(row('Eat out less').getByText(/^RM \d+ over RM 480, up to 19 Aug$/)).toBeTruthy()
+    expect(row('Eat out less').getByText(/Each month stands on its own/)).toBeTruthy()
+    expect(row('Eat out less').getByRole('button', { name: 'Add one small step' })).toBeTruthy()
+    fireEvent.click(row('Eat out less').getByRole('button', { name: 'Still on it' }))
+    await waitFor(() => expect(row('Eat out less').queryByText(/went past the limit/)).toBeNull())
+  })
+
+  it('says before saving that a saving was already there this year', async () => {
+    life({ goals: [goal('a', { title: 'Save more', area: 'money' })] })
+    await open()
+    unfold('Save more')
+    fireEvent.click(row('Save more').getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'One of my savings' }))
+    const fund = readLife(paths).accounts.find((a) => a.id === 'demo-fund')!
+    type('Which saving', fund.name)
+    type('Target', '1')
+    expect(screen.getByRole('status').textContent).toContain('counts as reached once saved')
+    type('Target', '900000')
+    expect(screen.queryByText(/counts as reached/)).toBeNull()
+  })
+})

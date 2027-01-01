@@ -31,6 +31,11 @@ describe('ready if laid off', () => {
     expect(done(readiness({ ...base, life: life({ cv_updated: '2026-01-01' }) }))).toEqual([])
   })
 
+  it('counts a finished step of a career goal as learning, and not one of another goal', () => {
+    const of = (area: string) => readiness({ ...base, life: life({ goals: [{ id: 'g', year: 2026, title: 'Invented', area, done: false, steps: [{ id: 's', text: 'Finish part one', done_on: '2026-11-02' }] }] }) }).checks.find((c) => c.id === 'learning')!.done
+    expect([of('career'), of('home')]).toEqual([true, false])
+  })
+
   it('does not guess without spending figures', () => {
     expect(readiness({ ...base, usual_sen: null, regular_sen: 0, life: life() })).toMatchObject({ months_usual: null, months_regular: null })
   })

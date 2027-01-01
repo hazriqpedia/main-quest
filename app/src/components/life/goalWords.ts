@@ -2,6 +2,7 @@
 import type { GoalFit, PlanYear } from '../../../../domains/life/fit.ts'
 import type { GoalNumbers } from '../../../../domains/life/progress.ts'
 import type { GoalTrack, HabitTrack, WeightTrack } from '../../../../domains/life/goal-track.ts'
+import type { SpendingMonth, SpendingTrack } from '../../../../domains/money/spending-goal.ts'
 import type { GoalView } from '../../../shared.ts'
 import { shortMonth } from '../../form.ts'
 import { dayLabel, shortDate, wholeRm } from '../../format.ts'
@@ -9,6 +10,40 @@ import { held } from '../savings/words.ts'
 
 /** "RM 2,700" or "3.2 g": a goal is not kept to the sen. */
 export const about = (value: number, unit: 'RM' | 'g') => (unit === 'RM' ? `RM ${wholeRm(value)}` : held(value, unit))
+
+const COVERS: Record<string, string> = { food: 'eating out, delivery, drinks', transport: 'fuel, tolls, parking, rides', shopping: 'clothes, gadgets, home', entertainment: 'games, films, hobbies', family: 'support and gifts' }
+/** "Food", or with what it covers where the name alone may mislead: groceries are their own kind. */
+export const kindName = (category: string, covers = false) => `${category[0]!.toUpperCase()}${category.slice(1)}${covers && COVERS[category] ? ` (${COVERS[category]})` : ''}`
+
+const past = (m: SpendingMonth) => {
+  const more = m.spent_sen! - m.limit_sen
+  return more < 100 ? `just over RM ${wholeRm(m.limit_sen)}` : `RM ${wholeRm(more)} over RM ${wholeRm(m.limit_sen)}`
+}
+const upTo = (m: SpendingMonth) => (m.through ? `, up to ${dayLabel(m.through)}` : '')
+
+/** One month of a spending goal. A month that ended is never called kept unless all of it is in. */
+export function spendingMonth(m: SpendingMonth, running = m.state === 'running'): string {
+  if (m.spent_sen === null) return running ? 'nothing recorded yet' : 'cannot tell: nothing recorded'
+  if (m.state === 'over') return past(m)
+  const of = `RM ${wholeRm(m.spent_sen)} of RM ${wholeRm(m.limit_sen)}`
+  return running ? `${of}${upTo(m)}` : m.state === 'under' ? `under, ${of}` : `cannot tell: some of it may be missing (${of} recorded)`
+}
+
+/** How the ended months went, leaving out none that cannot be told. */
+function monthsKept(s: SpendingTrack): string | null {
+  const known = s.under + s.over
+  const unsure = s.unknown > 0 ? `${s.unknown} cannot be told` : null
+  return [known > 0 ? `under in ${s.under} of ${known} ${known === 1 ? 'month' : 'months'}` : null, unsure].filter(Boolean).join(', ') || null
+}
+
+function spendingStanding(s: SpendingTrack, year: number, today: string): string {
+  const kept = monthsKept(s)
+  const first = (text: string) => text[0]!.toUpperCase() + text.slice(1)
+  if (year < Number(today.slice(0, 4))) return kept ? first(kept) : ''
+  if (!s.now) return `At most RM ${wholeRm(s.limit_sen)} a month, from ${shortMonth(s.from)}`
+  const now = s.now.state === 'over' ? `${past(s.now)}${upTo(s.now)}` : spendingMonth(s.now, true)
+  return [s.now.spent_sen === null ? `At most RM ${wholeRm(s.limit_sen)}, ${now} for ${monthOf(s.now.month, year)}` : first(now), s.under > 0 ? kept : null].filter(Boolean).join(' · ')
+}
 
 export const PACE = { ahead: 'ahead', on_pace: 'on pace', slower: 'slower than it needs' } as const
 
@@ -41,7 +76,8 @@ export function standing(goal: GoalView, track: GoalTrack, numbers: GoalNumbers 
   const { year } = goal
   if (goal.let_go) return 'Let go'
   if (track.met_before_year) return `Met before the year began${today.slice(0, 4) === String(year) && today.slice(5, 7) <= '03' ? '. Keep it, or choose something else?' : ''}`
-  if (goal.done) return finished(goal, track)
+  if (goal.done) return [finished(goal, track), track.spending && monthsKept(track.spending)].filter(Boolean).join(', ')
+  if (track.spending) return spendingStanding(track.spending, year, today)
   const now = Number(today.slice(0, 4))
   if (goal.progress && track.unit) {
     if (track.to_go === 0) return year > now ? 'Already there today. Keep it, or choose something else?' : 'Reached'

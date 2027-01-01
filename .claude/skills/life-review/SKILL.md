@@ -80,6 +80,14 @@ For each, answer four things:
 - `plan_year.dated_costs` are never taken off a figure: some may be planned payments already. If there are any, name them in the reason of the savings goal they press on most, and say the plan may not hold them yet. One with no cost: ask for a guess.
 - **A Tabung Haji saving is never told to aim lower or higher:** what Hajj costs is published, not chosen. If the plan does not reach it, say when it does, or what a month gets there.
 
+**A goal about one kind of spending** has `track.spending`: each month against its limit.
+
+- A month is `under`, `over`, `running` or `unknown`. **`unknown` is never a month kept or missed:** say it cannot be told. Never call a `running` month under, and never say where it will end.
+- Judge on ended months only (`under` against `over`). Fewer than three of them: `doable`, or `unclear` if most are unknown. Mostly under is `on_track`, mixed is `stretch`, mostly over is `at_risk`.
+- `before` is what was usual when it began. Never say what was saved: money not spent here may have gone elsewhere.
+- `shrink` here means an easier, **higher** limit and `raise` a stricter, lower one. Name no amount for either: only the user changes it, in Edit. For what to do, name the habit behind it from `habits.facts.json`.
+- **Never set it beside weight**, food days or health.
+
 Verdicts: `done`, `on_track` (only when `pace` says `on_pace` or `ahead`, or steps are being done; for a habit, its word `steady`), `doable` (fits, too early to say more), `stretch` (possible with change), `at_risk` (`pace` is `slower`, or the plan does not get there in time), `rethink` (change the goal itself), `unclear` (say what is missing). Be honest: praise a goal only for what is true, and say plainly when one is not realistic, with a better version. **Habits** go by their word: `steady` is `on_track`, `on and off` is `stretch`, `quiet` is `rethink`.
 
 **And what to do with it** (`call`, on every open goal, the weight goal and every habit; never on a done one):

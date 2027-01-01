@@ -221,9 +221,13 @@ export function copyFor(goal: LifeGoal, year: number, id: string): LifeGoal {
   const open = goal.steps?.filter((s) => !s.done_on) ?? []
   delete copy.steps
   if (open.length) copy.steps = open
-  if (copy.link?.kind === 'account' && copy.link.was) {
+  if (copy.link && copy.link.kind !== 'hajj') {
     copy.link = { ...copy.link }
     delete copy.link.was
+    if (copy.link.kind === 'spending') {
+      delete copy.link.since
+      delete copy.link.before
+    }
   }
   return copy
 }
@@ -335,7 +339,7 @@ export function removeStep(life: Life, id: string, step: string | null): Life {
 export const letGo = (life: Life, id: string, on?: string): Life => changeGoal(life, id, (g) => ({ ...g, let_go: true, ...(on ? { let_go_on: on } : {}) }))
 
 /** Changes what a goal says and follows. A target or a month that moves keeps the one it had. */
-export function editGoal(life: Life, id: string, edit: { title: string; area: LifeGoal['area']; target?: number; by?: string }, today: string): Life {
+export function editGoal(life: Life, id: string, edit: { title: string; area: LifeGoal['area']; /** In ringgit or grams: the amount to reach, or not to pass in a month. */ target?: number; by?: string; /** A figure to follow from now on, for a goal that follows none. */ link?: LifeGoal['link'] }, today: string): Life {
   return changeGoal(renameGoal(life, id, edit.title), id, (g) => {
     const next: LifeGoal = { ...g, area: edit.area }
     delete next.by
@@ -344,6 +348,10 @@ export function editGoal(life: Life, id: string, edit: { title: string; area: Li
     if (next.link?.kind === 'account' && edit.target !== undefined && edit.target !== next.link.target) {
       next.link = { ...next.link, target: edit.target, was: [...(next.link.was ?? []), { until: today, target: next.link.target }] }
     }
+    if (next.link?.kind === 'spending' && edit.target !== undefined && edit.target !== next.link.limit_rm) {
+      next.link = { ...next.link, limit_rm: edit.target, was: [...(next.link.was ?? []), { until: today, limit_rm: next.link.limit_rm }] }
+    }
+    if (!next.link && edit.link) next.link = edit.link
     return next
   })
 }
@@ -369,6 +377,12 @@ export function learningToGoal(life: Life, learning: string, goal: string): Life
   const moved = addStep(life, goal, step.title, step.done && step.done_on ? { done_on: step.done_on } : {})
   return { ...moved, learning: moved.learning.filter((l) => l.id !== learning) }
 }
+
+/** What was learnt, with its day: loose learning, and the finished steps of career goals, where learning moves to. */
+export const learningDone = (life: Pick<Life, 'learning' | 'goals'>): { title: string; done_on: string }[] => [
+  ...life.learning.flatMap((l) => (l.done && l.done_on ? [{ title: l.title, done_on: l.done_on }] : [])),
+  ...life.goals.filter((g) => g.area === 'career').flatMap((g) => doneSteps(g).map((s) => ({ title: s.text, done_on: s.done_on! }))),
+]
 
 /** The theme set for a year, if any. */
 export const themeOf = (life: Pick<Life, 'themes'>, year: number) => life.themes.find((t) => t.year === year)?.text

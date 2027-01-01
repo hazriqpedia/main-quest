@@ -274,6 +274,18 @@ function statementPath(paths: DataPaths, month: string, card: unknown) {
 }
 
 /** Parsed before it is saved, so a wrong file or column shows up straight away. */
+/** An export made by hand. What the last sync said of the month, such as how far it went, is not true of it. */
+export function saveBelanjaByHand(paths: DataPaths, month: string, csv: unknown, correcting = false) {
+  const before = existsSync(paths.csv(month)) ? readFileSync(paths.csv(month), 'utf8') : null
+  const rows = saveBelanja(paths, month, csv, correcting)
+  const note = paths.belanjaSync(month)
+  if (csv !== before && existsSync(note)) {
+    backUp(paths, note, { always: true })
+    rmSync(note)
+  }
+  return rows
+}
+
 export function saveBelanja(paths: DataPaths, month: string, csv: unknown, correcting = false) {
   checkMonth(month)
   checkOpen(paths, month, correcting)

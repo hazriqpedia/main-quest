@@ -1,10 +1,10 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { RequestError, backUp, monthStates, readRecords, removeStatement, saveBelanja, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
+import { RequestError, backUp, monthStates, readRecords, removeStatement, saveBelanja, saveBelanjaByHand, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
 import { checkRead, checkWrite } from './security.ts'
 
 let root: string
@@ -136,6 +136,19 @@ describe('records', () => {
     expect(status(() => saveBelanja(paths, '2026-11', csv('2026-10-01')))).toBe(400)
     expect(existsSync(paths.csv('2026-11'))).toBe(false)
     expect(saveBelanja(paths, '2026-11', csv('2026-11-01'))).toBe(1)
+  })
+
+  it('forgets how far the last sync went once another file replaces it by hand, and keeps a copy', () => {
+    const csv = (day: string) => `Date,Amount,Type,Category,Notes\n2026-11-${day},1,expense,food,A\n`
+    const note = paths.belanjaSync('2026-11')
+    saveBelanja(paths, '2026-11', csv('01'))
+    mkdirSync(dirname(note), { recursive: true })
+    writeFileSync(note, '{"through":"2026-11-30"}')
+    saveBelanjaByHand(paths, '2026-11', csv('01'))
+    expect(existsSync(note)).toBe(true)
+    saveBelanjaByHand(paths, '2026-11', csv('02'))
+    expect(existsSync(note)).toBe(false)
+    expect(readdirSync(paths.history).some((n) => readFileSync(join(paths.history, n), 'utf8').includes('2026-11-30'))).toBe(true)
   })
 })
 

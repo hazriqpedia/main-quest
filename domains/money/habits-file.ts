@@ -1,7 +1,7 @@
 /** Reads the records for the habits: every Belanja export and every read card statement. */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename } from 'node:path'
-import { addMonths, isMonth } from '../../core/month.ts'
+import { addMonths, isMonth, lastDay } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { markBills, markUnlogged } from './bill-match.ts'
@@ -57,6 +57,20 @@ export function purchasesOf(paths: DataPaths, months: (DraftMonth | ClosedMonth)
         return []
       }
     })
+}
+
+const dayBefore = (date: string) => new Date(Date.parse(date) - 86_400_000).toISOString().slice(0, 10)
+
+/** How far a month's purchases go. A sync made during its last day counts that day only once it is over. */
+export function reachOf(paths: DataPaths, month: string, last: string): string {
+  let sync: ReturnType<typeof readBelanjaSync> = null
+  try {
+    sync = readBelanjaSync(paths, month)
+  } catch {
+    // A broken note is no note: the purchases themselves still say how far they go.
+  }
+  if (sync) return new Date(sync.synced_on).toLocaleDateString('en-CA') > sync.through ? sync.through : dayBefore(sync.through)
+  return isComplete({ month, status: 'draft', spending: { recorded_to: last } }) ? `${month}-${lastDay(month)}` : last
 }
 
 /**
