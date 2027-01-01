@@ -6,6 +6,7 @@ import { lifeOverview, yearBasedOn, yearCanBeReviewed } from '../../domains/life
 import { folderName, upkeep } from '../../domains/home/freshness.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
+import { tipsFor } from '../../domains/life/tips.ts'
 import { goalsYearViewSchema, lifeSchema, lifeViewSchema } from '../../domains/life/schemas.ts'
 import type { LifeData } from '../shared.ts'
 import { invalid, save, versionOf } from './records.ts'
@@ -46,6 +47,18 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
     : undefined
   return {
     ...overview,
+    // Added here and not to the overview, which also feeds Claude's facts.
+    tips: tipsFor({
+      today: overview.today,
+      plan: overview.weight,
+      history: overview.weight_history,
+      last: overview.activity?.last ?? null,
+      through: overview.activity?.through ?? null,
+      food: overview.food_days,
+      bmi: overview.body.bmi,
+      weighIns: overview.weigh_ins,
+      habits: overview.habits.map((h) => h.title),
+    }),
     export_upkeep: exportUpkeep,
     export_folder: activity ? folderName(activity.source_folder) : null,
     version: versionOf(paths.life),

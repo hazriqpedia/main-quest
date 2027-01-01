@@ -86,7 +86,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 32 | Setup shows when Belanja last arrived, and how many full months are ready | data-scientist | Low | planned | Q3 | 3 | S | nothing |
 | 107 | Review says when Belanja does not have the full price of a bill you shared | financial-advisor | Low | proposed | Q3 | 3 | S | data-scientist, product-owner |
 | 72 | Your plan beside the last three months of real spending | financial-advisor | Low | planned | Q3 | 5 | S | data-scientist |
-| 103 | One place to write what you did; last week's habits can still be ticked | life-coach | Low | planned | Q3 | 2 | S | designer, data-scientist |
+| 103 | One place to write what you did | life-coach | Low | planned | Q3 | 2 | S | designer, data-scientist |
 | 87 | After a trip or festival, what it really cost beside your guess | life-coach | Low | planned | Q3 | 5 | S | 101, data-scientist |
 | 40 | Learning moved into a goal still counts as learning | life-coach | Low | planned | Q3 | 2 | S | nothing |
 | 49 | **One path to close the year:** look back, tax, goals, pay and savings plan | life-coach | Medium | planned | Q4 | 5 | M | product-owner, financial-advisor |
@@ -110,6 +110,9 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 111 | Health says your next small step, by when, and if your goal's pace is realistic | life-coach | built | 2026-12-31 | 2 |
+| 112 | Claude's view of Health: can it be done, and what to do first, within a month and after | life-coach | built | 2026-12-31 | 2 |
+| 113 | Days food was bought out, and one sourced tip that fits your records | life-coach | built | 2026-12-31 | 2 |
 | 89 | Checks on GitHub for every change | engineer | built | 2026-12-25 | data |
 | 90 | An encrypted backup, with restore drills | security | built | 2026-12-19 | data |
 | 91 | A why and steps on each goal | life-coach | built | 2026-12-25 | 2 |
@@ -178,7 +181,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | Credit (CTOS) | Working | Used about once a year, yet it has a tab of its own |
 | Goals by year | Strong | Since 2026-12-25 one page holds the year: steps with dates, each goal's movement by month, the next step, and a question when a goal goes quiet |
 | Career | Thin | Wins and learning depend on remembering them at the Mac |
-| Health | Thin | A monthly manual export; four measures |
+| Health | Fair | A monthly manual export; weigh-ins, sleep, movement, and days food was bought |
 | Dashboard | Working | Many reminders, each its own chore |
 | Ask Claude | Working | Cannot save a dated event, and knows the plan only through savings goals |
 | Safety net (insurance, estate, plan B) | Missing | Asked in the score, never recorded |
@@ -298,6 +301,7 @@ What each quarter is for. Its work is in the list.
 | Days since each source last arrived | Belanja 7 or fewer; health 2 or fewer once it syncs itself |
 | Money health parts measured from records | 6 of 9 |
 | The June look and the year-end answers | Both done |
+| Months with at least two weigh-ins | 5 of the 6 to June. If two of the first three miss it, the reminder goes and nothing is added |
 | Unpaid bills missing from the Dashboard | None, kept by a test on 1 January |
 | Newest backup older than the last close | Never, once item 102 is built |
 | Restore drills passed | 2 |

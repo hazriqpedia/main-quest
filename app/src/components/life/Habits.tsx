@@ -1,4 +1,4 @@
-/** A few things done each week, ticked day by day, with the weeks met in a row. */
+/** A few things done each week, ticked day by day. Last week stays open, since the app is not opened every day. */
 import { useRef, useState } from 'react'
 import { changeTimes } from '../../../../domains/life/weight.ts'
 import type { LifeData } from '../../../shared.ts'
@@ -7,7 +7,6 @@ import { field, quiet, today, toggleOff, toggleOn } from '../../form.ts'
 import { dayLabel } from '../../format.ts'
 import { TrashButton } from '../rows.tsx'
 import { Form } from '../savings/forms.tsx'
-import { CheckLine } from './Checks.tsx'
 import type { Write } from './useLife.ts'
 
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
@@ -25,7 +24,7 @@ function Times({ label, value, onPick, focus }: { label: string; value: number; 
   )
 }
 
-export function Habits({ data, write }: { data: LifeData; write: Write }) {
+export function Habits({ data, write, late = false }: { data: LifeData; write: Write; /** Show the week before this one. */ late?: boolean }) {
   const [adding, setAdding] = useState(false)
   const [title, setTitle] = useState('')
   const [times, setTimes] = useState(3)
@@ -35,7 +34,6 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
   /** The Change button that was opened: the numbers go away once one is picked, so the keyboard goes back to it. */
   const opener = useRef<HTMLButtonElement>(null)
   const close = () => { setChanging(undefined); opener.current?.focus() }
-  const names = new Set(data.habits.map((h) => h.title.toLowerCase()))
 
   const toggle = (id: string, date: string, done: boolean) =>
     void write((life) => ({
@@ -53,6 +51,12 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
   const add = (name: string, per_week: number) =>
     write((life) => ({ ...life, health: { ...life.health, habits: [...life.health.habits, { id: crypto.randomUUID(), title: name, per_week, done: [] }] } }))
 
+  /** It ticks itself, and the last import ended before the week shown: nothing is known, which is not zero. */
+  const silent = (habit: LifeData['habits'][number]) => {
+    const days = late ? habit.last_week : habit.week.days
+    return habit.follows !== null && days.every((d) => !d.done) && data.activity !== null && data.activity.through <= days[0]!.date
+  }
+
   return (
     <>
       {data.habits.length === 0 && <p className="mb-2 text-sm text-zinc-500">Small things, a few times a week, move the line more than willpower does. Start with one.</p>}
@@ -62,8 +66,11 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
             <span className="min-w-40 flex-1">
               <span className="block text-sm text-zinc-200">{habit.title}</span>
               <span className="block text-xs tabular-nums text-zinc-500">
-                {habit.week.count} of {habit.per_week} this week{habit.week.met && ' ✓'}
-                {habit.week.streak > 1 && ` · ${habit.week.streak} weeks in a row`}
+                {silent(habit)
+                  ? 'Not recorded yet'
+                  : late
+                  ? `${habit.last_week.filter((d) => d.done).length} ${habit.last_week.filter((d) => d.done).length === 1 ? 'day' : 'days'} last week`
+                  : `${habit.week.count} of ${habit.per_week} this week${habit.week.met ? ' ✓' : ''}`}
                 {!demo && (
                   <button
                     type="button"
@@ -77,15 +84,14 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
                 )}
                 <span role="status" className="ml-2 text-zinc-400">{saved === habit.id && 'Saved'}</span>
               </span>
-              <CheckLine checks={data.view?.health.checks} about={habit.id} />
               {habit.follows && (
-                <span className="block text-[10px] text-zinc-600">
+                <span className="block text-xs text-zinc-500">
                   {habit.follows === 'walk' ? 'Ticks itself from your walks, added up for the day' : 'Ticks itself from your strength workouts'}
                 </span>
               )}
             </span>
             <span className="flex gap-1">
-              {habit.week.days.map((day, i) => (
+              {(late ? habit.last_week : habit.week.days).map((day, i) => (
                 <button
                   key={day.date}
                   type="button"
@@ -139,7 +145,7 @@ export function Habits({ data, write }: { data: LifeData; write: Write }) {
       ) : (
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <button type="button" disabled={demo} className={quiet} onClick={() => setAdding(true)}>+ Habit</button>
-          {IDEAS.filter((idea) => !names.has(idea.toLowerCase())).map((idea) => (
+          {data.habits.length === 0 && IDEAS.map((idea) => (
             <button key={idea} type="button" disabled={demo} className={quiet} onClick={() => void add(idea, 3).catch(() => undefined)}>
               + {idea}
             </button>

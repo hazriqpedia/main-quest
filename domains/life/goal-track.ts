@@ -16,7 +16,6 @@ const STILL = 0.02
 const PACE_DAYS = 60
 /** A balance checked longer ago than this has no pace (as on Savings). */
 const FRESH_DAYS = 35
-const WEIGH_FRESH_DAYS = 28
 const HABIT_WEEKS = 4
 /** A habit is judged on this many of its latest known weeks, whichever year they fell in. */
 const LATEST_WEEKS = 8
@@ -213,12 +212,10 @@ export interface WeightTrack {
   pace: Exclude<PaceWord, 'ahead'> | null
 }
 
-/** The weight goal beside the others. A pace needs three weigh-ins, since two are mostly the day's own ups and downs. */
+/** The weight goal beside the others. Whether there is enough for a pace is settled in `weightPlan`. */
 export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; target_kg: number } | undefined, weighIns: WeighIn[], today: string): WeightTrack | null {
   if (!plan || !goal) return null
   const year = today.slice(0, 4)
-  const lately = weighIns.filter((w) => between(w.date, today) <= 56)
-  const enough = lately.length >= 3 && between(lately[0]!.date, lately.at(-1)!.date) >= 14 && plan.days_since <= WEIGH_FRESH_DAYS
   return {
     start_kg: goal.start_kg,
     target_kg: goal.target_kg,
@@ -229,7 +226,7 @@ export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; t
     next_kg: plan.next?.kg ?? null,
     reached: plan.status === 'reached',
     points: [...new Map(weighIns.filter((w) => w.date.startsWith(`${year}-`)).map((w) => [w.date.slice(0, 7), w])).values()],
-    pace: enough ? (plan.status === 'on_track' ? 'on_pace' : plan.status === 'behind' ? 'slower' : null) : null,
+    pace: plan.status === 'on_track' ? 'on_pace' : plan.status === 'behind' ? 'slower' : null,
   }
 }
 

@@ -18,6 +18,15 @@ Life opens on the year (`#/life`, `#/life/2025`), then Goals, Career and Health 
 - **How the year felt** is asked in December and January. An older copy of the app refuses a `life.json` that has it: update every Mac first.
 - **Proverbs** (`proverbs.ts`) are Malay sayings with their meaning. No quotes from named people: they are too often credited wrongly.
 
+## Health
+
+- **Every weight figure is a script's** (`weight.ts`, `weight-history.ts`), and a pace needs three weigh-ins over two weeks, the last within 28 days. One rule for Health, Goals and what Claude reads.
+- **An earlier loss** is 3 kg or more over at least 4 weeks and 4 weigh-ins, cut where nobody weighed in for 90 days. The app says it came back and how long there was no weigh-in, **never why**.
+- **The next small step** is 2% of the starting weight. Its date moves only with a weigh-in, and there is none when it would be too fast.
+- **Food days** (`food-days.ts`) count days with a purchase, not meals. Only whole weeks count, and earlier weeks are compared only when logged alike. No shop or amount leaves `food-days-file.ts`. Never set beside weight.
+- **Tips** (`tips.ts`) say only what `docs/reference/weight.md` or `activity.md` has a read source for. They go to the screen, never into Claude's facts.
+- No streaks, calories, diets or daily logging.
+
 ## Goals through the year
 
 Goals (`#/life/goals/2027`) is the one place where a year's goals are chosen; Start 2027 only closes the old year. The rows (`app/src/components/life/GoalRow.tsx`, `Track.tsx`) are the same on Goals, Career and Health.

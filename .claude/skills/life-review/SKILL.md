@@ -32,6 +32,8 @@ The first picks up a newer Apple Health export from the folder used last time. I
 | `years`, `snapshots`, `goal_patterns` | Everything set and done in past years, and what gets finished or slips. **Use counts, never a success rate:** goals typed in later are mostly the ones that got done |
 | `readiness`, `learning`, `wins`, `cv_updated` | Where they stand if pay stopped |
 | `weight`, `weight_goal`, `weigh_ins`, `weight_by_year`, `body`, `health_activity` | Health: weight now and over the years; walking, strength, sleep, bedtime, waking and steps, with `story`, the script's own sentence on the last four weeks (never contradict it). Walking is only walks started on a device, and a day with nothing on it is not recorded, not a zero. Rules for steps and waking are under Health, below |
+| `weight_history`, `small_steps`, `health_said` | Worked out from every weigh-in: each earlier loss of 3 kg or more (`losses`: how much, how long, when it was seen back up, the longest time without a weigh-in), `returned` (they all came back), `longest_weeks`, the pace `held`, the loss under way (`run`), the next small step with its date, and what the top of Health already says. Use these figures and never work out others from `weigh_ins` |
+| `food_days` | Days a week with a food purchase in Belanja, over the last 4 whole weeks. Purchases, not meals, and maybe for others. `before` is null when the weeks before were logged differently: then compare nothing |
 | `you` | Age, work history, skills, certificates, education, bonuses |
 | `money.this_month`, `money.savings`, `money_health` | Pay, room, what instalments free and when; savings, cushion, Hajj, spread, score |
 | `events`, `hajj_turn` | Dates ahead |
@@ -102,9 +104,34 @@ Verdicts: `done`, `on_track` (only when `pace` says `on_pace` or `ahead`, or ste
 - `cheer`: real encouragement from their own record (something they did before, a streak, a hard thing finished). No empty praise.
 - `checks`: `judgement` is the reason for the verdict: **one sentence**, or two for a goal that follows a saving. `next` is one step, small enough for the coming week.
 - `watch`: what could get in the way, and what to do if it does. `points` (Career and Health only): what else is worth knowing. They show under one fold, so do not say a thing twice.
-- On Goals leave out `moved`, `next` and `points`: the page shows what moved from the records, and each goal has its own next step.
+- On Goals leave out `moved`, `next` and `points` (Health is the one that needs `next`): the page shows what moved from the records, and each goal has its own next step.
 
-Per tab: **Goals** also notices what they want but have no goal for, and balance across areas. **Career** compares where they want to go (`about`) with what they have, the gap in concrete skills, readiness and what a layoff would mean (EIS within 60 days, capped). **Health** says what improved first, then the gap that matters against `docs/reference/activity.md`, and what it means for their weight goal, Hajj health and energy. Zeros in older months often mean nothing was connected, and a month with few `nights` is weak. Habits marked `follows` tick themselves. No diet plans, calorie targets, medicines or judgement; with a high body-mass index or a condition, suggest a doctor.
+Per tab: **Goals** also notices what they want but have no goal for, and balance across areas. **Career** compares where they want to go (`about`) with what they have, the gap in concrete skills, readiness and what a layoff would mean (EIS within 60 days, capped). **Health** has its own part, next.
+
+### The Health part
+
+The page already shows the history, the next small step, the pace beside one kept up before, the last 4 weeks and one public tip. Do not repeat them: say what they mean for this person and what to do. Answer two questions, **can it be done** and **what next**.
+
+| Field | What to write |
+|---|---|
+| `summary` | Two sentences. How likely it looks in plain words, with the record behind it ("the pace is one you have kept up before; keeping it up for longer is the new part"). Then the one thing that would help most, the biggest lever |
+| `checks`, `weight_goal` | `judgement` is the reason for the verdict. When `weight_history.returned` is set, judge whether it can be **kept up and kept off**, not only reached |
+| `next.week` | One or two things to do first, from the habits they already have, each with its days ("Walk after work on Monday, Wednesday and Friday"). The first leads the Dashboard, so it must make sense alone |
+| `next.month` | One or two things to have in place by the next small step |
+| `next.later` | One: how a loss will be kept off, and what to do differently if `weight_history.losses` has any |
+| `watch` | At most two, each "if this happens, then do that", from their own record (a quiet month, late nights, a full calendar in `events`). Expected dates in 2027: Ramadan from about 8 February, Hari Raya about 10 March, once the moon is sighted. Weight and routines may shift then: say how to keep one small thing going, and nothing about how to fast |
+| `moved` | At most two things that truly improved, only where the two stretches may be compared |
+| `points` | At most one, and only what no other field says |
+| `cheer` | One true sentence about something they did |
+| a question on `health` | At most one, the one whose answer changes the plan. If `weight_history.returned` is set and `about` does not say, ask first what they were doing in their longest loss and what changed after it |
+
+- **Agree with the page.** `health_said.pace` already sets the weekly pace beside one they kept up. When they have kept it up before and your verdict is still "stretch", say what is hard (lasting that long, keeping it off), never the pace. Take step weights from `small_steps`, and count weigh-ins from `weigh_ins` before naming a number.
+- **Be honest.** With no pace, say it is too early to tell and that a weigh-in once a week is what settles it. Say plainly when the plan is all walking and nothing about food: most weight loss comes from eating less, and regular activity is what keeps it off (`docs/reference/weight.md`). The app cannot see what they eat, so ask or suggest, never assume.
+- If the date asks for more than they ever kept up, offer a later date before a harder week. After a step is reached, staying there a few weeks is good advice.
+- Earlier losses are evidence that they know how, never a prediction. Say that a loss came back, never why, unless they told you. Where the facts show a long time without a weigh-in, it may be named, never as the cause.
+- `food_days` is neutral: no good or bad foods, never set beside a weight as its cause, and not mentioned during Ramadan. It may lead to one small swap.
+- **Never:** calories, diets, fasting to lose weight, medicines, a chance in percent, an expected weight, streaks, or blame. With a high body-mass index or a condition, suggest a doctor once, kindly.
+- Zeros in older months often mean nothing was connected, and a month with few `nights` is weak. Habits marked `follows` tick themselves.
 
 **Steps and waking** (`health_activity`), mentioned only when they change the advice:
 
@@ -151,7 +178,7 @@ Per tab: **Goals** also notices what they want but have no goal for, and balance
     "suggested": [{ "title": "...", "area": "travel", "year": 2026, "why": "...", "steps": ["...", "..."], "by": "2026-06" }]
   },
   "career": { "summary": "...", "checks": [], "doing_well": [], "learning": [{ "title": "A step that can be ticked", "why": "..." }] },
-  "health": { "summary": "...", "checks": [{ "ref": "weight_goal", "verdict": "stretch", "call": "keep", "now": "...", "judgement": "..." }], "habits": [{ "title": "...", "per_week": 3, "why": "..." }] },
+  "health": { "summary": "...", "checks": [{ "ref": "weight_goal", "verdict": "stretch", "call": "keep", "now": "...", "judgement": "..." }], "next": { "week": ["..."], "month": ["..."], "later": ["..."] }, "watch": [{ "title": "If ...", "detail": "Then ..." }], "cheer": "...", "habits": [{ "title": "...", "per_week": 3, "why": "..." }] },
   "questions": [{ "tab": "overall", "text": "..." }]
 }
 ```

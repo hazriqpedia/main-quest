@@ -6,8 +6,11 @@
 /** Faster than this a week is more than usually advised. */
 export const STEADY_KG_PER_WEEK = 1
 const UNDERWEIGHT_BMI = 18.5
-/** Recent pace looks at this many days, and needs weigh-ins at least a fortnight apart. */
+/** Recent pace looks at this many days, and needs three weigh-ins at least a fortnight apart: two are mostly the day's own ups and downs. */
 const RECENT_DAYS = 56
+const RECENT_WEIGH_INS = 3
+/** An older weigh-in than this says nothing of now. */
+export const FRESH_DAYS = 28
 const MINIMUM_SPAN = 14
 
 export interface WeighIn {
@@ -32,7 +35,6 @@ export interface WeightPlan {
   latest_kg: number
   latest_date: string
   days_since: number
-  weeks_in_a_row: number
   /** Since the goal was set, or since the first weigh-in. Negative means gained. */
   lost_kg: number
   to_go_kg: number | null
@@ -81,12 +83,14 @@ export function weightPlan({ weighIns, goal, height_cm, screening_bmi, today }: 
 
   const left = goal ? Math.max(one(losing ? latest.kg - goal.target_kg : goal.target_kg - latest.kg), 0) : null
   const reached = left === 0
-  const weeksLeft = goal?.by ? (day(goal.by) - day(today)) / 7 : null
+  // From the latest weigh-in, so what is needed changes only when there is something new to go by.
+  const weeksLeft = goal?.by && goal.by > today ? (day(goal.by) - day(latest.date)) / 7 : null
   const needed = left && weeksLeft && weeksLeft > 0 ? two(left / weeksLeft) : null
 
   const window = sorted.filter((w) => day(today) - day(w.date) <= RECENT_DAYS)
   const span = window.length > 1 ? day(window.at(-1)!.date) - day(window[0]!.date) : 0
-  const recent = span >= MINIMUM_SPAN ? two(((window[0]!.kg - window.at(-1)!.kg) / (span / 7)) * (losing ? 1 : -1)) : null
+  const enough = window.length >= RECENT_WEIGH_INS && span >= MINIMUM_SPAN && day(today) - day(latest.date) <= FRESH_DAYS
+  const recent = enough ? two(((window[0]!.kg - window.at(-1)!.kg) / (span / 7)) * (losing ? 1 : -1)) : null
 
   // Steps on the way down, from where the goal started (or from today, with no goal).
   const base = goal ? goal.start_kg : latest.kg
@@ -99,27 +103,23 @@ export function weightPlan({ weighIns, goal, height_cm, screening_bmi, today }: 
     ? [...marks.filter((m) => !goal || m.kg > goal.target_kg + 0.4), ...(goal ? [{ id: 'goal' as const, kg: goal.target_kg }] : [])].sort((a, b) => b.kg - a.kg)
     : [{ id: 'goal' as const, kg: goal!.target_kg }]
   const passed = (kg: number, mark: number) => (losing ? kg <= mark : kg >= mark)
-  const milestones = steps.map((m) => ({ ...m, reached: Boolean(goal) && passed(latest.kg, m.kg) }))
+  // The best since the goal was set, so a mark once passed does not come and go with a heavier day.
+  const since = goal ? sorted.filter((w) => w.date >= goal.start_date).map((w) => w.kg) : []
+  const best = losing ? Math.min(latest.kg, ...since) : Math.max(latest.kg, ...since)
+  const milestones = steps.map((m) => ({ ...m, reached: Boolean(goal) && passed(m.id === 'goal' ? latest.kg : best, m.kg) }))
   const before = sorted.at(-2)
-  const justReached = milestones.filter((m) => m.reached && before && !passed(before.kg, m.kg)).at(-1)
-
-  const weeks = new Set(sorted.map((w) => monday(w.date)))
-  // A week still running does not break the run.
-  let week = weeks.has(monday(today)) ? monday(today) : monday(today) - 7
-  let inARow = 0
-  for (; weeks.has(week); week -= 7) inARow += 1
+  const justReached = milestones.filter((m) => m.reached && passed(latest.kg, m.kg) && before && !passed(before.kg, m.kg)).at(-1)
 
   return {
     latest_kg: latest.kg,
     latest_date: latest.date,
     days_since: Math.round(day(today) - day(latest.date)),
-    weeks_in_a_row: inARow,
     lost_kg: one(start - latest.kg),
     to_go_kg: left,
     percent: goal ? Math.max(0, Math.min(100, Math.floor(((start - latest.kg) / (start - goal.target_kg)) * 100))) : null,
     needed_per_week_kg: needed,
     recent_per_week_kg: recent,
-    projected_date: left && recent && recent > 0.05 ? dateOf(Math.round(day(today) + (left / recent) * 7)) : null,
+    projected_date: left && recent && recent > 0.05 ? dateOf(Math.round(day(latest.date) + (left / recent) * 7)) : null,
     status: !goal ? 'none' : reached ? 'reached' : needed === null || recent === null ? 'unknown' : recent >= needed * 0.9 ? 'on_track' : 'behind',
     too_fast: needed !== null && needed > STEADY_KG_PER_WEEK * 0.9,
     too_low: goal !== undefined && floor !== null && goal.target_kg < floor,

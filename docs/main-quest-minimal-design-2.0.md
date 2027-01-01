@@ -251,6 +251,7 @@ Every section title has one white line symbol in front (`Icon`), and so does eve
 | Layers | `layers` | What something is made of |
 | Calendar | `calendar` | What happened, what is coming |
 | Sparkles | `ai` | Anything from Claude: its view, advice, suggestions, Ask Claude |
+| Heartbeat | `pulse` | What a body recorded lately |
 | Chart | `analysis` | A comparison or trend in the records |
 | One line becoming two | `split` | Bills shared with friends |
 | Other sections | `income`, `bills`, `cards`, `transactions`, `loans`, `work`, `notes`, `flags` | as named |
@@ -303,7 +304,8 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 | Setup | Yes. Its side column is short beside a long form, so it stays in view (sticky) |
 | Tax | Yes. No score; the large words are the days left. |
 | Split | Yes. No score, and one column: the table needs the width. The picture button is its one white button |
-| This month, Planning, Loans, Credit, Finance › Year, Life › Year, Career, Health | Not yet |
+| This month, Planning, Loans, Credit, Finance › Year, Life › Year, Career | Not yet |
+| Health | Yes. No score: the way to a goal reads 0 for weeks and moves with water. The large words are the history while earlier losses came back, else the weight |
 | Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |
 
 Refresh already leads every Claude view built with `Verdict` or `ClaudeNote`. This month still shows "due within 3 days" in red; it turns amber when the screen is moved.

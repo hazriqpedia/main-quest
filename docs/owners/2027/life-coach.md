@@ -41,7 +41,7 @@ The app knows what happened and what was planned. It does not know **why**, or *
 |---|---|
 | **Goals** | Built 2026-12-25 (`decisions.md`); since 2026-12-31 each goal says whether it can be done and what to do with it (108, 109). Left: a half-year summary (35) |
 | **Career** | The wins inbox; Prepare my appraisal; learning with dates; a CV never updated says so plainly; the runway moves to Safety net |
-| **Health** | "Updated today" once health syncs itself; a monthly summary like the money one (walking, strength, sleep, resting heart rate); check-ups as dated items; fitness for a long-term goal |
+| **Health** | A plan since 2026-12-31 (111 to 113, `decisions.md`). Left: "Updated today" once health syncs itself (11); tips marked tried or not for me; whether the food-day count earns its place |
 | **Your year** | Check-ins, month feelings, decisions made, minutes to close each month, net worth |
 | **Start 2027** | Closes the year only; the next one is chosen on Goals (2026-12-25). Left: the first check-in date, the split for the year, the pay change |
 

@@ -45,6 +45,8 @@ export function yearGonePct(today: string): number {
 }
 
 /** Of what Career checks, these are things to do; the money one shows with how things stand. */
+/** This long without a weigh-in, with a weight goal set, and To do asks for one. */
+const WEIGH_IN_DAYS = 14
 const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
 /** A check is worded as a state ("CV up to date"), which reads as done in a list of things to do. */
 const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning step' }
@@ -111,7 +113,9 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   })[0]
   say('Goals', looked ? `#/life/goals/${looked.year}` : '#/life/goals', looked ? { title: looked.title, detail: looked.detail } : life?.view?.goals.watch[0] ?? life?.view?.goals.points[0], life?.view_outdated ?? false)
   say('Career', '#/life/career', life?.view?.career.points[0], life?.view_outdated ?? false)
-  say('Health', '#/life/health', life?.view?.health.points[0], life?.view_outdated ?? false)
+  // This week's step says more than a remark, when the view has one.
+  const step = life?.view?.health.next.week[0]
+  say('Health', '#/life/health', step ? { title: step, detail: life!.view!.health.summary } : life?.view?.health.points[0], life?.view_outdated ?? false)
 
   const year = Number(today.slice(0, 4))
   const goalsOf = (wanted: number) => {
@@ -275,6 +279,12 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const groundwork = (life?.readiness.checks ?? [])
     .filter((c) => !c.done && TO_DO_CHECKS.has(c.id))
     .map((c): Todo => ({ id: c.id, title: TO_DO_WORDS[c.id] ?? c.label, detail: c.detail, href: '#/life/career', due: null }))
+
+  // Only for someone with a weight goal, and never dated: a week missed is not something overdue.
+  const weighed = life?.life.health.weight_goal && life.weight?.status !== 'reached' ? life.weight : null
+  if (weighed && weighed.days_since >= WEIGH_IN_DAYS) {
+    chores.unshift({ id: 'weigh_in', title: 'Weigh in', detail: `Last: ${shortDay(weighed.latest_date)}. Once a week is enough.`, href: '#/life/health', due: null })
+  }
 
   const goals = [goalsOf(year), Number(today.slice(5, 7)) >= 11 ? goalsOf(year + 1) : null].filter((g) => g !== null)
   const next = addMonths(month, 1)

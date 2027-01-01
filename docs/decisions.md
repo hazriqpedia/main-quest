@@ -564,3 +564,19 @@ Claude's view of a year had the plan's figures but was not told to test goals ag
 - **A row never invites to raise a goal already met** (`product-owner` over `life-coach`): “Keep it, or choose something else?”
 - **Two targets for one account stay two** (`financial-advisor`): both screens show the difference, and neither writes the other, since the account's own feeds the month's score.
 - **A habit's times a week can change,** counted from that week; earlier weeks keep their number. Its word no longer disappears each January.
+
+## 2026-12-31 (Health becomes a plan)
+
+Asked for: a Health page that helps with a weight goal, honest and realistic, with Claude saying what to do next, and Design 2.0. Items 111 to 113. The page recorded well and never said what to aim for next.
+
+- **The history leads the page** (the user's choice; `life-coach`, `designer` and `product-owner` wanted it quieter). `user` found "keep it off once" too early for anyone still on the way, so the headline says what to do: keep weighing in.
+- **If an earlier loss came back, the app says so, never why.** A long time without a weigh-in may be shown beside it; the records cannot tell cause from coincidence.
+- **An earlier loss is 3 kg, not 5% of the weight** (`data-scientist` wanted 5% for the headline). The count at the top has to be the same as the list under it. One reading at odds with both its close neighbours is taken for a slip.
+- **Holding steady is not losing** (`data-scientist`): a loss is timed until within 1 kg of its lowest, and it is back up only after regaining half of it and 3 kg. A loss still kept off means the page never says they all came back.
+- **The page states the pace, Claude gives the verdict** (`life-coach`). With both judging, one said realistic and the other a stretch. From a weigh-in over 28 days old it says neither.
+- **Tips and labels follow the date of the records.** Older than 28 days (10 for purchases), they bring up no tip, and the card stops saying “last 4 weeks”.
+- **A pace needs three weigh-ins everywhere.** Health judged from two while Goals needed three, and Claude read the looser one.
+- **One small step at a time, no quarter marks** (`designer` wanted them): they would be four more dates to miss. The step is 2% of the start so that no single day can fake it. Staying at a step for a few weeks is advice, with nothing to save.
+- **Eating out is a neutral count** (the user's choice now, not in Q2). Days with a purchase, not meals; compared only when both stretches were logged alike, since more logging looks just like more eating.
+- **Tips come from read pages only,** picked by script, one at a time. `product-owner` wanted them later; the user asked for them.
+- **Last week can still be ticked** (part of 103), streaks are gone from the screen, and To do asks for a weigh-in after 14 days, without a date.

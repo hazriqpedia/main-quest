@@ -57,7 +57,7 @@ const stored = () => JSON.parse(readFileSync(paths.life, 'utf8'))
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 async function open(page: LifePage = 'goals', at?: number) {
   render(<Life page={page} year={at} />)
-  await screen.findByRole('region', page === 'health' ? { name: 'x' } : { name: 'Claude’s view' }).catch(() => undefined)
+  await screen.findByRole('region', page === 'health' ? { name: 'Weight' } : { name: 'Claude’s view' }).catch(() => undefined)
 }
 
 describe('Life: career', () => {
@@ -184,7 +184,7 @@ describe('Life: Claude’s view on each tab', () => {
 describe('Life: health', () => {
   it('records a weigh-in', async () => {
     render(<Life page="health" />)
-    type((await screen.findByLabelText('Weight (kg)')).getAttribute('aria-label')!, '82.5')
+    type((await screen.findByLabelText('Weigh in (kg)')).getAttribute('aria-label')!, '82.5')
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
     await waitFor(() => expect(JSON.parse(readFileSync(paths.profile, 'utf8')).weight.at(-1).kg).toBe(82.5))
@@ -214,8 +214,11 @@ describe('Life: weight goal and habits', () => {
     await waitFor(() => expect(stored().health.weight_goal).toMatchObject({ target_kg: 80, by: future, start_kg: 99 }))
     expect(await screen.findByTestId('goal-path')).toBeTruthy()
     expect(screen.getByRole('img', { name: /goal 80 kg by/ })).toBeTruthy()
+    // The first step is 2% of the start, and the marks a doctor looks at stay folded with the next one showing.
+    expect(within(screen.getByRole('region', { name: 'Next small step' })).getByText(/^97 kg/)).toBeTruthy()
+    expect(screen.getByTestId('next-step').textContent).toBe('97 next')
     expect(screen.getByText('5% lighter')).toBeTruthy()
-    expect(screen.getByText('0% of the way', { exact: false })).toBeTruthy()
+    expect(screen.getByText(/19 kg to go by/)).toBeTruthy()
   })
 
   it('will not take a goal that would be underweight', async () => {
@@ -230,15 +233,23 @@ describe('Life: weight goal and habits', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('underweight')
   })
 
-  it('celebrates a step just reached', async () => {
+  it('celebrates a step just reached, once', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
     profile([[8, 100], [1, 94]])
     const life = JSON.parse(readFileSync(paths.life, 'utf8'))
     writeFileSync(paths.life, JSON.stringify({ ...life, health: { weight_goal: { target_kg: 80, start_kg: 100, start_date: day(10) }, habits: [] } }))
     render(<Life page="health" />)
 
-    expect(await screen.findByText(/Step reached: 5% lighter/)).toBeTruthy()
+    const card = within(await screen.findByRole('region', { name: 'Next small step' }))
+    expect(card.getByText('Step reached')).toBeTruthy()
+    expect(card.getByText(/^Stay around 94 kg/)).toBeTruthy()
+    expect(card.getByText(/After that, 92 kg/)).toBeTruthy()
     expect(screen.getByTestId('firework')).toBeTruthy()
-    expect(screen.getByText(/6 kg lighter/)).toBeTruthy()
+    cleanup()
+    render(<Life page="health" />)
+    expect(await screen.findByText(/^Stay around 94 kg/)).toBeTruthy()
+    expect(screen.queryByTestId('firework')).toBeNull()
   })
 
   it('adds a suggested habit and ticks today', async () => {
@@ -256,6 +267,84 @@ describe('Life: weight goal and habits', () => {
 })
 
 
+describe('Life: a plan for the weight', () => {
+  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+  /** Two invented losses that came back, then the days given. */
+  const weigh = (own: [number, number][], goal: object | null = { target_kg: 80, by: day(-300), start_kg: 90, start_date: day(20) }) => {
+    const fall = (from: number, count: number) => Array.from({ length: count }, (_, i): [number, number] => [from - i * 7, 90 - i * 0.5])
+    const all = [...fall(1200, 18), [900, 90] as [number, number], ...fall(700, 10), [400, 90] as [number, number], ...own]
+    writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: all.map(([ago, kg]) => ({ date: day(ago), kg })) }))
+    writeFileSync(paths.life, JSON.stringify({ ...stored(), health: { ...(goal ? { weight_goal: goal } : {}), habits: [{ id: 'w', title: 'Stretch', per_week: 3, done: [] }] } }))
+  }
+
+  it('leads with the history, sets the pace beside one kept before, and lists the earlier losses', async () => {
+    weigh([[20, 90], [3, 89.4]])
+    await open('health')
+    expect(await screen.findByRole('heading', { level: 1, name: /You’ve lost it twice. This time, keep weighing in/ })).toBeTruthy()
+    expect(screen.getByText(/you have kept up this pace before/)).toBeTruthy()
+    const earlier = screen.getByRole('region', { name: 'Earlier losses' })
+    fireEvent.click(within(earlier).getByRole('button', { name: /Earlier losses/ }))
+    expect(within(earlier).getAllByRole('row')).toHaveLength(3)
+    expect(within(earlier).getByText(/not why/)).toBeTruthy()
+  })
+
+  it('answers a long silence and a gain without blame', async () => {
+    weigh([[60, 90]], { target_kg: 80, by: day(-300), start_kg: 90, start_date: day(60) })
+    await open('health')
+    expect(await screen.findByText(/by then the weight was back/)).toBeTruthy()
+    expect(screen.getByText('60 days ago').className).toContain('amber')
+    expect(screen.getByText('Weigh in and it gets a date.')).toBeTruthy()
+    cleanup()
+    weigh([[20, 90], [9, 89], [2, 90.2]])
+    await open('health')
+    expect(await screen.findByText(/Up 1.2 kg since last time/)).toBeTruthy()
+    expect(document.querySelectorAll('[class~="text-red-400"]')).toHaveLength(0)
+  })
+
+  it('ticks a day of last week', async () => {
+    weigh([[3, 89]])
+    await open('health')
+    fireEvent.click(await screen.findByRole('button', { name: 'Last week' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Stretch, Monday/ }))
+    await waitFor(() => expect(stored().health.habits[0].done).toHaveLength(1))
+    expect(await screen.findByText(/1 day last week/)).toBeTruthy()
+  })
+
+  it('gives one sourced tip at a time, which can become a habit', async () => {
+    weigh([[20, 90]])
+    await open('health')
+    const tip = within(await screen.findByRole('region', { name: 'Worth a try' }))
+    expect(tip.getByText('Write your weight down once a week')).toBeTruthy()
+    const link = tip.getByRole('link')
+    expect(link.getAttribute('href')).toMatch(/^https:/)
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    fireEvent.click(tip.getByRole('button', { name: 'Another tip' }))
+    expect(tip.queryByText('Write your weight down once a week')).toBeNull()
+  })
+
+  it('starts from nothing', async () => {
+    writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: {}, weight: [] }))
+    await open('health')
+    expect(await screen.findByRole('heading', { level: 1, name: /Start with one weigh-in/ })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Earlier losses' })).toBeNull()
+  })
+
+  it('shows what Claude wrote: whether it can be done, then what to do and by when', async () => {
+    weigh([[3, 89]])
+    writeFileSync(paths.lifeView, JSON.stringify({
+      schema_version: 1, written_on: day(1), based_on: 'x', goals: { summary: 'g' }, career: { summary: 'c' },
+      health: { summary: 'Invented.', cheer: 'You came back.', checks: [{ ref: 'weight_goal', verdict: 'stretch', call: 'keep', judgement: 'Long, not fast.' }, { ref: 'w', verdict: 'stretch', call: 'shrink', judgement: 'Twice is enough.' }], next: { week: ['Stretch on Monday'], month: ['Four weigh-ins'], later: [] } },
+    }))
+    await open('health')
+    const view = within(await screen.findByRole('region', { name: 'Claude’s view' }))
+    expect(within(view.getByRole('region', { name: 'Can it be done?' })).getByText('A stretch · Keep it')).toBeTruthy()
+    expect(view.getByText('You came back.')).toBeTruthy()
+    expect(view.getByRole('tabpanel', { name: /What to do next/ }).textContent).toContain('FirstStretch on MondayWithin a monthFour weigh-ins')
+    fireEvent.click(view.getByRole('tab', { name: /Habits/ }))
+    expect(view.getByText('Twice is enough.')).toBeTruthy()
+  })
+})
+
 describe('Life: Apple Health', () => {
   const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('en-CA')
 
@@ -269,7 +358,7 @@ describe('Life: Apple Health', () => {
     expect(document.activeElement).toBe(times.getByRole('button', { name: '3' }))
     fireEvent.click(times.getByRole('button', { name: '2' }))
     await waitFor(() => expect(stored().health.habits[0]).toMatchObject({ per_week: 2, was: [{ per_week: 3 }], done: ['2025-01-06'] }))
-    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved'))
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContain('Saved'))
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change times a week: Stretch' }))
   })
 
@@ -291,13 +380,18 @@ describe('Life: Apple Health', () => {
     expect((today as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('1 of 3 this week')).toBeTruthy()
     expect(screen.getAllByRole('region', { name: 'From Apple Health' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByText('88.4').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('88.4 kg').length).toBeGreaterThan(0)
     expect(stored().health.habits[0].done).toEqual([])
   })
 
   const record = (days: object[], more: object = { sources: { steps: [], sleep: [] } }) =>
     writeFileSync(paths.activity, JSON.stringify({ schema_version: 1, source_folder: '/invented', imported_on: day(0), through: day(0), days, weigh_ins: [], ...more }))
-  const section = () => screen.findByRole('region', { name: 'Sleep and movement' })
+  /** Folded, with its answer on the line; the rest shows on a tap. */
+  const section = async () => {
+    const own = await screen.findByRole('region', { name: 'Sleep and movement' })
+    fireEvent.click(within(own).getByRole('button', { name: /^Sleep and movement/ }))
+    return own
+  }
 
   it('shows sleep and steps in a sentence and two charts read by the arrow keys', async () => {
     record(Array.from({ length: 28 }, (_, i) => ({ date: day(28 - i), sleep_min: 400, bed: '23:48', wake: '07:11', steps: 6380 })).filter((_, i) => i !== 26))

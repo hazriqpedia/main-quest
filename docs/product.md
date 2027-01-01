@@ -56,7 +56,7 @@ The ✳ page is a chat about the user's own records, through their installed Cla
 | Jobs with highlights | Skills and achievements to build on |
 | Accounts: balances, dividends, withdrawals, goals | Whether money is growing, and what gets taken out |
 | Goals and events | What the user is aiming for and what is coming |
-| Weight and later health exports | Health trends |
+| Weight, Apple Health, and days food was bought (a count) | Health trends, earlier losses, and what to aim for next |
 | Monthly notes | Context that numbers miss |
 | The open conversation | Its last 12 messages, and whether each suggestion was saved. Older ones are kept in `data/assist/`, but Claude is not told to look there |
 
