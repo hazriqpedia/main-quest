@@ -8,7 +8,7 @@ import { dayLabel } from '../../format.ts'
 import { TrashButton } from '../rows.tsx'
 import { Steps } from '../Steps.tsx'
 import { Section } from '../ui.tsx'
-import { Named } from './parts.tsx'
+import { Named } from '../fields.tsx'
 
 const METHODS = ['Espresso', 'V60', 'AeroPress', 'French press', 'Moka pot', 'Cold brew']
 const sizes = (brew: Brew) => [brew.grams_in && `${brew.grams_in} g in`, brew.grams_out && `${brew.grams_out} g out`, brew.seconds && `${brew.seconds} s`, brew.grind && `grind ${brew.grind}`, brew.heat_c !== undefined && `${brew.heat_c}°C`].filter(Boolean).join(' · ')

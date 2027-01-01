@@ -17,6 +17,7 @@ Every screen, skill, rule and doc has one owner, who is accountable for each del
 | Goals | `#/life/goals` | life-coach | data-scientist; financial-advisor when a goal follows an account |
 | Career | `#/life/career` | life-coach | financial-advisor (if pay stops, policies) |
 | Health | `#/life/health` | life-coach | data-scientist; security for the Apple Health import and what comes from Belanja |
+| Things | `#/life/things` | financial-advisor | life-coach for the Life row and its line on Life › Year; data-scientist for totals; security for links, serial numbers and what Claude reads |
 | Start 2027 | `#/rollover` | life-coach | financial-advisor |
 | This month | `#/month` | financial-advisor | data-scientist; security for statements, Belanja and receipts |
 | Review | `#/review` | financial-advisor | data-scientist |
@@ -51,7 +52,7 @@ An owner decides what its skill asks, judges and says. Running one that reads re
 | `data-files.md` | data-scientist |
 | `life.md` | life-coach |
 | `coffee.md` | product-owner |
-| `money.md`, `money-screens.md` | financial-advisor |
+| `money.md`, `money-screens.md`, `things.md` | financial-advisor |
 | `claude-runs.md`, `connectors.md` | security |
 
 ## Docs

@@ -2,7 +2,7 @@
 import type { DashboardData, ScoreView, YearScoreView } from '../../shared.ts'
 import { monthLabel } from '../format.ts'
 import { LineChart } from './LineChart.tsx'
-import { Card, Tag, XpBar } from './ui.tsx'
+import { Tag, XpBar } from './ui.tsx'
 
 type Run = NonNullable<DashboardData['score_run']>
 
@@ -42,35 +42,6 @@ function Why({ delta }: { delta: NonNullable<ScoreView['delta']> }) {
         ))}
       </ul>
     </>
-  )
-}
-
-function AllParts({ view, before }: { view: ScoreView; before: ScoreView | undefined }) {
-  const was = before?.score.parts
-  return (
-    <table className="mt-3 w-full text-left text-xs">
-      <thead className="text-zinc-500">
-        <tr>
-          <th className="py-1 font-normal">Part</th>
-          <th className="py-1 text-right font-normal">This month</th>
-          <th className="py-1 text-right font-normal">Before</th>
-          <th className="py-1 text-right font-normal">Counts for</th>
-        </tr>
-      </thead>
-      <tbody>
-        {view.score.parts.map((p, i) => (
-          <tr key={p.id} className="border-t border-zinc-800/50 align-top">
-            <td className="py-1.5 pr-2">
-              <span className="text-zinc-200">{p.title}</span>
-              <span className="block text-zinc-500">{p.detail}</span>
-            </td>
-            <td className="py-1.5 text-right tabular-nums text-zinc-200">{p.value === null ? '–' : plain(p.value)}</td>
-            <td className="py-1.5 text-right tabular-nums text-zinc-500">{was?.[i]?.value == null ? '–' : plain(was[i]!.value!)}</td>
-            <td className="py-1.5 text-right tabular-nums text-zinc-500">{p.weight}%</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   )
 }
 
@@ -119,81 +90,47 @@ function PartBars({ view }: { view: ScoreView }) {
   )
 }
 
-/** The first side card on Review: the score and what would raise it. */
-export function ScoreCard({ view }: { view: ScoreView }) {
+/** Everything behind the number in the corner of Review: what held it, what would raise it, what changed and each part. */
+export function BehindScore({ view, run }: { view: ScoreView; run: Run | null }) {
   const { score, delta, improve } = view
-
-  if (score.score === null) {
-    return (
-      <Card>
-        <section aria-label="Month score">
-          <h2 className="text-xs uppercase tracking-wider text-zinc-500">Month score</h2>
-          <p className="mt-1 text-sm text-zinc-400">Not enough to score this month yet: it needs income and at least two more things, such as bills, savings or purchases.</p>
-        </section>
-      </Card>
-    )
-  }
-
   return (
-    <Card className="p-5">
-      <section aria-label="Month score">
-        <ScoreHead view={view} />
-        {score.cap && <p className="mt-1 text-xs text-zinc-400">Held at {score.cap.limit}: {score.cap.why.charAt(0).toLowerCase()}{score.cap.why.slice(1)}</p>}
-        {score.known < score.total && <p className="mt-1 text-xs text-zinc-500">Based on {score.known} of {score.total} parts; the rest cannot be measured yet.</p>}
-        {delta?.coverage_changed && <p className="mt-1 text-xs text-zinc-500">Different parts were measured than last month, so only the shared ones are compared.</p>}
+    <div>
+      {delta && <Change delta={delta} />}
+      {score.cap && <p className="mt-1 text-xs text-zinc-400">Held at {score.cap.limit}: {score.cap.why.charAt(0).toLowerCase()}{score.cap.why.slice(1)}</p>}
+      {score.known < score.total && <p className="mt-1 text-xs text-zinc-500">Based on {score.known} of {score.total} parts; the rest cannot be measured yet.</p>}
+      {delta?.coverage_changed && <p className="mt-1 text-xs text-zinc-500">Different parts were measured than last month, so only the shared ones are compared.</p>}
+      {!delta && <p className="text-sm text-zinc-500">The first month with a score, so there is nothing to compare with yet.</p>}
 
-        {improve.length > 0 && (
-          <>
-            <h3 className="mt-5 text-xs uppercase tracking-wider text-zinc-500">What would raise it</h3>
-            <ul className="mt-2 space-y-1.5 text-sm text-zinc-200">
-              {improve.map((i) => (
-                <li key={`${i.id}-${i.text}`} className="flex gap-2">
-                  <span className="tabular-nums text-zinc-500">+{i.points}</span>
-                  <span>{i.text}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </section>
-    </Card>
-  )
-}
+      {improve.length > 0 && (
+        <>
+          <h3 className="mt-5 text-xs uppercase tracking-wider text-zinc-500">What would raise it</h3>
+          <ul className="mt-2 space-y-1.5 text-sm text-zinc-200">
+            {improve.map((i) => (
+              <li key={`${i.id}-${i.text}`} className="flex gap-2">
+                <span className="tabular-nums text-zinc-500">+{i.points}</span>
+                <span>{i.text}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {delta && <Why delta={delta} />}
+      <PartBars view={view} />
 
-/** Further down: why the score moved, where its points came from, and the trend. */
-export function ScoreParts({ view, before, run }: { view: ScoreView; before: ScoreView | undefined; run: Run | null }) {
-  const { delta } = view
-  const trend = (run?.points ?? []).filter((p) => p.score !== null).map((p) => ({ month: p.month, value: p.score! }))
-  if (view.score.score === null) return null
-  return (
-    <Card className="p-5">
-      <section aria-label="Behind the score" className="[&>h3:first-child]:mt-0">
-        {delta && <Why delta={delta} />}
-        <PartBars view={view} />
-
-        {trend.length > 1 && (
-          <>
-            <h3 className="mt-5 text-xs uppercase tracking-wider text-zinc-500">Score over time</h3>
-            <div className="mt-2"><LineChart label="Month score" points={trend} format={plain} short={plain} /></div>
-          </>
-        )}
-
-        <details className="mt-4">
-          <summary className="cursor-pointer text-xs text-zinc-400 hover:text-zinc-100">How this score works</summary>
-          <div className="pt-2 text-xs leading-relaxed text-zinc-400">
-            <p>This scores how the month went, from saving, spending, bills, emergency money, instalments and goals. Saving counts what you really kept, so money moved to savings and then overspent does not count, and a month that went over never reads “Doing well”. Money health on the Savings page shows where you stand now instead. Last month’s score is never counted in this one; it is only used to say what changed.</p>
-            <AllParts view={view} before={before} />
-            {run && (run.rolling !== null || run.streak > 0 || run.best) && (
-              <p className="mt-3 text-zinc-400">
-                {run.rolling !== null && <>Average of your last closed months: {run.rolling}. </>}
-                {run.streak > 1 && <>{run.streak} months in a row doing well. </>}
-                {run.best && run.worst && <>Best so far: {monthLabel(run.best.month)} ({run.best.score}). Lowest: {monthLabel(run.worst.month)} ({run.worst.score}).</>}
-              </p>
-            )}
-          </div>
-        </details>
-      </section>
-    </Card>
+      <details className="mt-4">
+        <summary className="cursor-pointer text-xs text-zinc-400 hover:text-zinc-100">How this score works</summary>
+        <div className="pt-2 text-xs leading-relaxed text-zinc-400">
+          <p>This scores how the month went, from saving, spending, bills, emergency money, instalments and goals. Saving counts what you really kept, so money moved to savings and then overspent does not count, and a month that went over never reads “Doing well”. Money health on the Savings page shows where you stand now instead. Last month’s score is never counted in this one; it is only used to say what changed.</p>
+          {run && (run.rolling !== null || run.streak > 0 || run.best) && (
+            <p className="mt-3">
+              {run.rolling !== null && <>Average of your last closed months: {run.rolling}. </>}
+              {run.streak > 1 && <>{run.streak} months in a row doing well. </>}
+              {run.best && run.worst && <>Best so far: {monthLabel(run.best.month)} ({run.best.score}). Lowest: {monthLabel(run.worst.month)} ({run.worst.score}).</>}
+            </p>
+          )}
+        </div>
+      </details>
+    </div>
   )
 }
 

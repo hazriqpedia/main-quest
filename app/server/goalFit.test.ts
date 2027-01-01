@@ -136,13 +136,21 @@ describe('what the money review said', () => {
 })
 
 describe('the same goal on Savings', () => {
-  it('names what Goals aims for, and counts this month while its transfer is to come', () => {
+  it('keeps its own target until met, and counts this month while its transfer is to come', () => {
     edit(paths.accounts, (v) => void Object.assign(account(v), { goal: { target: 4100, by: '2027-02' } }))
     const seen = () => readSavings(paths, NOW)
-    expect(seen().goal_aims).toEqual({ 'demo-fund': { target: 300_000, year: 2027 } })
     // What is left, spread over December, January and February.
     expect(seen().accounts.find((a) => a.id === 'demo-fund')!.goal!.per_month).toBe(65_600)
     checked('2026-12-26', 2132)
     expect(seen().accounts.find((a) => a.id === 'demo-fund')!.goal!.per_month).toBe(98_400)
+  })
+
+  it('takes the target of the goal that follows it, and writes neither', () => {
+    edit(paths.accounts, (v) => void Object.assign(account(v), { goal: { target: 100, by: '2026-11' } }))
+    const before = readFileSync(paths.accounts, 'utf8')
+    const data = readSavings(paths, NOW)
+    expect(data.accounts.find((a) => a.id === 'demo-fund')!.goal).toMatchObject({ target: 300_000, by: '2027-12', from: 2027 })
+    expect(data.file.accounts.find((a) => a.id === 'demo-fund')!.goal).toEqual({ target: 100, by: '2026-11' })
+    expect(readFileSync(paths.accounts, 'utf8')).toBe(before)
   })
 })

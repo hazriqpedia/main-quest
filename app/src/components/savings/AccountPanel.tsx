@@ -308,7 +308,7 @@ export function AccountPanel({ account, record, data, places, save, remove, onCl
             {goal.remaining === 0 ? (
               <>
                 Goal reached: {held(goal.target, unit)}.{' '}
-                <button type="button" disabled={demo} className="cursor-pointer underline decoration-zinc-700 underline-offset-4" onClick={() => setAction('edit')}>Set a new one</button>
+                {goal.from === undefined && <button type="button" disabled={demo} className="cursor-pointer underline decoration-zinc-700 underline-offset-4" onClick={() => setAction('edit')}>Set a new one</button>}
               </>
             ) : (
               <>
@@ -319,9 +319,9 @@ export function AccountPanel({ account, record, data, places, save, remove, onCl
           </p>
         </div>
       )}
-      {goal && data.goal_aims[account.id] && data.goal_aims[account.id]!.target !== goal.target && (
+      {goal?.from !== undefined && (
         <p className="text-xs text-zinc-400">
-          <a href={`#/life/goals/${data.goal_aims[account.id]!.year}`} className="text-zinc-300 underline underline-offset-4">Goals</a> aims for {held(data.goal_aims[account.id]!.target, unit)} by December {data.goal_aims[account.id]!.year}{goal.by && `; this one is for ${shortMonth(goal.by)}`}. Both can be right; change this one under Name and goal.
+          From your {goal.from} goal. Change it in <a href={`#/life/goals/${goal.from}`} className="text-zinc-300 underline underline-offset-4">Goals</a>.
         </p>
       )}
       {account.monthly_sen > 0 && <p className="text-xs text-zinc-500">{rm(account.monthly_sen)} goes in each month from your savings plan.</p>}
@@ -333,7 +333,7 @@ export function AccountPanel({ account, record, data, places, save, remove, onCl
           </button>
         ))}
       </div>
-      {action === 'edit' && <EditForm account={record} places={places} onSave={save} onCancel={close} />}
+      {action === 'edit' && <EditForm account={record} places={places} follows={goal?.from === undefined ? undefined : goal} onSave={save} onCancel={close} />}
       {(action === 'in' || action === 'dividend' || action === 'out' || action === 'check') && (
         <EntryForm key={action} type={action} today={data.today} epf={record.holds === 'epf'} couldBeEpf={record.purpose === 'retirement' && record.holds !== 'epf'} onSave={(entry) => add(entry)} onCancel={close} />
       )}

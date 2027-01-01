@@ -74,6 +74,8 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
+| 129 | Next month's review says whether spending stayed within the limit it set | financial-advisor | Low | proposed | Q2 | 2 | S | data-scientist; a new saved field older copies refuse |
+| 130 | A month synced to the 28th no longer counts as complete. Past scores may move, so it ships alone | data-scientist | Low | proposed | Q2 | 2 | S | financial-advisor |
 | 36 | **Try a trip or a new monthly payment beside today's plan,** then save it | financial-advisor | Medium | planned | Q3 | 5 | M | 101, data-scientist |
 | 16 | Every figure in Claude's monthly advice is checked against your records | data-scientist | Medium | planned | Q3 | 2 | M | nothing |
 | 11 | Health arrives daily by itself, if a one-week trial on the iPhone works | data-scientist | Medium | planned | Q3 | 3 | M | security |
@@ -110,6 +112,10 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 126 | Review looks ahead: what next month has to spend, what lands and a limit; a month with nothing entered is useful | financial-advisor | built | 2027-01-01 | 2 |
+| 127 | Review in design 2.0, Claude's view at the foot | financial-advisor | built | 2027-01-01 | 1 |
+| 128 | A warning while the month can still change, on Review and the Dashboard | financial-advisor | built | 2027-01-01 | 2 |
+| 125 | Things: what you plan to buy this year, with price and link; once you have it, its date, price, serial number, warranty and whether you have the receipt, with a Dashboard line before a warranty ends | financial-advisor | built | 2027-01-01 | 5 |
 | 122 | Coffee: write down a bag or a café cup, with its price, label and whether you would have it again, and see the cheapest you liked | product-owner | built | 2027-01-01 | 2 |
 | 116 | Your goals on the Dashboard: the next step for each, ticked there; one that slipped comes first, larger and marked | product-owner | built | 2027-01-01 | 2 |
 | 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | built | 2027-01-01 | 2 |
@@ -292,7 +298,7 @@ What each quarter is for. Its work is in the list.
 - Claude on a timer. Scripts may run on a schedule; Claude runs only on a click.
 - Reading bank websites with the user's password. Wait for open finance through a licensed app.
 - "Buy this" advice. Only options with trade-offs and sources.
-- A new tab that does not replace or merge an old one. (Coffee, 122, is the user's exception: an icon, not a tab.)
+- A new tab that does not replace or merge an old one. (Coffee, 122, is the user's exception: an icon, not a tab. Things, 125, is another: a tab under Life.)
 - Reading payslips, projecting retirement or forecasting a month's end.
 
 ## 13. Where I would push back

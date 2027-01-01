@@ -20,6 +20,9 @@ import { accountsFileSchema, closedMonthSchema, setupSchema, snapshotSchema, yea
 import { yearForReview } from '../../domains/money/year.ts'
 import { everydayOf } from '../../domains/money/everyday.ts'
 import { storyOf } from '../../domains/money/story.ts'
+import { addMonths } from '../../core/month.ts'
+import { aheadFor } from '../../domains/money/ahead-file.ts'
+import type { Ahead } from '../../domains/money/ahead.ts'
 import type { Story } from '../../domains/money/story.ts'
 import type { Advice, FunLine, MonthView, YearCard } from '../shared.ts'
 import { versionOf } from './records.ts'
@@ -51,6 +54,9 @@ export function yearCard(paths: DataPaths, facts: ReturnType<typeof yearForRevie
   }
 }
 
+/** How far on an empty month still says what it can hold. */
+const MONTHS_AHEAD = 6
+
 /** Closed months as saved, and a fresh preview of any entered month that is still open. */
 export function loadMonths(paths: DataPaths, now = new Date()): {
   fun: Record<string, FunLine[]>
@@ -67,6 +73,10 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   last_suggestions: Record<string, LastSuggestion[]>
   /** By month: what the user noted about it. */
   notes: Record<string, string>
+  /** By page month: what a month has to spend and what to hold it to. */
+  ahead: Record<string, Ahead>
+  /** This month, when purchases are in but its payments are not started. Never one of `months`. */
+  opening?: MonthView
   scores: Record<string, ScoreView>
   score_run: ReturnType<typeof scoreMonths>['run'] | null
 } {
@@ -214,7 +224,39 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     problems.push((error as Error).message)
   }
 
+  // Looking ahead: the latest finished month's page is about this one, and this month or a later one with nothing entered is about itself.
+  const ahead: Record<string, Ahead> = {}
+  let opening: MonthView | undefined
+  try {
+    const current = now.toLocaleDateString('en-CA').slice(0, 7)
+    const byMonth = new Map(months.map((m) => [m.month, m]))
+    const before = months.filter((m) => m.month < current || (m.month === current && m.status === 'closed')).at(-1)
+    const pages: [page: string, about: string][] = []
+    // Only the latest finished month looks ahead: an older one's next month has already happened.
+    if (before && before.month >= addMonths(current, -1)) pages.push([before.month, addMonths(before.month, 1)])
+    for (let i = 0; i <= MONTHS_AHEAD; i++) {
+      const month = addMonths(current, i)
+      if (before?.month !== month) pages.push([month, month])
+    }
+    if (existsSync(paths.setup)) {
+      const full = scoreSettings(paths).full
+      for (const [page, about] of pages) {
+        const record = byMonth.get(about)
+        const view = record ?? preview(paths, about, now)
+        // Running once something is in it, entered here or bought according to Belanja: before that there is only the plan.
+        const bought = page === current && !record && view.totals.transaction_count > 0
+        if (bought && view.status === 'draft') opening = view
+        const running = bought || (page === current && record?.status === 'draft') ? { today: now.toLocaleDateString('en-CA'), full } : undefined
+        ahead[page] = aheadFor(paths, view, before && before.month < about ? before : undefined, before && advice[before.month]?.narrative.top?.ref, running)
+      }
+    }
+  } catch (error) {
+    problems.push((error as Error).message)
+  }
+
   return {
+    ahead,
+    ...(opening ? { opening } : {}),
     fun,
     years,
     scores: scored?.views ?? {},

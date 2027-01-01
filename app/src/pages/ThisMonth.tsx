@@ -374,7 +374,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const over = s?.checklist.over_sen ?? null
   const cardsAbout = records.plan ? cards.filter((c) => !form.statements[c.id]?.trim()).reduce((sum, c) => sum + (records.plan!.cards[c.id]?.estimate_sen ?? 0), 0) : 0
   const fit = before ? fitOf(records.plan) : null
-  const pace = next.phase === 'open' || next.phase === 'ended' ? paceOf(month, today, s?.spending?.spent_sen, records.plan?.totals.everyday_sen) : null
+  const pace = next.phase === 'open' || next.phase === 'ended' ? paceOf(month, s?.belanja_sync?.through ?? s?.spending?.recorded_to ?? today, s?.spending?.spent_sen, records.plan?.totals.everyday_sen) : null
   const savingsOwed = owed.filter((o) => o.id.startsWith('saving-')).length
   const nextCard = s && !records.closed && (
     <NextCard

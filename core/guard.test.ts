@@ -22,6 +22,10 @@ const SHOP = ['Kedai', 'Rekaan', 'Besar'].join(' ')
 const ROASTER = ['Zarniwoop', 'Roasters'].join(' ')
 const PAST_CAFE = ['Kafe', 'Slartibart'].join(' ')
 const BEANS = ['5', '3.35'].join('')
+const THING_SHOP = ['Vogon', 'Appliances'].join(' ')
+const PAST_THING_SHOP = ['Magrathea', 'Supplies'].join(' ')
+const SERIAL = ['ZX', 'QQ', 'PLUGH'].join('-')
+const PAID = ['6', '7.85'].join('')
 const RELATIVE_SHOP = ['Warung', 'Pak', 'Contoh'].join(' ')
 // Small figures with sen, below what counts as distinctive anywhere in a file.
 const BILL = ['1', '31.40'].join('')
@@ -159,6 +163,8 @@ describe('guard', () => {
       write('data/history/projects-gone.2030-01-01.json', JSON.stringify({ friends: [{ name: PAST_FRIEND }], receipts: [{ name: 'Lunch', expectedTotal: Number(PAST_BILL) }] }))
       write('data/coffee/bags/b-a.json', JSON.stringify({ name: 'Some Ordinary Words', roaster: ROASTER, shop: 'The Coffee Shop', region: 'Minas Gerais', process: 'Pulped natural', price_rm: Number(BEANS), brews: [{ grams_in: 38.55 }] }))
       write('data/history/coffee-cafes.2030-01-01.json', JSON.stringify({ cups: [{ drink: 'Orange espresso', cafe: PAST_CAFE }] }))
+      write('data/things/things.json', JSON.stringify({ things: [{ name: 'Some Ordinary Lamp', shop: THING_SHOP, serial: SERIAL, paid_rm: Number(PAID) }] }))
+      write('data/history/things-things.2030-01-01.json', JSON.stringify({ things: [{ shop: PAST_THING_SHOP }] }))
       write('data/profile.json', JSON.stringify({ career: [{ employer: `${EMPLOYER} Sdn Bhd` }] }))
       write(
         'data/money/raw/belanja/2030-04.csv',
@@ -175,6 +181,10 @@ describe('guard', () => {
       ['a shop of more than one word', `Lunch at ${SHOP}.\n`],
       ['a coffee roaster', `Beans from ${ROASTER}.\n`],
       ['a café from a cup taken away since', `Mocha at ${PAST_CAFE}.\n`],
+      ['a shop something was bought from', `From ${THING_SHOP}.\n`],
+      ['a shop from a thing removed since', `From ${PAST_THING_SHOP}.\n`],
+      ['a serial number', `Serial ${SERIAL}.\n`],
+      ['what a thing cost', `Lamp RM ${PAID}.\n`],
       ['what a bag of coffee cost', `Beans RM ${BEANS}.\n`],
       ['someone who paid you back', `From ${RELATIVE_SHOP}.\n`],
       ['a small bill written as money', `Water RM ${BILL} due.\n`],

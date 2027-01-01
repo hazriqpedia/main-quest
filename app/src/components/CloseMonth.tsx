@@ -13,7 +13,7 @@ import { useSyncFirst, type First, type SyncFirst } from '../syncFirst.ts'
 import { SyncAsk } from './SyncAsk.tsx'
 import { Card } from './ui.tsx'
 
-export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }: {
+export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone, bare }: {
   month: string
   /** Advice exists and was written for the figures as they are now. */
   adviceIsCurrent: boolean
@@ -22,6 +22,8 @@ export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }:
   /** Bring in the month from Belanja before closing it. */
   sync?: SyncFirst
   onDone: () => void
+  /** Inside another card, so with no frame or space of its own. */
+  bare?: boolean
 }) {
   const [asking, setAsking] = useState(false)
   const [reason, setReason] = useState('')
@@ -54,9 +56,10 @@ export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }:
       wrote(key)
     })
 
+  const Frame = bare ? 'div' : Card
   if (!asking && !own && !failed) {
     return (
-      <div className="mt-8">
+      <div className={bare ? '' : 'mt-8'}>
         <button type="button" className={secondary} disabled={demo} onClick={() => setAsking(true)}>
           {correcting ? `Close ${name} again` : `Close ${name}`}
         </button>
@@ -65,7 +68,7 @@ export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }:
   }
 
   return (
-    <Card className="mt-8 space-y-3 p-5 text-sm">
+    <Frame className={bare ? 'space-y-3 text-sm' : 'mt-8 space-y-3 p-5 text-sm'}>
       <p className="text-zinc-100">{correcting ? `Close ${name} again?` : `Close ${name}?`}</p>
       <p className="text-zinc-400">
         This keeps the figures and Claude’s advice together and locks the month. Anything not ticked stays out of the totals.
@@ -96,6 +99,6 @@ export function CloseMonth({ month, adviceIsCurrent, correcting, sync, onDone }:
         </div>
       )}
       {failed && <p role="alert" className="text-xs text-zinc-300">{failed}</p>}
-    </Card>
+    </Frame>
   )
 }

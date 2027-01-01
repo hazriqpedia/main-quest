@@ -35,11 +35,13 @@ import type { Check } from '../domains/money/checks.ts'
 import type { LastSuggestion } from '../domains/money/suggestions-file.ts'
 import type { RegularPayments } from '../domains/money/regular.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
+import type { Ahead } from '../domains/money/ahead.ts'
 import type { Story } from '../domains/money/story.ts'
 import type { ScoreView, YearScoreView } from '../domains/money/score.ts'
 import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
 import type { CoffeeFiles } from '../domains/life/coffee-file.ts'
+import type { ThingsFile } from '../domains/money/things-file.ts'
 import type { SplitFiles } from '../domains/money/split-file.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
 import type { Filing, TAX_SOURCES } from '../domains/money/tax-catalog.ts'
@@ -157,8 +159,6 @@ export interface SavingsData extends SavingsOverview {
   /** A few things worth knowing, worked out from the records. */
   insights: Insight[]
   todos: Todo[]
-  /** What Goals aims for in an account this year or next, by its id: a target of its own, not the account's. */
-  goal_aims: Record<string, { target: number; year: number }>
   /** How many closed months "usual spending" rests on; 0 means it is this month so far. Null when unknown. */
   usual_months: number | null
   /** What you own minus what you owe. */
@@ -235,6 +235,8 @@ export interface YearData extends Omit<LifeYear, 'portrait' | 'words' | 'spendin
   tax: { totals: TaxSummary['totals']; days_left: number | null } | null
   /** The credit report bought that year, if any. */
   credit: CreditYear | null
+  /** Things bought that year and, for this year, still to buy. Absent when there are neither. */
+  things: { bought: number; to_buy: number } | null
   /** Claude's view of the whole year. */
   view: LifeYearView | null
   view_outdated: boolean
@@ -281,6 +283,8 @@ export interface MoneyYearData {
   problems: string[]
 }
 
+export type { Ahead }
+
 export interface DashboardData {
   /** By year: only years with enough closed months to look back on. */
   years: Record<string, YearCard>
@@ -304,6 +308,10 @@ export interface DashboardData {
   last_suggestions: Record<string, LastSuggestion[]>
   /** By month: what the user noted about it. */
   notes: Record<string, string>
+  /** By page month: what a month has to spend and what to hold it to. Only the latest finished month, this one and the next few. */
+  ahead: Record<string, Ahead>
+  /** This month, when purchases are in but its payments are not started. Never one of `months`. */
+  opening?: MonthView
   /** By month: how it went out of 100, what changed since the month before, and what would raise it. */
   scores: Record<string, ScoreView>
   /** The scores over time: rolling average, streak, best and worst month. Null if they could not be worked out. */
@@ -424,7 +432,7 @@ export interface HomeData {
   /** When each thing was last brought up to date, and when it is next due for what runs on a schedule. */
   upkeep: (Pick<Upkeep, 'id' | 'title' | 'last'> & { next: string | null; href: string | null })[]
   /** This month so far, or as planned while nothing is entered. */
-  month: { month: string; story: Story | null; planned: Fit | null }
+  month: { month: string; story: Story | null; planned: Fit | null; /** The everyday limit, once it is passed or nearly so. */ limit?: { text: string; tone: 'red' | 'amber' | null } | null }
   /** "Hello, Sam", or the day's own greeting. */
   hello: string
   /** The first days of January only: the year that begins, its theme and how many goals it has. */
@@ -468,4 +476,5 @@ export interface SplitsData extends SplitFiles {
   name: string | null
 }
 export type CoffeeData = CoffeeFiles
+export type ThingsData = ThingsFile
 export type { LastSuggestion }

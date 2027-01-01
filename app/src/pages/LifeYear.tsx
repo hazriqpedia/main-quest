@@ -92,13 +92,14 @@ function Done({ data }: { data: YearData }) {
 }
 
 function Money({ data }: { data: YearData }) {
-  const { money, score, tax, credit, bought, year } = data
+  const { money, score, tax, credit, bought, things, year } = data
   const rows: { name: string; text: ReactNode; href: string }[] = []
   const partial = data.months.filter((m) => m.bought_sen !== null && m.cover !== 'full').length
   if (bought) rows.push({ name: 'Bought', text: `${rm(bought.total_sen)}${partial ? `, ${partial} ${partial === 1 ? 'month' : 'months'} not in full` : ''}`, href: `#/money-year/${year}` })
   if (money) rows.push({ name: `Kept, over ${money.months_closed} closed ${money.months_closed === 1 ? 'month' : 'months'}`, text: `${rm(money.totals.saved_sen)} of ${rm(money.totals.income_sen)}`, href: `#/money-year/${year}` })
   if (tax && tax.totals.entries > 0) rows.push({ name: 'Tax reliefs', text: `${rm(tax.totals.reliefs_counted_sen)}${tax.totals.without_receipt ? `, ${tax.totals.without_receipt} without a receipt` : ''}${tax.days_left !== null ? `, ${tax.days_left} days left` : ''}`, href: `#/tax/${year}` })
   if (credit) rows.push({ name: 'Credit score', text: `${credit.score}, ${credit.band}${credit.since ? ` (${credit.since.score >= 0 ? '+' : '−'}${Math.abs(credit.since.score)} since ${shortDate(credit.since.date)})` : ''}`, href: '#/credit' })
+  if (things) rows.push({ name: 'Things', text: [things.bought ? `${things.bought} bought` : '', things.to_buy ? `${things.to_buy} still to buy` : ''].filter(Boolean).join(', '), href: '#/life/things' })
   return (
     <Card className="space-y-5 p-5">
       {score && <div><h3 className="mb-1 text-xs uppercase tracking-wider text-zinc-500">Year score</h3><YearScoreCard view={score} /></div>}
@@ -139,7 +140,7 @@ export function LifeYear({ year }: { year: number }) {
   const { recap, view, now } = data
   const fold = (id: string) => ({ id, open: open[id] ?? false, onToggle: () => setOpen({ ...open, [id]: !open[id] }) })
   const did = recap.goals.total > 0 || recap.happened.length > 0 || recap.wins.length > 0 || recap.learning_done.length > 0 || data.goal_notes.theme !== null || data.goal_notes.set_aside > 0
-  const money = data.bought !== null || data.money !== null || (data.tax?.totals.entries ?? 0) > 0 || data.credit !== null
+  const money = data.bought !== null || data.money !== null || (data.tax?.totals.entries ?? 0) > 0 || data.credit !== null || data.things !== null
   const empty = !did && !money && data.figures.length === 0
   const felt = hasFelt(data)
 

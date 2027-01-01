@@ -4,7 +4,7 @@
 
 Minimal, dark, modern. The base is shared with money_splitter and money_personal. main-quest adds a few RPG accents and nothing more. When in doubt: less.
 
-See it: `npm run dev`, then http://localhost:5175/?data=fixtures. `docs/design-preview.html` is the original static specimen.
+See it: `npm run dev`, then open the address it prints with `?data=fixtures` added. `docs/design-preview.html` is the original static specimen.
 
 ## Base
 
@@ -47,7 +47,7 @@ Goals and Savings use it. The other screens move to it one at a time.
 Review and Savings answer a question, so they lead with the answer.
 
 - **Answer first:** one large sentence or total at the top, then what to do, then the figures behind a "See the details" line.
-- **Review's order:** did I go over, why, what to do (Claude's advice, the most important point first), what needs a look, then checks folded to one line each with what they found, then the rest. A fact is said once: a warning that repeats the headline or the why is left out, and how something was counted sits in the details.
+- **Review's order** (design 2.0): the answer and score in the header; in the main column why, then the month ahead (the one raised card), what was spent, and Behind the score, Cards and bills and Month by month folded with their figures; beside it To do, where the pay went, the score over time and three things worth knowing; Claude's view at the foot, with its most important point said in the month ahead instead. A fact is said once: a warning that repeats the headline or the why is left out.
 - **Plain words.** No finance or app terms ("draft", "flag", "budget split", "variable", "merchant", "cushion", "spread"); the list lives in `core/plain.ts`. Score bands read "Doing well", "Getting by", "Needs care". Say "so far", "needs your attention", "saving goal", "shops".
 - **Few things at once:** at most three of each kind of advice and three things coming up.
 - **Flags** are the scripts' warnings in plain sentences: filled flag for something to look at, outline for good to know, with a link where it can be fixed.
@@ -166,9 +166,9 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 
 ## Scores
 
-- **Review, top to bottom:** the answer in one sentence, where the pay went, then **Most important this month** in the only strong frame on the page (Claude's top point, or the script's until there is one). Then three sections with icons, as elsewhere: **What pushed it over** (or How it compares) with the saving line, **Claude’s advice**, **To check** (Check these first, everything filed as “other”, warnings, then the full lists of regular payments and statements, folded). A heading with an icon is for a section you might look for, never for a label. The user's own note is not shown back; it is only asked for when missing.
+- **Review's month ahead** (`domains/money/ahead.ts`): the latest finished month says what the next has to spend after bills and savings, what lands, and one or two limits; a running month says how much of the limit is used and at most two warnings; a month with nothing entered is that card and what is coming. A month with Belanja purchases and no payments started shows what is spent against the limit, every payment by name and what last month still owes; it is not a month anywhere else (no score, trend or bank warning). It is the only place a limit is named. Older months show no card but Claude's point.
 - **Check these first** is one numbered list of at most five things to do from the card statements, ranked by what they can cost: a fee or doubled charge, cover not charged, owing more than planned, others' part to ask for, then records to complete. Everything fixed in one sitting is one check, never one per line. **It’s fine** puts one away and the next moves up; it can be brought back. Open months only.
-- **Beside it,** a side column that scrolls with the page (`WithAside` flow), as it is long: **Month score** (number, band, `XpBar`, one line of change with arrows and no colour, at most three things that would raise it), **What you spent on** (by kind, against usual), **Behind the score** (at most three parts that changed with this month's reason and last month's, a thin grey bar for each part, the score graph; how it works stays folded), Insights, and Coming up.
+- **Behind the score** is a fold: what held it, what would raise it, what changed and a thin grey bar for each part. The score is in the header's corner, hidden while a month runs, and marked not final until it is closed.
 - **This month, once the month is closed**, the side column opens with a short taste of the review: the score (number, band, `XpBar`, change line), the headline sentence, the one most important point, and "Read the review". Nothing more; parts, graph, changes and the rest of the advice stay on Review. An open month keeps the plain Review link.
 - **Dashboard** has the latest closed month's score as one row under that month's name (“October score”), never beside this month's figure. **Life › Year** has the year score: the average of the months, months doing well, best and lowest month, what held it back most, and what changed since the year before.
 - Month score and Money health are told apart in words: one says how the month went, the other where you stand. No game words; the band words are the same ("Doing well", "Getting by", "Needs care").
@@ -197,6 +197,7 @@ Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 
 - **A picture for others** (Split) opens with the wordmark and “by hzrq”, small and grey, and holds nothing that is only for the user. It keeps money_splitter's look: a shade for each kind of row, lines between people, figures in monospace.
 - **Filled-in amounts** have no box until hovered; boxes are for what still needs typing.
 - **Coffee:** one page, one column (the user's choice, over a page each for home and cafés): one form with two choices, Bag of beans and Café cup, whose fields change; the bags at home; Finished, closed to one line; then Cafés, ten at a time, shown only once there is a cup. The form starts on Café cup while a bag is at home, and then stays on what was chosen. The large words are the cheapest coffee they would buy again. A bag ticked finished stays in its row, with Undo and the three choices, until the page is left. Filters appear from six finished bags, or six cups. A cup with an answer shows it in words; the three choices are boxes only while it has none. What was tasted and what the packet says are never in one list.
+- **Things:** one page, one column, under Life: To do (only when something waits), To buy with a one-line form, then Owned, with earlier years folded. No score, and no firework for buying. The large words are what is still to buy.
 - **Header:** the top row is for areas (Finance now, more later), then three symbols, Split a bill, Coffee and Ask Claude (a fourth would mean grouping them), and the person icon (Setup). About is opened from Setup, as Help. A second row holds the pages of the current area and its month picker. Footer: "Made with <3 in KL by @Hazriq", as in money_splitter.
 - **Months:** one month for the whole app, chosen in the header (arrows, a year grid, `[` and `]`).
 - **Focus is always visible.** Enter moves to the next field to fill.

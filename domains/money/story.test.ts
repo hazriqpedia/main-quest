@@ -146,12 +146,8 @@ describe('story', () => {
     it('suggests what to change, from the figures', () => {
       const { now } = over(2500)
       now.variable_by_category_sen = { other: 60000, food: 22000, transport: 6010 }
-      expect(storyOf(now).why!.change).toEqual([
-        'Stop at RM 480.00 of everyday spending while bills and savings stay this high.',
-        'Start with food: RM 220.00, 25% of what you spent and the biggest part of it.',
-      ])
-      now.belanja_sync = { ...now.belanja_sync!, month_ended: false }
-      expect(storyOf(now).why!.change[0]).toBe('You are already past the limit, so everything you buy now adds to it. Needs only until the month ends.')
+      // The limit is said once, for the month ahead, so none is named here.
+      expect(storyOf(now).why!.change).toEqual(['Start with food: RM 220.00, 25% of what you spent and the biggest part of it.'])
       expect(storyOf(over(3200).now).why!.change[0]).toMatch(/^Spending less at the shops cannot fix this alone/)
     })
 

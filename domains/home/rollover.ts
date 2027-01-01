@@ -53,8 +53,10 @@ const units = (account: Account, hundredths: number) => (account.unit === 'g' ? 
 const toCarry = ({ life, yearGoals }: RolloverInput) => unfinished(yearGoals, life.goals)
 
 /** Targets whose month has passed and that were not reached. */
-function endedTargets({ year, accounts, held }: RolloverInput) {
-  const ended = accounts.filter((a) => a.goal?.by !== undefined && a.goal.by <= `${year}-12`)
+function endedTargets({ year, accounts, held, life }: RolloverInput) {
+  // An account a goal of this year or next follows takes its target from the goal, which is asked about there.
+  const followed = new Set(life.goals.flatMap((g) => ((g.year === year || g.year === year + 1) && !g.let_go && !g.someday && g.link?.kind === 'account' ? [g.link.account] : [])))
+  const ended = accounts.filter((a) => !followed.has(a.id) && a.goal?.by !== undefined && a.goal.by <= `${year}-12`)
   const reached = (a: Account) => {
     const at = held(a.id)
     return at !== null && at >= Math.round(a.goal!.target * 100)

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import type { LastSuggestion } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { monthLabel } from '../format.ts'
-import { Card } from './ui.tsx'
 
 const ANSWERS = [['skipped', 'Skipped it'], ['tried', 'Tried it'], ['worked', 'It worked']] as const
 
@@ -24,15 +23,14 @@ export function LastSuggestions({ suggestions, month, onChanged }: { suggestions
     setBusy(false)
   }
   return (
-    <section aria-labelledby="last-suggestions" className="mt-6">
+    <section aria-labelledby="last-suggestions">
       <h3 id="last-suggestions" className="text-sm text-zinc-100">Suggested in {monthLabel(first.month)}</h3>
       <p className="mb-2 text-xs text-zinc-500">What became of it? Claude’s next advice reads your answer.</p>
-      <Card className="py-1">
         <ul className="divide-y divide-zinc-800/40">
           {suggestions.map((s) => (
-            <li key={s.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3 text-sm">
-              <span className={`min-w-0 flex-1 basis-60 ${s.answer ? 'text-zinc-500' : 'text-zinc-200'}`}>{s.title}</span>
-              <span role="group" aria-label={`What became of: ${s.title}`} className="flex gap-2">
+            <li key={s.title} className="space-y-2 py-2.5 text-sm">
+              <span className={`block ${s.answer ? 'text-zinc-500' : 'text-zinc-200'}`}>{s.title}</span>
+              <span role="group" aria-label={`What became of: ${s.title}`} className="flex flex-wrap gap-1.5">
                 {ANSWERS.map(([value, words]) => (
                   <button
                     key={value}
@@ -49,7 +47,6 @@ export function LastSuggestions({ suggestions, month, onChanged }: { suggestions
             </li>
           ))}
         </ul>
-      </Card>
       {error && <p role="alert" className="mt-2 text-xs text-zinc-300">Not saved: {error}</p>}
     </section>
   )

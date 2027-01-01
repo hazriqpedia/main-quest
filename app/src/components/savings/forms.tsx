@@ -9,6 +9,7 @@ import { MoneyInput } from '../MoneyInput.tsx'
 import { MonthInput } from '../MonthInput.tsx'
 import { held, HOLDS_LABEL, KIND, PURPOSE } from './words.ts'
 
+import { rm } from '../../format.ts'
 const labelled = 'block text-xs text-zinc-500'
 
 export function Form({ onSave, onCancel, children }: { onSave: () => Promise<void>; onCancel: () => void; children: ReactNode }) {
@@ -188,7 +189,14 @@ export function PlacesForm({ accounts, onSave, onCancel }: { accounts: Account[]
   )
 }
 
-export function EditForm({ account, places = [], onSave, onCancel }: { account: Account; places?: string[]; onSave: (account: Account) => Promise<void>; onCancel: () => void }) {
+export function EditForm({ account, places = [], follows, onSave, onCancel }: {
+  account: Account
+  places?: string[]
+  /** The target a Life goal sets, shown in place of the fields. The account's own is kept for when no goal follows it. */
+  follows?: { target: number; from?: number } | undefined
+  onSave: (account: Account) => Promise<void>
+  onCancel: () => void
+}) {
   const [place, setPlace] = useState(account.provider ?? '')
   const [name, setName] = useState(account.name)
   const [purpose, setPurpose] = useState<Purpose>(account.purpose)
@@ -203,7 +211,8 @@ export function EditForm({ account, places = [], onSave, onCancel }: { account: 
         const value = amount(target, 'Goal')
         const rest = { ...account }
         delete rest.goal
-        await onSave(withPlace({ ...rest, name: name.trim(), purpose, holds, ...(value ? { goal: { target: value, ...(by ? { by } : {}) } } : {}) }, place))
+        const own = follows ? account.goal : value ? { target: value, ...(by ? { by } : {}) } : undefined
+        await onSave(withPlace({ ...rest, name: name.trim(), purpose, holds, ...(own ? { goal: own } : {}) }, place))
       }}
     >
       <label className={labelled}>
@@ -213,15 +222,22 @@ export function EditForm({ account, places = [], onSave, onCancel }: { account: 
       <PlaceField label="Where it is" value={place} onChange={setPlace} places={places} />
       <Choices label="What it is for" options={PURPOSES.map((p) => [p, PURPOSE[p]] as const)} value={purpose} onChange={setPurpose} />
       <Choices label="What the money is in" options={HOLDS.map((h) => [h, HOLDS_LABEL[h]] as const)} value={holds} onChange={setHolds} />
-      <div className="grid grid-cols-2 gap-3">
-        <AmountField unit={account.unit} label="Goal" value={target} onChange={setTarget} placeholder="none" />
-        <label className={labelled}>
-          By
-          <span className="mt-1 block">
-            <MonthInput label="By" placeholder="optional" value={by} onChange={setBy} />
-          </span>
-        </label>
-      </div>
+      {follows ? (
+        <p className="text-xs text-zinc-400">
+          Goal: {account.unit === 'g' ? `${follows.target / 100} g` : rm(follows.target)} by Dec {follows.from}, from your {follows.from} goal.{' '}
+          <a href={`#/life/goals/${follows.from}`} className="text-zinc-300 underline underline-offset-4">Change it in Goals</a>.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <AmountField unit={account.unit} label="Goal" value={target} onChange={setTarget} placeholder="none" />
+          <label className={labelled}>
+            By
+            <span className="mt-1 block">
+              <MonthInput label="By" placeholder="optional" value={by} onChange={setBy} />
+            </span>
+          </label>
+        </div>
+      )}
     </Form>
   )
 }

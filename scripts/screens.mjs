@@ -29,11 +29,11 @@ const listed = /const PAGES: string\[\] = \[([^\]]*)\]/.exec(readFileSync(join(r
 if (!listed) throw new Error('screens: cannot find PAGES in app/src/App.tsx; update scripts/screens.mjs.')
 const pages = [...listed[1].matchAll(/'([^']+)'/g)].map((found) => found[1])
 // Also a few addresses inside the invented months, where there is more to draw.
-const routes = ['', ...pages, 'month/2026-10', 'review/2026-10', 'life/2026', 'life/2025', 'life/goals/2027', 'tax/2026', 'split/demo-dinner', 'split/demo-beach', 'coffee/b-demo-open', 'coffee/b-demo-new']
+const routes = ['', ...pages, 'month/2026-10', 'review/2026-10', 'review/2026-11', 'review/2027-03', 'life/2026', 'life/2025', 'life/goals/2027', 'tax/2026', 'split/demo-dinner', 'split/demo-beach', 'coffee/b-demo-open', 'coffee/b-demo-new', 'life/things/t-demo-phones', 'life/things/t-demo-monitor']
 
 const temp = mkdtempSync(join(tmpdir(), 'main-quest-screens-'))
 const data = join(temp, 'data')
-runDemo(data, { loans: true, life: true, splits: true, coffee: true })
+runDemo(data, { loans: true, life: true, splits: true, coffee: true, things: true })
 process.env.MAIN_QUEST_DATA = data
 
 const server = await createServer({

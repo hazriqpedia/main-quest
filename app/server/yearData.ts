@@ -10,6 +10,8 @@ import { closedMonths } from '../../domains/money/pipeline.ts'
 import { yearScoreView } from '../../domains/money/score.ts'
 import { yearForReview } from '../../domains/money/year.ts'
 import type { YearData } from '../shared.ts'
+import { readThingsFile } from '../../domains/money/things-file.ts'
+import { boughtIn, stillToBuy } from '../../domains/money/things.ts'
 import { creditOfYear } from './credit.ts'
 import { loadMonths } from './dashboardData.ts'
 import { taxGlance } from './tax.ts'
@@ -33,8 +35,16 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
   const quipOf = (t: { id: string; text: string }) => view?.fun.find((f) => f.id === t.id && f.about === t.text)?.quip
   const birthday = overview.profile?.about.birthday
 
+  // Added here only, so it never reaches the facts Claude reads.
+  const kept = readThingsFile(paths)
+  if (!kept.value) problems.push('things/things.json could not be read.')
+  const things = kept.value?.things ?? []
+  const thingsBought = boughtIn(things, year).count
+  const toGet = year === Number(overview.today.slice(0, 4)) ? stillToBuy(things, year).count : 0
+
   return {
     ...life,
+    things: thingsBought || toGet ? { bought: thingsBought, to_buy: toGet } : null,
     age: birthday ? year - Number(birthday.slice(0, 4)) : null,
     portrait: life.portrait.map((lens) => ({ ...lens, traits: lens.traits.map((t) => (quipOf(t) ? { ...t, quip: quipOf(t)! } : t)) })),
     bought: spending && spending.known_months > 0 && spending.bought_sen !== null ? { total_sen: spending.bought_sen, by_day: Object.fromEntries(spending.days.filter((d) => d.level !== null).map((d) => [d.date, d.total_sen])) } : null,

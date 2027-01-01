@@ -197,7 +197,7 @@ Greys carry everything. Colour means something needs attention, and is always ne
 | Colour | Means | Examples | Class |
 |---|---|---|---|
 | **Red** | It is bad now | a date has passed; money past its limit; money lost to a fee | `text-red-400` |
-| **Amber** | Going bad | due within 3 days; 90% or more of a limit; a balance not checked for over a month; a saving rate just under target | `text-amber-400` |
+| **Amber** | Going bad | due within 3 days; a warranty ending within 30 days; 90% or more of a limit; a balance not checked for over a month; a saving rate just under target | `text-amber-400` |
 | **Green** | Something finished, rare | every goal of the year done; all bills paid | `text-green-400` |
 | White / greys | Everything else, including good news and being on track | | |
 
@@ -256,6 +256,8 @@ Every section title has one white line symbol in front (`Icon`), and so does eve
 | One line becoming two | `split` | Bills shared with friends |
 | Cup | `coffee` | Coffee, and cups at cafés |
 | Bag | `bag` | Bags of beans at home |
+| Cart | `cart` | Things to buy |
+| Box | `box` | Things owned |
 | Other sections | `income`, `bills`, `cards`, `transactions`, `loans`, `work`, `notes`, `flags` | as named |
 
 One symbol means one thing across the app. A new meaning gets a new symbol in `icons.tsx` (Lucide paths).
@@ -307,6 +309,8 @@ The gleam is the one moving thing besides the firework, and stands still for peo
 | Tax | Yes. No score; the large words are the days left. |
 | Split | Yes. No score, and one column: the table needs the width. The picture button is its one white button |
 | Coffee | Yes. No score, and one column. Add is its one white button |
+| Things | Yes. No score, and one column. Add is its one white button |
+| Review | Yes. The month score is in the corner once a month has ended. The month ahead is its raised card, and the only white button starts a month with nothing entered |
 | This month, Planning, Loans, Credit, Finance › Year, Life › Year, Career | Not yet |
 | Health | Yes. No score: the way to a goal reads 0 for weeks and moves with water. The large words are the history while earlier losses came back, else the weight |
 | Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |

@@ -143,7 +143,7 @@ Rules for every point:
   - No praise that the overspending cancels. Saving while going over is not a win. If little went well, `going_well` has one point or none.
   - If the plan itself does not fit the pay, say that instead of asking for more discipline.
   - Every `improve` point is something to do, with the amount it gets back from the facts. "Be careful with" and "try to" are not suggestions.
-  - Stay on this month: what went wrong and what to change. Do not plan next month's budget here; that is `/plan-review`.
+  - Stay on this month: what went wrong and what to change. Do not plan next month's budget here; that is `/plan-review`. The facts' `next_month` is what Review already shows about the month after, with its limits: never repeat them and never set another. An `improve` point may say how to keep one.
 - Everyday words, no finance or app terms: avoid the words in `core/plain.ts` (`PLAIN_WORDS`). Speak to the user as "you".
 - Quote only figures from the facts, the draft or earlier month files (sen shown as RM, with thousands separators). Never add, subtract or estimate; if you need a number, add it to `domains/money/insights.ts` with a test.
 - Say how much you know: with no closed month, nothing is a pattern yet. A card statement is last month's spending, so compare it with last month's Belanja, never this month's.
@@ -159,4 +159,4 @@ If it reports different numbers, an input changed: repeat from step 3. For a rev
 
 ## Reply
 
-Keep the chat short: say the advice is on Review (`http://localhost:5175/#/review/YYYY-MM`), name the one thing that matters most, and list anything only the user can answer.
+Keep the chat short: say the advice is on Review (the app's address, then `#/review/YYYY-MM`), name the one thing that matters most, and list anything only the user can answer.
