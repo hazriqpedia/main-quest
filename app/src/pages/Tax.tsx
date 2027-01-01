@@ -98,7 +98,7 @@ export function Tax({ year }: { year: number }) {
   const checks = summary.lines.filter((l) => l.status === 'check')
   const rowOf = (entry: TaxEntry) => (summary.lines.some((l) => l.id === entry.relief) ? entry.relief : 'unlisted')
   const bare = data.entries.filter((e) => !e.receipt && summary.lines.find((l) => l.id === e.relief)?.group !== 'rebate')
-  const lastYear = year === data.now && data.last_year_entries > 0 && Number(today().slice(5, 7)) <= FILING_MONTHS
+  const lastYear = year === data.now && Number(today().slice(5, 7)) <= FILING_MONTHS
   const waiting = checks.length + data.found.length + bare.length
 
   const entries = (list: TaxEntry[]) => (
@@ -148,7 +148,7 @@ export function Tax({ year }: { year: number }) {
               {todo('Find the receipt', bare.map((e) => ({ key: e.id, name: e.item, go: () => goTo(rowOf(e)) })))}
               {lastYear && (
                 <li className="py-2.5 last:pb-0">
-                  <a href={`#/tax/${year - 1}`} className={`${link} text-sm text-zinc-200`}>Check {year - 1} before you file</a>
+                  <a href={`#/tax/${year - 1}`} className={`${link} text-sm text-zinc-200`}>{data.last_year_entries > 0 ? `Check ${year - 1} before you file` : `Add what you paid in ${year - 1} before you file`}</a>
                 </li>
               )}
             </ul>

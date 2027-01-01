@@ -6,6 +6,8 @@ import { Icon } from './components/icons.tsx'
 import { RunBar } from './components/RunBar.tsx'
 import { MonthPicker } from './components/MonthPicker.tsx'
 import { today } from './form.ts'
+import { monthLabel } from './format.ts'
+import { useToday } from './useToday.ts'
 import { About } from './pages/About.tsx'
 import { Assist } from './pages/Assist.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
@@ -42,13 +44,8 @@ const FINANCE = [
 type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'rollover' | 'split' | 'ask' | 'setup' | 'about'
 const PAGES: string[] = ['life', 'life/goals', 'life/career', 'life/health', 'month', 'planning', 'review', 'rollover', 'savings', 'loans', 'tax', 'credit', 'money-year', 'split', 'ask', 'setup', 'about']
 
-const THIS_MONTH = demo ? '2026-10' : today().slice(0, 7) // the invented data runs to October 2026
-
-/** Early in a month you are usually finishing the one before. */
-function startingMonth() {
-  if (demo) return THIS_MONTH
-  return Number(today().slice(8)) <= 7 ? addMonths(THIS_MONTH, -1) : THIS_MONTH
-}
+/** The invented data runs to October 2026. */
+const DEMO_DAY = '2026-10-31'
 
 /** Where a page moved to, so an old link or bookmark still opens it. */
 const MOVED: Record<string, string> = { year: 'life', career: 'life/career', health: 'life/health' }
@@ -82,16 +79,16 @@ function readHash(): { page: Page; month: string | undefined; year: number | und
 
 export function App() {
   const [route, setRoute] = useState(readHash)
-  const [remembered, setRemembered] = useState(() => readHash().month ?? startingMonth())
+  const real = useToday()
+  const now = demo ? DEMO_DAY : real
+  const thisMonth = now.slice(0, 7)
+  const thisYear = Number(now.slice(0, 4))
   const [states, setStates] = useState<MonthStates>({})
-  const month = route.month ?? remembered
+  const month = route.month ?? thisMonth
+  const before = addMonths(thisMonth, -1)
 
   useEffect(() => {
-    const update = () => {
-      const next = readHash()
-      setRoute(next)
-      if (next.month) setRemembered(next.month)
-    }
+    const update = () => setRoute(readHash())
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -101,13 +98,10 @@ export function App() {
   }, [])
   useEffect(refreshStates, [refreshStates, month])
 
-  const go = useCallback(
-    (page: Page, next = month) => {
-      window.location.hash = page === 'month' || page === 'review' ? `#/${page}/${next}` : `#/${page}`
-    },
-    [month],
-  )
-  const changeMonth = useCallback((next: string) => go(route.page, next), [go, route.page])
+  const go = (page: Page, next = month) => {
+    window.location.hash = page === 'month' || page === 'review' ? `#/${page}/${next}` : `#/${page}`
+  }
+  const changeMonth = (next: string) => go(route.page, next)
   const monthly = route.page === 'month' || route.page === 'review'
   // Review has no tab of its own: it is opened from This month.
   const tab = route.page === 'review' ? 'month' : route.page
@@ -135,7 +129,7 @@ export function App() {
             <a href="#/life" aria-current={lifeArea ? 'page' : undefined} className={link(lifeArea)}>
               Life
             </a>
-            <a href={`#/month/${month}`} aria-current={finance ? 'page' : undefined} className={link(finance)}>
+            <a href={`#/month/${thisMonth}`} aria-current={finance ? 'page' : undefined} className={link(finance)}>
               Finance
             </a>
             <a href="#/split" aria-label="Split a bill" title="Split a bill" aria-current={route.page === 'split' ? 'page' : undefined} className={link(route.page === 'split')}>
@@ -155,12 +149,12 @@ export function App() {
             <div className="mx-auto flex h-11 max-w-6xl items-center justify-between gap-2 px-4 sm:px-6">
               <nav aria-label={area} className="flex gap-3 whitespace-nowrap text-sm sm:gap-4">
                 {(finance ? FINANCE : LIFE).map(([id, label]) => (
-                  <a key={id} href={id === 'month' ? `#/${id}/${month}` : `#/${id}`} aria-current={route.page === id ? 'page' : tab === id ? 'true' : undefined} className={link(tab === id)}>
+                  <a key={id} href={id === 'month' ? `#/${id}/${thisMonth}` : `#/${id}`} aria-current={route.page === id ? 'page' : tab === id ? 'true' : undefined} className={link(tab === id)}>
                     {label}
                   </a>
                 ))}
               </nav>
-              {monthly && <MonthPicker month={month} thisMonth={THIS_MONTH} states={states} onChange={changeMonth} />}
+              {monthly && <MonthPicker month={month} thisMonth={thisMonth} states={states} onChange={changeMonth} />}
               {YEARLY.includes(route.page) && <div id="picker-slot" />}
             </div>
           </div>
@@ -174,18 +168,18 @@ export function App() {
           </p>
         )}
         {route.page === 'home' && <Dashboard />}
-        {route.page === 'split' && <Split id={route.bill} today={demo ? '2026-10-31' : today()} />}
+        {route.page === 'split' && <Split id={route.bill} today={now} />}
         {route.page === 'ask' && <Assist />}
-        {route.page === 'setup' && <Setup month={THIS_MONTH} today={demo ? '2026-10-31' : today()} />}
+        {route.page === 'setup' && <Setup month={thisMonth} today={now} />}
         {route.page === 'about' && <About />}
         {route.page === 'rollover' && <Rollover />}
-        {route.page === 'life' && <LifeYear key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
+        {route.page === 'life' && <LifeYear key={route.year} year={route.year ?? thisYear} />}
         {route.page === 'savings' && <Savings />}
-        {route.page === 'loans' && <Loans month={THIS_MONTH} />}
+        {route.page === 'loans' && <Loans month={thisMonth} />}
         {route.page === 'credit' && <Credit />}
-        {route.page === 'tax' && <Tax key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
-        {route.page === 'money-year' && <MoneyYear key={route.year} year={route.year ?? Number(today().slice(0, 4))} />}
-        {route.page === 'planning' && <Planning month={THIS_MONTH} />}
+        {route.page === 'tax' && <Tax key={route.year} year={route.year ?? thisYear} />}
+        {route.page === 'money-year' && <MoneyYear key={route.year} year={route.year ?? thisYear} />}
+        {route.page === 'planning' && <Planning month={thisMonth} />}
         {lifePage && <Life key={lifePage} page={lifePage} year={route.year} />}
         {route.page === 'review' && (
           <>
@@ -195,7 +189,12 @@ export function App() {
             <Review key={month} month={month} />
           </>
         )}
-        {route.page === 'month' && <MonthForm key={month} month={month} today={demo ? '2026-10-31' : today()} onSaved={refreshStates} />}
+        {route.page === 'month' && month === thisMonth && states[before] === 'open' && (
+          <p className="mb-4 text-sm text-zinc-400">
+            {monthLabel(before)} is still open. <a href={`#/month/${before}`} className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-zinc-100">Finish it</a>
+          </p>
+        )}
+        {route.page === 'month' && <MonthForm key={month} month={month} today={now} onSaved={refreshStates} />}
       </main>
 
       <RunBar />

@@ -44,7 +44,10 @@ export function loadLifeYear(paths: DataPaths, year: number, now = new Date()) {
   const months = monthsOf(year, spending?.months)
   const before = monthsOf(year - 1)
   const put_by = putBy(accounts, year, today)
-  const figures = yearFigures({ months, before, put_by, put_by_before: putBy(accounts, year - 1, today) })
+  // Until a month of a running year is closed there is nothing fair to set beside the year before.
+  const fresh = year === thisYear && !closedMonths(paths).some((m) => m.month.startsWith(`${year}-`))
+  const all = yearFigures({ months, before, put_by, put_by_before: putBy(accounts, year - 1, today) })
+  const figures = fresh ? all.map((f) => ({ ...f, before: null, way: null })) : all
 
   const about = { career, pay, happened: life.happened, birthday: profile?.about.birthday }
   const chapters = chaptersOf({ ...about, today })
@@ -84,7 +87,9 @@ export function loadLifeYear(paths: DataPaths, year: number, now = new Date()) {
     now: thisYear,
     years: Array.from({ length: thisYear - first + 1 }, (_, i) => first + i),
     health_through: days.at(-1)?.date ?? null,
-    answer: answerOf(year, figures),
+    /** Running, with no month of it closed yet: too early to compare or look back. */
+    fresh,
+    answer: !fresh ? answerOf(year, figures) : Number(today.slice(5, 7)) <= 2 ? `${year} has just begun.` : `No month of ${year} is closed yet, so there is nothing to compare.`,
     figures,
     put_by_stale: put_by?.stale ?? false,
     months,

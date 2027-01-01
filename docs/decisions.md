@@ -580,3 +580,16 @@ Asked for: a Health page that helps with a weight goal, honest and realistic, wi
 - **Eating out is a neutral count** (the user's choice now, not in Q2). Days with a purchase, not meals; compared only when both stretches were logged alike, since more logging looks just like more eating.
 - **Tips come from read pages only,** picked by script, one at a time. `product-owner` wanted them later; the user asked for them.
 - **Last week can still be ticked** (part of 103), streaks are gone from the screen, and To do asks for a weigh-in after 14 days, without a date.
+
+## 2027-01-01 (The first day of a new year)
+
+Asked for: a proper check of every screen on 1 January, and a small New Year touch. The app was opened with its clock moved to several dates on invented data. Items 99 and 114.
+
+- **“This month” always means this month.** For the first seven days it used to open the month before, to finish it, also when that month was already closed. Now the month itself opens, and says so when the one before is still open.
+- **A day that turns in an open tab is noticed.** The month moves on and the Dashboard and Life read their data again. Nothing is reloaded, so a Claude run or half-typed words are not lost (`product-owner`).
+- **Unpaid bills are on the Dashboard by name from the first day** (99). They come from the plan until something is typed, and last month's stay until they are ticked. Closing last month is asked for only after that.
+- **A year is not compared or looked back on until one of its months is closed** (`product-owner`). On day one Life › Year said pay “stayed about the same”.
+- **Happy New Year for three days,** after a birthday and before payday, with the year's theme and goals under it. It bursts once, on the first.
+- **The invented data has one date.** Some demo pages followed the real calendar and came up empty in January.
+- **Tests name their own day.** One passed every day of 2026 and failed on the first of 2027.
+- **Left out** (`product-owner`): a year-in-review screen, new Claude runs, and more rows in To do.

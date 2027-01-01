@@ -111,7 +111,7 @@ describe('guard', () => {
     ['an IC number', `${IC}\n`],
     ['a card number', `${['4111', '1111', '1111', '1111'].join(' ')}\n`],
     ['a phone number', `call ${['012', '345 6789'].join('-')}\n`],
-    ['an account number', `${['Account', 'no:'].join(' ')} ${['55500', '01112'].join('')}\n`],
+    ['an account number', `${['Account', 'no:'].join(' ')} ${['555', '000', '111', '2'].join('')}\n`],
     ['an IC number written without dashes', `id ${IC_BARE}\n`],
     ['an email address', `${EMAIL}\n`],
     ['a Notion link', `${NOTION}\n`],

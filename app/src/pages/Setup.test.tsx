@@ -192,7 +192,7 @@ describe('Setup: the page', () => {
     const before = { ...profile(), weight: [{ date: '2031-03-07', kg: 70 }] }
     writeFileSync(paths.profile, JSON.stringify(before))
     await open()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^(Hello there|Payday)\.$/)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^(Hello there|Payday|Happy New Year)\.$/)
     expect(screen.queryByLabelText(/Weight/)).toBeNull()
     type('Name', 'Sam')
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Sam.')

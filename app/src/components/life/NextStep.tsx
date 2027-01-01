@@ -1,10 +1,10 @@
 /** The one card at the top of Health: the next small step, and the weigh-in that moves it. */
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { LifeData } from '../../../shared.ts'
 import { api, demo } from '../../api.ts'
 import { field, primary, quiet, secondary, today } from '../../form.ts'
 import { shortDate } from '../../format.ts'
-import { Firework } from '../AllPaid.tsx'
+import { OnceFirework } from '../AllPaid.tsx'
 import { CardLabel } from '../CardLabel.tsx'
 
 /** Once a week is enough, so inside a week the form does not ask. */
@@ -61,39 +61,18 @@ function WeighIn({ data, reload }: { data: LifeData; reload: () => void }) {
   )
 }
 
-/** Each step is celebrated once on this Mac, never again on a later visit. */
-function StepFirework({ step }: { step: string }) {
-  const key = `main-quest-step-${step}`
-  const [fresh] = useState(() => {
-    try {
-      return !demo && localStorage.getItem(key) === null
-    } catch {
-      return false
-    }
-  })
-  useEffect(() => {
-    if (!fresh) return
-    try {
-      localStorage.setItem(key, today())
-    } catch {
-      // Private windows may refuse; it is only shown again.
-    }
-  }, [fresh, key])
-  return fresh ? <Firework /> : null
-}
-
 function Words({ data }: { data: LifeData }) {
   const { next, hold } = data.small_steps
   const plan = data.weight
   const goal = data.life.health.weight_goal
   const line = 'text-2xl font-semibold tabular-nums text-zinc-100 sm:text-3xl'
   if (!plan) return <p className="text-sm text-zinc-300">Your first weigh-in starts the line.</p>
-  if (plan.status === 'reached') return <p className={`${line} flex items-center gap-2`}>Hold it here {goal && <StepFirework key={`${goal.start_date}-${goal.target_kg}`} step={`${goal.start_date}-${goal.target_kg}`} />}</p>
+  if (plan.status === 'reached') return <p className={`${line} flex items-center gap-2`}>Hold it here {goal && <OnceFirework id={`step-${goal.start_date}-${goal.target_kg}`} />}</p>
   if (!next) return <p className="max-w-sm text-sm text-zinc-300">{plan.status === 'none' ? 'Set a goal below and it is split into steps small enough to see.' : 'Weigh in to move the line.'}</p>
   if (hold) {
     return (
       <>
-        <p className={`${line} flex items-center gap-2`}>Stay around {hold.kg} kg {goal && <StepFirework key={`${goal.start_date}-${hold.kg}`} step={`${goal.start_date}-${hold.kg}`} />}</p>
+        <p className={`${line} flex items-center gap-2`}>Stay around {hold.kg} kg {goal && <OnceFirework id={`step-${goal.start_date}-${hold.kg}`} />}</p>
         <p className="mt-1 text-sm text-zinc-400">A few weeks here makes it yours. After that, {next.kg} kg{next.by && `, by about ${shortDate(next.by)}`}.</p>
       </>
     )

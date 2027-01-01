@@ -1,5 +1,5 @@
 /** The Dashboard: one look across money and life. Read-only; each part fails on its own. */
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { backupDays, defaultBackupFolder } from '../../core/backup-place.ts'
 import { backupEvery } from '../../core/backup-due.ts'
 import { configuredBackupCopyFolder, configuredBackupEvery, configuredBackupFolder } from '../../core/env.ts'
@@ -8,7 +8,7 @@ import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/schemas.ts'
 import { upkeep, type Upkeep } from '../../domains/home/freshness.ts'
-import { aheadByMonth, goodNews, todoList, type Todo } from '../../domains/home/front.ts'
+import { aheadByMonth, goodNews, LAST_MONTH, todoList, type Todo } from '../../domains/home/front.ts'
 import { comingUp } from '../../domains/home/upcoming.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
@@ -18,7 +18,7 @@ import { headline } from '../../domains/money/headline.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { setupSchema } from '../../domains/money/schemas.ts'
 import { monthDates } from '../../domains/home/month-dates.ts'
-import { greeting } from '../../domains/home/setup.ts'
+import { greeting, isNewYear } from '../../domains/home/setup.ts'
 import { fitOf, nextUp, stepTitle } from '../../domains/money/next.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { GOOD } from '../../domains/money/score.ts'
@@ -35,6 +35,8 @@ const day = (date: Date) => date.toLocaleDateString('en-CA')
 
 /** "30 Jun 2026" */
 const shortDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+
+const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' })
 
 /** How much of the calendar year has passed, as a whole percent, for a date `YYYY-MM-DD`. */
 export function yearGonePct(today: string): number {
@@ -77,6 +79,9 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const months = attempt(() => loadMonths(paths, now))
   const thisMonth = existsSync(paths.log(month)) ? attempt(() => preview(paths, month, now)) : null
   const setup = existsSync(paths.setup) ? attempt(() => readJson(paths.setup, setupSchema)) : null
+  // A new month has bills before anything is typed into it; they come from the plan.
+  const planned = thisMonth ?? (setup ? attempt(() => preview(paths, month, now)) : null)
+  const unfinished = setup && existsSync(paths.log(last)) && !existsSync(paths.monthFile(last)) ? attempt(() => preview(paths, last, now)) : null
   const profile = existsSync(paths.profile) ? attempt(() => readJson(paths.profile, profileSchema)) : null
   const events = existsSync(paths.goals) ? attempt(() => readJson(paths.goals, goalsFileSchema).events) : null
 
@@ -152,45 +157,57 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       : null
 
   const story = months?.stories[month]
-  // The same steps This month shows, so the two never disagree: the first one, and any other with something overdue.
-  const owed = attempt((): Todo[] => {
-    if (!thisMonth || !setup || thisMonth.owed.length === 0) return []
-    const statements = statementsOf(paths, month).filter((s) => s.attached)
+  /** Every payment of a month not ticked yet, by name, in the steps This month shows, so the two never disagree. */
+  const unpaid = (of: string, record: typeof planned): Todo[] => {
+    if (!record || !setup || record.owed.length === 0) return []
+    const statements = statementsOf(paths, of).filter((s) => s.attached)
     const { steps } = nextUp({
-      month,
+      month: of,
       today,
-      closed: thisMonth.status !== 'draft',
+      closed: record.status !== 'draft',
       setup,
-      owed: thisMonth.owed,
+      owed: record.owed,
       to_read: statements.filter((s) => !s.check && !s.problem).map((s) => s.card_id),
       looked_at: statements.filter((s) => s.check || s.problem).map((s) => s.card_id),
-      counted_to: thisMonth.belanja_sync?.through ?? null,
-      plan: planOf(paths, month),
+      counted_to: record.belanja_sync?.through ?? null,
+      plan: planOf(paths, of),
     })
-    const href = `#/month/${month}`
+    const ended = of < month
+    const href = `#/month/${of}`
     const doing = steps.filter((s) => s.items.length > 0)
     const due = (s: (typeof doing)[number]) => s.items.flatMap((i) => (i.due ? [i.due] : [])).sort()[0] ?? null
-    const shown = doing.filter((s, at) => at === 0 || (due(s) ?? today) < today)
-    if (shown.length === 0) return [{ id: 'month', title: `${thisMonth.owed.length} to come this month`, detail: null, href, due: null, keep: true }]
-    const more = thisMonth.owed.length - shown.reduce((total, s) => total + s.items.length, 0)
+    // This month: the first step and any other with something overdue. A month that has ended: all of them.
+    const shown = doing.filter((s, at) => ended || at === 0 || (due(s) ?? today) < today)
+    const taken = new Set(shown.flatMap((s) => s.items.map((i) => i.id)))
+    const others = record.owed.filter((o) => !taken.has(o.id)).map((o) => o.name)
+    const id = ended ? LAST_MONTH : 'month'
+    if (shown.length === 0) return [{ id, title: `${others.length} to come this month`, detail: others.join(', '), href, due: null, keep: true }]
     return shown.map((s, at) => ({
-      id: `month-${s.kind}`,
-      title: stepTitle(s),
-      detail: at === 0 && more > 0 ? `and ${more} more this month` : null,
+      id: `${id}-${s.kind}`,
+      title: ended ? `${stepTitle(s)} from ${monthName(of)}` : stepTitle(s),
+      detail: [s.items.length > 1 ? s.items.map((i) => i.name).join(', ') : '', at === 0 && others.length > 0 ? `Still to come: ${others.join(', ')}` : ''].filter(Boolean).join('. ') || null,
       href,
       due: due(s),
       keep: true,
     }))
-  })
+  }
+  const behind = attempt(() => unpaid(last, unfinished)) ?? []
+  const owed = [...behind, ...(attempt(() => unpaid(month, planned)) ?? [])]
+  // Nothing left to pay in a month that has ended, so what it waits for is closing.
+  if (unfinished && behind.length === 0) {
+    owed.unshift({ id: 'close_month', title: `Close ${monthName(last)}`, detail: 'Everything in it is ticked. Look it over, then close it.', href: `#/review/${last}`, due: null, keep: true })
+  }
 
   const coming = attempt(() => comingUp({ today, events: events ?? [], commitments: setup?.commitments ?? [] })) ?? []
 
   // The turn of the year: a look back, and what to carry over. Tasks, so they sit with what needs doing.
   const yearEnd: Todo[] = []
   const back = lookBackYear(today)
-  if (back !== null) yearEnd.push({ id: 'look_back', title: `Look back on ${back}`, detail: 'How the year went: money, goals and what you did.', href: `#/life/${back}`, due: null })
+  /** In January, a look back written since the year ended is done. */
+  const lookedBack = (file: string) => existsSync(file) && (attempt(() => (JSON.parse(readFileSync(file, 'utf8')) as { written_on?: string }).written_on) ?? '') >= `${year}-01-01` && back === year - 1
+  if (back !== null && !lookedBack(paths.wholeYearView(back))) yearEnd.push({ id: 'look_back', title: `Look back on ${back}`, detail: 'How the year went: money, goals and what you did.', href: `#/life/${back}`, due: null })
   const starts = startYear(today)
-  if (starts !== null) {
+  if (starts !== null && !lookedBack(paths.yearView(starts - 1))) {
     yearEnd.push({ id: 'money_year', title: `See what ${starts - 1} was spent on`, detail: 'Say which big buys were worth it, and leave yourself a note for next December.', href: `#/money-year/${starts - 1}`, due: null })
   }
   // The last two months of the year are when a relief can still be used; in January, the records are gathered for filing.
@@ -274,7 +291,8 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   }).map((item) => ({ ...item, href: opens[item.id] }))
   const said = (item: Upkeep) => (item.last ? `${item.id === 'balances' ? 'Oldest' : 'Last'}: ${shortDay(item.last)}` : item.id === 'balances' ? 'Never checked' : 'Not run yet')
   const chores = kept
-    .filter((item) => item.due)
+    // Closing last month is asked for with its bills, above.
+    .filter((item) => item.due && !(item.id === 'money_review' && unfinished))
     .map((item): Todo => ({ id: item.id, title: item.title, detail: `${said(item)}. ${item.how}`, href: item.href, due: item.next ?? null, ...(item.ready ? { ready: true } : {}) }))
   const groundwork = (life?.readiness.checks ?? [])
     .filter((c) => !c.done && TO_DO_CHECKS.has(c.id))
@@ -294,7 +312,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     today,
     fun,
     month_score: monthScore,
-    todo: todoList([...(owed ?? []), ...yearEnd, ...chores, ...groundwork], today),
+    todo: todoList([...owed, ...yearEnd, ...chores, ...groundwork], today),
     upkeep: kept.map(({ id, title, last, next, href }) => ({ id, title, last, next: next ?? null, href })),
     month: {
       month,
@@ -303,6 +321,9 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       planned: thisMonth && story ? null : attempt(() => fitOf(planOf(paths, month))),
     },
     hello: greeting({ name: profile?.about.name ?? '', birthday: profile?.about.birthday ?? '', payday: setup?.payday, today }),
+    new_year: isNewYear(today)
+      ? { year, first_day: today.endsWith('-01-01'), theme: life?.life.themes.find((t) => t.year === year)?.text ?? null, goals: goalsOf(year)?.total ?? 0 }
+      : null,
     dates: monthDates({
       payday: setup?.payday,
       cards: (setup?.cards ?? []).map((c) => ({ name: c.name, statementDay: c.statement_day, dueDay: c.due_day })),

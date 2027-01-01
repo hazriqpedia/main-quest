@@ -52,7 +52,7 @@ export function readYear(paths: DataPaths, year: number, now = new Date()): Year
     credit: attempt(() => creditOfYear(paths, year, now)),
     view,
     view_outdated: view !== null && view.based_on !== lifeYearBasis(paths, data),
-    can_write: lifeYearHasRecord(data),
+    can_write: lifeYearHasRecord(data) && (!data.fresh || view !== null),
     problems,
   }
 }

@@ -41,7 +41,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 99 | **Every unpaid bill by name on the Dashboard,** last month's too | product-owner | High | planned | Now | 1 | S | financial-advisor, designer, data-scientist |
 | 1 | Claude's past views, the figures behind them and Belanja's entry ids are all kept | data-scientist | High | planned | Now | 2 | S | security |
 | 110 | A goal you already have can follow a saving, from Edit | life-coach | Medium | proposed | Now | 2 | S | financial-advisor, data-scientist, designer |
 | 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Now | 1 | S | nothing |
@@ -110,6 +109,8 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |
+| 114 | The app turns over with the year: every screen checked on 1 January, and a New Year greeting | product-owner | built | 2027-01-01 | 1 |
 | 111 | Health says your next small step, by when, and if your goal's pace is realistic | life-coach | built | 2026-12-31 | 2 |
 | 112 | Claude's view of Health: can it be done, and what to do first, within a month and after | life-coach | built | 2026-12-31 | 2 |
 | 113 | Days food was bought out, and one sourced tip that fits your records | life-coach | built | 2026-12-31 | 2 |

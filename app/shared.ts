@@ -419,6 +419,8 @@ export interface HomeData {
   month: { month: string; story: Story | null; planned: Fit | null }
   /** "Hello, Sam", or the day's own greeting. */
   hello: string
+  /** The first days of January only: the year that begins, its theme and how many goals it has. */
+  new_year: { year: number; first_day: boolean; theme: string | null; goals: number } | null
   /** This month's pay, statement and due days, and the next few. */
   dates: MonthDates
   /** Whether the coming month fits the pay, by Planning's own forecast. */

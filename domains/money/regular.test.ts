@@ -15,38 +15,38 @@ const check = (plan: Commitment[], may: Charge[], april: Charge[] = []) =>
 
 describe('payments that repeat and are not in the plan', () => {
   it('finds the same amount from the same company a month apart', () => {
-    const found = check([], [charge('2031-05-02', 'DEMOTV.COM ALPHA', 1713)], [charge('2031-04-02', 'DEMOTV.COM BETA', 1713)])
-    expect(found.repeats).toEqual([{ date: '2031-05-02', description: 'DEMOTV.COM ALPHA', amount_sen: 1713, times: 2, first: '2031-04-02', per_year_sen: 20556 }])
-    expect(found.repeats_monthly_sen).toBe(1713)
+    const found = check([], [charge('2031-05-02', 'DEMOTV.COM ALPHA', 2837)], [charge('2031-04-02', 'DEMOTV.COM BETA', 2837)])
+    expect(found.repeats).toEqual([{ date: '2031-05-02', description: 'DEMOTV.COM ALPHA', amount_sen: 2837, times: 2, first: '2031-04-02', per_year_sen: 34044 }])
+    expect(found.repeats_monthly_sen).toBe(2837)
   })
 
   it('allows for the exchange rate', () => {
-    expect(check([], [charge('2031-05-02', 'DEMOAPP 4.00 USD', 1741)], [charge('2031-04-02', 'DEMOAPP 4.00 USD', 1713)]).repeats).toHaveLength(1)
-    expect(check([], [charge('2031-05-02', 'DEMOAPP', 1741)], [charge('2031-04-02', 'DEMOAPP', 1713)]).repeats).toEqual([])
+    expect(check([], [charge('2031-05-02', 'DEMOAPP 4.00 USD', 2871)], [charge('2031-04-02', 'DEMOAPP 4.00 USD', 2837)]).repeats).toHaveLength(1)
+    expect(check([], [charge('2031-05-02', 'DEMOAPP', 2871)], [charge('2031-04-02', 'DEMOAPP', 2837)]).repeats).toEqual([])
   })
 
   it('leaves out visits, taps, pay-later repayments and payments in the plan', () => {
     const month = (m: string) => [
       charge(`2031-${m}-02`, 'AP KOPI CONTOH', 713),
       charge(`2031-${m}-03`, 'SPAYLATER REPAYMENT', 9713),
-      charge(`2031-${m}-04`, 'DEMOTV', 1713),
+      charge(`2031-${m}-04`, 'DEMOTV', 2837),
       charge(`2031-${m}-05`, 'PARKING CONTOH', 413),
       charge(`2031-${m}-09`, 'PARKING CONTOH', 413),
     ]
-    expect(check([bill('tv', 'DemoTV', 17.13)], month('05'), month('04')).repeats).toEqual([])
+    expect(check([bill('tv', 'DemoTV', 28.37)], month('05'), month('04')).repeats).toEqual([])
     expect(check([], [charge('2031-05-16', 'KEDAI LAIN', 913)], [charge('2031-04-02', 'KEDAI LAIN', 913)]).repeats).toEqual([])
   })
 })
 
 describe('prices that changed', () => {
   it('names the payment with both prices', () => {
-    const found = check([bill('tv', 'DemoTV family', 17.13)], [charge('2031-05-02', 'DEMOTV.COM', 2113)])
-    expect(found.changed).toMatchObject([{ id: 'tv', plan_sen: 1713, amount_sen: 2113 }])
+    const found = check([bill('tv', 'DemoTV family', 28.37)], [charge('2031-05-02', 'DEMOTV.COM', 2113)])
+    expect(found.changed).toMatchObject([{ id: 'tv', plan_sen: 2837, amount_sen: 2113 }])
     expect(found.missing).toEqual([])
   })
 
   it('takes a few sen as rounding, and says nothing of bills that vary', () => {
-    const found = check([bill('tv', 'DemoTV', 17), bill('power', 'Tenaga Contoh', 90, { variable: true })], [charge('2031-05-02', 'DEMOTV', 1713), charge('2031-05-03', 'TENAGA CONTOH', 14113)])
+    const found = check([bill('tv', 'DemoTV', 28.25), bill('power', 'Tenaga Contoh', 90, { variable: true })], [charge('2031-05-02', 'DEMOTV', 2837), charge('2031-05-03', 'TENAGA CONTOH', 14113)])
     expect(found).toMatchObject({ changed: [], missing: [] })
   })
 })

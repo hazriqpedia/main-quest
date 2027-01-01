@@ -167,4 +167,12 @@ describe('Finance › Year', () => {
     expect(document.body.textContent).not.toContain('RM 0.00')
     expect(screen.getByRole('button', { name: 'Get older months' })).toBeTruthy()
   })
+
+  it('says a year has just begun, and leads back to the one before', async () => {
+    now = new Date(2027, 0, 1, 12)
+    render(<MoneyYear year={2027} />)
+    expect(await screen.findByRole('heading', { name: '2027 has just begun.' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'See what 2026 was spent on' }).getAttribute('href')).toBe('#/money-year/2026')
+    expect(screen.queryByText(/Bring in what there is below/)).toBeNull()
+  })
 })
