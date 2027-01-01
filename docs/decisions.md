@@ -604,3 +604,16 @@ Asked for: the monthly cost of getting to the office on This month by itself, wi
 - **It begins in the month it is ticked,** so a month that has passed and is still open does not gain an unpaid bill.
 - **A day of the month, not a 30-day count.** A pass that runs 30 days drifts from it; the day can be changed, and may stay empty until it is known.
 - **A bill with a due day has its own line in To do from a week before** (the user's choice, over keeping To do short). Inside "Pay 5 bills" its date was lost. Bills without a day stay together.
+
+## 2027-01-01 (Goals come first)
+
+Asked for: help to set, review and reach goals, with better guidance from Claude. Studied from the code and public research by `user`, `life-coach`, `data-scientist` and, for this study, a behavioural psychologist; settled by `product-owner`, then by the user.
+
+- **Goals before the one-press close** (the user's choice). Items 2, 3, 5, 17, 18, 100 and 101 move to Q2. The cost: a close stays slow until about June, 102 waits behind 100, and there is no trip planner before Hari Raya.
+- **A goal is asked about after 10 quiet days,** not 60, and not the 21 `product-owner` proposed: help is most use soon after a missed week. Goals that follow a saving stay at 60, since balances are checked about once a month. Someday and letting go are still offered only at 60.
+- **Every open goal shows on the Dashboard, and one that slipped is larger and marked** (the user's choice, over one step with the rest folded). Only one is marked at a time, and misses are never counted.
+- **A second kind of notification** (120): one a week at most, only when a goal has slipped, without names or figures, and off until turned on. Every other reminder stays in the app. If macOS cannot run it without wider access to the data folder, it is dropped.
+- **A spending goal is judged by the app, month by month, and ticked by the user** (119). It stays out of the month score and is never set beside weight.
+- **No habits for every goal, weekly check-ins, hours or confidence ratings.** A skill is counted in things finished.
+- **The psychologist is a checklist for `life-coach`,** not a tenth agent: it would own no screen, and its best points are rules to apply every time. What was read is in `reference/goals.md`.
+- **Belanja's entry ids leave item 1** and become 121: a later sync can still fetch them, while a lost view is gone.
