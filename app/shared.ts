@@ -40,7 +40,7 @@ import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
 import type { SplitFiles } from '../domains/money/split-file.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
-import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
+import type { Filing, TAX_SOURCES } from '../domains/money/tax-catalog.ts'
 import type { creditFacts } from '../domains/money/credit.ts'
 import type { BelanjaBill, CreditReport, CreditView, About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 import type { Receipt } from '../domains/money/schemas.ts'
@@ -90,6 +90,10 @@ export interface TaxData {
   dismissed: string[]
   /** How many entries the year before holds, to point back to it while it is being filed. */
   last_year_entries: number
+  last_year_filed: boolean
+  /** The day this year's return was sent, and by when it has to be. Null while not known. */
+  filed_on: string | null
+  filing: Filing | null
   summary: TaxSummary
   /** In the records, not taken into the ledger yet. */
   found: Found[]
@@ -98,7 +102,7 @@ export interface TaxData {
   years: number[]
   /** This calendar year. */
   now: number
-  source: typeof TAX_SOURCES
+  source: typeof TAX_SOURCES & { list: { url: string; read_on: string } }
 }
 export type { Found, TaxEntry, TaxFigure, TaxSummary }
 

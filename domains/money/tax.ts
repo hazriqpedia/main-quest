@@ -3,7 +3,7 @@
  * records already hold that could be added, and the few things worth a look. Pure.
  *
  * This is a ledger, not a tax calculator: nothing here says what tax is owed. LHDN's pages give caps,
- * not rates or filing dates, and those are left unknown on purpose (`docs/reference/tax.md`).
+ * not rates, and those are left unknown on purpose; filing dates come from its yearly programme (`docs/reference/tax.md`).
  * Entries are in ringgit as typed; results are in integer sen.
  */
 import { addMonths, lastDay } from '../../core/month.ts'
@@ -37,8 +37,10 @@ export interface ReliefLine {
   counted_sen: number
   /** What is left under the cap; null with no ringgit cap, or while it needs checking. */
   room_sen: number | null
-  /** Above the cap, so it does not count. */
+  /** Above the cap, its own or a shared one, so it does not count. */
   over_sen: number
+  /** A cap it shares with other reliefs. */
+  shared_cap_sen: number | null
   /** Used as a share of the cap, 0 to 100, for a bar. Null with no cap. */
   pct: number | null
   /** Oldest first. */
@@ -111,10 +113,26 @@ export function summarise(year: number, entries: TaxEntry[], today: string, figu
       counted_sen: cap_sen === null ? used_sen : Math.min(used_sen, cap_sen),
       room_sen: cap_sen === null || unsure ? null : Math.max(cap_sen - used_sen, 0),
       over_sen: cap_sen === null ? 0 : Math.max(used_sen - cap_sen, 0),
+      shared_cap_sen: def.shares ? sen(def.shares.cap_rm) : null,
       pct: cap_sen === null || unsure ? null : Math.min(100, Math.round((used_sen / cap_sen) * 100)),
       entries: mine,
     }
   })
+
+  // A shared cap is filled in the list's order; each line then has only the room the others left.
+  for (const pool of new Map(list.reliefs.flatMap((d) => (d.shares ? [[d.shares.id, d.shares]] as const : []))).values()) {
+    const sharing = lines.filter((l) => list.reliefs.some((d) => d.id === l.id && d.shares?.id === pool.id))
+    let left = sen(pool.cap_rm)
+    for (const line of sharing) {
+      line.counted_sen = Math.min(line.counted_sen, left)
+      line.over_sen = line.used_sen - line.counted_sen
+      left -= line.counted_sen
+    }
+    for (const line of sharing) {
+      if (line.room_sen !== null) line.room_sen = Math.min(line.room_sen, left)
+      if (line.status === 'room' && line.room_sen === 0) line.status = 'full'
+    }
+  }
 
   const unlistedEntries = sorted.filter((e) => !ids.has(e.relief))
   const unlisted = { entries: unlistedEntries, total_sen: sum(unlistedEntries.map((e) => sen(e.amount_rm))) }
@@ -140,7 +158,7 @@ function looksAt(s: TaxSummary): Look[] {
   const looks: Look[] = []
   const over = s.lines.filter((l) => l.over_sen > 0)
   if (over.length) {
-    looks.push({ code: 'over', message: over.map((l) => `${l.label}: ${money(l.over_sen)} is above the ${money(l.cap_sen!)} cap and does not count.`).join(' ') })
+    looks.push({ code: 'over', message: over.map((l) => `${l.label}: ${money(l.over_sen)} is above the ${money(l.used_sen > l.cap_sen! ? l.cap_sen! : l.shared_cap_sen!)} ${l.used_sen > l.cap_sen! ? '' : 'shared '}cap and does not count.`).join(' ') })
   }
   const unsure = s.lines.filter((l) => l.status === 'check')
   if (unsure.length) {

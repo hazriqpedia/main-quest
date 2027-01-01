@@ -14,7 +14,8 @@ import { EntryRow, hintOf, LineRow, lineProps, TotalForm, type Line } from '../c
 import { TaxView } from '../components/tax/View.tsx'
 import { Card, Section } from '../components/ui.tsx'
 import { YearPicker } from '../components/YearPicker.tsx'
-import { primary, quiet, secondary, today } from '../form.ts'
+import { fileBy } from '../../../domains/money/tax-catalog.ts'
+import { field, primary, quiet, secondary, today } from '../form.ts'
 import { formatRm, rm, shortDate } from '../format.ts'
 
 const SECTIONS = [
@@ -24,8 +25,8 @@ const SECTIONS = [
   ['other', 'Other'],
 ] as const
 
-/** The months when last year is being gathered for filing. No deadline is claimed. */
-const FILING_MONTHS = 4
+/** The months when last year is being gathered and filed. */
+const FILING_MONTHS = 6
 
 function Label({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -52,11 +53,11 @@ export function Tax({ year }: { year: number }) {
   if (!data?.summary) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
   const { summary } = data
 
-  const write = async (next: { entries?: TaxEntry[]; figures?: TaxFigure[]; dismissed?: string[] }) => {
+  const write = async (next: { entries?: TaxEntry[]; figures?: TaxFigure[]; dismissed?: string[]; filed_on?: string | null }) => {
     setStatus('Saving…')
-    const { entries = data.entries, figures = data.figures, dismissed = data.dismissed } = next
-    // The two extras are only written when used, so a plain file still opens on an older copy of the app.
-    const value = { schema_version: 1, year, entries, ...(figures.length ? { figures } : {}), ...(dismissed.length ? { dismissed } : {}) }
+    const { entries = data.entries, figures = data.figures, dismissed = data.dismissed, filed_on = data.filed_on } = next
+    // The extras are only written when used, so a plain file still opens on an older copy of the app.
+    const value = { schema_version: 1, year, entries, ...(figures.length ? { figures } : {}), ...(dismissed.length ? { dismissed } : {}), ...(filed_on ? { filed_on } : {}) }
     try {
       setData(await api<TaxData>('tax', { method: 'PUT', year, body: { value, version: data.version } }))
       setStatus('Saved')
@@ -98,7 +99,7 @@ export function Tax({ year }: { year: number }) {
   const checks = summary.lines.filter((l) => l.status === 'check')
   const rowOf = (entry: TaxEntry) => (summary.lines.some((l) => l.id === entry.relief) ? entry.relief : 'unlisted')
   const bare = data.entries.filter((e) => !e.receipt && summary.lines.find((l) => l.id === e.relief)?.group !== 'rebate')
-  const lastYear = year === data.now && Number(today().slice(5, 7)) <= FILING_MONTHS
+  const lastYear = !data.last_year_filed && year === data.now && Number(today().slice(5, 7)) <= FILING_MONTHS
   const waiting = checks.length + data.found.length + bare.length
 
   const entries = (list: TaxEntry[]) => (
@@ -138,6 +139,15 @@ export function Tax({ year }: { year: number }) {
   const sums = summary.totals
   const aside = (
     <>
+      {ended && (
+        <Filing
+          year={year}
+          data={data}
+          /** What to settle first, never a reason not to file. */
+          open={[checks.length > 0 && `${checks.length} ${checks.length === 1 ? 'total' : 'totals'} not confirmed`, bare.length > 0 && `${bare.length} without a receipt`, data.found.length > 0 && `${data.found.length} found and not added`].filter((x) => x !== false)}
+          onFiled={(filed_on) => void write({ filed_on })}
+        />
+      )}
       {(waiting > 0 || lastYear) && (
         <section aria-label="To do">
           <Card>
@@ -182,7 +192,9 @@ export function Tax({ year }: { year: number }) {
     </>
   )
 
-  const headline = ended ? `${year} has ended` : `${summary.days_left} ${summary.days_left === 1 ? 'day' : 'days'} left in ${year}`
+  const { filing } = data
+  const toFile = ended && !data.filed_on && filing !== null
+  const headline = data.filed_on ? `Filed on ${shortDate(data.filed_on)}` : toFile ? fileWords(filing) : ended ? `${year} has ended` : `${summary.days_left} ${summary.days_left === 1 ? 'day' : 'days'} left in ${year}`
   const things = `${waiting} ${waiting === 1 ? 'thing' : 'things'} to sort out.${!ended && year === data.now ? ' Anything you pay in has to be in by 31 December.' : ''}`
 
   /** A found record that may already be inside what is recorded, while the year's total is not in. */
@@ -295,13 +307,60 @@ export function Tax({ year }: { year: number }) {
           <TaxView data={data.view} year={year} onRefreshed={load} />
           <p className="mt-4 text-xs leading-relaxed text-zinc-500">
             Caps are from LHDN’s{' '}
-            <a href={data.source.reliefs} className="text-zinc-300 underline" target="_blank" rel="noreferrer">relief list</a> and{' '}
+            <a href={data.source.list.url} className="text-zinc-300 underline" target="_blank" rel="noreferrer">{summary.ya} list</a>, read on {data.source.list.read_on}, and its{' '}
             <a href={data.source.donations} className="text-zinc-300 underline" target="_blank" rel="noreferrer">gifts page</a>, read on {data.source.read_on}. Reliefs that depend on who you are (yourself, spouse, children, a disabled person) are not tracked here. This does not say what you owe. Not tax advice: confirm on LHDN’s site.
           </p>
           <p className="mt-3 text-xs"><a href={`#/life/${year}`} className="text-zinc-300 underline">Your {year}</a>: the whole year in one place.</p>
         </div>
       </PageFooter>
     </>
+  )
+}
+
+const fileWords = (filing: NonNullable<TaxData['filing']>) => {
+  const { by, stage } = fileBy(filing, today())
+  return stage === 'late' ? 'Late: file now' : `${stage === 'due' ? 'File' : 'e-File'} by ${shortDate(by)}`
+}
+
+/** Filing the year: by when, what is still open, and the day it was sent. Filing itself happens on LHDN's site. */
+function Filing({ year, data, open, onFiled }: { year: number; data: TaxData; open: string[]; onFiled: (on: string | null) => void }) {
+  const [on, setOn] = useState(today())
+  const { filing, filed_on } = data
+  // Long past and never marked: nothing is asked about it.
+  if (!filed_on && !filing) return null
+  return (
+    <section aria-label="Filing">
+      <Card className="space-y-2 text-sm">
+        <Label icon="calendar">Filing</Label>
+        {filed_on ? (
+          <p className="text-zinc-200">
+            Your {year} return was sent on {shortDate(filed_on)}. Keep the receipts for seven years.{' '}
+            <button type="button" disabled={demo} className={quiet} onClick={() => onFiled(null)}>Not filed yet</button>
+          </p>
+        ) : (
+          <>
+            <p className="text-zinc-200">{{
+              due: `By ${shortDate(filing!.due)}. LHDN allows until ${shortDate(filing!.e_filing)} with e-Filing, which opens on ${shortDate(filing!.opens)}.`,
+              e_filing: `The form was due ${shortDate(filing!.due)}. LHDN still allows e-Filing until ${shortDate(filing!.e_filing)}.`,
+              late: `LHDN counts it as late from the day after ${shortDate(filing!.due)}. File as soon as you can.`,
+            }[fileBy(filing!, today()).stage]}</p>
+            <p className="text-xs text-zinc-400">{open.length > 0 ? `Before you file: ${open.join(', ')}.` : 'Nothing is waiting here.'} What counts is beside this, relief by relief. Have your EA form too.</p>
+            {today() >= filing!.opens && (
+              <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (on) onFiled(on) }}>
+                <label className="flex items-center gap-2 text-xs text-zinc-500">
+                  Filed on
+                  <input type="date" aria-label="Filed on" disabled={demo} min={filing!.opens} max={today()} className={field} value={on} onChange={(e) => setOn(e.target.value)} />
+                </label>
+                <button type="submit" disabled={demo} className={secondary}>Mark as filed</button>
+              </form>
+            )}
+            <p className="text-xs text-zinc-500">
+              For a salary and no business. <a href={filing!.source} className="underline" target="_blank" rel="noreferrer">LHDN’s dates</a>, read on {filing!.read_on}.
+            </p>
+          </>
+        )}
+      </Card>
+    </section>
   )
 }
 

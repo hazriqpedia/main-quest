@@ -26,6 +26,7 @@ import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
 import { planOf, readLoansView, readPlanView } from './plan.ts'
 import { taxGlance } from './tax.ts'
+import { fileBy, filingFor } from '../../domains/money/tax-catalog.ts'
 import { creditGlance } from './credit.ts'
 import { readLife } from './life.ts'
 import { readRollover } from './rollover.ts'
@@ -39,6 +40,8 @@ const shortDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateStri
 const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' })
 
 /** Of what Career checks, these are things to do; the money one shows with how things stand. */
+/** Last year's tax is asked about until it is filed, up to June. */
+const FILING_MONTHS = 6
 const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
 /** A check is worded as a state ("CV up to date"), which reads as done in a list of things to do. */
 const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning step' }
@@ -198,10 +201,13 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   if (starts !== null && !lookedBack(paths.yearView(starts - 1))) {
     yearEnd.push({ id: 'money_year', title: `See what ${starts - 1} was spent on`, detail: 'Say which big buys were worth it, and leave yourself a note for next December.', href: `#/money-year/${starts - 1}`, due: null })
   }
-  // The last two months of the year are when a relief can still be used; in January, the records are gathered for filing.
-  const taxYear = Number(today.slice(5, 7)) >= 11 ? year : Number(today.slice(5, 7)) === 1 ? year - 1 : null
-  if (taxYear !== null) {
-    const glance = taxYear === thisYear ? tax : attempt(() => taxGlance(paths, taxYear, now))
+  // The last two months of the year are when a relief can still be used. Then the records are gathered, and filed from March.
+  const taxMonth = Number(today.slice(5, 7))
+  const taxYear = taxMonth >= 11 ? year : taxMonth === 1 || (taxMonth <= FILING_MONTHS && filingFor(year - 1)) ? year - 1 : null
+  const glance = taxYear === null ? null : taxYear === thisYear ? tax : attempt(() => taxGlance(paths, taxYear, now))
+  if (taxYear !== null && !glance?.filed_on) {
+    const filing = taxYear < year ? filingFor(taxYear) : null
+    const file = filing !== null && today >= filing.opens
     const s = glance?.summary
     const room = s?.lines.filter((l) => l.group === 'relief' && l.used_sen > 0 && (l.room_sen ?? 0) > 0).length ?? 0
     const missing = s?.totals.without_receipt ?? 0
@@ -216,10 +222,10 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
         ].filter(Boolean).join(' ') || `What you add for ${taxYear} has to be paid by then.`
     yearEnd.push({
       id: 'tax',
-      title: taxYear === year ? `Tax reliefs for ${taxYear}` : `Gather ${taxYear} tax records`,
-      detail,
+      title: taxYear === year ? `Tax reliefs for ${taxYear}` : file ? `File your ${taxYear} tax` : `Gather ${taxYear} tax records`,
+      detail: file ? `${detail} Then mark it as filed.` : detail,
       href: `#/tax/${taxYear}`,
-      due: taxYear === year ? `${taxYear}-12-31` : null,
+      due: taxYear === year ? `${taxYear}-12-31` : file ? fileBy(filing, today).by : null,
     })
   }
   const starting = starts

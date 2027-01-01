@@ -625,3 +625,6 @@ Asked for: help to set, review and reach goals, with better guidance from Claude
 - **A pause ends within three months;** longer is what Someday is for. After it ends, ten days pass before anything is asked.
 - **The Life review line in To do is gone:** its place is taken by the goal that slipped. An old view is still offered under Claude suggests and in Update all.
 - **Ask can put a step into a goal that is open,** as a card. The app looks the goal up and names it, so Claude cannot put one anywhere else, and it is written only on Save.
+- **Tax for 2026 uses LHDN's payroll document** (14), since its relief page still ends at 2025. Each change names its source, and the page is to be read again in March. Filing dates are kept by year and never carried from one to the next.
+- **Medical reliefs of 2026 share one RM10,000** (14): LHDN's form says so for 2026 only, so 2025 is left as it was.
+- **Marking tax as filed is the user's tap.** The app files nothing and never says what is owed.

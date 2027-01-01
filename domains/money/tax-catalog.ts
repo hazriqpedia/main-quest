@@ -5,7 +5,8 @@
  * the ledger names a relief by id, and each year says what that id is and what it is capped at.
  * A year with no list of its own uses the latest earlier one and says so (`exact: false`).
  *
- * Source for 2025: LHDN's own pages, read on 2026-12-06. Where a page does not say something
+ * Source for 2025: LHDN's own pages, read on 2026-12-06. For 2026: LHDN's payroll tax document for 2026
+ * (updated 1 January 2026), read on 2027-01-01, since its relief page still ends at 2025. Where a page does not say something
  * (the limit on a kind of gift, how zakat is claimed), it is left out here, never filled from memory.
  * Details and caveats: docs/reference/tax.md.
  */
@@ -28,6 +29,8 @@ export interface ReliefDef {
    * the entries alone never say how much room is left. Names what the year's total is read from.
    */
   confirm?: string
+  /** A cap this relief shares with others, above its own. */
+  shares?: { id: string; cap_rm: number }
 }
 
 export const OTHER_ID = 'other'
@@ -38,6 +41,33 @@ export const TAX_SOURCES = {
   read_on: '2026-12-06',
   donations_updated: '2026-05-13',
 } as const
+
+/** Where a year's caps were read. LHDN's relief page is a year behind its payroll document. */
+const LIST_SOURCES: Record<number, { url: string; read_on: string }> = {
+  2025: { url: TAX_SOURCES.reliefs, read_on: TAX_SOURCES.read_on },
+  2026: { url: 'https://www.hasil.gov.my/wp-content/uploads/spesifikasi-kaedah-pengiraan-berkomputer-pcb-2026.pdf', read_on: '2027-01-01' },
+}
+
+export interface Filing {
+  /** The day e-Filing opens. */
+  opens: string
+  /** The last day by law. */
+  due: string
+  /** With e-Filing. Filed later than this, it is late from the day after `due`. */
+  e_filing: string
+  source: string
+  read_on: string
+}
+
+/** For someone resident with a salary and no business (Form BE), by the year the income is from. LHDN publishes each in December. */
+const FILING: Record<number, Filing> = {
+  2026: { opens: '2027-03-01', due: '2027-04-30', e_filing: '2027-05-15', source: 'https://www.hasil.gov.my/wp-content/uploads/RF-Filing-Programme-For-2027.pdf', read_on: '2027-01-01' },
+}
+/** Null for a year whose dates have not been read: never worked out from another year's. */
+export const filingFor = (year: number): Filing | null => FILING[year] ?? null
+/** The date that still matters today: the form's own, then the longer one e-Filing has, then neither. */
+export const fileBy = (filing: Filing, today: string): { by: string; stage: 'due' | 'e_filing' | 'late' } =>
+  today <= filing.due ? { by: filing.due, stage: 'due' } : { by: filing.e_filing, stage: today <= filing.e_filing ? 'e_filing' : 'late' }
 
 const ZAKAT_HINT = 'Zakat is taken off the tax itself (a rebate), not off income, and only up to the tax payable. LHDN’s relief and gift pages do not describe it: check LHDN’s zakat page.'
 
@@ -76,19 +106,41 @@ const YA2025: ReliefDef[] = [
   { id: OTHER_ID, label: 'Something else', group: 'other', hint: 'Kept on record, not counted against any cap.' },
 ]
 
+/** One cap over several reliefs, each with its own limit inside it. */
+const MEDICAL_2026 = { id: 'medical', cap_rm: 10000 }
+
+/** What changed from the list before: only these were read as different in LHDN's 2026 document. */
+const CHANGED_2026: Record<string, Partial<ReliefDef>> = {
+  parents_medical: { hint: 'Medical treatment, dental, special needs or a carer, certified by a medical practitioner. A complete medical examination and vaccines registered with the NPRA are limited to RM1,000 inside the cap.' },
+  medical_serious: { hint: 'For yourself, spouse or child. Vaccination is limited to RM1,000 (any vaccine registered with the NPRA) and dental to RM1,000 inside the cap. Serious illness, health checks and a child’s learning disability share one RM10,000.', shares: MEDICAL_2026 },
+  medical_checks: { hint: 'Complete medical examination, disease detection tests, mental health consultation, and equipment to check your own health. RM1,000 for all of them together. Serious illness, health checks and a child’s learning disability share one RM10,000.', shares: MEDICAL_2026 },
+  child_assessment: { cap_rm: 10000, hint: 'Child aged 18 or under with a learning disability. Diagnosis, early intervention and rehabilitation, together. Serious illness, health checks and a child’s learning disability share one RM10,000.', shares: MEDICAL_2026 },
+  sspn: { hint: 'The year’s deposits minus the year’s withdrawals. Withdrawals that pay for further studies are not taken off.' },
+  childcare: { hint: 'Registered child care centre or kindergarten for a child aged 6 or under, or a registered day care or after-school transit centre for a child aged up to 12.' },
+  life_insurance: { hint: 'Premiums for yourself, spouse or child, or EPF you paid in yourself beyond what the EPF relief takes. With EPF, the two together reach RM7,000.' },
+  ev_composting: { label: 'EV charging, food waste machines and home CCTV', hint: 'Charging facilities for an electric vehicle, a food waste composting machine or grinder, and CCTV for your home; not for business. A composting machine once every three years, a grinder or CCTV once every two.' },
+}
+const YA2026: ReliefDef[] = YA2025.flatMap((r) => {
+  const now = { ...r, ...CHANGED_2026[r.id] }
+  return r.id === 'sports'
+    ? [now, { id: 'attractions', label: 'Entrance fees to attractions and arts', group: 'relief' as const, cap_rm: 1000, hint: 'Museums, theme parks, zoos, national, marine and wildlife parks and geoparks in Malaysia, and cultural and arts programmes. Entrance fees only, not hotels or tour packages.' }]
+    : [now]
+})
+
 /** Reliefs fixed by who you are, not by what you spent: not tracked here. */
 export const BY_STATUS = 'Reliefs that depend on who you are, not on what you spent (yourself RM9,000, spouse, children, a disabled person), are not tracked here.'
 
 const CATALOGS: Record<number, { ya: number; reliefs: ReliefDef[] }> = {
   2025: { ya: 2025, reliefs: YA2025 },
+  2026: { ya: 2026, reliefs: YA2026 },
 }
 
 /**
  * The list for a year. A year with none of its own uses the latest earlier list and says so,
  * because LHDN changes the list most years: a year before the first list gets the first one.
  */
-export function catalogFor(year: number): { ya: number; exact: boolean; reliefs: ReliefDef[] } {
+export function catalogFor(year: number): { ya: number; exact: boolean; reliefs: ReliefDef[]; source: { url: string; read_on: string } } {
   const known = Object.keys(CATALOGS).map(Number).sort((a, b) => a - b)
   const ya = known.filter((y) => y <= year).at(-1) ?? known[0]!
-  return { ya, exact: ya === year, reliefs: CATALOGS[ya]!.reliefs }
+  return { ya, exact: ya === year, reliefs: CATALOGS[ya]!.reliefs, source: LIST_SOURCES[ya]! }
 }

@@ -391,6 +391,17 @@ describe('Dashboard', () => {
     const january = render(<Dashboard />)
     expect((await screen.findByRole('link', { name: 'Gather 2026 tax records' })).getAttribute('href')).toBe('#/tax/2026')
     january.unmount()
+    at('2027-04-02')
+    const april = render(<Dashboard />)
+    const filing = (await screen.findByRole('link', { name: 'File your 2026 tax' })).closest('li')!
+    expect(filing.textContent).toContain('1 without a receipt. Then mark it as filed.')
+    expect(filing.textContent).toContain('30 Apr')
+    april.unmount()
+    writeFileSync(paths.tax(2026), JSON.stringify({ schema_version: 1, year: 2026, entries: [], filed_on: '2027-04-01' }))
+    const filed = render(<Dashboard />)
+    await screen.findByRole('region', { name: 'Insights' })
+    expect(screen.queryByRole('link', { name: /2026 tax/ })).toBeNull()
+    filed.unmount()
     at('2026-06-10')
     render(<Dashboard />)
     await screen.findByRole('region', { name: 'Insights' })
@@ -543,6 +554,9 @@ describe('Your goals on the Dashboard', () => {
     // No other goal is asked about in the same sitting.
     expect(c.queryByText(/No step ticked/)).toBeNull()
 
+    const why = c.getByRole('button', { name: /what got in the way/ })
+    expect(document.activeElement).toBe(why)
+    fireEvent.click(why)
     expect(document.activeElement).toBe(c.getByLabelText(/What got in the way/))
     fireEvent.change(c.getByLabelText(/What got in the way/), { target: { value: 'Rain' } })
     fireEvent.change(c.getByLabelText(/If that happens again/), { target: { value: 'do it inside' } })
@@ -561,8 +575,9 @@ describe('Your goals on the Dashboard', () => {
     const c = await card()
     expect(way(c).getByText(/start with the music/)).toBeTruthy()
     fireEvent.click(way(c).getByRole('button', { name: 'Still on it' }))
-    fireEvent.click(await c.findByRole('button', { name: 'Skip' }))
-    await waitFor(() => expect(c.queryByRole('button', { name: 'Skip' })).toBeNull())
+    // The answer is enough: nothing else has to be filled in or skipped.
+    expect((await c.findByRole('status')).textContent).toContain('only if nothing moves for 10 days')
+    expect(c.queryByLabelText(/What got in the way/)).toBeNull()
     expect(stored().looks.at(-1)).toEqual({ goal: 'late', on: day(0), answer: 'keep' })
   })
 

@@ -9,6 +9,32 @@ Public information only. Nothing personal goes here.
 
 The figures live in code in `domains/money/tax-catalog.ts`, kept **by assessment year**, because LHDN changes the list most years. A year with no list of its own uses the latest earlier one, and the screen says so. When LHDN publishes a new year, add it there (with a test) and update this page.
 
+## What changed for YA 2026
+
+**Read on 2027-01-01 in LHDN's payroll tax document for 2026** (updated 1 January 2026): https://www.hasil.gov.my/wp-content/uploads/spesifikasi-kaedah-pengiraan-berkomputer-pcb-2026.pdf
+
+LHDN's relief page (updated 26 June 2026) and its Form BE notes still end at YA 2025. The document describes each change as proposed in Budget 2026 and applies it from YA 2026. **Look at the relief page again when e-Filing opens on 1 March.**
+
+| Relief | YA 2026 |
+|---|---|
+| Vaccination (self, spouse, child; and parents or grandparents) | Any vaccine registered with the NPRA; still RM 1,000 |
+| Child's learning disability: diagnosis, early intervention, rehabilitation | RM 10,000, was RM 6,000 |
+| Child care fees | Also registered day care and after-school transit centres, for a child up to 12; still RM 3,000 |
+| Life insurance or takaful | Also for children; still RM 3,000 |
+| **Entrance fees** to attractions, cultural and arts programmes | **New, RM 1,000.** Not hotels or packages |
+| EV charging and composting | Also food waste grinders and home CCTV, once every two years; still RM 2,500 |
+
+Everything else in the table below has the same cap in that document. Gifts are not in it, so the gifts page still stands.
+
+**YA 2027** has its own document (updated 1 January 2027): https://www.hasil.gov.my/wp-content/uploads/Spesifikasi-Kaedah-Pengiraan-Berkomputer-PCB-2027.pdf. It moves several reliefs together (courses, breastfeeding, care after birth) and is not in the app yet, so 2027 uses the 2026 list and says so.
+
+## Filing for YA 2026
+
+LHDN's filing programme for 2027, published 30 December 2026, read on 2027-01-01: https://www.hasil.gov.my/wp-content/uploads/RF-Filing-Programme-For-2027.pdf
+
+- **Form BE** (resident, no business): due **30 April 2027**. e-Filing opens 1 March 2027 and has until **15 May 2027**. Sent on 16 May, it counts as late from 1 May.
+- Form B (with a business): 30 June 2027, and 15 July by e-Filing. The app only shows Form BE's dates.
+
 An earlier version of this page used one third-party guide. LHDN's page replaces it.
 
 ## Reliefs that come from spending or saving (YA 2025)
@@ -36,7 +62,7 @@ An earlier version of this page used one third-party guide. LHDN's page replaces
 
 Not tracked on the Tax screen, because they depend on who you are rather than what you spent: individual (RM 9,000), spouse or alimony, disabled spouse, children, disabled individual.
 
-Unclear on the page: whether "Serious illness…" and "Medical examination…" share one RM 10,000 cap or each has its own. The screen shows them apart and says to check.
+"Serious illness…", "Medical examination…" and the child's learning disability relief **share one RM 10,000 for YA 2026** (item C4 of the form in LHDN's payroll document), so the app never counts more than that for the three. Not confirmed for YA 2025, where the relief page is unclear: they are shown apart.
 
 ## Gifts (deductions from aggregate income)
 
@@ -60,9 +86,9 @@ A **rebate** against tax payable, limited to the tax payable, not a relief that 
 
 ## Not known (do not fill in from memory)
 
-- Filing dates and e-Filing deadlines.
+- Filing dates of any year but YA 2026.
 - Tax rates, so what any relief is worth in ringgit.
 - Which reliefs apply to a non-resident.
-- LHDN's list for YA 2026, until it is published.
+- Whether the relief page for YA 2026, once published, words any of the changes above differently.
 
 Records: LHDN says supporting documents are kept for 7 years. Spending counts in the calendar year it is paid. Not tax advice.

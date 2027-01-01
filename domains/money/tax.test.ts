@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { accountSchema, logSchema, setupSchema, taxEntrySchema, type TaxEntry } from './schemas.ts'
 import { daysLeft, foundIn, summarise } from './tax.ts'
-import { catalogFor } from './tax-catalog.ts'
+import { catalogFor, filingFor } from './tax-catalog.ts'
 
 // All invented.
 const entry = (id: string, relief: string, date: string, amount_rm: number, more: Partial<TaxEntry> = {}): TaxEntry =>
@@ -10,7 +10,8 @@ const entry = (id: string, relief: string, date: string, amount_rm: number, more
 describe('the list by year', () => {
   it('uses the list for the year, or the latest earlier one and says so', () => {
     expect(catalogFor(2025)).toMatchObject({ ya: 2025, exact: true })
-    expect(catalogFor(2027)).toMatchObject({ ya: 2025, exact: false })
+    expect(catalogFor(2026)).toMatchObject({ ya: 2026, exact: true })
+    expect(catalogFor(2027)).toMatchObject({ ya: 2026, exact: false })
     expect(catalogFor(2021)).toMatchObject({ ya: 2025, exact: false })
   })
 
@@ -19,6 +20,37 @@ describe('the list by year', () => {
     expect([cap('medical_checks'), cap('child_assessment')]).toEqual([1000, 6000])
     // EPF and life insurance are one RM7,000 row, split in two.
     expect([cap('epf'), cap('life_insurance')]).toEqual([4000, 3000])
+  })
+
+  it('has what LHDN changed for 2026, and leaves 2025 as it was', () => {
+    const of = (year: number, id: string) => catalogFor(year).reliefs.find((r) => r.id === id)
+    expect([of(2025, 'child_assessment')!.cap_rm, of(2026, 'child_assessment')!.cap_rm]).toEqual([6000, 10000])
+    expect([of(2025, 'attractions'), of(2026, 'attractions')!.cap_rm]).toEqual([undefined, 1000])
+    expect(of(2026, 'childcare')!.hint).toContain('12')
+    expect(of(2026, 'prs')).toEqual(of(2025, 'prs'))
+    expect(catalogFor(2026).source.url).not.toBe(catalogFor(2025).source.url)
+  })
+
+  it('counts the medical reliefs of 2026 under the one cap they share, and not those of 2025', () => {
+    const paid = (year: number, serious: number) => summarise(year, [
+      { ...entry('m', 'medical_serious', `${year}-03-03`, serious) },
+      { ...entry('n', 'medical_checks', `${year}-03-04`, 700) },
+      { ...entry('o', 'child_assessment', `${year}-03-05`, 3000) },
+    ], `${year}-06-01`)
+    const some = paid(2026, 5100)
+    const of = (s: typeof some, id: string) => s.lines.find((l) => l.id === id)!
+    expect(some.totals.reliefs_counted_sen).toBe(880000)
+    expect([of(some, 'medical_serious').room_sen, of(some, 'medical_checks').room_sen, of(some, 'child_assessment').room_sen]).toEqual([120000, 30000, 120000])
+    const full = paid(2026, 8900)
+    expect(full.totals.reliefs_counted_sen).toBe(1000000)
+    expect(of(full, 'child_assessment')).toMatchObject({ counted_sen: 40000, over_sen: 260000, room_sen: 0, status: 'full' })
+    expect(full.looks[0]!.message).toContain('above the RM 10,000 shared cap')
+    expect(paid(2025, 8900).totals.reliefs_counted_sen).toBe(1260000)
+  })
+
+  it('knows filing dates only for a year they were read for', () => {
+    expect(filingFor(2026)).toMatchObject({ opens: '2027-03-01', due: '2027-04-30', e_filing: '2027-05-15' })
+    expect(filingFor(2027)).toBeNull()
   })
 
   it('has no two reliefs with the same id, and states sports and gym apart from lifestyle', () => {

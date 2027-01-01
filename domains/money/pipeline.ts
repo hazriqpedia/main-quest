@@ -467,7 +467,7 @@ export function writeTaxFacts(paths: DataPaths, year: number, now = new Date()) 
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
   const file = read(year)
   const before = read(year - 1)
-  const result = taxFacts({ year, today: date, entries: file?.entries ?? [], figures: file?.figures, dismissed: file?.dismissed, previous: before?.entries ?? null, previousFigures: before?.figures, setup, accounts, logs: monthLogs(paths), statements: statementsForYear(paths, year, setup.cards) })
+  const result = taxFacts({ year, today: date, entries: file?.entries ?? [], figures: file?.figures, dismissed: file?.dismissed, previous: before?.entries ?? null, previousFigures: before?.figures, setup, accounts, logs: monthLogs(paths), statements: statementsForYear(paths, year, setup.cards), filed_on: file?.filed_on })
   writeJson(paths.taxFacts(year), result)
   return result
 }
