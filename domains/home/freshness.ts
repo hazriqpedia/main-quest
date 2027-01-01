@@ -18,7 +18,6 @@ export interface UpkeepInput {
   today: string
   /** Null when Apple Health was never imported. `newer`: an export is waiting in `folder`, the one used last time. */
   health: { through: string; imported_on: string; newer: boolean; folder: string } | null
-  lifeReview: string | null
   savingsReview: string | null
   /** Absent before there is anything to plan. */
   planReview?: string | null
@@ -32,7 +31,7 @@ export interface UpkeepInput {
 }
 
 export interface Upkeep {
-  id: 'health_export' | 'life_review' | 'plan_review' | 'credit_report' | 'savings_review' | 'money_review' | 'balances' | 'backup' | 'restore_drill'
+  id: 'health_export' | 'plan_review' | 'credit_report' | 'savings_review' | 'money_review' | 'balances' | 'backup' | 'restore_drill'
   title: string
   /** The date it last happened, if ever. */
   last: string | null
@@ -47,7 +46,7 @@ export interface Upkeep {
 const since = (date: string, today: string) => (Date.parse(today) - Date.parse(date)) / 86_400_000
 const old = (date: string | null, today: string, days = DUE_DAYS) => date === null || since(date, today) >= days
 
-export function upkeep({ today, health, lifeReview, savingsReview, planReview, credit, money, balances, backup }: UpkeepInput): Upkeep[] {
+export function upkeep({ today, health, savingsReview, planReview, credit, money, balances, backup }: UpkeepInput): Upkeep[] {
   const list: Upkeep[] = []
   if (health) {
     list.push({
@@ -62,7 +61,6 @@ export function upkeep({ today, health, lifeReview, savingsReview, planReview, c
     })
   }
   list.push(
-    { id: 'life_review', title: 'Life review', last: lifeReview, due: old(lifeReview, today), how: 'Ask Claude Code for /life-review.' },
     { id: 'savings_review', title: 'Savings review', last: savingsReview, due: old(savingsReview, today), how: 'Ask Claude Code for /savings-review.' },
   )
   if (planReview !== undefined) {

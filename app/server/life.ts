@@ -39,7 +39,6 @@ export function readLife(paths: DataPaths, now = new Date()): LifeData {
     ? upkeep({
         today: overview.today,
         health: { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths), folder: activity.source_folder },
-        lifeReview: null,
         savingsReview: null,
         money: null,
         balances: null,

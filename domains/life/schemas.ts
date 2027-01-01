@@ -49,7 +49,7 @@ export const lifeGoalSchema = z.strictObject({
   /** On a goal carried from an earlier year: why it slipped, in the user's words. */
   slipped: line.optional(),
   /** What to do, in order, and what was done: a step with a date is history and stays. */
-  steps: z.array(z.strictObject({ id, text: line, done_on: z.iso.date().optional(), /** Taken from Claude's plan. */ from: z.literal('claude').optional() })).optional(),
+  steps: z.array(z.strictObject({ id, text: line, /** The day it was written down. */ set_on: z.iso.date().optional(), done_on: z.iso.date().optional(), /** Taken from Claude's plan. */ from: z.literal('claude').optional() })).optional(),
   /** The month it should be done by, for a goal that follows no figure. */
   by: month.optional(),
   /** Months it was to be done by before, and the day each was changed. */
@@ -133,6 +133,20 @@ export const lifeSchema = z.strictObject({
   themes: z.array(z.strictObject({ year, text: line })).default([]),
   /** Left out until the first answer, so a file without one reads and hashes as it did. */
   felt: z.array(feltSchema).refine((list) => new Set(list.map((f) => f.year)).size === list.length, 'a year is answered twice').optional(),
+  /** What was answered when a goal had slipped. `goal` is its id, or `weight_goal`. Left out until the first answer. */
+  looks: z
+    .array(z.strictObject({
+      goal: id,
+      on: z.iso.date(),
+      /** `back` was not asked: a goal taken up again after Someday or being let go. */
+      answer: z.enum(['smaller', 'keep', 'pause', 'back']),
+      /** The day a pause ends. */
+      until: z.iso.date().optional(),
+      got_in_way: line.optional(),
+      /** What to do if it happens again. */
+      plan: line.optional(),
+    }))
+    .optional(),
 })
 
 const point = z.strictObject({ title: text, detail: text })

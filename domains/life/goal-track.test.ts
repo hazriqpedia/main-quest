@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goalRows, goalTrack, habitTrack, nextUp, quietest, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
+import { goalRows, goalTrack, habitTrack, nextUp, toAskAbout, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
 import { addStep, carryGoal, editGoal, learningToGoal, openSteps, removeStep, takePlan, tickStep, type GoalView } from './goals.ts'
 import { goalNumbers } from './progress.ts'
 import { lifeSchema } from './schemas.ts'
@@ -110,10 +110,10 @@ describe('a goal gone quiet', () => {
       plain('empty', { set_on: '2031-06-02' }),
     ]
     const tracks = Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today: '2031-06-10', held: null, numbers: null })]))
-    expect(quietest(goals, tracks)).toBe('quiet')
+    expect(toAskAbout(goals, tracks, '2031-06-10')).toBe('quiet')
     expect(nextUp(goals, tracks)).toEqual({ goal: 'quiet', step: { id: '3', text: 'Small one' } })
     const others = goals.filter((g) => g.id !== 'quiet')
-    expect(quietest(others, tracks)).toBeNull()
+    expect(toAskAbout(others, tracks, '2031-06-10')).toBeNull()
     expect(nextUp(others, tracks)!.goal).toBe('soon')
     expect(nextUp([goals[3]!], tracks)).toBeNull()
   })
@@ -123,7 +123,7 @@ describe('the goals in the order to look at them', () => {
   const step = (id: string, done_on?: string) => ({ id, text: `Step ${id}`, ...(done_on ? { done_on } : {}) })
   const rows = (goals: GoalView[], today: string, weight: Parameters<typeof goalRows>[2] = null) =>
     goalRows(goals, Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today, held: null, numbers: null })])), weight, today)
-  const weight = (latest_date: string, days_since: number, reached = false) => ({ start_kg: 96, target_kg: 88, latest_kg: 94, latest_date, days_since, to_go_kg: 6, next_kg: 92, reached, points: [], pace: null })
+  const weight = (latest_date: string, days_since: number, reached = false) => ({ start_kg: 96, target_kg: 88, latest_kg: 94, latest_date, days_since, to_go_kg: 6, next_kg: 92, reached, slipped_since: days_since >= 10 && !reached ? latest_date : null, paused_until: null, pause_ended: null, points: [], pace: null })
 
   it('says nothing on the ninth day without a step, and speaks on the tenth', () => {
     const goals = [plain('a', { steps: [step('1', '2031-03-01'), step('2')] })]

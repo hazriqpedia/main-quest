@@ -5,9 +5,10 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { MAX_OPEN_GOALS, bringBack, withGoalLine } from '../../../../domains/life/goals.ts'
+import { takenUp } from '../../../../domains/life/looks.ts'
 import type { GoalView, LifeGoal } from '../../../shared.ts'
 import { demo } from '../../api.ts'
-import { field, quiet } from '../../form.ts'
+import { field, quiet, today } from '../../form.ts'
 import { TrashButton } from '../rows.tsx'
 import { Tag } from '../ui.tsx'
 import type { Write } from './useLife.ts'
@@ -129,7 +130,7 @@ export function SomedayList({ goals, full, write, bringTo }: { goals: GoalView[]
                 disabled={full}
                 title={full ? `${bringTo} already has ${MAX_OPEN_GOALS} open goals` : undefined}
                 className={`${quiet} underline underline-offset-4`}
-                onClick={() => void write((l) => bringBack(l, goal.id, bringTo, undefined, full)).catch(() => undefined)}
+                onClick={() => void write((l) => takenUp(bringBack(l, goal.id, bringTo, undefined, full, today()), goal.id, today())).catch(() => undefined)}
               >
                 Bring to {bringTo}
               </button>

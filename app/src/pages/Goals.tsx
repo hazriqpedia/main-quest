@@ -3,7 +3,7 @@
  * lead; Claude's part is one short note below. A year reads three ways: being planned, running, or over.
  */
 import { startYear } from '../../../core/month.ts'
-import { quietest, yearClock, yearSentence } from '../../../domains/life/goal-track.ts'
+import { toAskAbout, yearClock, yearSentence } from '../../../domains/life/goal-track.ts'
 import { MAX_OPEN_GOALS, openSteps, themeOf, unfinished } from '../../../domains/life/goals.ts'
 import { ClaudeNote } from '../components/life/ClaudeNote.tsx'
 import { NewGoal } from '../components/life/GoalForm.tsx'
@@ -148,7 +148,7 @@ export function Goals({ year: asked }: { year: number | undefined }) {
           data={data}
           write={write}
           year={year}
-          ask={over || planning ? null : quietest(y.goals, data.tracks)}
+          ask={over || planning ? null : toAskAbout(y.goals, data.tracks, data.today)}
           body={over ? null : planning ? 'words' : 'year'}
         />
         <div className="mt-3"><NewGoal key={year} year={year} accounts={data.accounts} write={write} full={full} /></div>

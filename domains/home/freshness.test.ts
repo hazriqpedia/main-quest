@@ -4,7 +4,6 @@ import { folderName, upkeep, type UpkeepInput } from './freshness.ts'
 const input: UpkeepInput = {
   today: '2031-04-10',
   health: { through: '2031-03-01', imported_on: '2031-03-01', newer: false, folder: '/invented/exports' },
-  lifeReview: '2031-04-01',
   savingsReview: null,
   money: { month: '2031-03', entered: true, closed: false, reviewed: '2031-03-15' },
   balances: { stale: 2, checked: '2031-02-01' },
@@ -38,9 +37,10 @@ describe('what is due for an update', () => {
   })
 
   it('marks reviews not run, or run over a month ago', () => {
-    expect(by().life_review).toMatchObject({ due: false, last: '2031-04-01' })
+    // A goal that slipped is asked about in its own row, so the life review has no line here.
+    expect(by()).not.toHaveProperty('life_review')
     expect(by().savings_review).toMatchObject({ due: true, last: null })
-    expect(by({ lifeReview: '2031-03-01' }).life_review!.due).toBe(true)
+    expect(by({ savingsReview: '2031-04-01' }).savings_review!.due).toBe(false)
   })
 
   it('asks to close last month only when it was entered and is still open', () => {

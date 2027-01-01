@@ -164,8 +164,8 @@ const suggestedSteps = ({ steps, first_step }: Suggested, newId: () => string): 
     .map((text) => ({ id: newId(), text, from: 'claude' as const }))
 
 /** Takes Claude's plan for a goal: its steps in place of those still open. What was done stays. */
-export function takePlan(life: Life, id: string, plan: Suggested & { title?: string }, newId: () => string = () => crypto.randomUUID()): Life {
-  const steps = suggestedSteps(plan, newId)
+export function takePlan(life: Life, id: string, plan: Suggested & { title?: string }, newId: () => string = () => crypto.randomUUID(), on?: string): Life {
+  const steps = suggestedSteps(plan, newId).map((s) => (on ? { ...s, set_on: on } : s))
   const named = plan.title ? renameGoal(life, id, plan.title) : life
   return changeGoal(named, id, (g) => {
     if (!steps.length && !plan.by) return g
@@ -229,10 +229,10 @@ export function copyFor(goal: LifeGoal, year: number, id: string): LifeGoal {
 }
 
 /** Carries an unfinished goal into a later year, once. A year with no room takes it in Someday. */
-export function carryGoal(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID()): Life {
+export function carryGoal(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), on?: string): Life {
   const goal = life.goals.find((g) => g.id === id)
   if (!goal || hasCopy(life.goals, goal)) return life
-  return addGoal(life, copyFor(goal, year, newId())).life
+  return addGoal(life, { ...copyFor(goal, year, newId()), ...(on ? { set_on: on } : {}) }).life
 }
 
 /** Takes back a goal that was let go, while its year has room. */
@@ -253,10 +253,10 @@ export function takeBack(life: Life, id: string): Life {
  * Moves a goal out of Someday into a year, unless that year is full. Brought to a later year than it
  * was parked in, it goes as a copy, so the earlier year keeps its record.
  */
-export function bringBack(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), full = yearIsFull(life.goals, year)): Life {
+export function bringBack(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), full = yearIsFull(life.goals, year), on?: string): Life {
   if (full) throw new Error(`${year} already has ${MAX_OPEN_GOALS} open goals. Finish one or put one in Someday first.`)
   const goal = life.goals.find((g) => g.id === id)
-  if (goal && goal.year < year) return { ...life, goals: [...life.goals, copyFor(goal, year, newId())] }
+  if (goal && goal.year < year) return { ...life, goals: [...life.goals, { ...copyFor(goal, year, newId()), ...(on ? { set_on: on } : {}) }] }
   return {
     ...life,
     goals: life.goals.map((g) => {
@@ -292,13 +292,15 @@ const asSteps = (goal: LifeGoal, newId: () => string): LifeGoal => {
 }
 
 /** Adds a step, still to do, or already done on a day: one line about what happened. */
-export function addStep(life: Life, id: string, text: string, { done_on, from, newId = () => crypto.randomUUID() }: { done_on?: string; from?: 'claude'; newId?: () => string } = {}): Life {
+export function addStep(life: Life, id: string, text: string, { done_on, on, first = false, from, newId = () => crypto.randomUUID() }: { done_on?: string; /** The day it is written down. */ on?: string; /** In front of those still to do, even when there are already as many as a goal keeps. */ first?: boolean; from?: 'claude'; newId?: () => string } = {}): Life {
   const line = text.trim().slice(0, 200)
   if (!line) return life
   return changeGoal(life, id, (goal) => {
     const g = asSteps(goal, newId)
-    if (!done_on && openSteps(g).length >= MAX_OPEN_STEPS) throw new Error(`${MAX_OPEN_STEPS} steps at a time is enough. Finish or remove one first.`)
-    return { ...g, steps: [...(g.steps ?? []), { id: newId(), text: line, ...(done_on ? { done_on } : {}), ...(from ? { from } : {}) }] }
+    if (!done_on && !first && openSteps(g).length >= MAX_OPEN_STEPS) throw new Error(`${MAX_OPEN_STEPS} steps at a time is enough. Finish or remove one first.`)
+    const step: Step = { id: newId(), text: line, ...(on ? { set_on: on } : {}), ...(done_on ? { done_on } : {}), ...(from ? { from } : {}) }
+    const at = first ? (g.steps ?? []).findIndex((s) => !s.done_on) : -1
+    return { ...g, steps: at < 0 ? [...(g.steps ?? []), step] : g.steps!.toSpliced(at, 0, step) }
   })
 }
 

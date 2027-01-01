@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
-import { lifeFacts, lifeOverview, lifeYearFacts, yearBasedOn } from '../../domains/life/pipeline.ts'
+import { makeSmaller, pauseGoal } from '../../domains/life/looks.ts'
+import type { Life } from '../../domains/life/schemas.ts'
+import { lifeFacts, lifeOverview, lifeYearFacts, readLifeFile, yearBasedOn } from '../../domains/life/pipeline.ts'
 import { readSavings } from './savings.ts'
 
 let root: string
@@ -70,6 +72,17 @@ describe('a goal against the plan', () => {
     const after = stamps()
     expect(after[0]).not.toBe(before[0])
     expect(after[1]).not.toBe(before[1])
+  })
+
+  it('stays current after an answer to a slip, also on a goal with only an old first step', () => {
+    edit(paths.life, (v) => void Object.assign((v.goals as object[])[1]!, { first_step: 'Invented first' }))
+    const stamps = () => { const o = lifeOverview(paths, NOW); return [o.based_on, yearBasedOn(o, 2027)] }
+    const before = stamps()
+    const life = (change: (l: Life) => Life) => writeFileSync(paths.life, JSON.stringify(change(readLifeFile(paths))))
+    life((l) => makeSmaller(l, 'read', 'Tiny', '2026-12-28'))
+    expect(stamps()).toEqual(before)
+    life((l) => pauseGoal(l, 'fund', '2027-01-20', '2026-12-28'))
+    expect(stamps()).toEqual(before)
   })
 
   it('leaves a draft current when its year begins and nothing was changed', () => {

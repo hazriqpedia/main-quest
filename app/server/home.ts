@@ -249,7 +249,6 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   /** Where each can be brought up to date. Backups run in Terminal, so they have no screen. */
   const opens: Record<Upkeep['id'], string | null> = {
     health_export: '#/life/health',
-    life_review: '#/life/goals',
     savings_review: '#/savings',
     plan_review: '#/planning',
     credit_report: '#/credit',
@@ -261,7 +260,6 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const kept = upkeep({
     today,
     health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths), folder: activity.source_folder } : null,
-    lifeReview: life?.view?.written_on ?? null,
     savingsReview: savings?.view?.written_on ?? null,
     ...(setup ? { planReview: plan.view?.written_on ?? null } : {}),
     // Only once a first report is in: a person who never bought one is not nagged.

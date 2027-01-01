@@ -51,6 +51,8 @@ For the job market, training or travel you may search the web **in general words
 - `moved` is how far the balance went since the year began. It can be interest, or a balance brought up to date: say it "went up", never that they saved it.
 - `met_before_year`: it was already there on 1 January. Ask whether to keep it or give the money another job; do not praise it as this year's work.
 - `quiet_since`: nothing moved since that day. Offer something smaller, Someday, or letting it go, without blame. A goal with none is not quiet, and an old `last_checked` only means nobody looked.
+- `slipped_since`: nothing was done since that day and the user has not answered yet. `paused_until`: they chose to rest it. Until then say nothing about it being still, and give it no step.
+- `looks` (on each goal; `weight_looks` for the weight) is what they answered each time it had slipped: `smaller` (a smaller step was put first), `keep` (still on it) or `pause` (`back` only says they took the goal up again, and was not an answer), with `got_in_way` and `plan` (if it happens again) in their own words. **A goal's `next` must answer the latest `got_in_way` or build on the latest `plan`,** and be smaller than the step that stood still. The same thing in the way twice is worth one plain sentence, without blame. Never count their slips.
 - `link.was` keeps targets they changed. A target lowered on purpose is a decision, not a failure.
 - Gold is in grams: no monthly amount, and never a forecast.
 

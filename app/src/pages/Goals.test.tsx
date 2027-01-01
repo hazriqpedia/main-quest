@@ -172,11 +172,24 @@ describe('Goals: a running year', () => {
     await open()
     expect(screen.getAllByText(/Still want it\?/)).toHaveLength(1)
     expect(row('Invented a').getByText(/Quiet since 1 Feb 2026/)).toBeTruthy()
-    fireEvent.click(row('Invented a').getByRole('button', { name: 'Smaller step' }))
-    expect(screen.getByLabelText('Next step: Invented a')).toBeTruthy()
+    expect(screen.getAllByRole('group', { name: /^A way back/ })).toHaveLength(1)
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Make it smaller' }))
+    expect(screen.getByLabelText('A smaller step: Invented a')).toBeTruthy()
     fireEvent.click(row('Invented a').getAllByRole('button', { name: 'Let go' })[0]!)
     await waitFor(() => expect(storedGoal('a').let_go).toBe(true))
     await waitFor(() => expect(row('Invented b').getByText(/Still want it\?/)).toBeTruthy())
+  })
+
+  it('offers a way back after ten days, and Someday only after sixty', async () => {
+    life({ goals: [goal('a', { set_on: '2026-05-20' })] })
+    await open()
+    expect(screen.queryByText(/Still want it\?/)).toBeNull()
+    expect(row('Invented a').queryByRole('button', { name: 'Someday' })).toBeNull()
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Still on it' }))
+    fireEvent.change(await screen.findByLabelText(/What got in the way/), { target: { value: 'Rain' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(JSON.parse(readFileSync(paths.life, 'utf8')).looks).toEqual([{ goal: 'a', on: '2026-06-10', answer: 'keep', got_in_way: 'Rain' }]))
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^A way back/ })).toBeNull())
   })
 
   it('changes the title, area and target of a goal, and keeps the target it had', async () => {
@@ -632,7 +645,9 @@ describe('Goals: a year gone by', () => {
     await open(2025)
     fireEvent.click(screen.getByRole('button', { name: 'Carry to 2026' }))
     await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented b', year: 2026, carried_from: 2025, steps: [{ id: 't', text: 'Left part' }] }))
-    for (const key of ['slipped', 'set_on']) expect(stored().goals.at(-1)).not.toHaveProperty(key)
+    expect(stored().goals.at(-1)).not.toHaveProperty('slipped')
+    // It begins the day it is carried, so it has not slipped yet.
+    expect(stored().goals.at(-1).set_on).toBe('2026-06-10')
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Carry to 2026' })).toBeNull())
   })
 

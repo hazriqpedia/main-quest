@@ -357,7 +357,7 @@ describe('Dashboard', () => {
     const start = (await screen.findByRole('link', { name: 'Start 2027' })).closest('li')!
     expect(start.textContent).toContain('Choose your goals for 2027')
     expect(screen.getByRole('link', { name: 'Start 2027' }).getAttribute('href')).toBe('#/life/goals/2027')
-    expect(start.compareDocumentPosition(screen.getByRole('link', { name: 'Life review' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(start.compareDocumentPosition(screen.getByRole('link', { name: 'Savings review' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     empty.unmount()
     writeFileSync(paths.life, JSON.stringify({
       schema_version: 1,
@@ -522,6 +522,81 @@ describe('Your goals on the Dashboard', () => {
     expect(await c.findByText('What is next?')).toBeTruthy()
     expect(c.queryByText(/Claude suggests/)).toBeNull()
     expect(stored().goals[0].steps[0]).toMatchObject({ from: 'claude', done_on: day(0) })
+  })
+
+  const late = () => goal('late', { steps: [step('y', day(14)), step('Back to it')] })
+  const way = (c: Awaited<ReturnType<typeof card>>) => within(c.getByRole('group', { name: 'A way back: Invented late' }))
+
+  it('offers a way back in the row that slipped only, and a smaller step goes first', async () => {
+    life({ goals: [late(), goal('other', { steps: [step('z', day(12)), step('Do other')] })] })
+    render(<Dashboard />)
+    const c = await card()
+    expect(c.getAllByRole('group')).toHaveLength(1)
+    fireEvent.click(way(c).getByRole('button', { name: 'Make it smaller' }))
+    fireEvent.click(way(c).getByRole('button', { name: 'Add' }))
+    expect((await c.findByRole('alert')).textContent).toContain('one small step')
+    fireEvent.change(c.getByLabelText('A smaller step: Invented late'), { target: { value: 'Open it' } })
+    fireEvent.click(way(c).getByRole('button', { name: 'Add' }))
+    expect(await c.findByRole('checkbox', { name: 'Open it done' })).toBeTruthy()
+    expect(stored().looks).toEqual([{ goal: 'late', on: day(0), answer: 'smaller' }])
+    expect(stored().goals[0].steps.map((s: { text: string }) => s.text)).toEqual(['y', 'Open it', 'Back to it'])
+    // No other goal is asked about in the same sitting.
+    expect(c.queryByText(/No step ticked/)).toBeNull()
+
+    expect(document.activeElement).toBe(c.getByLabelText(/What got in the way/))
+    fireEvent.change(c.getByLabelText(/What got in the way/), { target: { value: 'Rain' } })
+    fireEvent.change(c.getByLabelText(/If that happens again/), { target: { value: 'do it inside' } })
+    fireEvent.click(c.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(stored().looks[0]).toMatchObject({ got_in_way: 'Rain', plan: 'do it inside' }))
+    await waitFor(() => expect(c.queryByLabelText(/What got in the way/)).toBeNull())
+    fireEvent.click(c.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(stored()).not.toHaveProperty('looks'))
+    expect(stored().goals[0].steps).toHaveLength(2)
+    expect(await c.findByRole('button', { name: 'Make it smaller' })).toBeTruthy()
+  })
+
+  it('takes “still on it” without a reason, and brings back what was planned last time', async () => {
+    life({ goals: [late()], looks: [{ goal: 'late', on: day(12), answer: 'keep', plan: 'start with the music' }] })
+    render(<Dashboard />)
+    const c = await card()
+    expect(way(c).getByText(/start with the music/)).toBeTruthy()
+    fireEvent.click(way(c).getByRole('button', { name: 'Still on it' }))
+    fireEvent.click(await c.findByRole('button', { name: 'Skip' }))
+    await waitFor(() => expect(c.queryByRole('button', { name: 'Skip' })).toBeNull())
+    expect(stored().looks.at(-1)).toEqual({ goal: 'late', on: day(0), answer: 'keep' })
+  })
+
+  it('names the day a pause ended, not how long it was, and gives the keyboard back after Cancel', async () => {
+    life({ goals: [late()], looks: [{ goal: 'late', on: day(13), answer: 'pause', until: day(11) }] })
+    render(<Dashboard />)
+    const c = await card()
+    expect(c.getByText(/^Your pause ended/)).toBeTruthy()
+    expect(c.queryByText(/No step ticked/)).toBeNull()
+    fireEvent.click(way(c).getByRole('button', { name: 'Pause' }))
+    fireEvent.click(way(c).getByRole('button', { name: 'Cancel' }))
+    expect(document.activeElement).toBe(way(c).getByRole('button', { name: 'Pause' }))
+  })
+
+  it('pauses, says until when, and starts again', async () => {
+    life({ goals: [late()] })
+    render(<Dashboard />)
+    const c = await card()
+    fireEvent.click(way(c).getByRole('button', { name: 'Pause' }))
+    fireEvent.change(c.getByLabelText('Pause until: Invented late'), { target: { value: day(-20) } })
+    fireEvent.click(within(c.getByLabelText('Pause until: Invented late').closest('form')!).getByRole('button', { name: 'Pause' }))
+    fireEvent.click(await c.findByRole('button', { name: 'Start again: Invented late' }))
+    await waitFor(() => expect(stored().looks).toEqual([{ goal: 'late', on: day(0), answer: 'pause', until: day(0) }]))
+    await waitFor(() => expect(c.getByRole('status').textContent).toBe(''))
+  })
+
+  it('has no step to make smaller for weight', async () => {
+    writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: [{ date: day(13), kg: 99 }] }))
+    life({ goals: [], health: { weight_goal: { target_kg: 80, start_kg: 100, start_date: day(40) }, habits: [] } })
+    render(<Dashboard />)
+    const c = await card()
+    expect(c.queryByRole('button', { name: 'Make it smaller' })).toBeNull()
+    fireEvent.click(c.getByRole('button', { name: 'Still on it' }))
+    await waitFor(() => expect(stored().looks).toEqual([{ goal: 'weight_goal', on: day(0), answer: 'keep' }]))
   })
 
   it('is not there when the year has no open goal and no weight goal', async () => {
