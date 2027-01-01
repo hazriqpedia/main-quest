@@ -38,6 +38,9 @@ const latest = (a: string, b: string) => (a > b ? a : b)
 const waited = (since: string, today: string, days: number) => since === '' || between(since, today) >= days
 const openStepsSet = (goal: GoalView) => (goal.steps ?? []).flatMap((s) => (s.set_on && !s.done_on ? [s.set_on] : []))
 
+/** Ten days after something was last done, or after the last answer, new step or pause. */
+const askFrom = (since: string, restarted: string) => dateOf(day(latest(since, restarted)) + SLIPPED_DAYS)
+
 export type PaceWord = 'ahead' | 'on_pace' | 'slower'
 
 /** An account as a goal sees it. */
@@ -78,6 +81,8 @@ export interface GoalTrack {
   quiet_since: string | null
   /** Since when nothing was done, once that is long enough to offer a way back and the user has not just answered. */
   slipped_since: string | null
+  /** The day that begins if nothing is done or answered. Null where a date cannot tell: a saving, a limit. */
+  asks_from: string | null
   /** Resting until this day, as the user chose: nothing is asked. */
   paused_until: string | null
   /** The day the last pause ended, when that says more than how long nothing was done. */
@@ -165,6 +170,7 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
     pace: null,
     quiet_since: null,
     slipped_since: null,
+    asks_from: null,
     paused_until: running && open ? pausedUntil(looks, today) : null,
     pause_ended: null,
     steps_done: done.length,
@@ -203,7 +209,8 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
     if (between(since, today) >= QUIET_DAYS) track.quiet_since = since
     // A new step or an answer starts the wait again; what is shown is still when something was last done.
     const restarted = openStepsSet(goal).reduce(latest, restartedOn(looks))
-    if (between(since, today) >= SLIPPED_DAYS && waited(restarted, today, SLIPPED_DAYS)) track.slipped_since = since
+    track.asks_from = askFrom(since, restarted)
+    if (track.asks_from <= today) track.slipped_since = since
   }
   // Going over is asked about once in its month, and not again once answered.
   if (spending?.over_since && running && open && restartedOn(looks) < `${month}-01`) track.slipped_since = spending.over_since
@@ -244,6 +251,10 @@ export function goalRows(goals: GoalView[], tracks: Record<string, GoalTrack>, w
     .map(({ id, since }, at) => ({ id, slipped_days: at === 0 && since ? between(since, today) : null }))
 }
 
+/** The first day any open goal, or the weight goal, would be asked about. All the weekly notification is told (`core/nudge.ts`). */
+export const nextAsk = (tracks: Record<string, GoalTrack>, weight: WeightTrack | null): string | null =>
+  [...Object.values(tracks).map((t) => t.asks_from), weight?.asks_from ?? null].filter((d) => d !== null).sort()[0] ?? null
+
 /** The one goal to ask about, the same one the Dashboard marks. */
 export const toAskAbout = (goals: GoalView[], tracks: Record<string, GoalTrack>, today: string): string | null => goalRows(goals, tracks, null, today).find((r) => r.slipped_days !== null)?.id ?? null
 
@@ -258,6 +269,7 @@ export interface WeightTrack {
   reached: boolean
   /** As on a goal: the last weigh-in once it is long ago, and a pause while it lasts. */
   slipped_since: string | null
+  asks_from: string | null
   paused_until: string | null
   /** The day the last pause ended, when that says more than how long nothing was done. */
   pause_ended: string | null
@@ -270,7 +282,8 @@ export interface WeightTrack {
 export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; target_kg: number } | undefined, weighIns: WeighIn[], today: string, looks: Look[] = []): WeightTrack | null {
   if (!plan || !goal) return null
   const year = today.slice(0, 4)
-  const slipped_since = plan.status !== 'reached' && plan.days_since >= SLIPPED_DAYS && waited(restartedOn(looks), today, SLIPPED_DAYS) ? plan.latest_date : null
+  const asks_from = plan.status === 'reached' ? null : askFrom(plan.latest_date, restartedOn(looks))
+  const slipped_since = asks_from !== null && asks_from <= today ? plan.latest_date : null
   return {
     start_kg: goal.start_kg,
     target_kg: goal.target_kg,
@@ -281,6 +294,7 @@ export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; t
     next_kg: plan.next?.kg ?? null,
     reached: plan.status === 'reached',
     slipped_since,
+    asks_from,
     pause_ended: pauseEnded(looks, slipped_since, today),
     paused_until: plan.status === 'reached' ? null : pausedUntil(looks, today),
     points: [...new Map(weighIns.filter((w) => w.date.startsWith(`${year}-`)).map((w) => [w.date.slice(0, 7), w])).values()],

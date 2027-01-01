@@ -32,6 +32,7 @@ import type { LoanLook } from './server/loanLook.ts'
 import type { LoanScanResult } from '../domains/money/loan-scan-file.ts'
 import type { LenderGroup, Loan, Loans } from '../domains/money/loans.ts'
 import type { Check } from '../domains/money/checks.ts'
+import type { LastSuggestion } from '../domains/money/suggestions-file.ts'
 import type { RegularPayments } from '../domains/money/regular.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
@@ -298,6 +299,8 @@ export interface DashboardData {
   regular: Record<string, RegularPayments>
   /** By month, open months only: what to check first on the card statements, ranked. */
   checks: Record<string, Check[]>
+  /** By month, open months only: what was suggested the month before, and what became of it. */
+  last_suggestions: Record<string, LastSuggestion[]>
   /** By month: what the user noted about it. */
   notes: Record<string, string>
   /** By month: how it went out of 100, what changed since the month before, and what would raise it. */
@@ -463,3 +466,4 @@ export type { CardStatement }
 export interface SplitsData extends SplitFiles {
   name: string | null
 }
+export type { LastSuggestion }

@@ -50,9 +50,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 120 | One Mac notification a week, only when a goal has slipped, without names or figures. Off until turned on | product-owner | Medium | planned | Q1 | 2 | M | 118, security |
-| 21 | The privacy locks are tested, and one command rechecks them after a Claude update | security | High | planned | Q1 | data | S | nothing |
-| 4 | **Last month's suggestions get one tap:** tried, skipped or worked. The next review reads it | data-scientist | High | planned | Q1 | 2 | M | nothing |
 | 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Q2 | 1 | S | nothing |
 | 5 | One optional tap at the close: how the month felt | life-coach | Medium | planned | Q2 | 1 | S | nothing |
 | 17 | A log of each Claude run: how long, what it cost, whether it worked | engineer | Medium | planned | Q2 | plan | S | security |
@@ -118,6 +115,9 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 110 | A goal you already have can follow a figure, from Edit | life-coach | built | 2027-01-01 | 2 |
 | 119 | A spending goal that follows real purchases, one kind of spending, month by month | life-coach | built | 2027-01-01 | 2 |
 | 40 | Learning moved into a goal still counts as learning | life-coach | built | 2027-01-01 | 2 |
+| 120 | One Mac notification a week, only when a goal has slipped, without names or figures. Off until turned on | product-owner | built | 2027-01-01 | 2 |
+| 21 | The privacy locks are tested, and `npm run check:claude` rechecks them after a Claude update | security | built | 2027-01-01 | data |
+| 4 | Last month's suggestions get one tap: skipped, tried or worked. The next review reads it | data-scientist | built | 2027-01-01 | 2 |
 | 83 | "People" as a part of life a goal can belong to | life-coach | built | 2027-01-01 | 2 |
 | 1 | Claude's past views and the figures behind them are kept, and a changed, parked or dropped goal keeps its date | data-scientist | built | 2027-01-01 | 2 |
 | 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |

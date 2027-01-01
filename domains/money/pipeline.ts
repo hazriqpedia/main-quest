@@ -15,6 +15,7 @@ import { weighInsOf } from '../life/activity.ts'
 import { lifeSchema } from '../life/schemas.ts'
 import { readSpendRecord } from './spending-goal-file.ts'
 import { spendingTrack } from './spending-goal.ts'
+import { suggestionFacts } from './suggestions-file.ts'
 import { readActivity } from '../life/activity-file.ts'
 import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
@@ -358,7 +359,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
   const statements = statementsOf(paths, month).filter((s) => s.attached)
   const regular = regularFor(paths, [month])[month] ?? null
-  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular, spending_goals: spendingGoals(paths, month, now) }
+  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular, spending_goals: spendingGoals(paths, month, now), suggestions: suggestionFacts(paths, month) }
   writeJson(paths.facts(month), result)
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]

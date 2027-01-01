@@ -20,7 +20,7 @@ Every file in the data folder, and who writes it.
 | `money/credit.facts.json`, `money/credit.view.json` | The reports worked out (band, trend, `history` across every report: change between each pair, each card and loan followed by lender, CTOS's reasons grouped by theme, a clean record; card use, what paying a card down would take, when loans clear, match with the records) and what Claude thinks of them, with one `journey` line per report (`/credit-review`) | script, Claude |
 | `money/log/YYYY-MM.json` | Variable amounts, card statements, paid status, anything that differed | This month screen |
 | `money/raw/belanja/YYYY-MM.csv` | Expense export; what spending money left counts | user |
-| `money/belanja-sync/YYYY-MM.json` | When the month was last pulled from Belanja and up to which day (`through`), the entries Belanja counted and its own spending total, and how much of shared bills others paid or owe (kept per bill). Tells Claude a running month is "so far"; not part of a closed month | Sync from Belanja, and Refresh and Close on Review |
+| `money/belanja-sync/YYYY-MM.json` | When the month was last pulled from Belanja and up to which day (`through`), the entries Belanja counted and its own spending total, and how much of shared bills others paid or owe (kept per bill). `file_replaced_on` is the day a file added by hand took its place: then only the shared bills and bill hints are still used. An older copy of the app refuses a note with it: update every Mac first. Tells Claude a running month is "so far"; not part of a closed month | Sync from Belanja, and Refresh and Close on Review |
 | `money/raw/statements/YYYY-MM-<card>.pdf` | Card statement as the bank sent it, by the month it is paid | This month screen |
 | `money/raw/credit/ctos-YYYY-MM-DD.pdf` | A MyCTOS report as received, by its date. It holds a name, IC number and address: only this Mac's own text reader opens it, never Claude | Credit screen |
 | `money/statements/YYYY-MM-<card>.json` | Its lines, without personal details | Claude |
@@ -41,6 +41,7 @@ Every file in the data folder, and who writes it.
 | `money-splitter/projects/<id>.json` | One bill shared with friends: people, receipts, items and each person's amount in RM, the tax percentage and the printed total. The shape money_splitter wrote, plus `me` (which person is the user). What it adds up to is never stored | Split screen |
 | `money/splits.facts.json` | Those bills worked out (`domains/money/split.ts`): each person's part, whether each receipt adds up, and totals by month, year and tag. Rewritten after every change and before every review that reads them. Holds friends' names. **Never added to spending** | script |
 | `money/send-seen.json` | Cards whose statement the user has looked over as it is sent to Claude, with the day | This month |
+| `money/suggestions.json` | What became of Claude's suggestions of the month before (skipped, tried, worked), in the words they had, by month. Apart from `looks` in `life.json`, which are about goals | Review |
 | `money/checked.json` | Checks on Review the user marked fine, by month | Review |
 | `money/months/YYYY-MM.draft.json` | Preview numbers | script |
 | `money/months/YYYY-MM.narrative.json` | Advice, questions and shop suggestions, for a preview or a close | Claude |

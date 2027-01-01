@@ -8,7 +8,7 @@ import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
 import { isAuto } from '../../domains/money/assemble.ts'
 import { checklistOf } from '../../domains/money/checklist.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
-import { readBelanjaSync } from '../../domains/money/belanja-sync.ts'
+import { readBelanjaNote } from '../../domains/money/belanja-sync.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
@@ -120,7 +120,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
     belanjaAddedOn: belanjaAddedOn(paths, month),
     closed: existsSync(paths.monthFile(month)),
-    belanjaBills: readBelanjaSync(paths, month)?.bills ?? [],
+    belanjaBills: readBelanjaNote(paths, month)?.bills ?? [],
     statements: statementsOf(paths, month),
     recent: recentAmounts(paths, month),
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
@@ -273,19 +273,29 @@ function statementPath(paths: DataPaths, month: string, card: unknown) {
   return paths.statementPdf(month, found.id)
 }
 
-/** Parsed before it is saved, so a wrong file or column shows up straight away. */
-/** An export made by hand. What the last sync said of the month, such as how far it went, is not true of it. */
-export function saveBelanjaByHand(paths: DataPaths, month: string, csv: unknown, correcting = false) {
+/**
+ * An export made by hand. How far the last sync went is not true of it, so the note is marked and no longer
+ * trusted for that. It is kept, because only it knows others' part of a shared bill once they have paid.
+ */
+export function saveBelanjaByHand(paths: DataPaths, month: string, csv: unknown, correcting = false, now = new Date()) {
   const before = existsSync(paths.csv(month)) ? readFileSync(paths.csv(month), 'utf8') : null
   const rows = saveBelanja(paths, month, csv, correcting)
   const note = paths.belanjaSync(month)
   if (csv !== before && existsSync(note)) {
     backUp(paths, note, { always: true })
-    rmSync(note)
+    let last: ReturnType<typeof readBelanjaNote> = null
+    try {
+      last = readBelanjaNote(paths, month)
+    } catch {
+      // One that cannot be read helps nobody, and its copy is in history.
+    }
+    if (last) writeJson(note, { ...last, file_replaced_on: now.toLocaleDateString('en-CA') })
+    else rmSync(note)
   }
   return rows
 }
 
+/** Parsed before it is saved, so a wrong file or column shows up straight away. */
 export function saveBelanja(paths: DataPaths, month: string, csv: unknown, correcting = false) {
   checkMonth(month)
   checkOpen(paths, month, correcting)

@@ -43,6 +43,8 @@ Your data lives outside the repo, in `~/Documents/Private/main-quest`, which iCl
 3. Clone, preferably **outside** `~/Documents` (iCloud would also sync `node_modules` and `.git`): `git clone https://github.com/hazriqpedia/main-quest.git ~/Developer/main-quest`
 4. `cd ~/Developer/main-quest && npm run setup`. It installs, switches the safety hooks on, writes this Mac's `.env`, and checks the data. Fix anything marked FAIL, then `npm run dev`.
 
+`npm run nudge -- on` turns on one notification a week at most, Sunday evening, only when a goal has gone quiet for 10 days. It never names the goal. `-- off` removes it. Each Mac has its own.
+
 `npm run doctor` re-checks at any time: sync clashes ("name 2.json"), files still downloading, hooks, and the guard.
 
 ### Backups
@@ -194,6 +196,8 @@ Run `npm run guard` to audit every file and the whole history, including branche
 |---|---|
 | `npm run dev` | The app, on port 5175 |
 | `npm run demo` | Invented data in the terminal, written to `.demo/` |
+| `npm run nudge -- on` | The weekly goal notification: on, off, or nothing to see which |
+| `npm run check:claude` | After a Claude Code update: checks that Ask Claude and Refresh still cannot write, run or reach outside (invented files) |
 | `npm run money:draft -- YYYY-MM` | Preview the numbers |
 | `npm run money:facts -- YYYY-MM` | Work out the facts the advice is written from |
 | `npm run money:savings` | Work out the savings figures |

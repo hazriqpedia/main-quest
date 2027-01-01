@@ -9,7 +9,7 @@ import { parseBelanja } from '../../domains/money/parse.ts'
 import { facts, preview } from '../../domains/money/pipeline.ts'
 import type { Runner } from './assist.ts'
 import { applySync, forgetPending, syncArgs, syncMonth, syncPrompt } from './belanjaSync.ts'
-import { readRecords, saveBelanja } from './records.ts'
+import { readRecords, saveBelanja, saveBelanjaByHand } from './records.ts'
 
 let root: string
 let paths: DataPaths
@@ -468,6 +468,17 @@ describe('a bill shared with others', () => {
     const again = await sync(fake(pull([ONE], summaryOf(147.11, 3, { end: '2026-11-16' }), [], { end: '2026-11-16', ious: iousOf() })), MONTH, TOMORROW)
     expect(again.state).toBe('unchanged')
     expect(parseBelanja(readFileSync(paths.csv(MONTH), 'utf8')).map((r) => r.amountSen)).toContain(4590)
+  })
+
+  it('still knows the user’s part when a file added by hand came in between', async () => {
+    await sync(fake(pull([ONE], total, [], { ious: iousOf(owing(), owing()) })))
+    applySync(paths, { month: MONTH }, NOW)
+    saveBelanjaByHand(paths, MONTH, 'Date,Amount,Type,Category,Notes\n2026-11-06,183.60,expense,food,Warung Contoh\n')
+    expect(readBelanjaSync(paths, MONTH)).toBeNull()
+    await sync(fake(pull([ONE], summaryOf(147.11, 3, { end: '2026-11-16' }), [], { end: '2026-11-16', ious: iousOf() })), MONTH, TOMORROW)
+    applySync(paths, { month: MONTH }, TOMORROW)
+    expect(parseBelanja(readFileSync(paths.csv(MONTH), 'utf8')).map((r) => r.amountSen)).toContain(4590)
+    expect(readBelanjaSync(paths, MONTH)?.through).toBe('2026-11-16')
   })
 
   it('does not mind which category the repayment is filed under', async () => {

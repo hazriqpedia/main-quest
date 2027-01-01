@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
+import { readBelanjaNote, readBelanjaSync } from '../../domains/money/belanja-sync.ts'
 import { RequestError, backUp, monthStates, readRecords, removeStatement, saveBelanja, saveBelanjaByHand, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
 import { checkRead, checkWrite } from './security.ts'
 
@@ -143,11 +144,13 @@ describe('records', () => {
     const note = paths.belanjaSync('2026-11')
     saveBelanja(paths, '2026-11', csv('01'))
     mkdirSync(dirname(note), { recursive: true })
-    writeFileSync(note, '{"through":"2026-11-30"}')
+    writeFileSync(note, JSON.stringify({ schema_version: 1, month: '2026-11', synced_on: '2026-12-01T01:00:00.000Z', through: '2026-11-30', entries: 1, belanja_spending_sen: 100, shared: { big: 300 } }))
     saveBelanjaByHand(paths, '2026-11', csv('01'))
-    expect(existsSync(note)).toBe(true)
+    expect(readBelanjaSync(paths, '2026-11')?.through).toBe('2026-11-30')
     saveBelanjaByHand(paths, '2026-11', csv('02'))
-    expect(existsSync(note)).toBe(false)
+    expect(readBelanjaSync(paths, '2026-11')).toBeNull()
+    // What others paid of shared bills stays known for the next sync.
+    expect(readBelanjaNote(paths, '2026-11')?.shared).toEqual({ big: 300 })
     expect(readdirSync(paths.history).some((n) => readFileSync(join(paths.history, n), 'utf8').includes('2026-11-30'))).toBe(true)
   })
 })

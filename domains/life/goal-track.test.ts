@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goalRows, goalTrack, habitTrack, nextUp, toAskAbout, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
+import { goalRows, goalTrack, habitTrack, nextAsk, nextUp, toAskAbout, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
 import { addStep, carryGoal, editGoal, learningToGoal, openSteps, removeStep, takePlan, tickStep, type GoalView } from './goals.ts'
 import { goalNumbers } from './progress.ts'
 import { lifeSchema } from './schemas.ts'
@@ -123,7 +123,7 @@ describe('the goals in the order to look at them', () => {
   const step = (id: string, done_on?: string) => ({ id, text: `Step ${id}`, ...(done_on ? { done_on } : {}) })
   const rows = (goals: GoalView[], today: string, weight: Parameters<typeof goalRows>[2] = null) =>
     goalRows(goals, Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today, held: null, numbers: null })])), weight, today)
-  const weight = (latest_date: string, days_since: number, reached = false) => ({ start_kg: 96, target_kg: 88, latest_kg: 94, latest_date, days_since, to_go_kg: 6, next_kg: 92, reached, slipped_since: days_since >= 10 && !reached ? latest_date : null, paused_until: null, pause_ended: null, points: [], pace: null })
+  const weight = (latest_date: string, days_since: number, reached = false) => ({ start_kg: 96, target_kg: 88, latest_kg: 94, latest_date, days_since, to_go_kg: 6, next_kg: 92, reached, asks_from: null, slipped_since: days_since >= 10 && !reached ? latest_date : null, paused_until: null, pause_ended: null, points: [], pace: null })
 
   it('says nothing on the ninth day without a step, and speaks on the tenth', () => {
     const goals = [plain('a', { steps: [step('1', '2031-03-01'), step('2')] })]
@@ -328,5 +328,24 @@ describe('a goal about one kind of spending', () => {
     // A later year has a history of its own.
     expect(carryGoal(changed, 'eat', 2032, () => 'n').goals[1]!.link).toEqual({ kind: 'spending', category: 'food', limit_rm: 650 })
     expect(lifeSchema.parse(changed)).toEqual(changed)
+  })
+})
+
+describe('the day a goal would next be asked about', () => {
+  const at = (today: string, extra: object = {}, looks: Parameters<typeof goalTrack>[1]['looks'] = []) => goalTrack(plain('a', { set_on: '2031-03-01', ...extra }), { today, held: null, numbers: null, looks })
+
+  it('is the very day it is asked, after a step, an answer or a pause', () => {
+    for (const looks of [[], [{ goal: 'a', on: '2031-03-08', answer: 'keep' as const }], [{ goal: 'a', on: '2031-03-08', answer: 'pause' as const, until: '2031-04-02' }]]) {
+      const from = at('2031-03-02', {}, looks).asks_from!
+      const before = new Date(Date.parse(from) - 86_400_000).toISOString().slice(0, 10)
+      expect([at(before, {}, looks).slipped_since, at(from, {}, looks).slipped_since]).toEqual([null, '2031-03-01'])
+    }
+    expect(at('2031-03-02').asks_from).toBe('2031-03-11')
+  })
+
+  it('takes the earliest of the open goals, and none when there is nothing to ask', () => {
+    const tracks = { a: at('2031-03-02'), b: at('2031-03-02', { set_on: '2031-02-20' }), c: at('2031-03-02', { set_on: '2031-01-02', done: true }) }
+    expect(nextAsk(tracks, null)).toBe('2031-03-02')
+    expect(nextAsk({ c: tracks.c }, null)).toBeNull()
   })
 })

@@ -361,9 +361,16 @@ export function onlyAdds(existing: string | null, current: Transaction[] | null,
 /** The purchases a CSV holds, or null for no file. */
 export const purchasesIn = (csv: string | null): Transaction[] | null => (csv === null ? null : parseBelanja(csv))
 
-export function readBelanjaSync(paths: DataPaths, month: string): BelanjaSyncFile | null {
+/** The last sync's note, even when a file added by hand came after it: for the shared bills and the bills' hints only. */
+export function readBelanjaNote(paths: DataPaths, month: string): BelanjaSyncFile | null {
   const path = paths.belanjaSync(month)
   return existsSync(path) ? readJson(path, belanjaSyncFileSchema) : null
+}
+
+/** The last sync, while the month's purchases are still the ones it brought. */
+export function readBelanjaSync(paths: DataPaths, month: string): BelanjaSyncFile | null {
+  const note = readBelanjaNote(paths, month)
+  return note?.file_replaced_on ? null : note
 }
 
 export function writeBelanjaSync(
