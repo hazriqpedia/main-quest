@@ -27,6 +27,7 @@ Every screen, skill, rule and doc has one owner, who is accountable for each del
 | Credit | `#/credit` | financial-advisor | security; data-scientist for trends |
 | Finance › Year | `#/money-year` | financial-advisor | data-scientist; security for the sealed note |
 | Split | `#/split` | financial-advisor | data-scientist; security for names, files brought in and what Claude reads |
+| Coffee | `#/coffee` | product-owner | data-scientist for cups and prices; security for links, Belanja and what Claude reads; life-coach for its line on Life › Year |
 | Ask Claude | `#/ask` | product-owner | security, data-scientist |
 | Setup | `#/setup` | data-scientist | security, product-owner; financial-advisor for pay, cards and the split |
 | About | `#/about` | designer | product-owner |
@@ -49,6 +50,7 @@ An owner decides what its skill asks, judges and says. Running one that reads re
 |---|---|
 | `data-files.md` | data-scientist |
 | `life.md` | life-coach |
+| `coffee.md` | product-owner |
 | `money.md`, `money-screens.md` | financial-advisor |
 | `claude-runs.md`, `connectors.md` | security |
 
@@ -57,6 +59,7 @@ An owner decides what its skill asks, judges and says. Running one that reads re
 | Docs | Owner |
 |---|---|
 | `CLAUDE.md`, `docs/product.md`, `docs/plan.md`, `docs/roadmap-2027.md`, `docs/decisions.md`, `docs/ownership.md`, `docs/product-review.md` | product-owner |
+| `docs/reference/coffee.md` | product-owner |
 | `docs/data-science.md`, `docs/categories.md`, `docs/belanja.md` | data-scientist |
 | `docs/reference/activity.md`, `docs/reference/goals.md`, `docs/reference/learning.md`, `docs/reference/travel.md`, `docs/reference/weight.md` | life-coach |
 | `docs/reference/bnpl.md`, `docs/reference/commute.md`, `docs/reference/credit.md`, `docs/reference/eis.md`, `docs/reference/epf.md`, `docs/reference/hajj.md`, `docs/reference/layoff.md`, `docs/reference/tax.md`, `docs/reference/zakat.md` | financial-advisor |

@@ -163,7 +163,7 @@ These go into `benchmarks.ts` or `docs/reference/`, as today. The app stays offl
 
 ### E. Refused
 
-Location history, message content, contacts, screen time, a food diary, daily mood, other people's data (except who shared a bill, the user's choice of 2026-12-30), and data bought about anyone. They cost trust or typing, and no decision above needs them.
+Location history, message content, contacts, screen time, a food diary (except coffee worth remembering, the user's choice of 2027-01-01), daily mood, other people's data (except who shared a bill, the user's choice of 2026-12-30), and data bought about anyone. They cost trust or typing, and no decision above needs them.
 
 ### Data quality, checked by script
 

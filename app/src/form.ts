@@ -1,5 +1,6 @@
 /** Shared input styles and small helpers for the editing screens. */
 import { lastDay } from '../../core/month.ts'
+import { HIDDEN_CHARACTERS } from '../../domains/money/schemas.ts'
 import type { CardStatement } from '../shared.ts'
 
 export const field =
@@ -9,6 +10,12 @@ export const primary =
 export const secondary =
   'cursor-pointer rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 hover:border-zinc-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40'
 export const quiet = 'cursor-pointer text-xs text-zinc-500 hover:text-zinc-200 disabled:opacity-40'
+
+/** A name for a new record, in letters only: the git guard would take a run of digits for a private figure. */
+export const letterId = (prefix: string) => `${prefix}-${Array.from(crypto.getRandomValues(new Uint8Array(20)), (n) => String.fromCharCode(97 + (n % 26))).join('')}`
+
+/** One typed or pasted line, without the characters nobody can see, which the saved files refuse. */
+export const cleanLine = (text: string, most: number) => text.replace(new RegExp(HIDDEN_CHARACTERS, 'gu'), ' ').trim().slice(0, most).trim()
 
 /** Empty means "not entered". Anything unreadable stops the save with a message. */
 export function amount(text: string, what: string): number | undefined {

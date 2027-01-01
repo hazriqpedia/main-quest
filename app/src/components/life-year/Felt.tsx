@@ -4,12 +4,12 @@ import type { YearData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { today } from '../../form.ts'
 import { useLife } from '../life/useLife.ts'
+import { Steps } from '../Steps.tsx'
 import { Card } from '../ui.tsx'
 
 type Parts = FeltYear['parts']
 type Part = (typeof FELT_PARTS)[number]
 const NAMES: Record<Part, string> = { work: 'Work', money: 'Money', health: 'Health', people: 'Family and friends', faith: 'Faith', growth: 'Growth', rest: 'Rest and fun', home: 'Home' }
-const STEPS = [1, 2, 3, 4, 5]
 
 function Rows({ parts, before, year, onTap }: { parts: Parts; before: Parts | null; year: number; onTap?: ((part: Part, value: number) => void) | undefined }) {
   return (
@@ -23,21 +23,7 @@ function Rows({ parts, before, year, onTap }: { parts: Parts; before: Parts | nu
               <span className="text-zinc-300">{NAMES[part]}</span>
               <span className="flex items-center gap-3">
                 {was !== undefined && <span className="text-xs tabular-nums text-zinc-500">{was} in {year - 1}</span>}
-                <span role="group" aria-label={`How ${NAMES[part].toLowerCase()} felt`} className="flex gap-1">
-                  {STEPS.map((step) => (
-                    <button
-                      key={step}
-                      type="button"
-                      disabled={!onTap}
-                      aria-pressed={value === step}
-                      aria-label={`${step} of 5`}
-                      className={`h-6 w-7 rounded text-xs tabular-nums outline-none focus-visible:ring-1 focus-visible:ring-zinc-400 ${onTap ? 'cursor-pointer' : ''} ${step <= value ? 'bg-zinc-300 text-zinc-900' : 'bg-zinc-800 text-zinc-500'} ${onTap && step > value ? 'hover:bg-zinc-700' : ''}`}
-                      onClick={() => onTap?.(part, step)}
-                    >
-                      {step}
-                    </button>
-                  ))}
-                </span>
+                <Steps label={`How ${NAMES[part].toLowerCase()} felt`} value={value} onTap={onTap && ((step) => onTap(part, step))} />
               </span>
             </li>
           )

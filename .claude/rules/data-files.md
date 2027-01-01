@@ -40,6 +40,9 @@ Every file in the data folder, and who writes it.
 | `money/receipts.json` | Receipts inbox: bills and receipts found in email, each waiting, filed into a bill on This month, or dismissed. The scan only adds (`npm run money:scan`) | The receipts scan, This month screen |
 | `money-splitter/projects/<id>.json` | One bill shared with friends: people, receipts, items and each person's amount in RM, the tax percentage and the printed total. The shape money_splitter wrote, plus `me` (which person is the user). What it adds up to is never stored | Split screen |
 | `money/splits.facts.json` | Those bills worked out (`domains/money/split.ts`): each person's part, whether each receipt adds up, and totals by month, year and tag. Rewritten after every change and before every review that reads them. Holds friends' names. **Never added to spending** | script |
+| `coffee/bags/<id>.json` | One bag of beans: price, label, when it was opened and finished, tastes, whether to buy it again, and brews. Not read by Claude | Coffee screen |
+| `coffee/cafes.json` | Cups at cafés, as written down | Coffee screen |
+| `coffee/settings.json` | Grams of coffee in a cup at home, by the day it changed | Coffee screen |
 | `money/send-seen.json` | Cards whose statement the user has looked over as it is sent to Claude, with the day | This month |
 | `money/suggestions.json` | What became of Claude's suggestions of the month before (skipped, tried, worked), in the words they had, by month. Apart from `looks` in `life.json`, which are about goals | Review |
 | `money/checked.json` | Checks on Review the user marked fine, by month | Review |

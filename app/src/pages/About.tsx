@@ -1,6 +1,7 @@
 const PAGES = [
   ['Dashboard', 'The front page: how this month is going, when pay comes and whether next month fits, then one list of what to do, the soonest first, and what Claude suggests. Beside it, the month’s dates, the months ahead and how you stand.'],
   ['Split a bill', 'The icon beside Ask Claude. Works out each person’s part of a shared bill, checks it against the receipt and makes a picture to send. It is never added to your spending.'],
+  ['Coffee', 'The cup icon. Your bags of beans, with the price, the label, how many cups they make, your brews and whether you would buy them again; and the cups you had at cafés. It is never added to your spending, and Claude does not read it.'],
   ['Ask Claude', 'Chat about your own records. It can only read them; anything it suggests is saved only when you tap Save.'],
   ['Life', 'Goals, where you choose the year and see each goal move through it, with its next step; Career, with how long your money would last if pay stopped, career goals, learning and wins; and Health, with what your earlier losses say, the next small step to your goal weight, weekly habits and one sourced tip.'],
   ['This month', 'A checklist for one month: tick bills, cards and savings as you pay them until all are paid. At the side: what is still to pay, money in and out, cards, savings against your target, and the Review link. Type what varies, add your Belanja export and attach your card statement here.'],

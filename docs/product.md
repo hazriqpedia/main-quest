@@ -84,4 +84,6 @@ What would most help Claude review better, suggest better, cover more and score 
 
 Bills shared with friends are split in the app since 2026-12-30 (Split, `.claude/rules/money-screens.md`). They are detail for the coach, never spending, and who still owes stays in Belanja.
 
+Coffee (since 2027-01-01, `.claude/rules/coffee.md`) remembers bags and café cups worth recalling. It is for the user to look up, is never asked for, and Claude does not read it yet.
+
 **Avoid:** anything that needs daily or weekly typing (mood, food logs); data that goes stale is worse than none. Do not change score weights or curves until item 1 gives enough months to check the change against.

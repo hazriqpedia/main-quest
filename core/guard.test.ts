@@ -19,6 +19,9 @@ const PAST_FRIEND = ['Quill', 'ora'].join('')
 const PAST_BILL = ['61', '.35'].join('')
 const EMPLOYER = ['Initech', 'Holdings'].join(' ')
 const SHOP = ['Kedai', 'Rekaan', 'Besar'].join(' ')
+const ROASTER = ['Zarniwoop', 'Roasters'].join(' ')
+const PAST_CAFE = ['Kafe', 'Slartibart'].join(' ')
+const BEANS = ['5', '3.35'].join('')
 const RELATIVE_SHOP = ['Warung', 'Pak', 'Contoh'].join(' ')
 // Small figures with sen, below what counts as distinctive anywhere in a file.
 const BILL = ['1', '31.40'].join('')
@@ -154,6 +157,8 @@ describe('guard', () => {
       write('data/money/setup.json', JSON.stringify({ commitments: [{ amount_rm: Number(BILL), for_someone: { who: FRIEND } }, { amount_rm: Number(ROUND_BILL) }] }))
       write('data/money-splitter/projects/a.json', JSON.stringify({ friends: [{ name: SPLIT_FRIEND }, { name: 'Mum' }], receipts: [] }))
       write('data/history/projects-gone.2030-01-01.json', JSON.stringify({ friends: [{ name: PAST_FRIEND }], receipts: [{ name: 'Lunch', expectedTotal: Number(PAST_BILL) }] }))
+      write('data/coffee/bags/b-a.json', JSON.stringify({ name: 'Some Ordinary Words', roaster: ROASTER, shop: 'The Coffee Shop', region: 'Minas Gerais', process: 'Pulped natural', price_rm: Number(BEANS), brews: [{ grams_in: 38.55 }] }))
+      write('data/history/coffee-cafes.2030-01-01.json', JSON.stringify({ cups: [{ drink: 'Orange espresso', cafe: PAST_CAFE }] }))
       write('data/profile.json', JSON.stringify({ career: [{ employer: `${EMPLOYER} Sdn Bhd` }] }))
       write(
         'data/money/raw/belanja/2030-04.csv',
@@ -168,6 +173,9 @@ describe('guard', () => {
       ['a figure from a split deleted since', `Lunch RM ${PAST_BILL}.\n`],
       ['an employer, without its Sdn Bhd', `Worked at ${EMPLOYER}.\n`],
       ['a shop of more than one word', `Lunch at ${SHOP}.\n`],
+      ['a coffee roaster', `Beans from ${ROASTER}.\n`],
+      ['a café from a cup taken away since', `Mocha at ${PAST_CAFE}.\n`],
+      ['what a bag of coffee cost', `Beans RM ${BEANS}.\n`],
       ['someone who paid you back', `From ${RELATIVE_SHOP}.\n`],
       ['a small bill written as money', `Water RM ${BILL} due.\n`],
       ['a small bill as an amount field', `const bill = { amount_rm: ${BILL} }\n`],
@@ -185,6 +193,8 @@ describe('guard', () => {
       ['a round amount', `Phone RM ${ROUND_BILL} a month.\n`],
       ['a small one-off purchase', `Tea RM ${PURCHASE}.\n`],
       ['a number that is not money', `width: ${BILL}px\n`],
+      ['ordinary coffee words', 'Some Ordinary Words: Pulped natural from Minas Gerais, an Orange espresso at the coffee shop.\n'],
+      ['the grams of a brew', 'Used RM 38.55 of beans.\n'],
       ['a shop of one word', 'Zed is a letter.\n'],
     ])('lets %s through', (_name, content) => {
       expect(commit('docs/note.md', content).stderr).not.toContain('Blocked')
