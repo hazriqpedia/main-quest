@@ -27,7 +27,7 @@ export interface Row {
   ends: string
   /** Installments only: who it is owed to. Empty means not said. */
   lender: string
-  /** Installments only: the month of the first payment, for how far along it is. Empty means not said. */
+  /** The month of the first payment: how far along an installment is, or when a bill begins. Empty means not said. */
   started: string
   /** Installments only: what it cost at the shop, or was borrowed, for what it costs on top. Empty means not said. */
   price: string
@@ -63,6 +63,8 @@ export interface CommuteRow {
   monthly: string
   perDay: string
   card: string
+  /** Key of the payment that carries its monthly part, whose name, price and card it follows. Empty when it is only an estimate. */
+  bill: string
 }
 
 export interface CommuteForm {
@@ -124,12 +126,29 @@ const toMoney = (setup: SetupData | null, accounts: Records['accounts']): MoneyF
     days: show(setup?.commute?.days_per_week ?? 3),
     chosen: setup?.commute?.chosen ? `c-${setup.commute.chosen}` : '',
     chosenOn: setup?.commute?.chosen_on ?? '',
-    options: (setup?.commute?.options ?? []).map((o) => ({ key: `c-${o.id}`, id: o.id, name: o.name, monthly: show(o.monthly_rm || undefined), perDay: show(o.per_day_rm || undefined), card: o.card_id ?? '' })),
+    options: (setup?.commute?.options ?? []).map((o) => ({ key: `c-${o.id}`, id: o.id, name: o.name, monthly: show(o.monthly_rm || undefined), perDay: show(o.per_day_rm || undefined), card: o.card_id ?? '', bill: setup?.commitments.some((c) => c.id === o.bill_id) ? o.bill_id! : '' })),
   },
 })
 
+/** A way to the office that is paid as a bill follows that bill, wherever it was edited. A bill that was removed leaves its last price behind. */
+function followBills(form: MoneyForm): MoneyForm {
+  if (!form.commute.options.some((o) => o.bill)) return form
+  const options = form.commute.options.map((o) => {
+    if (!o.bill) return o
+    const bill = form.rows.find((r) => r.key === o.bill)
+    return bill ? { ...o, name: bill.name, monthly: bill.amount, card: bill.card } : { ...o, bill: '' }
+  })
+  return { ...form, commute: { ...form.commute, options } }
+}
+
 /** Office days and the ways there. Nothing is written until a way has a name. */
-function toCommute(form: CommuteForm, cards: { key: string; id: string }[], idFor: (key: string, id: string, name: string) => string): SetupData['commute'] {
+function toCommute(
+  form: CommuteForm,
+  cards: { key: string; id: string }[],
+  idFor: (key: string, id: string, name: string) => string,
+  /** The saved payment behind a form row, if it could be saved. */
+  billOf: (rowKey: string) => Commitment | undefined,
+): SetupData['commute'] {
   const named = form.options.filter((o) => o.name.trim())
   if (named.length === 0) return undefined
   const days = amount(form.days, 'Office days a week')
@@ -137,12 +156,14 @@ function toCommute(form: CommuteForm, cards: { key: string; id: string }[], idFo
   const options = named.map((o) => {
     const name = o.name.trim()
     const card = cards.find((c) => c.key === o.card)?.id
+    const bill = o.bill ? billOf(o.bill) : undefined
     return {
       id: idFor(o.key, o.id, name),
       name,
-      monthly_rm: amount(o.monthly, `${name} each month`) ?? 0,
+      monthly_rm: bill ? bill.amount_rm : (amount(o.monthly, `${name} each month`) ?? 0),
       per_day_rm: amount(o.perDay, `${name} each office day`) ?? 0,
       ...(card ? { card_id: card } : {}),
+      ...(bill ? { bill_id: bill.id } : {}),
     }
   })
   const chosen = options[named.findIndex((o) => o.key === form.chosen)]
@@ -209,7 +230,6 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
   }
   const total = budget.needs + budget.wants + budget.savings
   if (total !== 100) throw new Error(`The budget split adds up to ${total}%, not 100%.`)
-  const commute = toCommute(form.commute, cards, idFor)
 
   const toCommitment = (row: Row): Commitment => {
     const name = row.name.trim()
@@ -235,7 +255,7 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
       ...(card ? { card_id: card } : {}),
       ...(row.kind === 'installment' && row.ends ? { ends: row.ends } : {}),
       ...(row.kind === 'installment' && row.lender.trim() ? { lender: row.lender.trim() } : {}),
-      ...(row.kind === 'installment' && row.started ? { started: row.started } : {}),
+      ...(row.started ? { started: row.started } : {}),
       ...(row.kind === 'installment' && price !== undefined ? { price_rm: price } : {}),
       variable: row.variable,
       active: row.active,
@@ -245,6 +265,22 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
       ...(row.forWho.trim() ? { for_someone: { who: row.forWho.trim(), back_rm: back ?? 0 } } : {}),
     }
   }
+
+  const commitments = form.rows
+    .filter((row) => row.name.trim() || row.amount.trim())
+    .flatMap((row) => {
+      try {
+        return [toCommitment(row)]
+      } catch (reason) {
+        problem ??= (reason as Error).message
+        return before?.commitments.filter((c) => c.id === (row.id || ids.get(row.key))) ?? []
+      }
+    })
+  const billOf = (rowKey: string) => {
+    const id = form.rows.find((r) => r.key === rowKey)?.id || ids.get(rowKey)
+    return commitments.find((c) => c.id === id)
+  }
+  const commute = toCommute(form.commute, cards, idFor, billOf)
 
   const value: SetupData = {
     schema_version: 1,
@@ -270,16 +306,7 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
       return s.name.trim() && value !== undefined ? [{ name: s.name.trim(), amount_rm: value, ...(s.goal ? { account_id: s.goal } : {}) }] : []
     }),
     cards: cards.map((c) => ({ id: c.id, name: c.name, statement_day: c.statement_day, due_day: c.due_day })),
-    commitments: form.rows
-      .filter((row) => row.name.trim() || row.amount.trim())
-      .flatMap((row) => {
-        try {
-          return [toCommitment(row)]
-        } catch (reason) {
-          problem ??= (reason as Error).message
-          return before?.commitments.filter((c) => c.id === (row.id || ids.get(row.key))) ?? []
-        }
-      }),
+    commitments,
     everyday: form.everyday
       // A line still being typed for the first time waits until it has both.
       .filter((row) => row.id || ids.has(row.key) || (row.name.trim() && row.amount.trim()))
@@ -359,7 +386,7 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
   })
 
   const change = (next: Partial<MoneyForm>) => {
-    const updated = { ...money!, ...next }
+    const updated = followBills({ ...money!, ...next })
     setMoney(updated)
     queue(updated)
   }

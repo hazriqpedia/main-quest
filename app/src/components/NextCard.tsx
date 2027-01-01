@@ -21,7 +21,8 @@ export const countdownText = ({ to, date, days }: Countdown) =>
     ? `${plural(days, 'day')} to ${monthLabel(date.slice(0, 7))}`
     : days === 0 ? 'Payday today' : days === 1 ? 'Payday tomorrow' : `Payday in ${days} days`
 
-function dueText(due: string, today: string) {
+/** When it is due, in words: a date, today, or how late it is. */
+export function dueText(due: string, today: string) {
   const days = daysUntil(due, today)
   if (days < 0) return `overdue ${plural(-days, 'day')}`
   return days === 0 ? 'due today' : `due ${dayLabel(due)}`

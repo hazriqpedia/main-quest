@@ -593,3 +593,14 @@ Asked for: a proper check of every screen on 1 January, and a small New Year tou
 - **The invented data has one date.** Some demo pages followed the real calendar and came up empty in January.
 - **Tests name their own day.** One passed every day of 2026 and failed on the first of 2027.
 - **Left out** (`product-owner`): a year-in-review screen, new Claude runs, and more rows in To do.
+
+## 2027-01-01 (The way to the office is paid, and a due day is seen)
+
+Asked for: the monthly cost of getting to the office on This month by itself, with the day it must be renewed, and the same on the Dashboard.
+
+- **The chosen way can be a bill** (replaces "a plan only" of 2026-12-06). A pass or season parking is renewed and can be forgotten, which a plan line never says. It is a tick on Planning, not automatic: a way paid by the day has nothing to renew.
+- **An ordinary payment, linked, not a new kind.** This month, the Next card, the dates on the Dashboard and the Belanja match all know bills already. The bill holds the price, so there is one place to change it, and the plan counts it once.
+- **Another way chosen pauses the bill,** and says so. Removing it asks first.
+- **It begins in the month it is ticked,** so a month that has passed and is still open does not gain an unpaid bill.
+- **A day of the month, not a 30-day count.** A pass that runs 30 days drifts from it; the day can be changed, and may stay empty until it is known.
+- **A bill with a due day has its own line in To do from a week before** (the user's choice, over keeping To do short). Inside "Pay 5 bills" its date was lost. Bills without a day stay together.

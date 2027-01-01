@@ -7,6 +7,8 @@ const TODO_WHOLE = 10
 export const TODO_SHOWN = 8
 /** A date this close comes before the month's bills; one further away waits its turn. */
 const NEAR_DAYS = 14
+/** From this many days before its own due day, a bill has a line to itself. */
+export const BILL_DAYS = 7
 /** Months of what is ahead to show. */
 const AHEAD_SHOWN = 3
 /** A best month means little until there are a few to choose from. */

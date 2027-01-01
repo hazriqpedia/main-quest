@@ -178,6 +178,29 @@ describe('This month: next', () => {
     expect(after.queryByText(/Payday/)).toBeNull()
   })
 
+  it('says when a bill is due, in red when it is close or past, and plainly once it is paid', async () => {
+    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+    writeFileSync(paths.setup, JSON.stringify({ ...setup, commitments: setup.commitments.map((c: { id: string }) => (c.id === 'rent' ? { ...c, due_day: 17 } : c)) }))
+    const row = () => within(document.getElementById('row-rent')!)
+    const on = async (today: string, month = '2026-11') => {
+      cleanup()
+      render(<MonthForm month={month} today={today} onSaved={() => {}} />)
+      await screen.findByRole('complementary')
+    }
+    await on('2026-11-13')
+    expect(row().getByText('due 17 Nov').className).not.toContain('red')
+    await on('2026-11-14')
+    expect(row().getByText('due 17 Nov').className).toContain('red')
+    await on('2026-11-17')
+    expect(row().getByText('due today').className).toContain('red')
+    await on('2026-11-19')
+    expect(row().getByText('overdue 2 days').className).toContain('red')
+    tick('Rent paid')
+    expect(row().getByText('due 17 Nov').className).not.toContain('red')
+    await on('2026-11-30', '2026-12')
+    expect(row().getByText('due 17 Dec').className).not.toContain('red')
+  })
+
   it('asks for nothing in a month that has not begun, and says whether it fits', async () => {
     const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
     writeFileSync(paths.setup, JSON.stringify({

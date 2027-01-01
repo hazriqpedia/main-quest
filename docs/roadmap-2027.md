@@ -110,6 +110,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
 | 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |
+| 115 | The way to the office can be a monthly bill, and a bill with a due day has its own line on the Dashboard | financial-advisor | built | 2027-01-01 | 1 |
 | 114 | The app turns over with the year: every screen checked on 1 January, and a New Year greeting | product-owner | built | 2027-01-01 | 1 |
 | 111 | Health says your next small step, by when, and if your goal's pace is realistic | life-coach | built | 2026-12-31 | 2 |
 | 112 | Claude's view of Health: can it be done, and what to do first, within a month and after | life-coach | built | 2026-12-31 | 2 |

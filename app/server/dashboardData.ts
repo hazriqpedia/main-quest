@@ -140,7 +140,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     try {
       const file = status === 'closed' ? paths.snapshot(month) : paths.setup
       if (!existsSync(file)) continue
-      const everyday = status === 'closed' ? (readJson(file, snapshotSchema).everyday ?? []) : everydayOf(readJson(file, setupSchema))
+      const everyday = status === 'closed' ? (readJson(file, snapshotSchema).everyday ?? []) : everydayOf(readJson(file, setupSchema), month)
       planned[month] = everyday.reduce((sum, e) => sum + Math.round(e.amount_rm * 100), 0)
     } catch {
       // The month is still told, only without its plan.

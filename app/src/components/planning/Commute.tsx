@@ -1,10 +1,12 @@
-/** Ways to the office, priced for a usual month. One is chosen at the top of the section and only that one is counted. */
+/** Ways to the office, priced for a usual month. One is chosen at the top of the section and only that one is counted. Its monthly part can be a bill on This month. */
 import type { Plan } from '../../../shared.ts'
 import { field, quiet, toggleOff, toggleOn, today } from '../../form.ts'
 import { rm } from '../../format.ts'
 import type { CommuteRow, MoneyForm } from '../../useSetupForm.ts'
 import { Fold } from '../Fold.tsx'
 import { MoneyInput } from '../MoneyInput.tsx'
+import { DayInput } from '../payments/DayInput.tsx'
+import { newRow } from '../payments/PaymentRow.tsx'
 import { TrashButton } from '../rows.tsx'
 import { Card, Tag } from '../ui.tsx'
 
@@ -18,6 +20,58 @@ const LOOKS_LIKE_COMMUTE = /parking|petrol|fuel|toll|train|bus|lrt|mrt|grab/i
 /** The form row behind a priced option: matched by id once saved. */
 const rowOf = (money: MoneyForm, id: string) => money.commute.options.find((o) => o.id === id)
 
+/** Only the way in use is paid: the bills of the others are paused, and its own runs again. */
+const onlyPaying = (money: MoneyForm, chosen: string) =>
+  money.rows.map((r) => {
+    const way = money.commute.options.find((o) => o.bill === r.key)
+    return way ? { ...r, active: way.key === chosen } : r
+  })
+
+/** Asked before a saved bill goes, in the words Planning uses for any payment. */
+const mayRemove = (money: MoneyForm, way: CommuteRow) => {
+  const bill = money.rows.find((r) => r.key === way.bill)
+  return !bill?.id || window.confirm(`Remove ${bill.name} from your bills? Closed months keep it.`)
+}
+
+/** Turns the monthly part of the chosen way into a bill to tick on This month, and says by when. */
+function PayIt({ way, money, change, month }: { way: CommuteRow; money: MoneyForm; change: Change; month: string }) {
+  const bill = money.rows.find((r) => r.key === way.bill)
+  if (!bill && !way.monthly.trim()) return null
+  const link = (key: string) => ({ ...money.commute, options: money.commute.options.map((o) => (o.key === way.key ? { ...o, bill: key } : o)) })
+  const toggle = (on: boolean) => {
+    if (on) {
+      // It begins now: a month that has passed does not gain a bill.
+      const row = { ...newRow('bill', money), name: way.name, amount: way.monthly, card: way.card, utility: false, started: month }
+      change({ rows: [...money.rows, row], commute: link(row.key) })
+    } else if (mayRemove(money, way)) change({ rows: money.rows.filter((r) => r.key !== way.bill), commute: link('') })
+  }
+  return (
+    <div className="mt-3 border-t border-zinc-800/40 pt-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-zinc-300">
+        <label className="flex min-h-9 cursor-pointer items-center gap-2">
+          <input type="checkbox" className="size-4 accent-zinc-100" checked={Boolean(bill)} onChange={(e) => toggle(e.target.checked)} />
+          Pay it on This month
+        </label>
+        {bill && (
+          <label className="flex items-center gap-2 text-xs text-zinc-500">
+            Renew by day
+            <span className="w-24"><DayInput label="Renew by day" value={bill.dueDay} onChange={(dueDay) => change({ rows: money.rows.map((r) => (r.key === bill.key ? { ...r, dueDay } : r)) })} /></span>
+          </label>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-zinc-500">
+        {!bill
+          ? 'Lists it under Bills every month, to tick once paid.'
+          : !bill.active
+            ? 'Paused in Bills, so it is not listed.'
+            : bill.dueDay
+              ? 'Listed under Bills every month. The Dashboard reminds you from a week before.'
+              : 'Listed under Bills every month. Add the day to be reminded before it is due.'}
+      </p>
+    </div>
+  )
+}
+
 /** The choice at the top of the section: tap a way to count it in the plan, tap it again to count none. */
 function CommuteChoice({ money, change, plan }: { money: MoneyForm; change: Change; plan: Plan | null }) {
   const commute = plan?.commute
@@ -26,10 +80,13 @@ function CommuteChoice({ money, change, plan }: { money: MoneyForm; change: Chan
     const row = rowOf(money, id)
     if (!row) return
     const again = money.commute.chosen === row.key
-    change({ commute: { ...money.commute, chosen: again ? '' : row.key, chosenOn: again ? '' : today() } })
+    const key = again ? '' : row.key
+    change({ rows: onlyPaying(money, key), commute: { ...money.commute, chosen: key, chosenOn: again ? '' : today() } })
   }
   const chosen = commute.options.find((o) => o.id === commute.chosen)
   const cheapest = commute.options.find((o) => o.id === commute.cheapest)!
+  const way = money.commute.options.find((o) => o.key === money.commute.chosen)
+  const paused = money.commute.options.filter((o) => o !== way && money.rows.some((r) => r.key === o.bill && !r.active))
 
   return (
     <Card className="mb-3">
@@ -50,7 +107,9 @@ function CommuteChoice({ money, change, plan }: { money: MoneyForm; change: Chan
               : commute.options.length > 1
                 ? 'The cheapest of these.'
                 : 'Counted in the plan.'}
+          {paused.length > 0 && ` ${paused.map((o) => o.name).join(', ')} is paused in Bills until you pick it again.`}
         </p>
+        {way && <PayIt way={way} money={money} change={change} month={plan.month} />}
       </div>
     </Card>
   )
@@ -59,9 +118,20 @@ function CommuteChoice({ money, change, plan }: { money: MoneyForm; change: Chan
 export function Commute({ money, change, plan, open, onToggle }: { money: MoneyForm; change: Change; plan: Plan | null; open: boolean; onToggle: () => void }) {
   const form = money.commute
   const priced = plan?.commute
-  const edit = (key: string, next: Partial<CommuteRow>) => change({ commute: { ...form, options: form.options.map((o) => (o.key === key ? { ...o, ...next } : o)) } })
-  const add = (name = '') => change({ commute: { ...form, options: [...form.options, { key: crypto.randomUUID(), id: '', name, monthly: '', perDay: '', card: '' }] } })
-  const remove = (key: string) => change({ commute: { ...form, options: form.options.filter((o) => o.key !== key), chosen: form.chosen === key ? '' : form.chosen } })
+  /** What a bill holds is changed on the bill, and the way follows it. */
+  const edit = (row: CommuteRow, next: Partial<Pick<CommuteRow, 'name' | 'monthly' | 'perDay' | 'card'>>) =>
+    change({
+      commute: { ...form, options: form.options.map((o) => (o.key === row.key ? { ...o, ...next } : o)) },
+      rows: money.rows.map((r) => (r.key === row.bill ? { ...r, name: next.name ?? r.name, amount: next.monthly ?? r.amount, card: next.card ?? r.card } : r)),
+    })
+  const add = (name = '') => change({ commute: { ...form, options: [...form.options, { key: crypto.randomUUID(), id: '', name, monthly: '', perDay: '', card: '', bill: '' }] } })
+  const remove = (row: CommuteRow) => {
+    if (!mayRemove(money, row)) return
+    change({
+      commute: { ...form, options: form.options.filter((o) => o.key !== row.key), chosen: form.chosen === row.key ? '' : form.chosen },
+      rows: money.rows.filter((r) => r.key !== row.bill),
+    })
+  }
   const chosen = priced?.options.find((o) => o.id === priced.chosen)
   const twice = chosen ? money.everyday.filter((e) => LOOKS_LIKE_COMMUTE.test(e.name)) : []
 
@@ -94,16 +164,16 @@ export function Commute({ money, change, plan, open, onToggle }: { money: MoneyF
             const price = priced?.options.find((o) => o.id === row.id)
             return (
               <div key={row.key} className="group flex flex-wrap items-center gap-2">
-                <input aria-label="Way to the office" placeholder="Public transport, season parking…" className={`${field} min-w-40 flex-1`} value={row.name} onChange={(e) => edit(row.key, { name: e.target.value })} />
-                <MoneyInput className="w-32" label={`${row.name || 'Way'} each month`} placeholder="each month" value={row.monthly} onChange={(text) => edit(row.key, { monthly: text })} />
-                <MoneyInput className="w-32" label={`${row.name || 'Way'} each office day`} placeholder="each day" value={row.perDay} onChange={(text) => edit(row.key, { perDay: text })} />
-                <select aria-label={`${row.name || 'Way'} paid with`} className={`${field} w-32`} value={row.card} onChange={(e) => edit(row.key, { card: e.target.value })}>
+                <input aria-label="Way to the office" placeholder="Public transport, season parking…" className={`${field} min-w-40 flex-1`} value={row.name} onChange={(e) => edit(row, { name: e.target.value })} />
+                <MoneyInput className="w-32" label={`${row.name || 'Way'} each month`} placeholder="each month" value={row.monthly} onChange={(text) => edit(row, { monthly: text })} />
+                <MoneyInput className="w-32" label={`${row.name || 'Way'} each office day`} placeholder="each day" value={row.perDay} onChange={(text) => edit(row, { perDay: text })} />
+                <select aria-label={`${row.name || 'Way'} paid with`} className={`${field} w-32`} value={row.card} onChange={(e) => edit(row, { card: e.target.value })}>
                   <option value="">Bank or cash</option>
                   {money.cards.map((c) => <option key={c.key} value={c.key}>{c.name || 'New card'}</option>)}
                 </select>
                 <span className="w-28 text-right text-sm tabular-nums text-zinc-300">{price ? rm(price.monthly_sen) : ''}</span>
                 <span className="w-16">{price && priced!.options.length > 1 && price.id === priced!.cheapest && <Tag>cheapest</Tag>}</span>
-                <TrashButton label={`Remove ${row.name || 'way'}`} onClick={() => remove(row.key)} />
+                <TrashButton label={`Remove ${row.name || 'way'}`} onClick={() => remove(row)} />
               </div>
             )
           })}

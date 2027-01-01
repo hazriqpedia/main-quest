@@ -122,7 +122,7 @@ export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): 
           },
         ]
 
-  const everyday = everydayOf(setup)
+  const everyday = everydayOf(setup, month)
   return {
     schema_version: SCHEMA_VERSION,
     month,
