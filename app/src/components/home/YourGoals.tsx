@@ -24,6 +24,9 @@ const link = 'underline decoration-zinc-700 underline-offset-4 hover:decoration-
 const words = (large: boolean) => `block ${large ? 'text-lg font-medium' : 'text-base'} text-zinc-100`
 const Signal = ({ children }: { children: string }) => <span className="block text-sm text-zinc-300">{children}</span>
 
+/** Past a month the number only weighs on the reader. */
+const howLong = (days: number) => (days > 30 ? 'a while' : `${days} days`)
+
 /** Claude's own next step for a goal, when it has one not used yet. */
 const ideaFor = (goal: GoalView, data: LifeData) => {
   const offered = goalSaid(data, goal.year, goal.id)?.check?.next?.trim().slice(0, 200)
@@ -85,7 +88,7 @@ function Weight({ data, write, days, telling, onAnswer, onAnswered, onEnd }: Row
   return (
     <>
       <span className="min-w-0 flex-1">
-        {days !== null && <Signal>{pause_ended ? `Your pause ended ${shortDate(pause_ended)}` : `No weigh-in for ${days} days`}</Signal>}
+        {days !== null && <Signal>{pause_ended ? `Your pause ended ${shortDate(pause_ended)}` : `No weigh-in for ${howLong(days)}`}</Signal>}
         <span className={words(days !== null)}>{days !== null ? 'Weigh in to see where you are' : step}</span>
         <a href="#/life/health" data-goal={WEIGHT} className={`text-sm text-zinc-500 ${link}`}>{title}</a>
         {paused_until && <Paused id={WEIGHT} title={title} until={paused_until} write={write} onEnd={onEnd} />}
@@ -114,7 +117,7 @@ function Goal({ goal, data, write, days, telling, asking, onTick, onAnswer, onAn
         </span>
       )}
       <span className="min-w-0 flex-1">
-        {days !== null && <Signal>{track.pause_ended ? `Your pause ended ${shortDate(track.pause_ended)}` : goal.link ? `Quiet for ${days} days` : `No step ticked for ${days} days`}</Signal>}
+        {days !== null && <Signal>{track.pause_ended ? `Your pause ended ${shortDate(track.pause_ended)}` : goal.link ? `Quiet for ${howLong(days)}` : `No step ticked for ${howLong(days)}`}</Signal>}
         {step && <span className={words(days !== null)}>{step.text}</span>}
         <a href={`#/life/goals/${goal.year}`} data-goal={goal.id} className={`${step ? 'text-sm text-zinc-500' : words(days !== null)} ${link}`}>{goal.title}</a>
         {figure && <span className="block text-sm text-zinc-500">{figure}</span>}
