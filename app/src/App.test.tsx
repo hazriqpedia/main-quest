@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeEach(() => {
@@ -107,5 +107,40 @@ describe('header', () => {
     expect(screen.getByRole('link', { name: '← This month' }).getAttribute('href')).toBe('#/month/2026-09')
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('aria-current')).toBe('page')
+  })
+})
+
+describe('This month', () => {
+  const at = (when: string) => vi.setSystemTime(new Date(when))
+  const tab = () => screen.getByRole('link', { name: 'Finance' }).getAttribute('href')
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['Date'] }))
+  afterEach(() => void vi.useRealTimers())
+
+  it('opens the month it is from its first day, also while looking at an older one', async () => {
+    at('2027-01-01T08:00:00')
+    await open('#/month/2026-12')
+    expect(tab()).toBe('#/month/2027-01')
+    expect(screen.getByRole('link', { name: 'This month' }).getAttribute('href')).toBe('#/month/2027-01')
+  })
+
+  it('says when the month before is still open, and not once it is closed', async () => {
+    at('2027-01-01T08:00:00')
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, json: async () => (url.includes('/months') ? { '2026-12': 'open' } : {}) }))
+    await open('#/month/2027-01')
+    expect((await screen.findByText(/December 2026 is still open/)).querySelector('a')!.getAttribute('href')).toBe('#/month/2026-12')
+    cleanup()
+    vi.resetModules()
+    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, json: async () => (url.includes('/months') ? { '2026-12': 'closed' } : {}) }))
+    await open('#/month/2027-01')
+    expect(screen.queryByText(/is still open/)).toBeNull()
+  })
+
+  it('moves on when the month turns in a tab left open', async () => {
+    at('2026-12-31T23:58:00')
+    await open('#/about')
+    expect(tab()).toBe('#/month/2026-12')
+    at('2027-01-01T00:02:00')
+    fireEvent(window, new Event('focus'))
+    expect(tab()).toBe('#/month/2027-01')
   })
 })

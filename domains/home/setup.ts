@@ -12,10 +12,14 @@ export function ageOn(birthday: string, today: string): number {
   return today < turns(birthday, years) ? years - 1 : years
 }
 
+/** The first days of January, when the greeting says so. */
+export const isNewYear = (today: string) => /-01-0[1-3]$/.test(today)
+
 export function greeting({ name, birthday, payday, today }: { name: string; birthday: string; payday: number | undefined; today: string }): string {
   const who = name.trim()
   const hello = (words: string) => (who ? `${words}, ${who}` : words)
   if (birthday && birthday < today && turns(birthday, ageOn(birthday, today)) === today) return hello('Happy birthday')
+  if (isNewYear(today)) return hello('Happy New Year')
   if (payday !== undefined && payDate(today.slice(0, 7), payday) === today) return hello('Payday')
   return who ? `Hello, ${who}` : 'Hello there'
 }

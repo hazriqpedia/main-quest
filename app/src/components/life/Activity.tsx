@@ -6,7 +6,8 @@ import { demo } from '../../api.ts'
 import { quiet, secondary } from '../../form.ts'
 import { dayLabel, shortDate } from '../../format.ts'
 import { bedtime, hours } from '../life-year/words.ts'
-import { Card, Fold, Section } from '../ui.tsx'
+import { CardLabel } from '../CardLabel.tsx'
+import { Card, Fold } from '../ui.tsx'
 import { Columns } from './Columns.tsx'
 import { SleepBands } from './SleepBands.tsx'
 import { useHealthImport } from './useHealthImport.ts'
@@ -117,21 +118,15 @@ export function SleepAndMovement({ activity }: { activity: Summary }) {
   const timed = activity.last_nights.some((n) => n.bed && n.wake)
   const stepped = activity.weeks.some((w) => w.steps_per_day !== null)
   return (
-    <Section title="Sleep and movement" icon="calendar" label="Sleep and movement">
-      <Card className="space-y-5 p-5">
-        <p className="text-sm leading-relaxed text-zinc-200">{activity.story}</p>
-        {(timed || stepped) && (
-          <div className="grid gap-8 lg:grid-cols-2">
-            {timed && <div className="pl-10"><SleepBands nights={activity.last_nights} /></div>}
-            {stepped && <StepBars weeks={activity.weeks} average={activity.steps_average} />}
-          </div>
-        )}
-        <Fold title="See the details" found="against earlier weeks, and week by week"><Details activity={activity} /></Fold>
-        <p className="text-[10px] text-zinc-500">
-          {stepped && 'Steps come from the one device that counted most each day, so a new device can look like a change. '}A ring, watch or phone estimates; it is not a medical reading.
-        </p>
-      </Card>
-    </Section>
+    <div className="space-y-5">
+      <p className="text-sm leading-relaxed text-zinc-200">{activity.story}</p>
+      {timed && <div className="pl-10"><SleepBands nights={activity.last_nights} /></div>}
+      {stepped && <StepBars weeks={activity.weeks} average={activity.steps_average} />}
+      <Fold title="See the details" found="against earlier weeks, and week by week"><Details activity={activity} /></Fold>
+      <p className="text-xs text-zinc-500">
+        {stepped && 'Steps come from the one device that counted most each day, so a new device can look like a change. '}A ring, watch or phone estimates; it is not a medical reading.
+      </p>
+    </div>
   )
 }
 
@@ -142,7 +137,7 @@ function NewExport({ through, imported, folder, reload }: { through: string; imp
   return (
     <div className="space-y-2 text-xs text-zinc-400">
       <p className={imported?.due ? 'text-zinc-100' : 'text-zinc-300'}>
-        {imported?.ready ? 'A newer export is in your folder.' : imported?.due ? 'Time for a new export.' : `Bring in days after ${shortDate(through)}`}
+        {imported?.ready ? 'A newer Apple Health export is in your folder.' : imported?.due ? 'Time for a new Apple Health export.' : `Bring in days after ${shortDate(through)}`}
       </p>
       {imported?.ready ? (
         <button type="button" className={secondary} disabled={demo || reading} onClick={() => void read()}>{label}</button>
@@ -167,10 +162,10 @@ function NewExport({ through, imported, folder, reload }: { through: string; imp
 export function ImportCard({ activity, imported, folder, reload }: { activity: Summary; imported: Upkeep | undefined; folder: string | null; reload: () => void }) {
   return (
     <section aria-label="From Apple Health">
-      <Card className="space-y-3 p-5">
-        <p className="text-xs uppercase tracking-wider text-zinc-500">From Apple Health</p>
+      <Card className="space-y-3">
+        <CardLabel icon="todo">{imported?.due || imported?.ready ? 'To do' : 'From Apple Health'}</CardLabel>
         <NewExport through={activity.through} imported={imported} folder={folder} reload={reload} />
-        <p className="text-[10px] text-zinc-500">Records up to {shortDate(activity.through)}{imported?.last && `, imported ${shortDate(imported.last)}`}.</p>
+        <p className="text-xs text-zinc-500">Records up to {shortDate(activity.through)}{imported?.last && `, imported ${shortDate(imported.last)}`}.</p>
       </Card>
     </section>
   )

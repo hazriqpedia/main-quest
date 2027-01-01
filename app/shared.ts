@@ -1,4 +1,5 @@
 /** What passes between the dev server and the browser. */
+import type { Tip } from '../domains/life/tips.ts'
 import type { z } from 'zod'
 import type { goalsFileSchema, Narrative, Point, profileSchema } from '../core/schemas.ts'
 import type { Checklist } from '../domains/money/checklist.ts'
@@ -71,6 +72,8 @@ export type LifeData = ReturnType<typeof lifeOverview> & {
   profile_version: string | null
   view: LifeView | null
   view_outdated: boolean
+  /** Up to three pieces of public advice that fit the records, chosen by script. */
+  tips: Tip[]
   /** What Claude thinks of the goals of each year but this one, by year. */
   year_views: Record<string, { view: GoalsYearView | null; can_write: boolean; outdated: boolean }>
   problem: string | null
@@ -416,6 +419,8 @@ export interface HomeData {
   month: { month: string; story: Story | null; planned: Fit | null }
   /** "Hello, Sam", or the day's own greeting. */
   hello: string
+  /** The first days of January only: the year that begins, its theme and how many goals it has. */
+  new_year: { year: number; first_day: boolean; theme: string | null; goals: number } | null
   /** This month's pay, statement and due days, and the next few. */
   dates: MonthDates
   /** Whether the coming month fits the pay, by Planning's own forecast. */

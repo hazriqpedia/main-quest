@@ -15,14 +15,15 @@ describe('weight plan', () => {
   })
 
   it('compares the pace needed with the recent pace', () => {
-    // 14 kg over 106 days; 6 kg in the last 42 days.
-    expect(plan(history)).toMatchObject({ needed_per_week_kg: 0.92, recent_per_week_kg: 1, status: 'on_track', too_fast: true })
-    expect(plan([weigh('2026-10-01', 100), weigh('2026-11-12', 99)]).status).toBe('behind')
+    // 14 kg over 109 days from the latest weigh-in; 6 kg in the last 42 days.
+    expect(plan(history)).toMatchObject({ needed_per_week_kg: 0.9, recent_per_week_kg: 1, status: 'on_track', too_fast: false })
+    expect(plan(history, { goal: { ...goal, by: '2027-02-01' } }).too_fast).toBe(true)
+    expect(plan([weigh('2026-10-01', 100), weigh('2026-10-20', 99.6), weigh('2026-11-12', 99)]).status).toBe('behind')
     expect(plan([weigh('2026-10-01', 100)])).toMatchObject({ recent_per_week_kg: null, status: 'unknown', projected_date: null })
   })
 
   it('projects when the goal is reached at the recent pace', () => {
-    expect(plan(history).projected_date).toBe('2027-02-21')
+    expect(plan(history).projected_date).toBe('2027-02-18')
   })
 
   it('marks steps on the way, and the one just passed', () => {
@@ -50,9 +51,18 @@ describe('weight plan', () => {
     expect(plan(history, { goal: { ...goal, target_kg: 50 } }).too_low).toBe(true)
   })
 
-  it('counts the weeks weighed in a row', () => {
-    expect(plan([weigh('2026-10-28', 96), weigh('2026-11-04', 95), weigh('2026-11-11', 94)]).weeks_in_a_row).toBe(3)
-    expect(plan([weigh('2026-10-01', 100)])).toMatchObject({ weeks_in_a_row: 0, days_since: 45 })
+  it('says no pace from two weigh-ins, or from old ones', () => {
+    expect(plan([weigh('2026-10-01', 100), weigh('2026-11-12', 99)])).toMatchObject({ recent_per_week_kg: null, status: 'unknown', projected_date: null })
+    expect(plan(history, { today: '2026-12-20' })).toMatchObject({ recent_per_week_kg: null, status: 'unknown', days_since: 38 })
+  })
+
+  it('asks for the same pace until the next weigh-in', () => {
+    expect(plan(history, { today: '2026-12-01' }).needed_per_week_kg).toBe(plan(history).needed_per_week_kg)
+  })
+
+  it('keeps a mark once passed, through a heavier day', () => {
+    const marks = plan([...history, weigh('2026-11-14', 95.6)]).milestones
+    expect(marks.find((m) => m.id === 'five')?.reached).toBe(true)
   })
 })
 

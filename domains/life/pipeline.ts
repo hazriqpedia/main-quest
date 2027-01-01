@@ -22,6 +22,9 @@ import { goalPatterns } from './patterns.ts'
 import { goalNumbers, habitRecord, recently, timeAhead } from './progress.ts'
 import { readiness } from './readiness.ts'
 import { habitWeek, weightPlan } from './weight.ts'
+import { readFoodDays } from './food-days-file.ts'
+import { smallSteps, weightHistory, withoutSlips } from './weight-history.ts'
+import { healthSaid } from './weight-said.ts'
 import { lifeSchema, type Life } from './schemas.ts'
 
 /** Goes with the figures, since the chat reads the facts without the skill that explains them. */
@@ -107,13 +110,17 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
   for (const goal of years.flatMap((y) => y.goals)) tracks[goal.id] = goalTrack(goal, { today, held: heldFor(goal), numbers: numbersFor(goal), waiting: waitingFor(goal) })
 
   const seenDays = (activity?.days ?? []).filter(moreThanSteps).map((d) => d.date)
+  const steady = withoutSlips(weighIns)
   const plan = weightPlan({
-    weighIns,
+    weighIns: steady,
     goal: life.health.weight_goal,
     height_cm: profile?.about.height_cm,
     screening_bmi: PUBLIC.hajj.health_assessment_above_bmi,
     today,
   })
+  const goal = life.health.weight_goal
+  const history = weightHistory({ weighIns: steady, goal, today })
+  const steps = smallSteps({ weighIns: steady, goal, plan, today })
 
   return {
     life,
@@ -130,7 +137,7 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
     year_basis,
     /** The weight goal and the weekly habits through this year, to stand beside the goals. */
     body_track: {
-      weight: weightTrack(plan, life.health.weight_goal, weighIns, today),
+      weight: weightTrack(plan, life.health.weight_goal, steady, today),
       habits: life.health.habits.map((h) => habitTrack(h, [...h.done, ...healthTicks(h.title, activity?.days ?? [])], follows(h.title) ? seenDays : [], today)),
     },
     /** Goals parked for later, in no year. */
@@ -158,16 +165,28 @@ export function lifeOverview(paths: DataPaths, now = new Date()) {
     profile,
     weigh_ins: weighIns,
     weight: plan,
+    /** Earlier losses, the longest, the pace held, and the loss under way. */
+    weight_history: history,
+    /** The next small step, and one just reached to stay around. */
+    small_steps: steps,
+    /** What the top of Health says, by script. */
+    health_said: healthSaid({ plan, history, steps, goal, weighIns: steady }),
+    /** Days a week food was bought out. A count only: no shop or amount. Not part of what makes a view old. */
+    food_days: quietly(() => readFoodDays(paths)),
     habits: life.health.habits.map(({ id, title, per_week, was, done }) => {
       // Days Apple Health shows count too. They are worked out here, never written into the habit.
       const recorded = new Set(healthTicks(title, activity?.days ?? []))
-      const week = habitWeek({ per_week, was, done: [...done, ...recorded] }, today)
+      const all = { per_week, was, done: [...done, ...recorded] }
+      const mark = (d: { date: string; done: boolean }) => ({ ...d, recorded: recorded.has(d.date) })
+      const week = habitWeek(all, today)
       return {
         id,
         title,
         per_week,
         follows: activity ? (follows(title)?.kind ?? null) : null,
-        week: { ...week, days: week.days.map((d) => ({ ...d, recorded: recorded.has(d.date) })) },
+        week: { ...week, days: week.days.map(mark) },
+        /** The week before, still open to a late tick. */
+        last_week: habitWeek(all, new Date(Date.parse(today) - 7 * 86_400_000).toISOString().slice(0, 10)).days.map(mark),
       }
     }),
     activity: moved && { ...moved, story: activityStory(moved) },

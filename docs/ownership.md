@@ -16,7 +16,7 @@ Every screen, skill, rule and doc has one owner, who is accountable for each del
 | Life › Year | `#/life` | life-coach | financial-advisor, data-scientist |
 | Goals | `#/life/goals` | life-coach | data-scientist; financial-advisor when a goal follows an account |
 | Career | `#/life/career` | life-coach | financial-advisor (if pay stops, policies) |
-| Health | `#/life/health` | life-coach | data-scientist; security for the Apple Health import |
+| Health | `#/life/health` | life-coach | data-scientist; security for the Apple Health import and what comes from Belanja |
 | Start 2027 | `#/rollover` | life-coach | financial-advisor |
 | This month | `#/month` | financial-advisor | data-scientist; security for statements, Belanja and receipts |
 | Review | `#/review` | financial-advisor | data-scientist |
@@ -73,9 +73,9 @@ An owner decides what its skill asks, judges and says. Running one that reads re
 
 | Code | Owner |
 |---|---|
-| `domains/money/`: `compute`, `score`, `health`, `habits`, `usual`, `insights`, `story`, `year-spending` and the `*-facts` files. `domains/life/`: `progress`, `activity`, `patterns`, `readiness`, `late-nights` | data-scientist |
+| `domains/money/`: `compute`, `score`, `health`, `habits`, `usual`, `insights`, `story`, `year-spending` and the `*-facts` files. `domains/life/`: `progress`, `activity`, `patterns`, `readiness`, `late-nights`, `weight`, `weight-history`, `food-days` | data-scientist |
 | `domains/money/benchmarks.ts`, `domains/money/tax-catalog.ts` | financial-advisor |
-| `domains/life/proverbs.ts` | life-coach |
+| `domains/life/proverbs.ts`, `domains/life/tips.ts`, `domains/life/weight-said.ts` | life-coach |
 | `.claude/settings.json`, `.githooks/`, `.npmrc`, `.github/dependabot.yml`, `RUNS_PROGRAMS` in `eslint.config.js`, `localOnly` in `app/vite.config.ts`. In `app/server/`: `security.ts`, `assist.ts`, `maskedCopy.ts`, `documents.ts`, `loanLook.ts`, `belanjaSync.ts`, `receiptsScan.ts`. `domains/money/redact.ts`. Backup, restore and Keychain in `core/` | security |
 | Navigation in `app/src/App.tsx`, shared components in `app/src/components/`, `core/plain.ts`, `assets/logo/` | designer |
 | The rest of `core/`, `app/server/` and `scripts/`, `fixtures/`, the tests, CI | engineer |

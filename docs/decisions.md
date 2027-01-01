@@ -564,3 +564,32 @@ Claude's view of a year had the plan's figures but was not told to test goals ag
 - **A row never invites to raise a goal already met** (`product-owner` over `life-coach`): “Keep it, or choose something else?”
 - **Two targets for one account stay two** (`financial-advisor`): both screens show the difference, and neither writes the other, since the account's own feeds the month's score.
 - **A habit's times a week can change,** counted from that week; earlier weeks keep their number. Its word no longer disappears each January.
+
+## 2026-12-31 (Health becomes a plan)
+
+Asked for: a Health page that helps with a weight goal, honest and realistic, with Claude saying what to do next, and Design 2.0. Items 111 to 113. The page recorded well and never said what to aim for next.
+
+- **The history leads the page** (the user's choice; `life-coach`, `designer` and `product-owner` wanted it quieter). `user` found "keep it off once" too early for anyone still on the way, so the headline says what to do: keep weighing in.
+- **If an earlier loss came back, the app says so, never why.** A long time without a weigh-in may be shown beside it; the records cannot tell cause from coincidence.
+- **An earlier loss is 3 kg, not 5% of the weight** (`data-scientist` wanted 5% for the headline). The count at the top has to be the same as the list under it. One reading at odds with both its close neighbours is taken for a slip.
+- **Holding steady is not losing** (`data-scientist`): a loss is timed until within 1 kg of its lowest, and it is back up only after regaining half of it and 3 kg. A loss still kept off means the page never says they all came back.
+- **The page states the pace, Claude gives the verdict** (`life-coach`). With both judging, one said realistic and the other a stretch. From a weigh-in over 28 days old it says neither.
+- **Tips and labels follow the date of the records.** Older than 28 days (10 for purchases), they bring up no tip, and the card stops saying “last 4 weeks”.
+- **A pace needs three weigh-ins everywhere.** Health judged from two while Goals needed three, and Claude read the looser one.
+- **One small step at a time, no quarter marks** (`designer` wanted them): they would be four more dates to miss. The step is 2% of the start so that no single day can fake it. Staying at a step for a few weeks is advice, with nothing to save.
+- **Eating out is a neutral count** (the user's choice now, not in Q2). Days with a purchase, not meals; compared only when both stretches were logged alike, since more logging looks just like more eating.
+- **Tips come from read pages only,** picked by script, one at a time. `product-owner` wanted them later; the user asked for them.
+- **Last week can still be ticked** (part of 103), streaks are gone from the screen, and To do asks for a weigh-in after 14 days, without a date.
+
+## 2027-01-01 (The first day of a new year)
+
+Asked for: a proper check of every screen on 1 January, and a small New Year touch. The app was opened with its clock moved to several dates on invented data. Items 99 and 114.
+
+- **“This month” always means this month.** For the first seven days it used to open the month before, to finish it, also when that month was already closed. Now the month itself opens, and says so when the one before is still open.
+- **A day that turns in an open tab is noticed.** The month moves on and the Dashboard and Life read their data again. Nothing is reloaded, so a Claude run or half-typed words are not lost (`product-owner`).
+- **Unpaid bills are on the Dashboard by name from the first day** (99). They come from the plan until something is typed, and last month's stay until they are ticked. Closing last month is asked for only after that.
+- **A year is not compared or looked back on until one of its months is closed** (`product-owner`). On day one Life › Year said pay “stayed about the same”.
+- **Happy New Year for three days,** after a birthday and before payday, with the year's theme and goals under it. It bursts once, on the first.
+- **The invented data has one date.** Some demo pages followed the real calendar and came up empty in January.
+- **Tests name their own day.** One passed every day of 2026 and failed on the first of 2027.
+- **Left out** (`product-owner`): a year-in-review screen, new Claude runs, and more rows in To do.

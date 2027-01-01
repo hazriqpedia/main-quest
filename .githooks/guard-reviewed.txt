@@ -11,3 +11,8 @@ fdcc15f app/server/records.test.ts
 58a3e99 domains/money/statement.test.ts
 f5fbdc7 domains/money/statement.test.ts
 65e86f5 domains/money/tax.test.ts
+# Invented amounts and an account number in tests that came to equal a figure in the data later.
+# The user looked at them on 2027-01-01 and accepts amounts like these. Changed since.
+41bcfcc core/guard.test.ts
+bfa17f0 core/guard.test.ts
+a0ad786 domains/money/regular.test.ts

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 /** The Dashboard against the real data service, on a throwaway copy of invented data. */
-import { cleanup, render, screen, within } from '@testing-library/react'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { fitOf, nextUp, stepTitle } from '../../../domains/money/next.ts'
@@ -19,6 +19,8 @@ let paths: DataPaths
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('en-CA')
 
 beforeEach(() => {
+  // One known day, whatever day the tests run on; a test about another day says so.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T12:00:00') })
   root = mkdtempSync(join(tmpdir(), 'main-quest-home-'))
   cpSync(join(import.meta.dirname, '..', '..', '..', 'fixtures', 'data'), root, { recursive: true })
   paths = dataPaths(root)
@@ -29,6 +31,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
   rmSync(root, { recursive: true, force: true })
 })
 
@@ -73,7 +76,7 @@ describe('Dashboard', () => {
     writeFileSync(paths.log('2026-10'), JSON.stringify({ ...JSON.parse(readFileSync(paths.log('2026-10'), 'utf8')), settled: [] }))
     const records = readRecords(paths, '2026-10')
     const { steps } = nextUp({ month: '2026-10', today: '2026-10-20', closed: false, setup: records.setup!, owed: preview(paths, '2026-10', now).owed, to_read: [], counted_to: null, plan: records.plan })
-    const bills = readHome(paths, now).todo.filter((t) => t.keep)
+    const bills = readHome(paths, now).todo.filter((t) => t.keep && t.id.startsWith('month'))
     expect(bills.map((b) => b.title)).toContain(stepTitle(steps.find((s) => s.items.length > 0)!))
     for (const bill of bills) expect(bill.href).toBe('#/month/2026-10')
   })
@@ -238,6 +241,78 @@ describe('Dashboard', () => {
     render(<Dashboard />)
     await screen.findByRole('link', { name: 'Look back on 2026' })
     expect(screen.queryByRole('link', { name: /Start 20/ })).toBeNull()
+  })
+
+  /** Every row of To do that is about money owed, as one text. */
+  const bills = (when: string) => readHome(paths, new Date(`${when}T12:00:00`)).todo.filter((t) => t.keep).map((t) => [t.title, t.detail].filter(Boolean).join(': '))
+
+  it('names every unpaid bill on 1 January, last month’s too, and writes nothing', () => {
+    const log = JSON.parse(readFileSync(paths.log('2026-10'), 'utf8'))
+    writeFileSync(paths.log('2026-12'), JSON.stringify({ ...log, month: '2026-12', salary: { net_rm: 4000, date: '2026-12-28' }, skipped: [], settled: ['electricity', 'demo-card', 'saving-emergency-fund'] }))
+    const rows = bills('2027-01-01')
+    expect(rows.join('\n')).toMatch(/Rent.*from December|from December.*Rent/)
+    const january = rows.filter((r) => !r.includes('from December')).join('\n')
+    for (const name of ['Rent', 'Electricity', 'Demo card', 'Emergency fund']) expect(january).toContain(name)
+    expect(rows.join('\n')).not.toMatch(/Close/)
+    expect(existsSync(paths.log('2027-01'))).toBe(false)
+  })
+
+  it('asks to close last month once everything in it is ticked, and not when it is closed or was never entered', () => {
+    const log = JSON.parse(readFileSync(paths.log('2026-10'), 'utf8'))
+    writeFileSync(paths.log('2026-12'), JSON.stringify({ ...log, month: '2026-12', salary: { net_rm: 4000, date: '2026-12-28' }, skipped: ['streaming', 'road-tax'] }))
+    const todo = (when: string) => readHome(paths, new Date(`${when}T12:00:00`)).todo
+    expect(todo('2027-01-01').find((t) => t.id === 'close_month')).toMatchObject({ title: 'Close December', href: '#/review/2026-12' })
+    expect(todo('2027-01-01').some((t) => t.id === 'money_review')).toBe(false)
+    rmSync(paths.log('2026-12'))
+    expect(todo('2027-01-01').some((t) => t.id === 'close_month')).toBe(false)
+    expect(todo('2026-11-01').some((t) => t.id.startsWith('last-month') || t.id === 'close_month')).toBe(true)
+    mkdirSync(dirname(paths.monthFile('2026-10')), { recursive: true })
+    writeFileSync(paths.monthFile('2026-10'), '{}')
+    expect(todo('2026-11-01').some((t) => t.id.startsWith('last-month') || t.id === 'close_month')).toBe(false)
+  })
+
+  it('wishes a happy new year for three days, with the year’s theme, and bursts only on the first', async () => {
+    const kept = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) })
+    writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [{ id: 'n', year: 2027, title: 'Invented goal', area: 'other', done: false }], happened: [], themes: [{ year: 2027, text: 'Invented theme' }] }))
+    at('2027-01-01')
+    render(<Dashboard />)
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('Happy New Year')
+    expect(screen.getByTestId('firework')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Your 2027: Invented theme · 1 goal' }).getAttribute('href')).toBe('#/life/goals/2027')
+    expect(screen.getByRole('link', { name: 'Goals 2027' }).textContent).toContain('the year has just begun')
+    cleanup()
+    at('2027-01-03')
+    render(<Dashboard />)
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('Happy New Year')
+    expect(screen.queryByTestId('firework')).toBeNull()
+    cleanup()
+    at('2027-01-04')
+    render(<Dashboard />)
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).not.toContain('New Year')
+  })
+
+  it('stops asking to look back once it was done in January', () => {
+    const asks = () => readHome(paths, new Date('2027-01-06T12:00:00')).todo.map((t) => t.id)
+    expect(asks()).toEqual(expect.arrayContaining(['look_back', 'money_year']))
+    mkdirSync(dirname(paths.wholeYearView(2026)), { recursive: true })
+    writeFileSync(paths.wholeYearView(2026), JSON.stringify({ written_on: '2026-12-20' }))
+    expect(asks()).toContain('look_back')
+    writeFileSync(paths.wholeYearView(2026), JSON.stringify({ written_on: '2027-01-02' }))
+    expect(asks()).not.toContain('look_back')
+  })
+
+  it('asks again when the day turns in an open tab', async () => {
+    const asked = vi.fn(async () => ({ ok: true, status: 200, json: async () => readHome(paths) }))
+    vi.stubGlobal('fetch', asked)
+    vi.setSystemTime(new Date('2026-12-31T23:58:00'))
+    render(<Dashboard />)
+    expect((await screen.findByText('Thursday 31 December'))).toBeTruthy()
+    fireEvent(window, new Event('focus'))
+    expect(asked).toHaveBeenCalledTimes(1)
+    vi.setSystemTime(new Date('2027-01-01T00:02:00'))
+    fireEvent(window, new Event('focus'))
+    expect(await screen.findByText('Friday 1 January')).toBeTruthy()
   })
 
   it('keeps offering to start the year, above the upkeep, until it has a goal of its own', async () => {

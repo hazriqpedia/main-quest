@@ -19,6 +19,7 @@ import { PageFooter, PageHeader, type PageScore } from '../components/Page.tsx'
 import { Card } from '../components/ui.tsx'
 import { YourMonth } from '../components/YourMonth.tsx'
 import { monthLabel } from '../format.ts'
+import { useToday } from '../useToday.ts'
 
 const nameOf = (month: string) => monthLabel(month).split(' ')[0]!
 
@@ -42,7 +43,9 @@ export function Dashboard() {
   const load = useCallback(() => {
     api<HomeData>('home').then(setData).catch((reason: Error) => setError(reason.message))
   }, [])
-  useEffect(load, [load])
+  // Again when the day turns in an open tab, without throwing away what is being typed.
+  const day = useToday()
+  useEffect(load, [load, day])
 
   if (error) return <Card className="text-sm text-zinc-300">Could not load: {error}</Card>
   if (!data) return <p className="text-sm text-zinc-500">Loading…</p>
@@ -53,8 +56,15 @@ export function Dashboard() {
       <PageHeader score={scoreOf(data)}>
         <p className="text-sm text-zinc-400">{longDay(data.today)}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:pr-52 sm:text-5xl">
-          <Greeting hello={data.hello} />
+          <Greeting hello={data.hello} newYear={data.new_year} />
         </h1>
+        {data.new_year && (data.new_year.theme || data.new_year.goals > 0) && (
+          <p className="mt-3 text-base text-zinc-200 sm:pr-52">
+            <a href={`#/life/goals/${data.new_year.year}`} className="underline decoration-zinc-700 underline-offset-4 hover:decoration-zinc-400">
+              {[data.new_year.theme ? `Your ${data.new_year.year}: ${data.new_year.theme}` : `Your ${data.new_year.year}`, data.new_year.goals > 0 ? `${data.new_year.goals} ${data.new_year.goals === 1 ? 'goal' : 'goals'}` : ''].filter(Boolean).join(' · ')}
+            </a>
+          </p>
+        )}
         <p className="mt-2 text-sm text-zinc-400 sm:pr-52">{dayLine(data.todo)}</p>
         {focus && <MainPoint focus={focus} />}
       </PageHeader>

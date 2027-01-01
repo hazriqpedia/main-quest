@@ -50,6 +50,8 @@ export function splitTodo(list: TodoItem[]): { shown: TodoItem[]; rest: TodoItem
 }
 
 const WEEK = 7
+/** What the ids of last month's unpaid rows begin with. */
+export const LAST_MONTH = 'last-month'
 
 /** One line under the greeting: how pressing the list is. */
 export function dayLine(list: TodoItem[]): string {
@@ -58,7 +60,9 @@ export function dayLine(list: TodoItem[]): string {
   const soon = list.filter((i) => i.days !== null && i.days >= 0 && i.days <= WEEK).length
   const things = (n: number) => `${n} thing${n === 1 ? '' : 's'}`
   const parts = [late ? `${things(late)} overdue` : '', soon ? `${late ? soon : things(soon)} due within a week` : ''].filter(Boolean)
-  return parts.length ? `${parts.join(', ')}.` : `${things(list.length)} to do, nothing pressing.`
+  if (parts.length) return `${parts.join(', ')}.`
+  // Without a due day nothing counts as late, yet a month that has gone is not "nothing pressing".
+  return list.some((i) => i.id.startsWith(LAST_MONTH)) ? `${things(list.length)} to do. Last month still has something unpaid.` : `${things(list.length)} to do, nothing pressing.`
 }
 
 export interface AheadMonth {

@@ -143,7 +143,13 @@ export function MoneyYear({ year }: { year: number }) {
           </div>
         </>
       ) : (
-        <p className="text-sm text-zinc-400">Nothing you bought in {year} is recorded yet. Bring in what there is below.</p>
+        <div>
+          {year === data.now && Number(data.today.slice(5, 7)) <= 2 && <h1 className="mb-2 text-2xl font-semibold text-zinc-100">{year} has just begun.</h1>}
+          <p className="text-sm text-zinc-400">
+            Nothing you bought in {year} is recorded yet.{data.fill.belanja.length > 0 && ' Bring in what there is below.'}
+            {year === data.now && data.years.includes(year - 1) && <> <a href={`#/money-year/${year - 1}`} className="text-zinc-200 underline decoration-zinc-600 underline-offset-4 hover:text-zinc-100">See what {year - 1} was spent on</a></>}
+          </p>
+        </div>
       )}
       {gapsFirst && gaps}
       {something && (data.card ? (
@@ -202,7 +208,7 @@ export function MoneyYear({ year }: { year: number }) {
         </>
       )}
 
-      {!gapsFirst && gaps}
+      {!gapsFirst && (something || data.fill.belanja.length > 0 || data.fill.statements.length > 0) && gaps}
       {something && <Fold {...fold('how')} title="How this is counted"><HowCounted s={s} /></Fold>}
       {data.problems.length > 0 && <p className="mt-6 text-xs text-zinc-500">{data.problems.join(' ')}</p>}
     </>

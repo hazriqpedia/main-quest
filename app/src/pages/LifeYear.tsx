@@ -50,6 +50,7 @@ function Answer({ data }: { data: YearData }) {
         {year === data.now && <Tag>so far</Tag>}
       </h1>
       <p className="mt-2 max-w-4xl text-2xl font-semibold leading-snug text-zinc-100">{data.answer}</p>
+      {data.fresh && <p className="mt-2 text-sm text-zinc-400">It fills in as the months close. Until then, <a href={`#/life/${year - 1}`} className={link}>look back on {year - 1}</a> or <a href={`#/life/goals/${year}`} className={link}>open the goals of {year}</a>.</p>}
       <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
         {recap.goals.total > 0 && <Figure label="Goals done" value={`${recap.goals.done} of ${recap.goals.total}`} />}
         {figures.map((f) => <Figure key={f.id} label={FIGURES[f.id].label} value={FIGURES[f.id].show(f.value)} note={note(f)} />)}

@@ -10,6 +10,12 @@ describe('greeting', () => {
     expect(greeting({ ...base, name: ' ' })).toBe('Hello there')
     expect(greeting({ ...base, name: '', today: '2026-11-25' })).toBe('Payday')
   })
+  it('wishes a happy new year for three days, after a birthday and before payday', () => {
+    for (const day of ['01', '02', '03']) expect(greeting({ ...base, today: `2027-01-${day}` })).toBe('Happy New Year, Sam')
+    expect(greeting({ ...base, today: '2027-01-04' })).toBe('Hello, Sam')
+    expect(greeting({ ...base, payday: 1, today: '2027-01-01' })).toBe('Happy New Year, Sam')
+    expect(greeting({ ...base, birthday: '1994-01-01', today: '2027-01-01' })).toBe('Happy birthday, Sam')
+  })
   it('pays on the last day of a month too short for the payday', () => {
     expect(greeting({ ...base, payday: 31, today: '2026-11-30' })).toBe('Payday, Sam')
   })

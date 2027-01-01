@@ -83,5 +83,6 @@ describe('the line under the greeting', () => {
     expect(dayLine([item(-1), item(3), item(30)])).toBe('1 thing overdue, 1 due within a week.')
     expect(dayLine([item(2), item(3)])).toBe('2 things due within a week.')
     expect(dayLine([item(null), item(30)])).toBe('2 things to do, nothing pressing.')
+    expect(dayLine([{ ...item(null), id: 'last-month-pay' }, item(30)])).toBe('2 things to do. Last month still has something unpaid.')
   })
 })

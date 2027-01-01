@@ -76,7 +76,7 @@ export function writeDemoLife(paths: DataPaths) {
     ],
     learning: [{ id: 'l1', title: 'Finish the statistics course', done: true, done_on: '2026-05-14' }],
     wins: [{ id: 'w1', date: '2026-08-20', text: 'Ran the team’s first open day' }],
-    health: { weight_goal: { target_kg: 72, start_kg: 80, start_date: '2026-06-01' }, habits: [{ id: 'w1', title: 'Walk 30 minutes', per_week: 2, done: [] }] },
+    health: { weight_goal: { target_kg: 74, by: '2027-06-30', start_kg: 83.2, start_date: '2026-06-07' }, habits: [{ id: 'w1', title: 'Walk 30 minutes', per_week: 2, done: [] }] },
     themes: [{ year: 2026, text: 'Fewer things, done well' }],
     felt: [{ year: 2025, on: '2025-12-28', parts: { work: 3, money: 2, health: 3, people: 4, faith: 4, growth: 2, rest: 3, home: 5 } }],
   }
@@ -110,7 +110,8 @@ export function writeDemoLife(paths: DataPaths) {
     imported_on: THROUGH,
     through: THROUGH,
     days: days(),
-    weigh_ins: [...weighed('2024-10-06', 81.4, 6, 0.5), ...weighed('2025-05-04', 82.1, 7, 0.4), ...weighed('2026-06-07', 83.2, 9, 0.6)],
+    // Two losses that came back, and one under way.
+    weigh_ins: [...weighed('2024-10-06', 83.4, 18, 0.35), ...weighed('2025-07-06', 83.1, 11, 0.45), ...weighed('2026-06-07', 83.2, 9, 0.2)],
     sources: {
       steps: [{ from: '2024-09-01', to: THROUGH, days: 720 }, { from: SECOND_FROM, to: THROUGH, days: 140 }],
       sleep: [{ from: '2024-09-01', to: THROUGH, days: 690 }],

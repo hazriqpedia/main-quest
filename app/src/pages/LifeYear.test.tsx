@@ -120,4 +120,13 @@ describe('Life › Year', () => {
     expect(regions()).toEqual(['Your journey', 'Your years side by side'])
     expect(screen.queryByText('How this is counted')).toBeNull()
   })
+
+  it('does not compare or look back on a year that has just begun', async () => {
+    now = new Date(2027, 0, 1, 12)
+    await open(2027)
+    expect(await screen.findByText('2027 has just begun.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'look back on 2026' }).getAttribute('href')).toBe('#/life/2026')
+    expect(screen.queryByText(/stayed about the same/)).toBeNull()
+    expect(screen.queryByText(/Write a look back on 2027/)).toBeNull()
+  })
 })

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Life, LifeData } from '../../../shared.ts'
 import { api } from '../../api.ts'
+import { useToday } from '../../useToday.ts'
 
 export function useLife() {
   const [data, setData] = useState<LifeData>()
@@ -13,7 +14,9 @@ export function useLife() {
       .then(setData)
       .catch((reason: Error) => setError(reason.message))
   }, [])
-  useEffect(load, [load])
+  // Also when a day turns in an open tab: what can be ticked today is the server's to say.
+  const day = useToday()
+  useEffect(load, [load, day])
 
   const write = useCallback(
     async (change: (life: Life) => Life) => {

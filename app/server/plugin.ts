@@ -119,22 +119,24 @@ export function localApi(): Plugin {
           checkRead(request.headers)
           if (demo) runDemo(DEMO, { loans: true, life: true, splits: true })
           const paths = demo ? dataPaths(DEMO) : dataPaths()
+          // The invented data ends here, so every page of it is read as of this day.
+          const asOf = demo ? new Date(2026, 9, 31, 12) : undefined
 
           if (route === 'GET /dashboard') {
-            return send(200, { source: demo ? 'fixtures' : 'data', ...loadMonths(paths) })
+            return send(200, { source: demo ? 'fixtures' : 'data', ...loadMonths(paths, asOf) })
           }
           if (route === 'GET /year') {
             const year = Number(url.searchParams.get('year'))
             if (!Number.isInteger(year) || year < 1950 || year > 2100) return send(400, { error: 'Give a year, like ?year=2026.' })
-            return send(200, readYear(paths, year, demo ? new Date(2026, 9, 31) : undefined))
+            return send(200, readYear(paths, year, asOf))
           }
-          if (route === 'GET /money-year') return send(200, readMoneyYear(paths, Number(url.searchParams.get('year')), demo ? new Date(2026, 9, 31) : undefined))
+          if (route === 'GET /money-year') return send(200, readMoneyYear(paths, Number(url.searchParams.get('year')), asOf))
           if (route === 'GET /rollover') {
             const asked = url.searchParams.get('year')
             if (asked !== null && !/^\d{4}$/.test(asked)) return send(400, { error: 'Give a year, like ?year=2026.' })
-            return send(200, readRollover(paths, asked ? Number(asked) : undefined))
+            return send(200, readRollover(paths, asked ? Number(asked) : undefined, asOf))
           }
-          if (route === 'GET /home') return send(200, readHome(paths))
+          if (route === 'GET /home') return send(200, readHome(paths, asOf))
           if (route === 'GET /assist') return send(200, { conversations: demo ? [] : listConversations(paths) })
           if (request.method === 'GET' && url.pathname.startsWith('/assist/')) {
             return send(200, readConversation(paths, url.pathname.slice('/assist/'.length)))
@@ -145,11 +147,11 @@ export function localApi(): Plugin {
             return send(200, loanScan(paths, month))
           }
           if (route === 'GET /months') return send(200, monthStates(paths))
-          if (route === 'GET /savings') return send(200, readSavings(paths))
+          if (route === 'GET /savings') return send(200, readSavings(paths, asOf))
           if (route === 'GET /about') return send(200, loadAbout(paths))
-          if (route === 'GET /life') return send(200, readLife(paths))
-          if (route === 'GET /credit') return send(200, readCredit(paths))
-          if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year'))))
+          if (route === 'GET /life') return send(200, readLife(paths, asOf))
+          if (route === 'GET /credit') return send(200, readCredit(paths, asOf))
+          if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year')), asOf))
           if (route === 'GET /splits') return send(200, readSplitPage(paths))
           if (route === 'GET /receipts') return send(200, readReceiptsFor(paths, month))
 
