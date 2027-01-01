@@ -175,6 +175,89 @@ describe('Planning', () => {
     expect(file().commute.chosen).toBeUndefined()
   })
 
+  describe('paying for the way to the office', () => {
+    const bill = () => file().commitments.find((c: { name: string }) => /^(Season|Station) parking$/.test(c.name))
+    const way = () => file().commute.options.find((o: { id: string }) => o.id === 'season-parking')
+    const payIt = () => screen.getByRole('checkbox', { name: 'Pay it on This month' }) as HTMLInputElement
+    const choice = () => within(screen.getByRole('group', { name: 'Getting to work' }))
+
+    /** Season parking at 120 a month and 10 a day, with the train beside it. */
+    async function chosen() {
+      const { setup, setupVersion } = readRecords(paths, '2026-10')
+      saveSetup(paths, {
+        ...setup!,
+        commute: { days_per_week: 3, chosen: 'season-parking', options: [{ id: 'season-parking', name: 'Season parking', monthly_rm: 120, per_day_rm: 10 }, { id: 'train', name: 'Train', monthly_rm: 0, per_day_rm: 7 }] },
+      }, setupVersion)
+      await open('Getting to the office')
+    }
+
+    it('makes the monthly part a bill from this month, with a day, and counts it once', async () => {
+      await chosen()
+      expect(left()).toContain('RM 985.00')
+      expect(screen.queryByRole('textbox', { name: 'Renew by day' })).toBeNull()
+      fireEvent.click(payIt())
+      await waitFor(() => expect(bill()).toMatchObject({ kind: 'bill', utility: false, amount_rm: 120, started: '2026-10', active: true }), SAVED)
+      expect(way().bill_id).toBe(bill().id)
+      expect(bill().due_day).toBeUndefined()
+      // The same is left; only its place changed.
+      expect(left()).toContain('RM 985.00')
+      type('Renew by day', '12')
+      await waitFor(() => expect(bill().due_day).toBe(12), SAVED)
+      expect(readRecords(paths, '2026-10').plan!.totals.everyday_sen).toBe(120000 + 13000)
+    })
+
+    it('keeps one price and name, whichever is edited', async () => {
+      await chosen()
+      fireEvent.click(payIt())
+      type('Season parking each month', '131')
+      await waitFor(() => expect([bill()?.amount_rm, way().monthly_rm]).toEqual([131, 131]), SAVED)
+      unfold('Bills')
+      fireEvent.click(screen.getByRole('button', { name: /^Season parking.*not a utility/ }))
+      type('Season parking amount', '142')
+      await waitFor(() => expect([bill().amount_rm, way().monthly_rm]).toEqual([142, 142]), SAVED)
+      type('Name', 'Station parking')
+      await waitFor(() => expect([bill()?.name, way().name]).toEqual(['Station parking', 'Station parking']), SAVED)
+    })
+
+    it('pauses the bill while another way is chosen, and resumes it after', async () => {
+      await chosen()
+      fireEvent.click(payIt())
+      await waitFor(() => expect(bill()?.active).toBe(true), SAVED)
+      fireEvent.click(choice().getByRole('button', { name: /^Train/ }))
+      await waitFor(() => expect(bill().active).toBe(false), SAVED)
+      expect(screen.getByText(/Season parking is paused in Bills/)).toBeTruthy()
+      // Paid by the day only, so there is nothing to list each month.
+      expect(screen.queryByRole('checkbox', { name: 'Pay it on This month' })).toBeNull()
+      fireEvent.click(choice().getByRole('button', { name: /^Season parking/ }))
+      await waitFor(() => expect(bill().active).toBe(true), SAVED)
+    })
+
+    it('is an estimate again once unticked or removed from Bills, at its last price', async () => {
+      await chosen()
+      fireEvent.click(payIt())
+      type('Season parking each month', '131')
+      await waitFor(() => expect(bill()?.amount_rm).toBe(131), SAVED)
+      fireEvent.click(payIt())
+      await waitFor(() => expect(bill()).toBeUndefined(), SAVED)
+      expect(way()).toEqual({ id: 'season-parking', name: 'Season parking', monthly_rm: 131, per_day_rm: 10 })
+      fireEvent.click(payIt())
+      await waitFor(() => expect(way().bill_id).toBeTruthy(), SAVED)
+      unfold('Bills')
+      fireEvent.click(within(screen.getByRole('region', { name: 'Bills' })).getByRole('button', { name: 'Remove Season parking' }))
+      await waitFor(() => expect(way().bill_id).toBeUndefined(), SAVED)
+      expect(payIt().checked).toBe(false)
+    })
+
+    it('keeps the bill when asked and told no', async () => {
+      await chosen()
+      fireEvent.click(payIt())
+      await waitFor(() => expect(bill()).toBeTruthy(), SAVED)
+      vi.stubGlobal('confirm', () => false)
+      fireEvent.click(payIt())
+      expect(payIt().checked).toBe(true)
+    })
+  })
+
   it('splits the plan into needs, wants and savings, and moves a line on a tap', async () => {
     await open('Needs, wants and savings')
     const wants = () => screen.getByRole('region', { name: 'Wants' })

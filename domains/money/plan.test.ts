@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { everydayOf } from './everyday.ts'
 import { planBasis } from './plan-facts.ts'
 import { forecastTo, planFor, uncovered, type LastStatement } from './plan.ts'
 import { setupSchema, type Setup } from './schemas.ts'
@@ -180,6 +181,38 @@ describe('getting to the office', () => {
     expect(plan.totals.balance_sen).toBe(94600)
     expect(plan.forecast[0]!.left_sen).toBe(planFor(setup({ commute }), MONTH).forecast[0]!.left_sen! - 38400)
     expect(plan.split!.lines.find((l) => l.key === 'commute')).toEqual({ key: 'commute', label: 'Season parking', sen: 38400, share: 'need', set: false })
+  })
+
+  describe('with its monthly part as a bill', () => {
+    const bill = { id: 'pass', name: 'Season parking', kind: 'bill', utility: false, amount_rm: 150, card_id: 'blue', started: MONTH, active: true, variable: false }
+    const linked = (change: object = {}, options: object = {}) =>
+      setup({
+        commute: { ...commute, chosen: 'season', options: commute.options.map((o) => (o.id === 'season' ? { ...o, bill_id: 'pass', ...options } : o)) },
+        commitments: [...base.commitments, { ...bill, ...change }],
+      })
+    const estimate = planFor(setup({ commute: { ...commute, chosen: 'season' } }), MONTH)
+
+    it('counts it once: the same is left, and only what each office day costs stays in everyday', () => {
+      const plan = planFor(linked(), MONTH)
+      expect(plan.totals.balance_sen).toBe(estimate.totals.balance_sen)
+      expect(plan.totals.everyday_sen).toBe(estimate.totals.everyday_sen - 15000)
+      expect(plan.cards.blue!.estimate_sen).toBe(estimate.cards.blue!.estimate_sen)
+      expect(plan.forecast.map((m) => m.left_sen)).toEqual(estimate.forecast.map((m) => m.left_sen))
+      // Still the whole price where ways are compared.
+      expect(plan.commute!.options[1]!.monthly_sen).toBe(38400)
+    })
+
+    it('has no everyday line when the bill is all of it', () => {
+      expect(everydayOf(linked({}, { per_day_rm: 0 }), MONTH).map((e) => e.id)).toEqual(['food', 'water'])
+    })
+
+    it('goes back to the estimate while the bill is paused, not started, or gone', () => {
+      const line = (s: Setup, month = MONTH) => everydayOf(s, month).find((e) => e.id === 'commute')!.amount_rm
+      expect(line(linked())).toBe(234)
+      expect(line(linked({ active: false }))).toBe(384)
+      expect(line(linked(), '2026-10')).toBe(384)
+      expect(line(linked({}, { bill_id: 'nothing' }))).toBe(384)
+    })
   })
 
   it('refuses a chosen way that is not listed', () => {

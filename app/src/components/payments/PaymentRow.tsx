@@ -144,7 +144,7 @@ export function PaymentRow({ row, money, plan, open, onToggle, onChange, onRemov
               {!loans && (
                 <label className={`${labelled} max-w-48`}>
                   Type
-                  <select className={`${field} mt-1 w-full`} value={row.kind} onChange={(e) => onChange({ kind: e.target.value as Kind })}>
+                  <select className={`${field} mt-1 w-full`} value={row.kind} onChange={(e) => onChange({ kind: e.target.value as Kind, ...(isLoan ? { started: '' } : {}) })}>
                     {Object.entries(KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>

@@ -257,6 +257,29 @@ describe('Dashboard', () => {
     expect(existsSync(paths.log('2027-01'))).toBe(false)
   })
 
+  it('gives a bill a line of its own from a week before its day until it is ticked, and never names it twice', () => {
+    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+    const due = (day?: number) => writeFileSync(paths.setup, JSON.stringify({ ...setup, commitments: [...setup.commitments, { id: 'pass', name: 'Season pass', kind: 'bill', utility: false, amount_rm: 63.47, started: '2027-02', active: true, variable: false, ...(day ? { due_day: day } : {}) }] }))
+    const rows = (when: string) => readHome(paths, new Date(`${when}T12:00:00`)).todo.filter((t) => t.keep && `${t.title} ${t.detail ?? ''}`.includes('Season pass'))
+    due(12)
+    expect(rows('2027-02-04').map((t) => t.title)).not.toContain('Pay Season pass')
+    expect(rows('2027-02-04')).toHaveLength(1)
+    expect(rows('2027-02-05')).toEqual([{ id: 'month-pay-pass', title: 'Pay Season pass', detail: null, href: '#/month/2027-02', due: '2027-02-12', keep: true, days: 7, late: false }])
+    expect(rows('2027-02-14')).toMatchObject([{ title: 'Pay Season pass', days: -2, late: true }])
+    // Without a day it is only named among the month's bills.
+    due()
+    expect(rows('2027-02-10')).toHaveLength(1)
+    expect(rows('2027-02-10')[0]!.due).toBeNull()
+
+    due(12)
+    const log = JSON.parse(readFileSync(paths.log('2026-10'), 'utf8'))
+    const entered = (settled: string[]) => writeFileSync(paths.log('2027-02'), JSON.stringify({ ...log, month: '2027-02', salary: { net_rm: 4000, date: '2027-02-28' }, income: [], skipped: [], settled }))
+    entered([])
+    expect(rows('2027-03-01').map((t) => t.title)).toContain('Pay Season pass from February')
+    entered(['pass'])
+    expect(rows('2027-02-10')).toEqual([])
+  })
+
   it('asks to close last month once everything in it is ticked, and not when it is closed or was never entered', () => {
     const log = JSON.parse(readFileSync(paths.log('2026-10'), 'utf8'))
     writeFileSync(paths.log('2026-12'), JSON.stringify({ ...log, month: '2026-12', salary: { net_rm: 4000, date: '2026-12-28' }, skipped: ['streaming', 'road-tax'] }))

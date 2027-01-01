@@ -304,6 +304,13 @@ describe('still to pay', () => {
     expect(owed()).toContain('streaming')
   })
 
+  it('asks for a bill from the month it starts, on its day, and not before', () => {
+    editJson(paths.setup, (setup) => setup.commitments.push({ id: 'pass', name: 'Season pass', kind: 'bill', utility: false, amount_rm: 63.47, card_id: 'demo-card', due_day: 31, started: '2026-11', active: true, variable: false }))
+    expect(draft(paths, '2026-10', NOW).owed.map((o) => o.id)).not.toContain('pass')
+    writeFileSync(paths.log('2026-11'), JSON.stringify({ ...JSON.parse(readFileSync(paths.log('2026-10'), 'utf8')), month: '2026-11', salary: { net_rm: 4000 }, income: [] }))
+    expect(draft(paths, '2026-11', NOW).owed.find((o) => o.id === 'pass')).toMatchObject({ amount_sen: 6347, due: '2026-11-30' })
+  })
+
   it('dates a card payment from its statement and due days', () => {
     editJson(paths.setup, (setup) => Object.assign(setup.cards[0], { statement_day: 20, due_day: 8 }))
     setCommitment('electricity', { due_day: 15 })

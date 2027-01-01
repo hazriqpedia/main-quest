@@ -438,7 +438,7 @@ export const everydaySchema = z.strictObject({
   share: z.enum(SHARES).optional(),
 })
 
-/** Ways of getting to the office, priced for a usual month. A plan only: never counted as money spent. */
+/** Ways of getting to the office, priced for a usual month. A plan only, except a monthly part the user made a bill (`bill_id`). */
 export const commuteSchema = z.strictObject({
   days_per_week: z.number().int().min(0).max(7),
   options: z.array(
@@ -451,6 +451,8 @@ export const commuteSchema = z.strictObject({
       per_day_rm: rm.default(0),
       /** The card it is paid with. Absent means bank or cash. */
       card_id: idSchema.optional(),
+      /** The payment that carries its monthly part, so it is paid and ticked on This month. That payment holds the price; `monthly_rm` follows it. */
+      bill_id: idSchema.optional(),
     }),
   ),
   /** The option counted in the plan. Absent means none yet. */

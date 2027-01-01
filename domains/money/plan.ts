@@ -253,15 +253,16 @@ export const forecastTo = (setup: Setup, month: string, through: string): Plan['
   forecastOf(setup, month, Math.max(monthIndex(through) - monthIndex(month) + 1, 0))
 
 function forecastOf(setup: Setup, month: string, count = AHEAD_MONTHS): Plan['forecast'] {
-  const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm))) + sum(everydayOf(setup).map((e) => toSen(e.amount_rm)))
+  const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm)))
   return Array.from({ length: count }, (_, i) => {
     const at = addMonths(month, i)
     const due = setup.commitments.filter((c) => isCurrent(c, at) && (!c.due_months || c.due_months.includes(Number(at.slice(5)))))
     const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1) && !isOnce(c))
     const pay = payFor(setup.pay, at)
+    const everyday = sum(everydayOf(setup, at).map((e) => toSen(e.amount_rm)))
     return {
       month: at,
-      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm) - Math.min(toSen(c.for_someone?.back_rm ?? 0), toSen(c.amount_rm)))) - everyMonth : null,
+      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm) - Math.min(toSen(c.for_someone?.back_rm ?? 0), toSen(c.amount_rm)))) - everyMonth - everyday : null,
       due: due.filter((c) => isOnce(c) || (c.due_months && c.due_months.length <= 2)).map((c) => c.name),
       finished: finished.map((c) => c.name),
       freed_sen: sum(finished.map((c) => toSen(c.amount_rm))),
@@ -372,7 +373,7 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
   }
 
   const live = setup.commitments.filter((c) => isCurrent(c, month))
-  const lines = everydayOf(setup)
+  const lines = everydayOf(setup, month)
   const monthly = (list: Commitment[]) => sum(list.map((c) => commitments[c.id]!.monthly_sen))
   const everyday = (list: Setup['everyday']) => sum(list.map((e) => toSen(e.amount_rm)))
   const groups = Object.fromEntries(

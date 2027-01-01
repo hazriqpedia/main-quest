@@ -88,7 +88,12 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
     /** Ways to the office priced at the usual office days; the chosen one is already in the totals. */
     commute: plan.commute && {
       ...plan.commute,
-      options: plan.commute.options.map((o) => ({ ...o, paid_with: cardName(setup.commute!.options.find((c) => c.id === o.id)?.card_id) })),
+      options: plan.commute.options.map((o) => {
+        const way = setup.commute!.options.find((c) => c.id === o.id)
+        const bill = setup.commitments.find((c) => c.id === way?.bill_id && isCurrent(c, month))
+        /** `in_payments`: its monthly part is one of `payments`, under this name. The same money, not a second cost. */
+        return { ...o, paid_with: cardName(way?.card_id), in_payments: bill?.name ?? null }
+      }),
     },
     savings: setup.savings_plan.map((s) => ({ name: s.name, amount_sen: toSen(s.amount_rm) })),
     /** Purchases recorded in the export, bills left out, beside what was planned. */

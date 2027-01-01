@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { addMonths } from '../../../core/month.ts'
+import { addMonths, daysUntil } from '../../../core/month.ts'
 import { billHints } from '../../../domains/money/belanja-bills.ts'
 import { cardDueDate, dayIn, isAuto, isCurrent, isDue, isOnce, payDate, payFor, savingKey } from '../../../domains/money/assemble.ts'
-import { amountNote, endingIn, fitOf, nextUp, paceOf } from '../../../domains/money/next.ts'
+import { amountNote, endingIn, fitOf, NEXT, nextUp, paceOf } from '../../../domains/money/next.ts'
 import type { CardStatement, Commitment, MonthLog, Records, Summary } from '../../shared.ts'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
 import { api, demo } from '../api.ts'
@@ -15,7 +15,7 @@ import { StatementAttach } from '../components/StatementAttach.tsx'
 import { SyncBelanja } from '../components/SyncBelanja.tsx'
 import { MoneyInput } from '../components/MoneyInput.tsx'
 import { MonthTotals } from '../components/MonthTotals.tsx'
-import { NextCard, countdownText } from '../components/NextCard.tsx'
+import { NextCard, countdownText, dueText } from '../components/NextCard.tsx'
 import { PlannedMonth } from '../components/PlannedMonth.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
 import { Card, Section, Tag } from '../components/ui.tsx'
@@ -283,6 +283,9 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     const auto = isAuto(c)
     const last = records.recent[c.id]
     const needsAmount = c.variable && !entered(c.id)
+    const due = c.due_day && !auto ? dayIn(month, c.due_day) : null
+    // Once paid, or outside its own time, a date is only a date.
+    const waiting = (next.phase === 'open' || next.phase === 'ended') && !isPaid(c)
     const note = locked || typing === c.id || !entered(c.id) ? null : amountNote(Number(form.amounts[c.id]!.replaceAll(',', '')), last)
     return (
       <Row
@@ -315,7 +318,11 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
         {!auto && c.card_id && <Tag>{cardName(c.card_id)}</Tag>}
         {c.due_months && <Tag>yearly</Tag>}
         {c.kind === 'installment' && c.ends === month && <Tag>{isOnce(c) ? 'paid once' : 'last payment'}</Tag>}
-        {c.due_day && !auto && <span className="text-xs text-zinc-500">due {c.due_day}</span>}
+        {due && (
+          <span className={`shrink-0 text-xs ${waiting && daysUntil(due, today) <= NEXT.soonDays ? 'text-red-400' : 'text-zinc-500'}`}>
+            {waiting ? dueText(due, today) : `due ${dayLabel(due)}`}
+          </span>
+        )}
         {needsAmount && last !== undefined && !locked && !before && (
           <button type="button" className={quiet} aria-label={`${c.name}: same as last time, ${formatRm(last)}`} onClick={() => setAmount(c.id, show(last))}>same as last</button>
         )}

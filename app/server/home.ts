@@ -3,12 +3,12 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { backupDays, defaultBackupFolder } from '../../core/backup-place.ts'
 import { backupEvery } from '../../core/backup-due.ts'
 import { configuredBackupCopyFolder, configuredBackupEvery, configuredBackupFolder } from '../../core/env.ts'
-import { addMonths, lookBackYear, startYear } from '../../core/month.ts'
+import { addMonths, daysUntil, lookBackYear, startYear } from '../../core/month.ts'
 import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/schemas.ts'
 import { upkeep, type Upkeep } from '../../domains/home/freshness.ts'
-import { aheadByMonth, goodNews, LAST_MONTH, todoList, type Todo } from '../../domains/home/front.ts'
+import { aheadByMonth, BILL_DAYS, goodNews, LAST_MONTH, todoList, type Todo } from '../../domains/home/front.ts'
 import { comingUp } from '../../domains/home/upcoming.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
 import { newerExport } from '../../domains/life/health-import.ts'
@@ -174,22 +174,29 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     })
     const ended = of < month
     const href = `#/month/${of}`
-    const doing = steps.filter((s) => s.items.length > 0)
+    const id = ended ? LAST_MONTH : 'month'
+    const titled = (title: string) => (ended ? `${title} from ${monthName(of)}` : title)
+    // A bill with a day of its own, nearly here or past, gets its own line: inside "Pay 5 bills" its date is lost.
+    const dated = new Set(setup.commitments.filter((c) => c.due_day !== undefined).map((c) => c.id))
+    const ownLine = (i: (typeof steps)[number]['items'][number]) => dated.has(i.id) && i.due !== null && daysUntil(i.due, today) <= BILL_DAYS
+    const alone = steps.flatMap((s) =>
+      s.items.filter(ownLine).map((i): Todo => ({ id: `${id}-${s.kind}-${i.id}`, title: titled(stepTitle({ kind: s.kind, items: [i] })), detail: null, href, due: i.due, keep: true })),
+    )
+    const doing = steps.map((s) => ({ ...s, items: s.items.filter((i) => !ownLine(i)) })).filter((s) => s.items.length > 0)
     const due = (s: (typeof doing)[number]) => s.items.flatMap((i) => (i.due ? [i.due] : [])).sort()[0] ?? null
     // This month: the first step and any other with something overdue. A month that has ended: all of them.
     const shown = doing.filter((s, at) => ended || at === 0 || (due(s) ?? today) < today)
-    const taken = new Set(shown.flatMap((s) => s.items.map((i) => i.id)))
+    const taken = new Set([...shown.flatMap((s) => s.items), ...steps.flatMap((s) => s.items.filter(ownLine))].map((i) => i.id))
     const others = record.owed.filter((o) => !taken.has(o.id)).map((o) => o.name)
-    const id = ended ? LAST_MONTH : 'month'
-    if (shown.length === 0) return [{ id, title: `${others.length} to come this month`, detail: others.join(', '), href, due: null, keep: true }]
-    return shown.map((s, at) => ({
+    if (shown.length === 0) return others.length === 0 ? alone : [...alone, { id, title: `${others.length} to come this month`, detail: others.join(', '), href, due: null, keep: true }]
+    return [...alone, ...shown.map((s, at): Todo => ({
       id: `${id}-${s.kind}`,
-      title: ended ? `${stepTitle(s)} from ${monthName(of)}` : stepTitle(s),
+      title: titled(stepTitle(s)),
       detail: [s.items.length > 1 ? s.items.map((i) => i.name).join(', ') : '', at === 0 && others.length > 0 ? `Still to come: ${others.join(', ')}` : ''].filter(Boolean).join('. ') || null,
       href,
       due: due(s),
       keep: true,
-    }))
+    }))]
   }
   const behind = attempt(() => unpaid(last, unfinished)) ?? []
   const owed = [...behind, ...(attempt(() => unpaid(month, planned)) ?? [])]
