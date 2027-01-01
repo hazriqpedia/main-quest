@@ -9,10 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { BELANJA_FIND, BELANJA_SUMMARY } from '../../../domains/money/belanja-sync.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
+import { facts } from '../../../domains/money/pipeline.ts'
 import type { Runner } from '../../server/assist.ts'
 import { syncMonth } from '../../server/belanjaSync.ts'
 import { loadMonths } from '../../server/dashboardData.ts'
 import { markChecked } from '../../server/checked.ts'
+import { answerSuggestion } from '../../server/suggestions.ts'
 import { saveShops } from '../../server/records.ts'
 import { loadAbout, saveAbout } from '../../server/savings.ts'
 import { Review } from './Review.tsx'
@@ -35,6 +37,9 @@ beforeEach(() => {
     }
     if (new URL(url, 'http://localhost').pathname === '/api/check') {
       return { ok: true, status: 200, json: async () => markChecked(paths, new URL(url, 'http://localhost').searchParams.get('month')!, JSON.parse(options!.body!)) }
+    }
+    if (new URL(url, 'http://localhost').pathname === '/api/suggestion') {
+      return { ok: true, status: 200, json: async () => answerSuggestion(paths, new URL(url, 'http://localhost').searchParams.get('month')!, JSON.parse(options!.body!)) }
     }
     if (new URL(url, 'http://localhost').pathname === '/api/shops' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
@@ -523,5 +528,45 @@ describe('Review', () => {
   it('says when nothing is entered', async () => {
     render(<Review month="2020-01" />)
     expect(await screen.findByText(/Nothing entered for January 2020 yet/)).toBeTruthy()
+  })
+})
+
+describe('last month’s suggestions', () => {
+  const narrate = (improve: unknown[], top?: object) => {
+    const file = JSON.parse(readFileSync(paths.monthFile('2026-09'), 'utf8'))
+    writeFileSync(paths.monthFile('2026-09'), JSON.stringify({ ...file, narrative: { ...file.narrative, top, improve } }))
+  }
+  const saved = () => JSON.parse(readFileSync(paths.suggestions, 'utf8')).answers
+
+  it('asks about three at most, once each, and one tap is kept with its words and told to Claude', async () => {
+    reopen()
+    narrate([{ title: 'invented top', detail: 'd' }, { title: 'Plain line', detail: 'As first said' }, { title: 'Third', detail: 'd' }, 'Fourth'], { title: 'Invented top', detail: 'd' })
+    await open('2026-10')
+    const asked = within(screen.getByRole('region', { name: 'Suggested in September 2026' }))
+    expect(asked.getAllByRole('listitem')).toHaveLength(3)
+    const row = () => within(asked.getByRole('group', { name: 'What became of: Plain line' }))
+    fireEvent.click(row().getByRole('button', { name: 'It worked' }))
+    await waitFor(() => expect(row().getByRole('button', { name: 'It worked' }).getAttribute('aria-pressed')).toBe('true'))
+    expect(saved()).toMatchObject([{ month: '2026-09', title: 'Plain line', detail: 'As first said', answer: 'worked' }])
+    expect(facts(paths, '2026-10').suggestions.last_month.map((s) => s.answer)).toEqual([null, 'worked', null])
+    // The detail written again under the same title: the answer was about the old one, which is kept.
+    narrate([{ title: 'Plain line', detail: 'Said anew' }])
+    expect(saved()).toMatchObject([{ detail: 'As first said' }])
+    // Written again since: what was answered stays known by its words.
+    narrate(['Something else'])
+    expect(facts(paths, '2026-10').suggestions).toMatchObject({ last_month: [{ title: 'Something else', answer: null }], earlier: [{ title: 'Plain line', answer: 'worked' }] })
+    expect(() => answerSuggestion(paths, '2026-10', { title: 'Plain line', answer: 'tried' })).toThrow(/changed/)
+  })
+
+  it('takes an answer back with the same tap, and asks nothing once the month is closed', async () => {
+    narrate(['Plain line'])
+    await open('2026-10')
+    expect(screen.queryByText(/^Suggested in/)).toBeNull()
+    cleanup()
+    reopen()
+    answerSuggestion(paths, '2026-10', { title: 'Plain line', answer: 'skipped' })
+    await open('2026-10')
+    fireEvent.click(screen.getByRole('button', { name: 'Skipped it', pressed: true }))
+    await waitFor(() => expect(saved()).toEqual([]))
   })
 })

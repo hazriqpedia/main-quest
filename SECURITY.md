@@ -40,4 +40,4 @@ Use GitHub's private vulnerability reporting (the Security tab). Do not include 
 
 ## Deleting everything
 
-The data folder and iCloud's Recently Deleted; `~/Backups/main-quest`; the second backup copy and that drive's bin; Claude's logs in `~/.claude/projects`; the Keychain item; and the same on each Mac.
+The data folder and iCloud's Recently Deleted; `~/Backups/main-quest`; the second backup copy and that drive's bin; Claude's logs in `~/.claude/projects`; the Keychain item; the weekly notification (`npm run nudge -- off`); and the same on each Mac.

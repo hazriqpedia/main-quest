@@ -12,6 +12,10 @@ import { PUBLIC, SOURCES } from './benchmarks.ts'
 import { healthScore } from './health.ts'
 import { bmiOf, hajjYear } from './hajj.ts'
 import { weighInsOf } from '../life/activity.ts'
+import { lifeSchema } from '../life/schemas.ts'
+import { readSpendRecord } from './spending-goal-file.ts'
+import { spendingTrack } from './spending-goal.ts'
+import { suggestionFacts } from './suggestions-file.ts'
 import { readActivity } from '../life/activity-file.ts'
 import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
@@ -355,7 +359,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
   const statements = statementsOf(paths, month).filter((s) => s.attached)
   const regular = regularFor(paths, [month])[month] ?? null
-  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular }
+  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular, spending_goals: spendingGoals(paths, month, now), suggestions: suggestionFacts(paths, month) }
   writeJson(paths.facts(month), result)
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]
@@ -364,8 +368,27 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   return result
 }
 
+/** Open goals of the month's year about one kind of spending, each with that month and how the months so far went. */
+function spendingGoals(paths: DataPaths, month: string, now: Date) {
+  try {
+    const goals = existsSync(paths.life) ? readJson(paths.life, lifeSchema).goals : []
+    const mine = goals.filter((g) => g.year === Number(month.slice(0, 4)) && !g.done && !g.let_go && !g.someday && g.link?.kind === 'spending')
+    if (!mine.length) return []
+    const date = today(now)
+    const record = readSpendRecord(paths, enteredMonths(paths, now), readJson(paths.setup, setupSchema).commitments, date)
+    return mine.flatMap((g) => {
+      if (g.link?.kind !== 'spending') return []
+      const { months, ...track } = spendingTrack(g.link, g, record, date)
+      return [{ id: g.id, title: g.title, this_month: months.find((m) => m.month === month) ?? null, category: track.category, from: track.from, under: track.under, over: track.over, unknown: track.unknown, before: track.before }]
+    })
+  } catch {
+    // A goals file that cannot be read is said on Goals; the month is still reviewed.
+    return []
+  }
+}
+
 /** Every month entered: closed ones as saved, open ones worked out fresh. One that cannot be read is left out. */
-function enteredMonths(paths: DataPaths, now: Date): (DraftMonth | ClosedMonth)[] {
+export function enteredMonths(paths: DataPaths, now: Date): (DraftMonth | ClosedMonth)[] {
   const closed = closedMonths(paths)
   const open = monthLogs(paths).flatMap((log) => {
     if (closed.some((c) => c.month === log.month)) return []
@@ -467,7 +490,7 @@ export function writeTaxFacts(paths: DataPaths, year: number, now = new Date()) 
   const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
   const file = read(year)
   const before = read(year - 1)
-  const result = taxFacts({ year, today: date, entries: file?.entries ?? [], figures: file?.figures, dismissed: file?.dismissed, previous: before?.entries ?? null, previousFigures: before?.figures, setup, accounts, logs: monthLogs(paths), statements: statementsForYear(paths, year, setup.cards) })
+  const result = taxFacts({ year, today: date, entries: file?.entries ?? [], figures: file?.figures, dismissed: file?.dismissed, previous: before?.entries ?? null, previousFigures: before?.figures, setup, accounts, logs: monthLogs(paths), statements: statementsForYear(paths, year, setup.cards), filed_on: file?.filed_on })
   writeJson(paths.taxFacts(year), result)
   return result
 }

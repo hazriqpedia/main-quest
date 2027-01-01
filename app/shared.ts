@@ -32,6 +32,7 @@ import type { LoanLook } from './server/loanLook.ts'
 import type { LoanScanResult } from '../domains/money/loan-scan-file.ts'
 import type { LenderGroup, Loan, Loans } from '../domains/money/loans.ts'
 import type { Check } from '../domains/money/checks.ts'
+import type { LastSuggestion } from '../domains/money/suggestions-file.ts'
 import type { RegularPayments } from '../domains/money/regular.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
 import type { Story } from '../domains/money/story.ts'
@@ -40,7 +41,7 @@ import type { scoreMonths } from '../domains/money/score.ts'
 import type { TaxEntry, TaxFigure } from '../domains/money/schemas.ts'
 import type { SplitFiles } from '../domains/money/split-file.ts'
 import type { Found, TaxSummary } from '../domains/money/tax.ts'
-import type { TAX_SOURCES } from '../domains/money/tax-catalog.ts'
+import type { Filing, TAX_SOURCES } from '../domains/money/tax-catalog.ts'
 import type { creditFacts } from '../domains/money/credit.ts'
 import type { BelanjaBill, CreditReport, CreditView, About, Account, AccountEntry, AccountsFile, ClosedMonth, DraftMonth, Everyday, GoldKind, Holds, MonthLog, PayChange, PlanView, LoansView, Purpose, SavingsView, Setup, YearView } from '../domains/money/schemas.ts'
 import type { Receipt } from '../domains/money/schemas.ts'
@@ -90,6 +91,10 @@ export interface TaxData {
   dismissed: string[]
   /** How many entries the year before holds, to point back to it while it is being filed. */
   last_year_entries: number
+  last_year_filed: boolean
+  /** The day this year's return was sent, and by when it has to be. Null while not known. */
+  filed_on: string | null
+  filing: Filing | null
   summary: TaxSummary
   /** In the records, not taken into the ledger yet. */
   found: Found[]
@@ -98,7 +103,7 @@ export interface TaxData {
   years: number[]
   /** This calendar year. */
   now: number
-  source: typeof TAX_SOURCES
+  source: typeof TAX_SOURCES & { list: { url: string; read_on: string } }
 }
 export type { Found, TaxEntry, TaxFigure, TaxSummary }
 
@@ -294,6 +299,8 @@ export interface DashboardData {
   regular: Record<string, RegularPayments>
   /** By month, open months only: what to check first on the card statements, ranked. */
   checks: Record<string, Check[]>
+  /** By month, open months only: what was suggested the month before, and what became of it. */
+  last_suggestions: Record<string, LastSuggestion[]>
   /** By month: what the user noted about it. */
   notes: Record<string, string>
   /** By month: how it went out of 100, what changed since the month before, and what would raise it. */
@@ -400,7 +407,7 @@ export type { Upkeep, Coming }
 
 /** The one thing each of Claude's reviews puts first. */
 export interface Said {
-  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Credit' | 'Savings' | 'Goals' | 'Career' | 'Health'
+  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Credit' | 'Savings' | 'Career'
   href: string
   title: string
   detail: string
@@ -431,7 +438,7 @@ export interface HomeData {
   /** Months the money would last if pay stopped; `regular_only` when usual spending is not known. */
   cushion: { months: number; regular_only: boolean } | null
   hajj_turn: LifeData['hajj_turn']
-  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; /** Days until a year that has not begun. */ starts_in: number | null }[]
+  goals: { year: number; done: number; total: number; /** Days until a year that has not begun. */ starts_in: number | null }[]
   health: {
     weight_kg: number | null
     goal_kg: number | null
@@ -459,3 +466,4 @@ export type { CardStatement }
 export interface SplitsData extends SplitFiles {
   name: string | null
 }
+export type { LastSuggestion }

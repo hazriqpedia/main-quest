@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -101,6 +101,37 @@ describe('Claude’s answer', () => {
     expect(saved).toMatchObject({ summary: 'One relief used.', year: 2026, written_on: '2026-11-15' })
     expect(saved.based_on).toBe(JSON.parse(readFileSync(paths.taxFacts(2026), 'utf8')).based_on)
     expect(existsSync(paths.loansView)).toBe(false)
+  })
+
+  it('keeps every earlier view, and the figures behind each, however soon the next one comes', async () => {
+    const kept = (part: string) => readdirSync(paths.history).filter((n) => n.includes(part)).map((n) => JSON.parse(readFileSync(join(paths.history, n), 'utf8')))
+    for (const summary of ['First.', 'Second.', 'Third.']) await go({ kind: 'plan' }, saying({ ...plan, summary }))
+    expect(kept('plan.view.').map((v) => v.summary).sort()).toEqual(['First.', 'Second.'])
+    expect(kept('-plan.')).toHaveLength(5)
+    const facts = kept('facts-money-plan.')
+    expect(facts).toHaveLength(3)
+    expect(facts[0].based_on).toBe(JSON.parse(readFileSync(paths.planView, 'utf8')).based_on)
+    // The guard takes the app's public figures out of files with this ending.
+    expect(readdirSync(paths.history).filter((n) => n.startsWith('facts-')).every((n) => n.endsWith('.facts.json'))).toBe(true)
+  })
+
+  it('keeps the figures Claude read, not what another screen wrote meanwhile', async () => {
+    const meanwhile: Runner = async function* () {
+      writeFileSync(paths.planFacts, '{"written":"meanwhile"}')
+      yield JSON.stringify(init())
+      yield JSON.stringify(result(JSON.stringify(plan)))
+    }
+    await go({ kind: 'plan' }, meanwhile)
+    const [name] = readdirSync(paths.history).filter((n) => n.startsWith('facts-money-plan.'))
+    expect(readFileSync(join(paths.history, name!), 'utf8')).not.toContain('meanwhile')
+  })
+
+  it('keeps the figures behind the advice of a month, and nothing when the answer is refused', async () => {
+    await go({ kind: 'money', month: '2026-11' }, saying(advice)).catch(() => undefined)
+    const names = existsSync(paths.history) ? readdirSync(paths.history) : []
+    expect(names.some((n) => n.startsWith('facts-months-2026-11.'))).toBe(existsSync(paths.narrative('2026-11')))
+    await expect(go({ kind: 'savings' }, saying({ nothing: true }))).rejects.toThrow()
+    expect((existsSync(paths.history) ? readdirSync(paths.history) : []).some((n) => n.startsWith('facts-') && n.includes('savings'))).toBe(false)
   })
 
   it('is saved for savings and for life', async () => {

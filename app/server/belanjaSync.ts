@@ -28,7 +28,7 @@ import {
   iousResultSchema,
   onlyAdds,
   purchasesIn,
-  readBelanjaSync,
+  readBelanjaNote,
   shareOut,
   summaryResultSchema,
   throughFor,
@@ -251,7 +251,7 @@ export async function syncMonth(
 
   // Others' part of shared bills comes off, so spending is the user's own. What was seen last time is kept for closed IOUs.
   const lateOfMonth = uniqueEntries(later).filter((e) => e.date > through)
-  const shares = shareOut(entries, lateOfMonth, ious, readBelanjaSync(paths, month)?.shared ?? {})
+  const shares = shareOut(entries, lateOfMonth, ious, readBelanjaNote(paths, month)?.shared ?? {})
   const csv = toCsv(entries, shares)
   let purchases
   try {
@@ -270,7 +270,7 @@ export async function syncMonth(
   const diff: Diff = diffRows(current, rows)
   const record = {
     // Kept from last time when Belanja could not say.
-    bills: bills ?? readBelanjaSync(paths, month)?.bills,
+    bills: bills ?? readBelanjaNote(paths, month)?.bills,
     through,
     entries: summary.entries,
     belanja_spending_sen: checked.belanja_spending_sen,

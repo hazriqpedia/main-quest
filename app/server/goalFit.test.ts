@@ -1,10 +1,12 @@
 /** What the plan does for a goal, from the records to the facts Claude reads, and what makes a written view old. All invented. */
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
-import { lifeFacts, lifeOverview, lifeYearFacts, yearBasedOn } from '../../domains/life/pipeline.ts'
+import { makeSmaller, pauseGoal } from '../../domains/life/looks.ts'
+import type { Life } from '../../domains/life/schemas.ts'
+import { lifeFacts, lifeOverview, lifeYearFacts, readLifeFile, yearBasedOn } from '../../domains/life/pipeline.ts'
 import { readSavings } from './savings.ts'
 
 let root: string
@@ -72,6 +74,17 @@ describe('a goal against the plan', () => {
     expect(after[1]).not.toBe(before[1])
   })
 
+  it('stays current after an answer to a slip, also on a goal with only an old first step', () => {
+    edit(paths.life, (v) => void Object.assign((v.goals as object[])[1]!, { first_step: 'Invented first' }))
+    const stamps = () => { const o = lifeOverview(paths, NOW); return [o.based_on, yearBasedOn(o, 2027)] }
+    const before = stamps()
+    const life = (change: (l: Life) => Life) => writeFileSync(paths.life, JSON.stringify(change(readLifeFile(paths))))
+    life((l) => makeSmaller(l, 'read', 'Tiny', '2026-12-28'))
+    expect(stamps()).toEqual(before)
+    life((l) => pauseGoal(l, 'fund', '2027-01-20', '2026-12-28'))
+    expect(stamps()).toEqual(before)
+  })
+
   it('leaves a draft current when its year begins and nothing was changed', () => {
     edit(paths.setup, (v) => void Object.assign(v, { pay: [{ from: '2026-01', net_rm: 9000 }, { from: '2027-01', net_rm: 100 }] }))
     const stamp = (date: string) => yearBasedOn(lifeOverview(paths, new Date(`${date}T10:00:00`)), 2027)
@@ -101,6 +114,24 @@ describe('a goal against the plan', () => {
     expect(read(paths.savingsFacts).before_saving_more).toMatchObject({ short_to_december: { through: '2027-12' }, instalments_with_extra_cost: dear })
     expect(read(paths.planFacts).plan.instalments_with_extra_cost).toEqual(dear)
     expect(read(paths.loansFacts).loans.count).toBeGreaterThan(0)
+  })
+})
+
+describe('what the money review said', () => {
+  const said = (month: string, summary: string) =>
+    writeFileSync(paths.narrative(month), JSON.stringify({ month, based_on: 'x', summary, going_well: [], improve: [], consider: [], watch: [], coming_up: [], questions: [] }))
+
+  it('is the latest month with advice, named, and never one still ahead', () => {
+    rmSync(paths.months, { recursive: true, force: true })
+    expect(lifeFacts(paths, NOW).said_before.month_review).toBeNull()
+    mkdirSync(paths.months, { recursive: true })
+    said('2026-10', 'Invented October')
+    said('2026-11', 'Invented November')
+    said('2027-01', 'Invented January')
+    expect(lifeFacts(paths, NOW).said_before.month_review).toMatchObject({ month: '2026-11', summary: 'Invented November' })
+    // One that cannot be read does not hide the one before it.
+    writeFileSync(paths.narrative('2026-12'), '{}')
+    expect(lifeFacts(paths, NOW).said_before.month_review).toMatchObject({ month: '2026-11' })
   })
 })
 

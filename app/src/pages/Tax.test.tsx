@@ -18,8 +18,10 @@ let paths: DataPaths
 // All invented.
 const entry = (id: string, more: object = {}) => ({ id, date: '2026-04-09', relief: 'prs', item: 'Test fund', amount_rm: 318.45, receipt: false, ...more })
 const NOW = new Date(2026, 11, 6)
+let now = NOW
 
 beforeEach(() => {
+  now = NOW
   root = mkdtempSync(join(tmpdir(), 'main-quest-taxpage-'))
   runDemo(root)
   paths = dataPaths(root)
@@ -31,8 +33,8 @@ beforeEach(() => {
     if (pathname === '/api/tax' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       saveTax(paths, year, sent.value, sent.version)
-      body = readTax(paths, year, NOW)
-    } else if (pathname === '/api/tax') body = readTax(paths, year, NOW)
+      body = readTax(paths, year, now)
+    } else if (pathname === '/api/tax') body = readTax(paths, year, now)
     else throw new Error(`Unexpected request ${pathname}`)
     return { ok: true, status: 200, json: async () => body }
   })
@@ -153,5 +155,48 @@ describe('Tax', () => {
     fireEvent.click(screen.getByRole('button', { name: /Jan|Apr.*Second fund/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(saved().map((e) => e.item)).toEqual(['Test fund']))
+  })
+
+  describe('once the year has ended', () => {
+    const at = (date: string) => { now = new Date(`${date}T10:00:00`); vi.setSystemTime(now) }
+    const one = (more: object = {}) => saveTax(paths, 2026, { schema_version: 1, year: 2026, entries: [entry('a')], ...more }, null)
+
+    it('says by when to file, what is still open, and keeps the day it was sent', async () => {
+      one()
+      at('2027-04-12')
+      await open()
+      expect(screen.getByText(/^File by/).textContent).toContain('30 Apr')
+      const filing = within(screen.getByRole('region', { name: 'Filing' }))
+      expect(filing.getByText(/1 total not confirmed, 1 without a receipt/)).toBeTruthy()
+      fireEvent.change(filing.getByLabelText('Filed on'), { target: { value: '2027-04-10' } })
+      fireEvent.click(filing.getByRole('button', { name: 'Mark as filed' }))
+      expect(await screen.findByText(/^Filed on/, { selector: 'p' })).toBeTruthy()
+      expect(JSON.parse(readFileSync(paths.tax(2026), 'utf8'))).toMatchObject({ filed_on: '2027-04-10', entries: [{ id: 'a' }] })
+      fireEvent.click(screen.getByRole('button', { name: 'Not filed yet' }))
+      await waitFor(() => expect(JSON.parse(readFileSync(paths.tax(2026), 'utf8'))).not.toHaveProperty('filed_on'))
+    })
+
+    it.each([['2027-04-30', /^File by 30 Apr/], ['2027-05-01', /^e-File by 15 May/], ['2027-05-15', /^e-File by 15 May/], ['2027-05-16', /^Late: file now/]])('on %s says the date that still matters', async (date, words) => {
+      one()
+      at(date)
+      await open()
+      expect(screen.getByText(words)).toBeTruthy()
+      if (date > '2027-05-15') expect(screen.queryByText(/LHDN (still )?allows/)).toBeNull()
+    })
+
+    it('cannot be marked before e-Filing opens, and claims no date for a year whose dates are not known', async () => {
+      one()
+      at('2027-01-10')
+      await open()
+      expect(screen.queryByRole('button', { name: 'Mark as filed' })).toBeNull()
+      cleanup()
+      at('2028-01-10')
+      render(<Tax year={2027} />)
+      await screen.findByRole('region', { name: 'Claude’s view' })
+      expect(screen.queryByText(/File by/)).toBeNull()
+      expect(screen.queryByRole('region', { name: 'Filing' })).toBeNull()
+      expect(screen.getByText(/2027’s has not been read/)).toBeTruthy()
+      expect(() => saveTax(paths, 2026, { schema_version: 1, year: 2026, entries: [], filed_on: '2026-04-01' }, null)).toThrow()
+    })
   })
 })

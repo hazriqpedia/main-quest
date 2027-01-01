@@ -8,7 +8,7 @@ import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
 import { isAuto } from '../../domains/money/assemble.ts'
 import { checklistOf } from '../../domains/money/checklist.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
-import { readBelanjaSync } from '../../domains/money/belanja-sync.ts'
+import { readBelanjaNote } from '../../domains/money/belanja-sync.ts'
 import { preview } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
@@ -120,7 +120,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
     belanjaAddedOn: belanjaAddedOn(paths, month),
     closed: existsSync(paths.monthFile(month)),
-    belanjaBills: readBelanjaSync(paths, month)?.bills ?? [],
+    belanjaBills: readBelanjaNote(paths, month)?.bills ?? [],
     statements: statementsOf(paths, month),
     recent: recentAmounts(paths, month),
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
@@ -142,12 +142,23 @@ export function backUp(paths: DataPaths, path: string, { now = new Date(), alway
   if (!existsSync(path)) return
   const prefix = historyPrefix(path)
   mkdirSync(paths.history, { recursive: true })
+  // `life.view.json` begins like `life.json`: only a date straight after the name makes it a copy of this file.
   const recent = readdirSync(paths.history).some(
-    (name) => name.startsWith(prefix) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
+    (name) => name.startsWith(prefix) && /^\d{4}-\d\d-\d\dT/.test(name.slice(prefix.length)) && now.getTime() - statSync(join(paths.history, name)).birthtimeMs < BACKUP_EVERY_MS,
   )
   if (recent && !always) return
   const stamp = now.toISOString().replace(/[:.]/g, '-')
   copyFileSync(path, join(paths.history, `${prefix}${stamp}${extname(path)}`))
+}
+
+/**
+ * Keeps the facts a view was written from. The name still ends in `.facts.json`, so the guard knows the
+ * public figures in it, and begins with `facts-`, so it is never taken for a copy of another file.
+ */
+export function keepFacts(paths: DataPaths, path: string, text: string, now = new Date()) {
+  mkdirSync(paths.history, { recursive: true })
+  const name = historyPrefix(path).replace(/\.facts\.$/, '.')
+  writeFileSync(join(paths.history, `facts-${name}${now.toISOString().replace(/[:.]/g, '-')}.facts.json`), text)
 }
 
 export function checkVersion(path: string, expected: unknown) {
@@ -260,6 +271,28 @@ function statementPath(paths: DataPaths, month: string, card: unknown) {
   const found = cards.find((c) => c.id === card)
   if (!found) throw new RequestError(400, 'That card is not in Setup.')
   return paths.statementPdf(month, found.id)
+}
+
+/**
+ * An export made by hand. How far the last sync went is not true of it, so the note is marked and no longer
+ * trusted for that. It is kept, because only it knows others' part of a shared bill once they have paid.
+ */
+export function saveBelanjaByHand(paths: DataPaths, month: string, csv: unknown, correcting = false, now = new Date()) {
+  const before = existsSync(paths.csv(month)) ? readFileSync(paths.csv(month), 'utf8') : null
+  const rows = saveBelanja(paths, month, csv, correcting)
+  const note = paths.belanjaSync(month)
+  if (csv !== before && existsSync(note)) {
+    backUp(paths, note, { always: true })
+    let last: ReturnType<typeof readBelanjaNote> = null
+    try {
+      last = readBelanjaNote(paths, month)
+    } catch {
+      // One that cannot be read helps nobody, and its copy is in history.
+    }
+    if (last) writeJson(note, { ...last, file_replaced_on: now.toLocaleDateString('en-CA') })
+    else rmSync(note)
+  }
+  return rows
 }
 
 /** Parsed before it is saved, so a wrong file or column shows up straight away. */

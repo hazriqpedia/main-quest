@@ -172,11 +172,25 @@ describe('Goals: a running year', () => {
     await open()
     expect(screen.getAllByText(/Still want it\?/)).toHaveLength(1)
     expect(row('Invented a').getByText(/Quiet since 1 Feb 2026/)).toBeTruthy()
-    fireEvent.click(row('Invented a').getByRole('button', { name: 'Smaller step' }))
-    expect(screen.getByLabelText('Next step: Invented a')).toBeTruthy()
+    expect(screen.getAllByRole('group', { name: /^A way back/ })).toHaveLength(1)
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Make it smaller' }))
+    expect(screen.getByLabelText('A smaller step: Invented a')).toBeTruthy()
     fireEvent.click(row('Invented a').getAllByRole('button', { name: 'Let go' })[0]!)
     await waitFor(() => expect(storedGoal('a').let_go).toBe(true))
     await waitFor(() => expect(row('Invented b').getByText(/Still want it\?/)).toBeTruthy())
+  })
+
+  it('offers a way back after ten days, and Someday only after sixty', async () => {
+    life({ goals: [goal('a', { set_on: '2026-05-20' })] })
+    await open()
+    expect(screen.queryByText(/Still want it\?/)).toBeNull()
+    expect(row('Invented a').queryByRole('button', { name: 'Someday' })).toBeNull()
+    fireEvent.click(row('Invented a').getByRole('button', { name: 'Still on it' }))
+    fireEvent.click(await screen.findByRole('button', { name: /what got in the way/ }))
+    fireEvent.change(screen.getByLabelText(/What got in the way/), { target: { value: 'Rain' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(JSON.parse(readFileSync(paths.life, 'utf8')).looks).toEqual([{ goal: 'a', on: '2026-06-10', answer: 'keep', got_in_way: 'Rain' }]))
+    await waitFor(() => expect(screen.queryByRole('group', { name: /^A way back/ })).toBeNull())
   })
 
   it('changes the title, area and target of a goal, and keeps the target it had', async () => {
@@ -632,7 +646,9 @@ describe('Goals: a year gone by', () => {
     await open(2025)
     fireEvent.click(screen.getByRole('button', { name: 'Carry to 2026' }))
     await waitFor(() => expect(stored().goals.at(-1)).toMatchObject({ title: 'Invented b', year: 2026, carried_from: 2025, steps: [{ id: 't', text: 'Left part' }] }))
-    for (const key of ['slipped', 'set_on']) expect(stored().goals.at(-1)).not.toHaveProperty(key)
+    expect(stored().goals.at(-1)).not.toHaveProperty('slipped')
+    // It begins the day it is carried, so it has not slipped yet.
+    expect(stored().goals.at(-1).set_on).toBe('2026-06-10')
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Carry to 2026' })).toBeNull())
   })
 
@@ -640,5 +656,63 @@ describe('Goals: a year gone by', () => {
     life({ goals: [fund(5000, { year: 2025, done: true })] })
     await open(2025)
     expect(row('Fill the fund').getByText('RM 1,000 to RM 1,150')).toBeTruthy()
+  })
+})
+
+describe('Goals: following a figure', () => {
+  /** Invented exports: seven full months of food, then one still running. */
+  const bought = (from: number, to: number, each: number, through?: string) => {
+    for (let m = from; m <= to; m++) {
+      const month = `2026-0${m}`
+      const last = through ?? new Date(2026, m, 0).toLocaleDateString('en-CA')
+      const days = Array.from({ length: 9 }, (_, i) => `${month}-${String(1 + i * 2).padStart(2, '0')}`).filter((d) => d <= last)
+      writeFileSync(paths.csv(month), ['Date,Amount,Type,Category,Notes', ...[...days, last].map((d) => `${d},${each + m},expense,Food,Contoh Kitchen`)].join('\n'))
+    }
+  }
+
+  it('lets a goal already written follow a kind of spending, and says each month plainly', async () => {
+    at('2026-08-05')
+    bought(1, 7, 61)
+    bought(8, 8, 70, '2026-08-04')
+    life({ goals: [goal('a', { title: 'Eat out less', area: 'money', why: 'Rest', by: '2026-11' })] })
+    await open()
+    unfold('Eat out less')
+    fireEvent.click(row('Eat out less').getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'A kind of spending' }))
+    type('Kind of spending', 'food')
+    fireEvent.click(screen.getByRole('button', { name: /^Use RM/ }))
+    expect(storedGoal('a')).not.toHaveProperty('link')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(storedGoal('a').link).toMatchObject({ kind: 'spending', category: 'food', since: '2026-08-05', before: { months: 7 } }))
+    expect(storedGoal('a')).toMatchObject({ why: 'Rest', was_by: [{ by: '2026-11' }] })
+    expect((await screen.findAllByText(/^RM \d+ of RM \d+, up to/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/^Under/)).toBeNull()
+  })
+
+  it('asks once when a month goes over, and never counts it against the goal', async () => {
+    at('2026-08-20')
+    bought(7, 7, 20)
+    bought(8, 8, 70, '2026-08-19')
+    life({ goals: [goal('a', { title: 'Eat out less', area: 'money', link: { kind: 'spending', category: 'food', limit_rm: 480, since: '2026-08-02' } })] })
+    await open()
+    expect(row('Eat out less').getByText(/^RM \d+ over RM 480, up to 19 Aug$/)).toBeTruthy()
+    expect(row('Eat out less').getByText(/Each month stands on its own/)).toBeTruthy()
+    expect(row('Eat out less').getByRole('button', { name: 'Add one small step' })).toBeTruthy()
+    fireEvent.click(row('Eat out less').getByRole('button', { name: 'Still on it' }))
+    await waitFor(() => expect(row('Eat out less').queryByText(/went past the limit/)).toBeNull())
+  })
+
+  it('says before saving that a saving was already there this year', async () => {
+    life({ goals: [goal('a', { title: 'Save more', area: 'money' })] })
+    await open()
+    unfold('Save more')
+    fireEvent.click(row('Save more').getByRole('button', { name: 'Edit' }))
+    fireEvent.click(screen.getByRole('button', { name: 'One of my savings' }))
+    const fund = readLife(paths).accounts.find((a) => a.id === 'demo-fund')!
+    type('Which saving', fund.name)
+    type('Target', '1')
+    expect(screen.getByRole('status').textContent).toContain('counts as reached once saved')
+    type('Target', '900000')
+    expect(screen.queryByText(/counts as reached/)).toBeNull()
   })
 })

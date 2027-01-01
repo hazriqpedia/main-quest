@@ -2,6 +2,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readJson } from '../../core/files.ts'
+import { lastSuggestions, type LastSuggestion } from '../../domains/money/suggestions-file.ts'
 import { narrativeSchema } from '../../core/schemas.ts'
 import { isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
@@ -63,6 +64,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
   statements: Record<string, CardStatement[]>
   regular: Record<string, RegularPayments>
   checks: Record<string, Check[]>
+  last_suggestions: Record<string, LastSuggestion[]>
   /** By month: what the user noted about it. */
   notes: Record<string, string>
   scores: Record<string, ScoreView>
@@ -122,6 +124,18 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     try {
       const found = checksOf(paths, month, statements[month] ?? [], regular[month] ?? null)
       if (found.length) checks[month] = found
+    } catch (error) {
+      problems.push((error as Error).message)
+    }
+  }
+
+  // Asked while the month is open: after that its review is written.
+  const last_suggestions: Record<string, LastSuggestion[]> = {}
+  for (const { month, status } of months) {
+    if (status === 'closed') continue
+    try {
+      const asked = lastSuggestions(paths, month)
+      if (asked.length) last_suggestions[month] = asked
     } catch (error) {
       problems.push((error as Error).message)
     }
@@ -208,6 +222,7 @@ export function loadMonths(paths: DataPaths, now = new Date()): {
     statements,
     regular,
     checks,
+    last_suggestions,
     notes,
     months,
     stories: Object.fromEntries(months.map((m, i) => [m.month, storyOf(m, months[i - 1], planned[m.month])])),

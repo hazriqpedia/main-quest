@@ -303,7 +303,10 @@ export const taxFileSchema = z
     figures: z.array(taxFigureSchema).optional(),
     /** Keys of records offered and set aside as not for tax. */
     dismissed: z.array(z.string().min(1)).optional(),
+    /** The day the return for this year was sent. Left out until then. */
+    filed_on: z.iso.date().optional(),
   })
+  .refine((f) => f.filed_on === undefined || f.filed_on > `${f.year}-12-31`, { message: 'filed before the year had ended' })
   .refine((f) => new Set((f.figures ?? []).map((x) => x.relief)).size === (f.figures ?? []).length, { message: 'two totals for one relief' })
   .refine((f) => new Set(f.entries.map((e) => e.id)).size === f.entries.length, { message: 'two entries share an id' })
   .refine((f) => f.entries.every((e) => e.date.startsWith(`${f.year}-`)), { message: 'an entry is dated outside the year' })
@@ -605,10 +608,12 @@ export const belanjaSyncFileSchema = z.strictObject({
   shared: z.record(z.string(), sen).default({}),
   /** The month's bills, as a hint beside This month's ticks. Never counted. Absent until Belanja has answered for them. */
   bills: z.array(belanjaBillSchema).optional(),
+  /** The day a file added by hand took the place of what was synced: how far it went is no longer true, the shared bills are. */
+  file_replaced_on: z.iso.date().optional(),
 })
 
 /** The same, read into a preview with what the scripts add: is the month over, and how many days are left. */
-export const belanjaSyncSchema = belanjaSyncFileSchema.omit({ schema_version: true, month: true, shared: true, bills: true }).extend({
+export const belanjaSyncSchema = belanjaSyncFileSchema.omit({ schema_version: true, month: true, shared: true, bills: true, file_replaced_on: true }).extend({
   month_ended: z.boolean(),
   days_left: z.number().int().nonnegative(),
 })
@@ -871,6 +876,14 @@ export const checkedFileSchema = z.strictObject({
   checked: z.array(z.strictObject({ month: monthSchema, key: z.string().trim().min(1), on: z.iso.date() })),
 })
 export type CheckedFile = z.infer<typeof checkedFileSchema>
+
+export const SUGGESTION_ANSWERS = ['skipped', 'tried', 'worked'] as const
+/** What became of Claude's suggestions, in the words they had, by the month that suggested them. */
+export const suggestionsFileSchema = z.strictObject({
+  schema_version: version,
+  answers: z.array(z.strictObject({ month: monthSchema, title: z.string().min(1), detail: z.string().nullable(), answer: z.enum(SUGGESTION_ANSWERS), on: z.iso.date() })),
+})
+export type SuggestionsFile = z.infer<typeof suggestionsFileSchema>
 
 export type ReceiptFound = z.infer<typeof receiptFoundSchema>
 export type Receipt = z.infer<typeof receiptSchema>

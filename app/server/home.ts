@@ -26,6 +26,7 @@ import type { HomeData, Said } from '../shared.ts'
 import { loadMonths } from './dashboardData.ts'
 import { planOf, readLoansView, readPlanView } from './plan.ts'
 import { taxGlance } from './tax.ts'
+import { fileBy, filingFor } from '../../domains/money/tax-catalog.ts'
 import { creditGlance } from './credit.ts'
 import { readLife } from './life.ts'
 import { readRollover } from './rollover.ts'
@@ -38,20 +39,12 @@ const shortDay = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateStri
 
 const monthName = (month: string) => new Date(`${month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' })
 
-/** How much of the calendar year has passed, as a whole percent, for a date `YYYY-MM-DD`. */
-export function yearGonePct(today: string): number {
-  const year = Number(today.slice(0, 4))
-  const start = Date.UTC(year, 0, 1)
-  const end = Date.UTC(year + 1, 0, 1)
-  return Math.round(((Date.parse(today) - start) / (end - start)) * 100)
-}
-
 /** Of what Career checks, these are things to do; the money one shows with how things stand. */
-/** This long without a weigh-in, with a weight goal set, and To do asks for one. */
-const WEIGH_IN_DAYS = 14
+/** Last year's tax is asked about until it is filed, up to June. */
+const FILING_MONTHS = 6
 const TO_DO_CHECKS = new Set(['cv', 'wins', 'learning'])
 /** A check is worded as a state ("CV up to date"), which reads as done in a list of things to do. */
-const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning step' }
+const TO_DO_WORDS: Record<string, string> = { cv: 'Update your CV', wins: 'Write down a recent win', learning: 'Finish a learning or career step' }
 
 /** Backups live outside the data folder, so their place is passed in; by default where `npm run backup` puts them. */
 export function readHome(paths: DataPaths, now = new Date(), backups = configuredBackupFolder() ?? defaultBackupFolder(), everyMonths = backupEvery(configuredBackupEvery()).months, copy = configuredBackupCopyFolder()): HomeData {
@@ -111,16 +104,8 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const creditAsked = credit?.view.view?.tries[0] ?? credit?.view.view?.questioning[0]
   say('Credit', '#/credit', creditAsked && { title: creditAsked.title, detail: 'detail' in creditAsked ? creditAsked.detail : creditAsked.gives }, credit?.view.outdated ?? false)
   say('Savings', '#/savings', savings?.view?.points[0], savings?.view_outdated ?? false)
-  // The first goal Claude would look at again, by the name it has now.
-  const looked = life?.view?.goals.checks.flatMap((c) => {
-    const goal = life.years.flatMap((y) => y.goals).find((g) => g.id === c.ref)
-    return goal && !goal.done && !goal.let_go && ['at_risk', 'rethink', 'stretch'].includes(c.verdict) ? [{ year: goal.year, title: goal.title, detail: c.judgement }] : []
-  })[0]
-  say('Goals', looked ? `#/life/goals/${looked.year}` : '#/life/goals', looked ? { title: looked.title, detail: looked.detail } : life?.view?.goals.watch[0] ?? life?.view?.goals.points[0], life?.view_outdated ?? false)
-  say('Career', '#/life/career', life?.view?.career.points[0], life?.view_outdated ?? false)
-  // This week's step says more than a remark, when the view has one.
-  const step = life?.view?.health.next.week[0]
-  say('Health', '#/life/health', step ? { title: step, detail: life!.view!.health.summary } : life?.view?.health.points[0], life?.view_outdated ?? false)
+  // Goals and weight have their own rows, so Career stands for the life view here: it must always have a line, or an old view is never offered.
+  say('Career', '#/life/career', life?.view ? (life.view.career.points[0] ?? life.view.career.summary) : undefined, life?.view_outdated ?? false)
 
   const year = Number(today.slice(0, 4))
   const goalsOf = (wanted: number) => {
@@ -130,7 +115,6 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
           year: wanted,
           done: found.done,
           total: found.total,
-          year_gone_pct: wanted < year ? 100 : wanted > year ? 0 : yearGonePct(today),
           starts_in: yearClock(wanted, today).starts_in,
         }
       : null
@@ -217,10 +201,13 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   if (starts !== null && !lookedBack(paths.yearView(starts - 1))) {
     yearEnd.push({ id: 'money_year', title: `See what ${starts - 1} was spent on`, detail: 'Say which big buys were worth it, and leave yourself a note for next December.', href: `#/money-year/${starts - 1}`, due: null })
   }
-  // The last two months of the year are when a relief can still be used; in January, the records are gathered for filing.
-  const taxYear = Number(today.slice(5, 7)) >= 11 ? year : Number(today.slice(5, 7)) === 1 ? year - 1 : null
-  if (taxYear !== null) {
-    const glance = taxYear === thisYear ? tax : attempt(() => taxGlance(paths, taxYear, now))
+  // The last two months of the year are when a relief can still be used. Then the records are gathered, and filed from March.
+  const taxMonth = Number(today.slice(5, 7))
+  const taxYear = taxMonth >= 11 ? year : taxMonth === 1 || (taxMonth <= FILING_MONTHS && filingFor(year - 1)) ? year - 1 : null
+  const glance = taxYear === null ? null : taxYear === thisYear ? tax : attempt(() => taxGlance(paths, taxYear, now))
+  if (taxYear !== null && !glance?.filed_on) {
+    const filing = taxYear < year ? filingFor(taxYear) : null
+    const file = filing !== null && today >= filing.opens
     const s = glance?.summary
     const room = s?.lines.filter((l) => l.group === 'relief' && l.used_sen > 0 && (l.room_sen ?? 0) > 0).length ?? 0
     const missing = s?.totals.without_receipt ?? 0
@@ -235,10 +222,10 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
         ].filter(Boolean).join(' ') || `What you add for ${taxYear} has to be paid by then.`
     yearEnd.push({
       id: 'tax',
-      title: taxYear === year ? `Tax reliefs for ${taxYear}` : `Gather ${taxYear} tax records`,
-      detail,
+      title: taxYear === year ? `Tax reliefs for ${taxYear}` : file ? `File your ${taxYear} tax` : `Gather ${taxYear} tax records`,
+      detail: file ? `${detail} Then mark it as filed.` : detail,
       href: `#/tax/${taxYear}`,
-      due: taxYear === year ? `${taxYear}-12-31` : null,
+      due: taxYear === year ? `${taxYear}-12-31` : file ? fileBy(filing, today).by : null,
     })
   }
   const starting = starts
@@ -268,7 +255,6 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   /** Where each can be brought up to date. Backups run in Terminal, so they have no screen. */
   const opens: Record<Upkeep['id'], string | null> = {
     health_export: '#/life/health',
-    life_review: '#/life/goals',
     savings_review: '#/savings',
     plan_review: '#/planning',
     credit_report: '#/credit',
@@ -280,7 +266,6 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const kept = upkeep({
     today,
     health: activity ? { through: activity.through, imported_on: activity.imported_on, newer: newerExport(paths), folder: activity.source_folder } : null,
-    lifeReview: life?.view?.written_on ?? null,
     savingsReview: savings?.view?.written_on ?? null,
     ...(setup ? { planReview: plan.view?.written_on ?? null } : {}),
     // Only once a first report is in: a person who never bought one is not nagged.
@@ -304,12 +289,6 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const groundwork = (life?.readiness.checks ?? [])
     .filter((c) => !c.done && TO_DO_CHECKS.has(c.id))
     .map((c): Todo => ({ id: c.id, title: TO_DO_WORDS[c.id] ?? c.label, detail: c.detail, href: '#/life/career', due: null }))
-
-  // Only for someone with a weight goal, and never dated: a week missed is not something overdue.
-  const weighed = life?.life.health.weight_goal && life.weight?.status !== 'reached' ? life.weight : null
-  if (weighed && weighed.days_since >= WEIGH_IN_DAYS) {
-    chores.unshift({ id: 'weigh_in', title: 'Weigh in', detail: `Last: ${shortDay(weighed.latest_date)}. Once a week is enough.`, href: '#/life/health', due: null })
-  }
 
   const goals = [goalsOf(year), Number(today.slice(5, 7)) >= 11 ? goalsOf(year + 1) : null].filter((g) => g !== null)
   const next = addMonths(month, 1)

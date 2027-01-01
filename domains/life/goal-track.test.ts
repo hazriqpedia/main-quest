@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { goalTrack, habitTrack, nextUp, quietest, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
+import { goalRows, goalTrack, habitTrack, nextAsk, nextUp, toAskAbout, weightTrack, yearClock, yearSentence, type Held } from './goal-track.ts'
 import { addStep, carryGoal, editGoal, learningToGoal, openSteps, removeStep, takePlan, tickStep, type GoalView } from './goals.ts'
 import { goalNumbers } from './progress.ts'
 import { lifeSchema } from './schemas.ts'
@@ -110,12 +110,53 @@ describe('a goal gone quiet', () => {
       plain('empty', { set_on: '2031-06-02' }),
     ]
     const tracks = Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today: '2031-06-10', held: null, numbers: null })]))
-    expect(quietest(goals, tracks)).toBe('quiet')
+    expect(toAskAbout(goals, tracks, '2031-06-10')).toBe('quiet')
     expect(nextUp(goals, tracks)).toEqual({ goal: 'quiet', step: { id: '3', text: 'Small one' } })
     const others = goals.filter((g) => g.id !== 'quiet')
-    expect(quietest(others, tracks)).toBeNull()
+    expect(toAskAbout(others, tracks, '2031-06-10')).toBeNull()
     expect(nextUp(others, tracks)!.goal).toBe('soon')
     expect(nextUp([goals[3]!], tracks)).toBeNull()
+  })
+})
+
+describe('the goals in the order to look at them', () => {
+  const step = (id: string, done_on?: string) => ({ id, text: `Step ${id}`, ...(done_on ? { done_on } : {}) })
+  const rows = (goals: GoalView[], today: string, weight: Parameters<typeof goalRows>[2] = null) =>
+    goalRows(goals, Object.fromEntries(goals.map((g) => [g.id, goalTrack(g, { today, held: null, numbers: null })])), weight, today)
+  const weight = (latest_date: string, days_since: number, reached = false) => ({ start_kg: 96, target_kg: 88, latest_kg: 94, latest_date, days_since, to_go_kg: 6, next_kg: 92, reached, asks_from: null, slipped_since: days_since >= 10 && !reached ? latest_date : null, paused_until: null, pause_ended: null, points: [], pace: null })
+
+  it('says nothing on the ninth day without a step, and speaks on the tenth', () => {
+    const goals = [plain('a', { steps: [step('1', '2031-03-01'), step('2')] })]
+    expect(rows(goals, '2031-03-10')).toEqual([{ id: 'a', slipped_days: null }])
+    expect(rows(goals, '2031-03-11')).toEqual([{ id: 'a', slipped_days: 10 }])
+  })
+
+  it('puts the one that slipped first on top, and marks only that one', () => {
+    const goals = [plain('fine', { by: '2031-04', steps: [step('1', '2031-03-18'), step('2')] }), plain('late', { steps: [step('1', '2031-03-05'), step('2')] }), plain('later', { steps: [step('1', '2031-03-01'), step('2')] })]
+    expect(rows(goals, '2031-03-20')).toEqual([{ id: 'later', slipped_days: 19 }, { id: 'late', slipped_days: null }, { id: 'fine', slipped_days: null }])
+  })
+
+  it('counts from the day a goal was set, and never from before its year', () => {
+    expect(rows([plain('new', { set_on: '2031-03-15' })], '2031-03-20')[0]!.slipped_days).toBeNull()
+    expect(rows([plain('old')], '2031-01-09')[0]!.slipped_days).toBeNull()
+    expect(rows([plain('old')], '2031-01-11')[0]!.slipped_days).toBe(10)
+  })
+
+  it('treats weight by its last weigh-in, and leaves it out once reached', () => {
+    const goals = [plain('a', { steps: [step('1', '2031-03-18'), step('2')] })]
+    expect(rows(goals, '2031-03-20', weight('2031-03-08', 12))[0]).toEqual({ id: 'weight_goal', slipped_days: 12 })
+    expect(rows(goals, '2031-03-20', weight('2031-03-15', 5)).map((r) => r.slipped_days)).toEqual([null, null])
+    expect(rows(goals, '2031-03-20', weight('2031-03-08', 12, true)).map((r) => r.id)).toEqual(['a'])
+  })
+
+  it('lets weight lead only when no goal has slipped', () => {
+    const goals = [plain('late', { steps: [step('1', '2031-03-05'), step('2')] }), plain('fine', { by: '2031-04', steps: [step('3', '2031-03-18'), step('4')] })]
+    expect(rows(goals, '2031-03-20', weight('2030-11-02', 138))).toEqual([{ id: 'late', slipped_days: 15 }, { id: 'weight_goal', slipped_days: null }, { id: 'fine', slipped_days: null }])
+  })
+
+  it('leaves out what is done, let go or parked, and keeps one with no step last', () => {
+    const goals = [plain('bare', { set_on: '2031-03-19' }), plain('done', { done: true }), plain('gone', { let_go: true }), plain('parked', { someday: true }), plain('a', { steps: [step('1', '2031-03-18'), step('2')] })]
+    expect(rows(goals, '2031-03-20').map((r) => r.id)).toEqual(['a', 'bare'])
   })
 })
 
@@ -260,5 +301,51 @@ describe('changing a goal', () => {
     const moved = learningToGoal(life, 'l', 'a')
     expect(moved.learning).toEqual([])
     expect(openSteps(a(moved)).map((s) => s.text)).toEqual(['Open it', 'Read the notes'])
+  })
+})
+
+describe('a goal about one kind of spending', () => {
+  const link = { kind: 'spending' as const, category: 'food' as const, limit_rm: 600, since: '2031-01-03', before: { usual_rm: 720, months: 6, from: '2030-07', to: '2030-12' } }
+  const over = (over_since: string | null) => ({ category: 'food' as const, limit_sen: 60000, from: '2031-01', months: [], now: null, under: 0, over: 0, unknown: 0, over_since, before: null })
+  const at = (today: string, looks: Parameters<typeof goalTrack>[1]['looks'] = [], since: string | null = '2031-05-18') =>
+    goalTrack(plain('eat', { link }), { today, held: null, numbers: null, looks, spending: over(since) }).slipped_since
+
+  it('is asked about the day it goes over, once in that month', () => {
+    expect(at('2031-05-18')).toBe('2031-05-18')
+    expect(at('2031-05-30', [{ goal: 'eat', on: '2031-05-19', answer: 'keep' }])).toBeNull()
+    expect(at('2031-05-30', [{ goal: 'eat', on: '2031-04-19', answer: 'keep' }])).toBe('2031-05-18')
+    expect(at('2031-05-30', [{ goal: 'eat', on: '2031-04-19', answer: 'pause', until: '2031-06-10' }])).toBeNull()
+    expect(at('2031-05-30', [], null)).toBeNull()
+  })
+
+  it('starts to follow only on Save, keeps what was written, and keeps each limit it had', () => {
+    const life = lifeSchema.parse({ schema_version: 1, happened: [], goals: [{ id: 'eat', year: 2031, title: 'Eat in', area: 'money', done: false, by: '2031-09', why: 'Rest', steps: [{ id: 'a', text: 'Plan Sunday' }] }] })
+    const followed = editGoal(life, 'eat', { title: 'Eat in, RM 600', area: 'money', link }, '2031-01-03')
+    expect(followed.goals[0]).toMatchObject({ link, why: 'Rest', renamed_from: 'Eat in', steps: [{ id: 'a' }], was_by: [{ until: '2031-01-03', by: '2031-09' }] })
+    expect(followed.goals[0]).not.toHaveProperty('by')
+    const changed = editGoal(followed, 'eat', { title: 'Eat in, RM 600', area: 'money', target: 650 }, '2031-03-02')
+    expect(changed.goals[0]!.link).toMatchObject({ limit_rm: 650, was: [{ until: '2031-03-02', limit_rm: 600 }] })
+    // A later year has a history of its own.
+    expect(carryGoal(changed, 'eat', 2032, () => 'n').goals[1]!.link).toEqual({ kind: 'spending', category: 'food', limit_rm: 650 })
+    expect(lifeSchema.parse(changed)).toEqual(changed)
+  })
+})
+
+describe('the day a goal would next be asked about', () => {
+  const at = (today: string, extra: object = {}, looks: Parameters<typeof goalTrack>[1]['looks'] = []) => goalTrack(plain('a', { set_on: '2031-03-01', ...extra }), { today, held: null, numbers: null, looks })
+
+  it('is the very day it is asked, after a step, an answer or a pause', () => {
+    for (const looks of [[], [{ goal: 'a', on: '2031-03-08', answer: 'keep' as const }], [{ goal: 'a', on: '2031-03-08', answer: 'pause' as const, until: '2031-04-02' }]]) {
+      const from = at('2031-03-02', {}, looks).asks_from!
+      const before = new Date(Date.parse(from) - 86_400_000).toISOString().slice(0, 10)
+      expect([at(before, {}, looks).slipped_since, at(from, {}, looks).slipped_since]).toEqual([null, '2031-03-01'])
+    }
+    expect(at('2031-03-02').asks_from).toBe('2031-03-11')
+  })
+
+  it('takes the earliest of the open goals, and none when there is nothing to ask', () => {
+    const tracks = { a: at('2031-03-02'), b: at('2031-03-02', { set_on: '2031-02-20' }), c: at('2031-03-02', { set_on: '2031-01-02', done: true }) }
+    expect(nextAsk(tracks, null)).toBe('2031-03-02')
+    expect(nextAsk({ c: tracks.c }, null)).toBeNull()
   })
 })

@@ -28,7 +28,7 @@ import { assertReadOnly, claudeArgs, runClaude, textOnlyArgs, type Runner } from
 import { checkDate, findPrivate, privateTerms } from './credit.ts'
 import { withMaskedCopy } from './maskedCopy.ts'
 import { creditToSend, lookedOver, markLookedOver, statementToSend } from './documents.ts'
-import { RequestError, invalid, save, versionOf } from './records.ts'
+import { RequestError, invalid, keepFacts, save, versionOf } from './records.ts'
 
 export const REFRESH_KINDS = ['money', 'plan', 'loans', 'tax', 'credit', 'savings', 'life', 'year', 'goals_year', 'life_year'] as const
 export type RefreshKind = (typeof REFRESH_KINDS)[number]
@@ -133,7 +133,7 @@ function checkMonth(paths: DataPaths, month: string, correcting: boolean) {
 }
 
 /** Works out the figures, asks Claude, and returns what to save and where. */
-function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date): { file: string; stamp: Record<string, unknown>; schema: z.ZodType; input: string } {
+function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date): { file: string; /** What the view is written from, kept beside it in history. */ facts: string[]; stamp: Record<string, unknown>; schema: z.ZodType; input: string } {
   const stamped = { schema_version: 1, written_on: today(now) }
   try {
     if (kind === 'money') {
@@ -141,6 +141,7 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
       facts(paths, month, now)
       return {
         file: paths.narrative(month),
+        facts: [paths.facts(month), paths.habitsFacts],
         stamp: { month, based_on: numbers.fingerprint },
         schema: narrativeSchema,
         input: `Write the advice for ${month}. Read money/months/${month}.facts.json, money/habits.facts.json and money/months/${month}.draft.json first, then the other files the notes list.`,
@@ -148,45 +149,45 @@ function prepare(paths: DataPaths, kind: RefreshKind, month: string, now: Date):
     }
     if (kind === 'plan') {
       const worked = writePlanFacts(paths, now)
-      return { file: paths.planView, stamp: { ...stamped, based_on: worked.based_on }, schema: planViewSchema, input: 'Write the view of the plan. Start with money/plan.facts.json.' }
+      return { file: paths.planView, facts: [paths.planFacts], stamp: { ...stamped, based_on: worked.based_on }, schema: planViewSchema, input: 'Write the view of the plan. Start with money/plan.facts.json.' }
     }
     if (kind === 'loans') {
       const worked = writeLoansFacts(paths, now)
-      return { file: paths.loansView, stamp: { ...stamped, based_on: worked.based_on }, schema: loansViewSchema, input: 'Write the view of the loans. Start with money/loans.facts.json.' }
+      return { file: paths.loansView, facts: [paths.loansFacts], stamp: { ...stamped, based_on: worked.based_on }, schema: loansViewSchema, input: 'Write the view of the loans. Start with money/loans.facts.json.' }
     }
     if (kind === 'tax') {
       const year = Number(month.slice(0, 4))
       const worked = writeTaxFacts(paths, year, now)
-      return { file: paths.taxView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: taxViewSchema, input: `Write the view of the tax records of ${year}. Start with money/tax-${year}.facts.json.` }
+      return { file: paths.taxView(year), facts: [paths.taxFacts(year)], stamp: { ...stamped, based_on: worked.based_on, year }, schema: taxViewSchema, input: `Write the view of the tax records of ${year}. Start with money/tax-${year}.facts.json.` }
     }
     if (kind === 'credit') {
       const worked = writeCreditFacts(paths, now)
       if (!worked.latest) throw new RequestError(400, 'No credit report is confirmed yet. Attach one on the Credit screen, read it, and confirm the figures first.')
-      return { file: paths.creditView, stamp: { ...stamped, based_on: worked.based_on }, schema: creditViewSchema, input: 'Write the view of the credit reports. Start with money/credit.facts.json.' }
+      return { file: paths.creditView, facts: [paths.creditFacts], stamp: { ...stamped, based_on: worked.based_on }, schema: creditViewSchema, input: 'Write the view of the credit reports. Start with money/credit.facts.json.' }
     }
     if (kind === 'savings') {
       const worked = savingsFacts(paths, now)
-      return { file: paths.savingsView, stamp: { ...stamped, based_on: worked.based_on }, schema: savingsViewSchema, input: 'Write the view of the savings. Start with savings.facts.json.' }
+      return { file: paths.savingsView, facts: [paths.savingsFacts], stamp: { ...stamped, based_on: worked.based_on }, schema: savingsViewSchema, input: 'Write the view of the savings. Start with savings.facts.json.' }
     }
     if (kind === 'year') {
       const year = Number(month.slice(0, 4))
       const worked = writeYearFacts(paths, year, now)
       if (!worked.enough) throw new RequestError(400, `No month of ${year} is closed, so there is not a year to look back on yet.`)
-      return { file: paths.yearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: yearViewSchema, input: `Write the review of ${year}. Start with money/year-${year}.facts.json.` }
+      return { file: paths.yearView(year), facts: [paths.yearFacts(year)], stamp: { ...stamped, based_on: worked.based_on, year }, schema: yearViewSchema, input: `Write the review of ${year}. Start with money/year-${year}.facts.json.` }
     }
     if (kind === 'goals_year') {
       const year = Number(month.slice(0, 4))
       const worked = lifeYearFacts(paths, year, now)
-      return { file: paths.lifeYearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: goalsYearViewSchema, input: `Write the review of the goals of ${year}. Start with life-${year}.facts.json.` }
+      return { file: paths.lifeYearView(year), facts: [paths.lifeYearFacts(year)], stamp: { ...stamped, based_on: worked.based_on, year }, schema: goalsYearViewSchema, input: `Write the review of the goals of ${year}. Start with life-${year}.facts.json.` }
     }
     if (kind === 'life_year') {
       const year = Number(month.slice(0, 4))
       if (year > now.getFullYear()) throw new RequestError(400, `${year} has not begun.`)
       const worked = writeLifeYearFacts(paths, year, now)
-      return { file: paths.wholeYearView(year), stamp: { ...stamped, based_on: worked.based_on, year }, schema: lifeYearViewSchema, input: `Write the look back on ${year}. Start with life-year-${year}.facts.json.` }
+      return { file: paths.wholeYearView(year), facts: [paths.wholeYearFacts(year)], stamp: { ...stamped, based_on: worked.based_on, year }, schema: lifeYearViewSchema, input: `Write the look back on ${year}. Start with life-year-${year}.facts.json.` }
     }
     const worked = lifeFacts(paths, now)
-    return { file: paths.lifeView, stamp: { ...stamped, based_on: worked.based_on }, schema: lifeViewSchema, input: 'Write the life review. Start with life.facts.json.' }
+    return { file: paths.lifeView, facts: [paths.lifeFacts], stamp: { ...stamped, based_on: worked.based_on }, schema: lifeViewSchema, input: 'Write the life review. Start with life.facts.json.' }
   } catch (error) {
     if (error instanceof RequestError) throw error
     throw new RequestError(400, (error as Error).message)
@@ -363,7 +364,10 @@ export async function refresh(
     checkMonth(paths, month, request.correcting === true)
     if (existsSync(paths.setup)) await readPendingStatements(paths, month, run, read, signal)
   }
-  const { file, stamp, schema, input } = prepare(paths, kind, month, now)
+  const { file, facts: behind, stamp, schema, input } = prepare(paths, kind, month, now)
+
+  // Taken now: another screen or the chat may write these facts again while Claude is still reading.
+  const read_from = behind.filter((path) => existsSync(path)).map((path) => ({ path, text: readFileSync(path, 'utf8') }))
 
   const answer = await answerFrom(run, paths, { system: system(kind, now, month), input, signal })
   // The app's stamps always win over anything Claude wrote in their place.
@@ -372,7 +376,9 @@ export async function refresh(
   if (kind === 'life_year') tidyLifeYear(paths, value as LifeYearView)
   if (kind === 'money') tidyAdvice(paths, value as z.infer<typeof narrativeSchema>)
   if (kind === 'credit') tidyJourney(paths, value as z.infer<typeof creditViewSchema>)
-  save(paths, file, value, versionOf(file))
+  // Every view is kept with the figures it was written from: both are overwritten by the next run.
+  save(paths, file, value, versionOf(file), { always: true })
+  for (const { path, text } of read_from) keepFacts(paths, path, text)
   return { kind }
 }
 

@@ -1,11 +1,12 @@
 /** The month in plain words: the answer first, then flags and advice, with the figures folded away. */
 import { useCallback, useEffect, useState } from 'react'
-import type { Advice as Written, CardStatement, Check, DashboardData, FunLine, MonthView, ScoreView, Story, RegularPayments as Regular, YearCard } from '../../shared.ts'
+import type { LastSuggestion, Advice as Written, CardStatement, Check, DashboardData, FunLine, MonthView, ScoreView, Story, RegularPayments as Regular, YearCard } from '../../shared.ts'
 import { addMonths } from '../../../core/month.ts'
 import { committedOnCards } from '../../../domains/money/statement.ts'
 import { api } from '../api.ts'
 import { Advice, MostImportant } from '../components/Advice.tsx'
 import { CheckFirst } from '../components/CheckFirst.tsx'
+import { LastSuggestions } from '../components/LastSuggestions.tsx'
 import { SpentOn } from '../components/Categories.tsx'
 import { CloseMonth } from '../components/CloseMonth.tsx'
 import { FunFacts } from '../components/FunFact.tsx'
@@ -153,7 +154,7 @@ function ComingUp({ events, month }: { events: MonthView['upcoming_events']; mon
   )
 }
 
-function Answer({ view, noted, story, history, advice, version, reload, statements, regular, checkFirst, fun, year, score, scoreBefore, run }: {
+function Answer({ view, noted, story, history, advice, version, reload, statements, regular, checkFirst, lastSuggestions, fun, year, score, scoreBefore, run }: {
   /** The user wrote something about the month, which Claude reads. */
   noted: boolean
   score: ScoreView | undefined
@@ -164,6 +165,7 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
   statements: CardStatement[]
   regular: Regular | undefined
   checkFirst: Check[]
+  lastSuggestions: LastSuggestion[]
   view: MonthView
   story: Story
   history: MonthView[]
@@ -210,6 +212,7 @@ function Answer({ view, noted, story, history, advice, version, reload, statemen
       </Section>
 
       <Advice month={view} advice={advice} sync={sync} onRefreshed={() => void reload()} />
+      <LastSuggestions suggestions={lastSuggestions} month={view.month} onChanged={reload} />
 
       {(flags.length > 0 || others > 0 || checks || !over) && (
         <Section title="To check" icon="flags" label="To check">
@@ -296,6 +299,7 @@ export function Review({ month }: { month: string }) {
           statements={data.statements?.[month] ?? []}
           regular={data.regular?.[month]}
           checkFirst={data.checks?.[month] ?? []}
+          lastSuggestions={data.last_suggestions?.[month] ?? []}
           fun={data.fun?.[month] ?? []}
           year={data.years?.[month.slice(0, 4)]}
           score={data.scores?.[month]}

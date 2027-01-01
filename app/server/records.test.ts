@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { runDemo } from '../../domains/money/demo.ts'
-import { RequestError, monthStates, readRecords, removeStatement, saveBelanja, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
+import { readBelanjaNote, readBelanjaSync } from '../../domains/money/belanja-sync.ts'
+import { RequestError, backUp, monthStates, readRecords, removeStatement, saveBelanja, saveBelanjaByHand, saveLog, saveProfile, saveSetup, saveStatement } from './records.ts'
 import { checkRead, checkWrite } from './security.ts'
 
 let root: string
@@ -27,6 +28,20 @@ const status = (run: () => unknown) => {
   }
   return 200
 }
+
+describe('earlier copies', () => {
+  it('keeps one of a file even when a file with a longer name was copied a moment ago', () => {
+    writeFileSync(paths.life, '{"mine":1}')
+    writeFileSync(paths.lifeView, '{"view":1}')
+    backUp(paths, paths.lifeView)
+    backUp(paths, paths.life)
+    const kept = readdirSync(paths.history).map((name) => readFileSync(join(paths.history, name), 'utf8'))
+    expect(kept).toContain('{"mine":1}')
+    // Its own copy a moment ago is still enough.
+    backUp(paths, paths.life)
+    expect(readdirSync(paths.history)).toHaveLength(2)
+  })
+})
 
 describe('records', () => {
   it('saves setup and keeps the previous copy', () => {
@@ -122,6 +137,21 @@ describe('records', () => {
     expect(status(() => saveBelanja(paths, '2026-11', csv('2026-10-01')))).toBe(400)
     expect(existsSync(paths.csv('2026-11'))).toBe(false)
     expect(saveBelanja(paths, '2026-11', csv('2026-11-01'))).toBe(1)
+  })
+
+  it('forgets how far the last sync went once another file replaces it by hand, and keeps a copy', () => {
+    const csv = (day: string) => `Date,Amount,Type,Category,Notes\n2026-11-${day},1,expense,food,A\n`
+    const note = paths.belanjaSync('2026-11')
+    saveBelanja(paths, '2026-11', csv('01'))
+    mkdirSync(dirname(note), { recursive: true })
+    writeFileSync(note, JSON.stringify({ schema_version: 1, month: '2026-11', synced_on: '2026-12-01T01:00:00.000Z', through: '2026-11-30', entries: 1, belanja_spending_sen: 100, shared: { big: 300 } }))
+    saveBelanjaByHand(paths, '2026-11', csv('01'))
+    expect(readBelanjaSync(paths, '2026-11')?.through).toBe('2026-11-30')
+    saveBelanjaByHand(paths, '2026-11', csv('02'))
+    expect(readBelanjaSync(paths, '2026-11')).toBeNull()
+    // What others paid of shared bills stays known for the next sync.
+    expect(readBelanjaNote(paths, '2026-11')?.shared).toEqual({ big: 300 })
+    expect(readdirSync(paths.history).some((n) => readFileSync(join(paths.history, n), 'utf8').includes('2026-11-30'))).toBe(true)
   })
 })
 

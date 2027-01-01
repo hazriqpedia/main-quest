@@ -143,7 +143,7 @@ export function applyRollover(input: RolloverInput, chosen: string[], newId: () 
     if (choice.done) return { ...goal, done: true, done_on: input.today }
     if (!choice.let_go) return goal
     const slipped = slippedOf(goal.id)
-    return { ...goal, let_go: true, ...(slipped ? { slipped } : {}) }
+    return { ...goal, let_go: true, let_go_on: input.today, ...(slipped ? { slipped } : {}) }
   }
 
   const copies = answered

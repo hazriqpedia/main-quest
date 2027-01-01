@@ -157,6 +157,15 @@ if (!drill) {
   else if (drilled.last) ok(`last restore drill passed ${drilled.last}, next by ${drilled.next}`)
 }
 
+// ---- The weekly notification ----
+if (!drill && process.platform === 'darwin') {
+  const { isOn, LABEL } = await import('../core/nudge.ts')
+  const loaded = spawnSync('/bin/launchctl', ['print', `gui/${process.getuid()}/${LABEL}`], { stdio: 'ignore' }).status === 0
+  if (isOn() && loaded) ok('the weekly goal notification is on')
+  else if (isOn() || loaded) warn('the weekly goal notification is half set up: run npm run nudge -- on, or -- off')
+  else ok('the weekly goal notification is off (turn it on with npm run nudge -- on)')
+}
+
 // ---- 6. The guard ----
 if (drill) { /* the guard checks the repo, not the restored copy */ }
 else if (!existsSync(join(REPO, 'node_modules'))) warn('skipping guard (no dependencies yet)')

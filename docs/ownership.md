@@ -58,7 +58,7 @@ An owner decides what its skill asks, judges and says. Running one that reads re
 |---|---|
 | `CLAUDE.md`, `docs/product.md`, `docs/plan.md`, `docs/roadmap-2027.md`, `docs/decisions.md`, `docs/ownership.md`, `docs/product-review.md` | product-owner |
 | `docs/data-science.md`, `docs/categories.md`, `docs/belanja.md` | data-scientist |
-| `docs/reference/activity.md`, `docs/reference/learning.md`, `docs/reference/travel.md`, `docs/reference/weight.md` | life-coach |
+| `docs/reference/activity.md`, `docs/reference/goals.md`, `docs/reference/learning.md`, `docs/reference/travel.md`, `docs/reference/weight.md` | life-coach |
 | `docs/reference/bnpl.md`, `docs/reference/commute.md`, `docs/reference/credit.md`, `docs/reference/eis.md`, `docs/reference/epf.md`, `docs/reference/hajj.md`, `docs/reference/layoff.md`, `docs/reference/tax.md`, `docs/reference/zakat.md` | financial-advisor |
 | `SECURITY.md`, `docs/security-checklist.md` | security |
 | `docs/design.md`, `docs/main-quest-minimal-design-2.0.md`, `docs/design-preview.html` | designer |

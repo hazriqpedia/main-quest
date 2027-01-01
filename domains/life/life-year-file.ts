@@ -16,6 +16,7 @@ import { lifePortrait } from './life-portrait.ts'
 import { putBy, yearsTable } from './life-years.ts'
 import { lifeOverview } from './pipeline.ts'
 import { proverbFor } from './proverbs.ts'
+import { learningDone } from './goals.ts'
 
 /** 26 shared weeks, before sleep and spending are set side by side (docs/data-science.md). */
 const SHARED_DAYS = 26 * 7
@@ -160,7 +161,7 @@ export function writeLifeYearFacts(paths: DataPaths, year: number, now = new Dat
     goals: (goals?.goals ?? []).map((g) => ({ title: g.title, area: g.area, done: g.done, let_go: g.let_go ?? false, why: g.why ?? null, slipped: g.slipped ?? null })),
     happened: (goals?.happened ?? []).map((h) => h.text),
     wins: data.overview.life.wins.filter((w) => w.date.startsWith(`${year}-`)).map((w) => w.text),
-    learning_finished: data.overview.life.learning.filter((l) => l.done_on?.startsWith(`${year}-`)).map((l) => l.title),
+    learning_finished: learningDone(data.overview.life).filter((l) => l.done_on.startsWith(`${year}-`)).map((l) => l.title),
     theme: data.overview.life.themes.find((t) => t.year === year)?.text ?? null,
     portrait: data.portrait,
     work: { chapters: data.chapters.map((c) => ({ ...c, happened: c.happened.length })), stays: data.stays },

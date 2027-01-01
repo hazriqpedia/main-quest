@@ -1,6 +1,6 @@
 # Roadmap for 2027
 
-Written 2026-12-13 from four points of view: product owner, life coach, financial planner and engineer; updated 2026-12-19. It builds on `docs/product-review.md` and the data ranking in `docs/product.md`, and does not repeat them. It describes the product only: nothing here comes from anyone's data. Malaysian dates are approximate until the official source confirms them. Dated sources are listed at the end. Since 2026-12-27 each part has an owner ([ownership.md](ownership.md)): this file holds the theme and **the one list**, and each owner's notes are in [owners/2027/](owners/2027/).
+Written 2026-12-13 from four points of view: product owner, life coach, financial planner and engineer; updated 2027-01-01. It builds on `docs/product-review.md` and the data ranking in `docs/product.md`, and does not repeat them. It describes the product only: nothing here comes from anyone's data. Malaysian dates are approximate until the official source confirms them. Dated sources are listed at the end. Since 2026-12-27 each part has an owner ([ownership.md](ownership.md)): this file holds the theme and **the one list**, and each owner's notes are in [owners/2027/](owners/2027/).
 
 ## The short version
 
@@ -24,6 +24,10 @@ Underneath all five: **protect the data** (a real backup) and **spend the Claude
 - **Belanja records what happened; main-quest knows what is due.** Bills, instalments and savings are logged in Belanja when paid. main-quest reminds, then ticks them from Belanja (section 8).
 - **Group meals:** Split works out each part, proves it against the receipt and makes the picture for friends (its own app, money_splitter, until 2026-12-30). Belanja's IOUs track who has paid back (section 8).
 
+**Decided 2027-01-01**
+
+- **Goals come first this year** (the user's choice). Setting a goal works; nothing brought the user back to it, or helped after a slip. Items 1, 116 to 119 and 40 come before the one-press close and the trip planner, which move to Q2. Details: `decisions.md`.
+
 ## The list
 
 Every open piece of work, from every owner. **This is the only place that says what comes next.**
@@ -41,41 +45,35 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Claude's past views, the figures behind them and Belanja's entry ids are all kept | data-scientist | High | planned | Now | 2 | S | security |
-| 110 | A goal you already have can follow a saving, from Edit | life-coach | Medium | proposed | Now | 2 | S | financial-advisor, data-scientist, designer |
-| 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Now | 1 | S | nothing |
-| 83 | "People" as a part of life a goal can belong to | life-coach | Low | planned | Now | 2 | S | nothing |
 
 ### Next
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 5 | One optional tap at the close: how the month felt | life-coach | Medium | planned | Q1 | 1 | S | nothing |
-| 21 | The privacy locks are tested, and one command rechecks them after a Claude update | security | High | planned | Q1 | data | S | nothing |
-| 17 | A log of each Claude run: how long, what it cost, whether it worked | engineer | Medium | planned | Q1 | plan | S | security |
-| 18 | A Claude reply that does not fit is asked for again, within a cost limit | engineer | Medium | planned | Q1 | plan | S | 17, security |
-| 101 | **Write down a trip or date with a guess of its cost,** on Planning or from Ask | life-coach | High | planned | Q1 | 5 | M | financial-advisor, security, data-scientist |
-| 100 | **Press once, close the tab,** and Claude finishes the job | engineer | High | planned | Q1 | 1 | M | 18, security |
-| 3 | **Finish the month in one path:** statements, ticks, balances, then one press does the rest | product-owner | High | planned | Q1 | 1 | L | 100, financial-advisor, designer |
-| 4 | **Last month's suggestions get one tap:** tried, skipped or worked. The next review reads it | data-scientist | High | planned | Q1 | 2 | M | nothing |
-| 14 | Tax ready to file: what is counted, which receipts are missing, when you filed | financial-advisor | Medium | planned | Q1 | 1 | S | security |
+| 2 | Review reminders open the right screen; none tells you to type a command | product-owner | Medium | planned | Q2 | 1 | S | nothing |
+| 5 | One optional tap at the close: how the month felt | life-coach | Medium | planned | Q2 | 1 | S | nothing |
+| 17 | A log of each Claude run: how long, what it cost, whether it worked | engineer | Medium | planned | Q2 | plan | S | security |
+| 18 | A Claude reply that does not fit is asked for again, within a cost limit | engineer | Medium | planned | Q2 | plan | S | 17, security |
+| 101 | **Write down a trip or date with a guess of its cost,** on Planning or from Ask | life-coach | Medium | planned | Q2 | 5 | M | financial-advisor, security, data-scientist |
+| 100 | **Press once, close the tab,** and Claude finishes the job | engineer | High | planned | Q2 | 1 | M | 18, security |
+| 3 | **Finish the month in one path:** statements, ticks, balances, then one press does the rest | product-owner | High | planned | Q2 | 1 | L | 100, financial-advisor, designer |
 | 102 | **The app backs itself up when you close a month,** and one button checks the backup opens | security | High | planned | Q2 | data | M | 100 |
 | 54 | Claude sessions that build the app cannot open or change your records | security | Medium | planned | Q2 | data | S | nothing |
 | 6 | Tick the bills Belanja says are paid, in one tap, with undo | financial-advisor | Medium | planned | Q2 | 3 | S | security, data-scientist, the user |
-| 10 | A Mac notification when a bill is nearly due and not ticked, without names or amounts | product-owner | Medium | planned | Q2 | 1 | M | 99, security |
-| 70 | A shorter Dashboard: one thing to do first, every bill, one suggestion | product-owner | Medium | planned | Q2 | 1 | S | nothing |
+| 10 | A Mac notification when a bill is nearly due and not ticked, without names or amounts | product-owner | Medium | planned | Q2 | 1 | M | 120, security |
+| 70 | A shorter Dashboard: one thing to do first, and every bill | product-owner | Medium | planned | Q2 | 1 | S | nothing |
 | 30 | Review is a tab again in Credit's place; Ask and Setup have words | designer | Medium | planned | Q2 | 1 | S | financial-advisor |
 | 29 | **If pay stops or you fall ill:** what to stop paying, your policies, nominations and will | financial-advisor | High | planned | Q2 | 4 | M | life-coach, security |
 | 59 | Text is easy to read, in plain words, with one name for each thing | designer | Medium | planned | Q2 | 1 | S | nothing |
 | 20 | A screen that breaks says so, and the menu still works | engineer | Medium | planned | Q2 | data | S | nothing |
 | 34 | "Highest" and "usual" say how many months or days are behind them | data-scientist | Medium | planned | Q2 | 2 | S | nothing |
-| 35 | One look in June: what moved on each goal, and how life feels | life-coach | Medium | planned | Q2 | 2 | M | data-scientist |
+| 35 | One look in June: how life feels | life-coach | Medium | planned | Q2 | 2 | S | data-scientist |
 
 ### Later
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 36 | **Try a trip or a new monthly payment beside today's plan,** then save it | financial-advisor | High | planned | Q3 | 5 | M | 101, data-scientist |
+| 36 | **Try a trip or a new monthly payment beside today's plan,** then save it | financial-advisor | Medium | planned | Q3 | 5 | M | 101, data-scientist |
 | 16 | Every figure in Claude's monthly advice is checked against your records | data-scientist | Medium | planned | Q3 | 2 | M | nothing |
 | 11 | Health arrives daily by itself, if a one-week trial on the iPhone works | data-scientist | Medium | planned | Q3 | 3 | M | security |
 | 71 | Ask knows your plan, and says which month each figure is from | product-owner | Medium | planned | Q3 | 5 | S | security |
@@ -87,7 +85,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 72 | Your plan beside the last three months of real spending | financial-advisor | Low | planned | Q3 | 5 | S | data-scientist |
 | 103 | One place to write what you did | life-coach | Low | planned | Q3 | 2 | S | designer, data-scientist |
 | 87 | After a trip or festival, what it really cost beside your guess | life-coach | Low | planned | Q3 | 5 | S | 101, data-scientist |
-| 40 | Learning moved into a goal still counts as learning | life-coach | Low | planned | Q3 | 2 | S | nothing |
 | 49 | **One path to close the year:** look back, tax, goals, pay and savings plan | life-coach | Medium | planned | Q4 | 5 | M | product-owner, financial-advisor |
 | 31 | Debt, insurance and planning ahead are scored from records, not from your answers | financial-advisor | Medium | planned | Q4 | 4 | M | 29, data-scientist |
 | 50 | A printable "If I'm not around" page | financial-advisor | Low | planned | Q4 | 4 | S | 29, security |
@@ -105,10 +102,24 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 67 | GitHub also opens every screen before a change is accepted | engineer | Low | planned | Later | data | S | nothing |
 | 56 | The Dashboard says when sync has left two copies of a file | engineer | Low | planned | Later | data | S | nothing |
 | 23 | Ticks from Belanja for savings, instalments and card payments too | financial-advisor | Low | planned | Later | 3 | M | 6, security |
+| 121 | Belanja's entry ids are kept, so a changed purchase can be told from a new one. Split from 1 | data-scientist | Low | proposed | Later | 3 | S | security |
+
 ### Built or dropped
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 116 | Your goals on the Dashboard: the next step for each, ticked there; one that slipped comes first, larger and marked | product-owner | built | 2027-01-01 | 2 |
+| 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | built | 2027-01-01 | 2 |
+| 118 | Help after a slip: after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | built | 2027-01-01 | 2 |
+| 14 | Tax ready to file: LHDN's 2026 list and dates, what is counted, which receipts are missing, when you filed | financial-advisor | built | 2027-01-01 | 1 |
+| 110 | A goal you already have can follow a figure, from Edit | life-coach | built | 2027-01-01 | 2 |
+| 119 | A spending goal that follows real purchases, one kind of spending, month by month | life-coach | built | 2027-01-01 | 2 |
+| 40 | Learning moved into a goal still counts as learning | life-coach | built | 2027-01-01 | 2 |
+| 120 | One Mac notification a week, only when a goal has slipped, without names or figures. Off until turned on | product-owner | built | 2027-01-01 | 2 |
+| 21 | The privacy locks are tested, and `npm run check:claude` rechecks them after a Claude update | security | built | 2027-01-01 | data |
+| 4 | Last month's suggestions get one tap: skipped, tried or worked. The next review reads it | data-scientist | built | 2027-01-01 | 2 |
+| 83 | "People" as a part of life a goal can belong to | life-coach | built | 2027-01-01 | 2 |
+| 1 | Claude's past views and the figures behind them are kept, and a changed, parked or dropped goal keeps its date | data-scientist | built | 2027-01-01 | 2 |
 | 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |
 | 115 | The way to the office can be a monthly bill, and a bill with a due day has its own line on the Dashboard | financial-advisor | built | 2027-01-01 | 1 |
 | 114 | The app turns over with the year: every screen checked on 1 January, and a New Year greeting | product-owner | built | 2027-01-01 | 1 |
@@ -264,8 +275,8 @@ What each quarter is for. Its work is in the list.
 | Quarter | Aim |
 |---|---|
 | Now, before 1 January | Save what cannot be recovered later, and start the year with a theme |
-| Q1, January to March | One ritual |
-| Q2, April to June | Real history |
+| Q1, January to March | Goals that keep going after a bad week |
+| Q2, April to June | One ritual, and real history |
 | Q3, July to September | Decide better |
 | Q4, October to December | The first full year |
 
@@ -295,7 +306,9 @@ What each quarter is for. Its work is in the list.
 
 | Measure | Target by December 2027 |
 |---|---|
-| Minutes to close a month | Under 10 by March, under 5 by December |
+| Minutes to close a month | Under 10 by June, under 5 by December |
+| Open goals with a next step or a figure they follow | All, from March |
+| Goals that slipped with a step done within two weeks of being asked | At least half, by June |
 | Bills ticked from Belanja | Most of them by September |
 | Fields asked that no script or review reads | None |
 | Months closed by the 7th of the next month | 10 of 12 |

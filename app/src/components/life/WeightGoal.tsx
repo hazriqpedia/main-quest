@@ -1,5 +1,6 @@
 /** The weight goal: set, changed or removed. It will not take one that is underweight or in the past. */
 import { useState } from 'react'
+import { changeWeightGoal } from '../../../../domains/life/weight.ts'
 import type { LifeData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
 import { field, quiet, required } from '../../form.ts'
@@ -21,9 +22,7 @@ export function WeightGoal({ data, write }: { data: LifeData; write: Write }) {
     if (kilos < 30 || kilos > 300) throw new Error('A goal between 30 and 300 kg.')
     if (plan.healthy_floor_kg !== null && kilos < plan.healthy_floor_kg) throw new Error(`Below ${kg(plan.healthy_floor_kg)} would be underweight for your height.`)
     if (date && date <= data.today) throw new Error('Pick a date in the future.')
-    // Changing the target keeps the starting point, so progress is not lost.
-    const start = goal ? { start_kg: goal.start_kg, start_date: goal.start_date } : { start_kg: plan.latest_kg, start_date: data.today }
-    await write((life) => ({ ...life, health: { ...life.health, weight_goal: { target_kg: kilos, ...(date ? { by: date } : {}), ...start } } }))
+    await write((life) => ({ ...life, health: { ...life.health, weight_goal: changeWeightGoal(life.health.weight_goal, { target_kg: kilos, ...(date ? { by: date } : {}) }, { kg: plan.latest_kg, today: data.today }) } }))
   }
   const open = () => {
     setTarget(goal ? String(goal.target_kg) : '')

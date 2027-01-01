@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import type { Plugin } from 'vite'
+import { noteNudge } from '../../core/nudge.ts'
 import { dataPaths } from '../../core/paths.ts'
+import { nextAsk } from '../../domains/life/goal-track.ts'
 import { runDemo } from '../../domains/money/demo.ts'
 import { loadMonths } from './dashboardData.ts'
 import { applyRolloverFiles, readRollover } from './rollover.ts'
@@ -18,7 +20,7 @@ import {
   monthStates,
   readRecords,
   belanjaAddedOn,
-  saveBelanja,
+  saveBelanjaByHand,
   saveStatement,
   removeStatement,
   saveShops,
@@ -35,6 +37,7 @@ import { readTax, saveTax } from './tax.ts'
 import { readSplitPage, removeSplit, saveSplit } from './splits.ts'
 import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from './credit.ts'
 import { markChecked } from './checked.ts'
+import { answerSuggestion } from './suggestions.ts'
 import { decideReceipt, readReceiptsFor } from './receipts.ts'
 import { checkRead, checkWrite } from './security.ts'
 
@@ -46,6 +49,15 @@ const MAX_STATEMENT = 15 * MB
 let importing = false
 /** One answer at a time: each one uses your Claude plan. */
 let answering = false
+
+/** Leaves the day the weekly notification may come, if it is on. A failure there never costs the page. */
+function tellNudge(paths: ReturnType<typeof dataPaths>, life: ReturnType<typeof readLife>) {
+  try {
+    noteNudge(nextAsk(life.tracks, life.body_track.weight), paths.base)
+  } catch {
+    // The notification is a help, not a record.
+  }
+}
 
 async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = []
@@ -92,6 +104,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
  *   GET  /api/receipts?month=      bills found in email, waiting to be filed; PUT /api/receipt {id, decision, version}
  *   PUT  /api/check?month=         mark a check on Review as fine, or bring it back: {key, done}
+ *   PUT  /api/suggestion?month=    what became of one of last month's suggestions: {title, answer}
  *   GET  /api/splits               bills shared with friends; PUT /api/split {value, version, replace?} saves one, POST /api/split-remove {id, version}
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month, save_new?}
@@ -149,7 +162,11 @@ export function localApi(): Plugin {
           if (route === 'GET /months') return send(200, monthStates(paths))
           if (route === 'GET /savings') return send(200, readSavings(paths, asOf))
           if (route === 'GET /about') return send(200, loadAbout(paths))
-          if (route === 'GET /life') return send(200, readLife(paths, asOf))
+          if (route === 'GET /life') {
+            const life = readLife(paths, asOf)
+            if (!demo) tellNudge(paths, life)
+            return send(200, life)
+          }
           if (route === 'GET /credit') return send(200, readCredit(paths, asOf))
           if (route === 'GET /tax') return send(200, readTax(paths, Number(url.searchParams.get('year')), asOf))
           if (route === 'GET /splits') return send(200, readSplitPage(paths))
@@ -291,7 +308,9 @@ export function localApi(): Plugin {
           if (route === 'POST /rollover') return send(200, applyRolloverFiles(paths, body))
           if (route === 'PUT /life') {
             saveLife(paths, body.value, body.version)
-            return send(200, readLife(paths))
+            const life = readLife(paths)
+            tellNudge(paths, life)
+            return send(200, life)
           }
           if (route === 'PUT /tax') {
             const year = Number(url.searchParams.get('year'))
@@ -322,6 +341,7 @@ export function localApi(): Plugin {
             saveStatement(paths, month, body.card, body.pdf)
             return send(200, { statements: statementsOf(paths, month) })
           }
+          if (route === 'PUT /suggestion') return send(200, answerSuggestion(paths, month, body))
           if (route === 'PUT /check') return send(200, markChecked(paths, month, body))
           if (route === 'PUT /split') return send(200, saveSplit(paths, body))
           if (route === 'POST /split-remove') return send(200, removeSplit(paths, body))
@@ -331,7 +351,7 @@ export function localApi(): Plugin {
             return send(200, { statements: statementsOf(paths, month) })
           }
           if (route === 'PUT /belanja') {
-            const rows = saveBelanja(paths, month, body.csv, body.correcting === true)
+            const rows = saveBelanjaByHand(paths, month, body.csv, body.correcting === true)
             return send(200, { rows, added_on: belanjaAddedOn(paths, month), ...summarise(paths, month) })
           }
           return send(404, { error: 'No such address.' })

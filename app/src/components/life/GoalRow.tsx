@@ -19,6 +19,7 @@ import {
   takePlan,
   tickStep,
 } from '../../../../domains/life/goals.ts'
+import { endPause, looksOf, takenUp } from '../../../../domains/life/looks.ts'
 import type { GoalFit } from '../../../../domains/life/fit.ts'
 import type { GoalView, LifeData } from '../../../shared.ts'
 import { demo } from '../../api.ts'
@@ -29,11 +30,13 @@ import { Firework } from '../AllPaid.tsx'
 import { Check, TrashButton } from '../rows.tsx'
 import { held } from '../savings/words.ts'
 import { Tag } from '../ui.tsx'
+import { AfterSlip, WhatHappened } from './AfterSlip.tsx'
 import { EditGoal } from './GoalForm.tsx'
 import { GoalLines, KeepAndWhy } from './GoalLines.tsx'
 import { planSteps, tookPlan, type Advice, type GoalSaid } from './goalSaid.ts'
 import { monthsNamed, planDetail, standing } from './goalWords.ts'
 import { MonthByMonth } from './MonthByMonth.tsx'
+import { SpendingMonths } from './SpendingMonths.tsx'
 import { GoalLane, beside } from './Track.tsx'
 import type { Write } from './useLife.ts'
 import { ASK_ABOUT, VERDICT_WORDS, needsLook, saidWords } from './words.ts'
@@ -44,8 +47,8 @@ const bright = 'cursor-pointer py-1 text-xs text-zinc-300 underline underline-of
 /** What is left of Claude's plan for a goal: nothing once it was taken. */
 export function planLeft(goal: GoalView, item: Advice | undefined) {
   if (!item || goal.done || goal.let_go) return null
-  // The name of a goal that follows a saving says its target, which only the user changes, in Edit.
-  const title = goal.link?.kind === 'account' ? undefined : item.title?.trim().slice(0, 200)
+  // The name of a goal that follows a saving or a kind of spending says its amount, which only the user changes, in Edit.
+  const title = goal.link && goal.link.kind !== 'hajj' ? undefined : item.title?.trim().slice(0, 200)
   if (tookPlan(goal, item)) return null
   const steps = planSteps(item)
   const wanted = {
@@ -57,7 +60,7 @@ export function planLeft(goal: GoalView, item: Advice | undefined) {
   return wanted.title || wanted.steps || wanted.by ? wanted : null
 }
 
-function AddStep({ goal, write, onDone, already = false }: { goal: GoalView; write: Write; onDone: () => void; /** It happened already: one dated line. */ already?: boolean }) {
+export function AddStep({ goal, write, onDone, already = false }: { goal: GoalView; write: Write; onDone: () => void; /** It happened already: one dated line. */ already?: boolean }) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string>()
   const label = already ? 'What you did' : 'Next step'
@@ -67,7 +70,7 @@ function AddStep({ goal, write, onDone, already = false }: { goal: GoalView; wri
       onSubmit={(e) => {
         e.preventDefault()
         if (!text.trim()) return onDone()
-        write((life) => addStep(life, goal.id, text, already ? { done_on: today() } : {})).then(onDone, (reason: Error) => setError(reason.message))
+        write((life) => addStep(life, goal.id, text, already ? { done_on: today() } : { on: today() })).then(onDone, (reason: Error) => setError(reason.message))
       }}
     >
       <span className="flex gap-2">
@@ -130,7 +133,7 @@ function Steps({ goal, write, adding, setAdding }: { goal: GoalView; write: Writ
 
 /** What the user did answers it: a target changed after Claude wrote, or, for a goal with no saving behind it, the plan taken. */
 export const answered = (goal: GoalView, said: GoalSaid | undefined) =>
-  Boolean(said && (goal.link?.kind === 'account' ? said.old && goal.link.was?.some((w) => w.until >= said.on) : said.taken))
+  Boolean(said && (goal.link && goal.link.kind !== 'hajj' ? said.old && goal.link.was?.some((w: { until: string }) => w.until >= said.on) : said.taken))
 
 /** What to do with a goal. More of a saving only while the app's own sums find room, which an older view cannot know. */
 const callOf = (goal: GoalView, said: GoalSaid | undefined, suggested: GoalFit['suggested'] | undefined) => {
@@ -174,7 +177,7 @@ function Said({ goal, said, suggested, write, onTarget, onEdit, onKept }: {
         <p className="mt-1 text-zinc-400">
           Next: {offer}{' '}
           {!demo && openSteps(goal).length < MAX_OPEN_STEPS && (
-            <button type="button" className={link} onClick={() => change((l) => addStep(l, goal.id, offer, { from: 'claude' }))}>
+            <button type="button" className={link} onClick={() => change((l) => addStep(l, goal.id, offer, { on: today(), from: 'claude' }))}>
               Make it a step
             </button>
           )}
@@ -189,7 +192,7 @@ function Said({ goal, said, suggested, write, onTarget, onEdit, onKept }: {
             type="button"
             disabled={demo}
             className={`${secondary} mt-2`}
-            onClick={() => change((l) => takePlan(l, goal.id, { ...(plan.title ? { title: plan.title } : {}), ...(plan.steps ? { steps: plan.steps } : {}), ...(plan.by ? { by: plan.by } : {}) }))}
+            onClick={() => change((l) => takePlan(l, goal.id, { ...(plan.title ? { title: plan.title } : {}), ...(plan.steps ? { steps: plan.steps } : {}), ...(plan.by ? { by: plan.by } : {}) }, undefined, today()))}
           >
             Use this plan
           </button>
@@ -204,7 +207,7 @@ function Said({ goal, said, suggested, write, onTarget, onEdit, onKept }: {
           )}
           {!saving && changes && !plan && <button type="button" className={bright} aria-label={`Change this goal: ${goal.title}`} onClick={onEdit}>Change this goal</button>}
           {call === 'someday' && goal.year >= Number(today().slice(0, 4)) && (
-            <button type="button" className={bright} onClick={() => change((l) => park(l, goal.id))}>Put it in Someday</button>
+            <button type="button" className={bright} onClick={() => change((l) => park(l, goal.id, today()))}>Put it in Someday</button>
           )}
           {changes && !goal.why && <KeepAndWhy goal={goal} write={write} look={bright} onSaved={onKept} />}
           {saving && changes && <a href="#/planning" className={bright}>Open Planning</a>}
@@ -238,7 +241,7 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
   said?: GoalSaid
   /** Draw its year beside it. */
   lanes?: boolean
-  /** It has been quiet longest: ask about this one. */
+  /** It slipped longest ago: offer a way back. */
   ask?: boolean
   /** Say its part of life, where rows are not grouped by it. */
   area?: ReactNode
@@ -249,6 +252,7 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
   const track = data.tracks[goal.id]
   const numbers = data.numbers[goal.id] ?? null
   const [ticked, setTicked] = useState(false)
+  const [telling, setTelling] = useState(false)
   const [reached] = useState(() => newlyReached(goal, track?.met_before_year ?? false))
   useEffect(() => {
     if (!reached) return
@@ -277,6 +281,8 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
   const settled = answered(goal, said) || (judged?.verdict === 'stretch' && Boolean(goal.why))
   const look = judged?.verdict && isOpen && !settled && needsLook(judged.verdict, call) ? judged.verdict : null
   const plan = planLeft(goal, said?.advice)
+  const next = said?.check?.next?.trim().slice(0, 200)
+  const offer = next && !goal.steps?.some((s) => s.text === next) ? next : undefined
   const line = standing(goal, track, numbers, data.today, { fit, plan: data.plan_years[goal.year] })
   const details = planDetail(goal, track, numbers, fit)
   const account = goal.link?.kind === 'account' ? data.accounts.find((a) => a.id === (goal.link as { account: string }).account) : undefined
@@ -320,16 +326,28 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
               </svg>
             </button>
             {line && <p className="mt-0.5 text-xs leading-relaxed tabular-nums text-zinc-400">{line}</p>}
-            {ask && isOpen && track.quiet_since && (
-              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-300">
-                Quiet since {shortDate(track.quiet_since)}. Still want it?
-                <button type="button" disabled={demo} className={link} onClick={() => { setOpen(true); setAdding('next') }}>Smaller step</button>
-                <button type="button" disabled={demo} className={link} onClick={() => change((l) => park(l, goal.id))}>Someday</button>
-                <button type="button" disabled={demo} className={link} onClick={() => change((l) => letGo(l, goal.id))}>Let go</button>
+            {ask && isOpen && (
+              <div className="mt-1.5">
+                {track.quiet_since && <p className="text-xs text-zinc-300">{track.pause_ended ? `Your pause ended ${shortDate(track.pause_ended)}` : `Quiet since ${shortDate(track.quiet_since)}`}. Still want it?</p>}
+                {track.spending && <p className="text-xs text-zinc-300">This month went past the limit. Each month stands on its own. What would help?</p>}
+                <AfterSlip kind={track.kind} goal={goal.id} title={goal.title} idea={offer} last={looksOf(data.life, goal.id).at(-1)} write={write} onAnswered={() => setTelling(true)} />
+                {track.quiet_since && (
+                  <p className="mt-2 flex gap-3">
+                    <button type="button" disabled={demo} className={link} onClick={() => change((l) => park(l, goal.id, today()))}>Someday</button>
+                    <button type="button" disabled={demo} className={link} onClick={() => change((l) => letGo(l, goal.id, today()))}>Let go</button>
+                  </p>
+                )}
+              </div>
+            )}
+            {telling && <WhatHappened goal={goal.id} title={goal.title} write={write} onDone={() => { setTelling(false); toRow() }} />}
+            {track.paused_until && (
+              <p className="mt-1 text-xs text-zinc-500">
+                Paused until {shortDate(track.paused_until)}{' '}
+                {!demo && <button type="button" aria-label={`Start again: ${goal.title}`} className={link} onClick={() => change((l) => endPause(l, goal.id, today()))}>Start again</button>}
               </p>
             )}
             {goal.year < now && isOpen && !demo && !hasCopy(all, goal) && (
-              <button type="button" className={`${link} mt-1`} onClick={() => change((l) => carryGoal(l, goal.id, now))}>Carry to {now}</button>
+              <button type="button" className={`${link} mt-1`} onClick={() => change((l) => carryGoal(l, goal.id, now, undefined, today()))}>Carry to {now}</button>
             )}
           </div>
         </div>
@@ -339,7 +357,7 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
       {open && (
         <div id={panel} className="space-y-4 pb-5 pl-7">
           {editing ? (
-            <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} write={write} unit={track.unit ?? 'RM'} toTarget={editing === 'all' ? undefined : editing} onClose={() => { setEditing(false); row.current?.focus() }} />
+            <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} data={data} write={write} unit={track.unit ?? 'RM'} toTarget={editing === 'all' ? undefined : editing} onClose={() => { setEditing(false); row.current?.focus() }} />
           ) : (
             <>
               {(details.length > 0 || short.length > 0 || elsewhere) && (
@@ -358,6 +376,7 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
                 </div>
               )}
               <MonthByMonth track={track} />
+              {track.spending && <SpendingMonths track={track.spending} />}
               <div className="grid gap-x-8 gap-y-4 empty:hidden lg:grid-cols-2">
                 {(isOpen || Boolean(goal.steps?.length)) && <Steps goal={goal} write={write} adding={adding} setAdding={setAdding} />}
                 {said && <Said goal={goal} said={said} suggested={fit?.suggested} write={write} onTarget={(suggested_sen) => setEditing(suggested_sen === undefined ? {} : { suggested_sen })} onEdit={() => setEditing('all')} onKept={toRow} />}
@@ -367,10 +386,10 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
                 {!demo && (
                   <>
                     <button type="button" className={quiet} onClick={() => setEditing('all')}>Edit</button>
-                    {isOpen && goal.year >= now && <button type="button" className={quiet} onClick={() => change((l) => park(l, goal.id))}>Put in Someday</button>}
-                    {isOpen && <button type="button" className={quiet} onClick={() => change((l) => letGo(l, goal.id))}>Let go</button>}
+                    {isOpen && goal.year >= now && <button type="button" className={quiet} onClick={() => change((l) => park(l, goal.id, today()))}>Put in Someday</button>}
+                    {isOpen && <button type="button" className={quiet} onClick={() => change((l) => letGo(l, goal.id, today()))}>Let go</button>}
                     {goal.let_go && (
-                      <button type="button" disabled={full} title={full ? `${goal.year} already has ${MAX_OPEN_GOALS} open goals` : undefined} className={quiet} onClick={() => change((l) => takeBack(l, goal.id))}>
+                      <button type="button" disabled={full} title={full ? `${goal.year} already has ${MAX_OPEN_GOALS} open goals` : undefined} className={quiet} onClick={() => change((l) => takenUp(takeBack(l, goal.id), goal.id, today()))}>
                         Take it back
                       </button>
                     )}

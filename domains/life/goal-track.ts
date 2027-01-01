@@ -4,12 +4,20 @@
  * pace may be given need enough records first (docs/data-science.md). Pure. Money in hundredths.
  */
 import { addMonths } from '../../core/month.ts'
+import type { SpendingTrack } from '../money/spending-goal.ts'
 import { doneSteps, openSteps, type GoalView } from './goals.ts'
+import { pauseEnded, pausedUntil, restartedOn, type Look } from './looks.ts'
 import type { GoalNumbers } from './progress.ts'
 import { timesIn, type HabitTimes, type WeighIn, type WeightPlan } from './weight.ts'
 
 /** Nothing moved for this long, and we looked: the goal is quiet. */
 export const QUIET_DAYS = 60
+/**
+ * A step or a weigh-in this long ago and the goal has slipped: soon enough to help with the next small
+ * thing. Our choice, not a published limit (docs/reference/goals.md). A saving is checked about monthly,
+ * so it waits for QUIET_DAYS.
+ */
+export const SLIPPED_DAYS = 10
 /** A change smaller than this share of the year's distance is no movement. */
 const STILL = 0.02
 /** Two checks closer than this say more about the day than the pace. */
@@ -27,6 +35,12 @@ const dateOf = (days: number) => new Date(days * 86_400_000).toISOString().slice
 const between = (from: string, to: string) => day(to) - day(from)
 const latest = (a: string, b: string) => (a > b ? a : b)
 
+const waited = (since: string, today: string, days: number) => since === '' || between(since, today) >= days
+const openStepsSet = (goal: GoalView) => (goal.steps ?? []).flatMap((s) => (s.set_on && !s.done_on ? [s.set_on] : []))
+
+/** Ten days after something was last done, or after the last answer, new step or pause. */
+const askFrom = (since: string, restarted: string) => dateOf(day(latest(since, restarted)) + SLIPPED_DAYS)
+
 export type PaceWord = 'ahead' | 'on_pace' | 'slower'
 
 /** An account as a goal sees it. */
@@ -42,7 +56,9 @@ export interface Held {
 
 export interface GoalTrack {
   id: string
-  kind: 'balance' | 'steps'
+  kind: 'balance' | 'spending' | 'steps'
+  /** Each month of the one kind of spending it follows. */
+  spending: SpendingTrack | null
   /** The account it follows, by name. */
   follows: string | null
   unit: 'RM' | 'g' | null
@@ -63,6 +79,14 @@ export interface GoalTrack {
   last_checked: string | null
   pace: PaceWord | null
   quiet_since: string | null
+  /** Since when nothing was done, once that is long enough to offer a way back and the user has not just answered. */
+  slipped_since: string | null
+  /** The day that begins if nothing is done or answered. Null where a date cannot tell: a saving, a limit. */
+  asks_from: string | null
+  /** Resting until this day, as the user chose: nothing is asked. */
+  paused_until: string | null
+  /** The day the last pause ended, when that says more than how long nothing was done. */
+  pause_ended: string | null
   steps_done: number
   last_step: { text: string; done_on: string } | null
   next: { id: string | null; text: string } | null
@@ -110,12 +134,15 @@ function balanceQuiet(held: Held, start: number, target: number, year: number, t
   return between(since, now.date) >= QUIET_DAYS ? since : null
 }
 
-export function goalTrack(goal: GoalView, { today, held, numbers, waiting = false }: {
+export function goalTrack(goal: GoalView, { today, held, numbers, waiting = false, looks = [], spending = null }: {
   today: string
   held: Held | null
   numbers: GoalNumbers | null
   /** This month's transfer is still to come, so the plan's first payment is this month. */
   waiting?: boolean
+  /** What the user answered about it before, oldest first. */
+  looks?: Look[]
+  spending?: SpendingTrack | null
 }): GoalTrack {
   const { year } = goal
   const running = year === Number(today.slice(0, 4))
@@ -125,7 +152,8 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
   const month = today.slice(0, 7)
   const track: GoalTrack = {
     id: goal.id,
-    kind: goal.link ? 'balance' : 'steps',
+    kind: goal.link?.kind === 'spending' ? 'spending' : goal.link ? 'balance' : 'steps',
+    spending,
     follows: held?.name ?? null,
     unit: goal.progress?.unit ?? null,
     start: null,
@@ -141,6 +169,10 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
     last_checked: held?.checks.at(-1)?.date ?? null,
     pace: null,
     quiet_since: null,
+    slipped_since: null,
+    asks_from: null,
+    paused_until: running && open ? pausedUntil(looks, today) : null,
+    pause_ended: null,
     steps_done: done.length,
     last_step: last ? { text: last.text, done_on: last.done_on! } : null,
     next: open ? (openSteps(goal)[0] ?? null) : null,
@@ -167,36 +199,64 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
       if (running && open) {
         track.pace = balancePace(held, target, year, today)
         track.quiet_since = balanceQuiet(held, start.balance, target, year, today)
+        // An answer about a saving holds as long as the saving itself may be still.
+        if (track.quiet_since && waited(restartedOn(looks), today, QUIET_DAYS)) track.slipped_since = track.quiet_since
       }
     }
   }
   if (!goal.link && running && open) {
     const since = latest(last?.done_on ?? goal.set_on ?? '', `${year}-01-01`)
     if (between(since, today) >= QUIET_DAYS) track.quiet_since = since
+    // A new step or an answer starts the wait again; what is shown is still when something was last done.
+    const restarted = openStepsSet(goal).reduce(latest, restartedOn(looks))
+    track.asks_from = askFrom(since, restarted)
+    if (track.asks_from <= today) track.slipped_since = since
   }
+  // Going over is asked about once in its month, and not again once answered.
+  if (spending?.over_since && running && open && restartedOn(looks) < `${month}-01`) track.slipped_since = spending.over_since
+  track.pause_ended = pauseEnded(looks, track.slipped_since, today)
   return track
 }
 
-/** The next step worth doing: a goal gone quiet first, then the nearest month, then the one longest untouched. */
+const NEVER = '9999'
+/** What slipped longest ago, then what is not paused, what has a step, the nearest month, and the one longest untouched. */
+const orderOf = (g: GoalView, t: GoalTrack) => [t.slipped_since ?? NEVER, t.paused_until ? '1' : '0', t.next ? '0' : '1', g.by ?? NEVER, t.last_step?.done_on ?? '']
+const byOrder = (a: string[], b: string[]) => {
+  const at = a.findIndex((v, i) => v !== b[i])
+  return at < 0 ? 0 : a[at]! < b[at]! ? -1 : 1
+}
+
+/** The next step worth doing: the first in the order the Dashboard shows, so the two pages never disagree. */
 export function nextUp(goals: GoalView[], tracks: Record<string, GoalTrack>): { goal: string; step: { id: string | null; text: string } } | null {
-  const never = '9999'
-  const key = (g: GoalView) => {
-    const t = tracks[g.id]!
-    return [t.quiet_since ?? never, g.by ?? never, t.last_step?.done_on ?? '']
-  }
-  const first = goals
-    .filter((g) => tracks[g.id]?.next)
-    .toSorted((a, b) => {
-      const [one, two] = [key(a), key(b)]
-      const at = one.findIndex((v, i) => v !== two[i])
-      return at < 0 ? 0 : one[at]! < two[at]! ? -1 : 1
-    })[0]
+  const first = goals.filter((g) => tracks[g.id]?.next && !tracks[g.id]!.paused_until).toSorted((a, b) => byOrder(orderOf(a, tracks[a.id]!), orderOf(b, tracks[b.id]!)))[0]
   return first ? { goal: first.id, step: tracks[first.id]!.next! } : null
 }
 
-/** The one goal to ask about: whichever has been quiet longest. */
-export const quietest = (goals: GoalView[], tracks: Record<string, GoalTrack>): string | null =>
-  goals.filter((g) => tracks[g.id]?.quiet_since).toSorted((a, b) => tracks[a.id]!.quiet_since!.localeCompare(tracks[b.id]!.quiet_since!))[0]?.id ?? null
+/** The id the weight goal goes by, here and in Claude's view. */
+export const WEIGHT = 'weight_goal'
+
+/**
+ * Every open goal of the running year, and the weight goal, in the order to look at them. Only the first
+ * can carry how long it has been: one thing to come back to, never a list of what was missed. Weight leads
+ * only when no goal has slipped: an old weigh-in must not hide a goal, and weighing is not for everyone.
+ */
+export function goalRows(goals: GoalView[], tracks: Record<string, GoalTrack>, weight: WeightTrack | null, today: string): { id: string; slipped_days: number | null }[] {
+  const rows = goals.filter((g) => !g.done && !g.let_go && !g.someday && tracks[g.id]).map((g) => ({ id: g.id, since: tracks[g.id]!.slipped_since, order: orderOf(g, tracks[g.id]!) }))
+  if (weight && !weight.reached) {
+    const since = weight.slipped_since
+    rows.push({ id: WEIGHT, since, order: [since ? '9998' : NEVER, weight.paused_until ? '1' : '0', '0', NEVER, weight.latest_date] })
+  }
+  return rows
+    .toSorted((a, b) => byOrder(a.order, b.order))
+    .map(({ id, since }, at) => ({ id, slipped_days: at === 0 && since ? between(since, today) : null }))
+}
+
+/** The first day any open goal, or the weight goal, would be asked about. All the weekly notification is told (`core/nudge.ts`). */
+export const nextAsk = (tracks: Record<string, GoalTrack>, weight: WeightTrack | null): string | null =>
+  [...Object.values(tracks).map((t) => t.asks_from), weight?.asks_from ?? null].filter((d) => d !== null).sort()[0] ?? null
+
+/** The one goal to ask about, the same one the Dashboard marks. */
+export const toAskAbout = (goals: GoalView[], tracks: Record<string, GoalTrack>, today: string): string | null => goalRows(goals, tracks, null, today).find((r) => r.slipped_days !== null)?.id ?? null
 
 export interface WeightTrack {
   start_kg: number
@@ -207,15 +267,23 @@ export interface WeightTrack {
   to_go_kg: number
   next_kg: number | null
   reached: boolean
+  /** As on a goal: the last weigh-in once it is long ago, and a pause while it lasts. */
+  slipped_since: string | null
+  asks_from: string | null
+  paused_until: string | null
+  /** The day the last pause ended, when that says more than how long nothing was done. */
+  pause_ended: string | null
   /** The last weigh-in of each month of the year. */
   points: { date: string; kg: number }[]
   pace: Exclude<PaceWord, 'ahead'> | null
 }
 
 /** The weight goal beside the others. Whether there is enough for a pace is settled in `weightPlan`. */
-export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; target_kg: number } | undefined, weighIns: WeighIn[], today: string): WeightTrack | null {
+export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; target_kg: number } | undefined, weighIns: WeighIn[], today: string, looks: Look[] = []): WeightTrack | null {
   if (!plan || !goal) return null
   const year = today.slice(0, 4)
+  const asks_from = plan.status === 'reached' ? null : askFrom(plan.latest_date, restartedOn(looks))
+  const slipped_since = asks_from !== null && asks_from <= today ? plan.latest_date : null
   return {
     start_kg: goal.start_kg,
     target_kg: goal.target_kg,
@@ -225,6 +293,10 @@ export function weightTrack(plan: WeightPlan | null, goal: { start_kg: number; t
     to_go_kg: plan.to_go_kg ?? 0,
     next_kg: plan.next?.kg ?? null,
     reached: plan.status === 'reached',
+    slipped_since,
+    asks_from,
+    pause_ended: pauseEnded(looks, slipped_since, today),
+    paused_until: plan.status === 'reached' ? null : pausedUntil(looks, today),
     points: [...new Map(weighIns.filter((w) => w.date.startsWith(`${year}-`)).map((w) => [w.date.slice(0, 7), w])).values()],
     pace: plan.status === 'on_track' ? 'on_pace' : plan.status === 'behind' ? 'slower' : null,
   }
@@ -243,7 +315,8 @@ export interface HabitTrack {
   suggested: { per_week: number; direction: 'lower' | 'raise' } | null
 }
 
-export function habitTrack(habit: { id: string; title: string } & HabitTimes, done: string[], recorded: string[], today: string): HabitTrack {
+/** Each week from eight before the year began to the running one. The one rule for whether a week was met, missed or is not known. */
+export function habitWeeks(habit: HabitTimes, done: string[], recorded: string[], today: string): { weeks: HabitTrack['weeks']; current: number; first: number } {
   const monday = (date: string) => day(date) - ((new Date(date).getUTCDay() + 6) % 7)
   const days = new Map<number, number>()
   for (const date of new Set(done)) days.set(monday(date), (days.get(monday(date)) ?? 0) + 1)
@@ -253,7 +326,8 @@ export function habitTrack(habit: { id: string; title: string } & HabitTimes, do
   const current = monday(today)
   const first = monday(`${year}-01-01`) + (monday(`${year}-01-01`) < day(`${year}-01-01`) ? 7 : 0)
   // The latest weeks are judged across New Year, or every habit would lose its word each January.
-  const from = first - LATEST_WEEKS * 7
+  // Before the year's first Monday the eight finished weeks end at the running one.
+  const from = Math.min(first, current) - LATEST_WEEKS * 7
   // Before its first day in this stretch the habit may not have been taken up yet, so those weeks were not missed.
   const began = Math.min(...[...days.keys()].filter((m) => m >= from))
   for (let week = from; week <= current; week += 7) {
@@ -261,6 +335,11 @@ export function habitTrack(habit: { id: string; title: string } & HabitTimes, do
     const state = count >= timesIn(habit, dateOf(week)) ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) && week > began ? 'none' : 'unknown'
     weeks.push({ monday: dateOf(week), days: count, state })
   }
+  return { weeks, current, first }
+}
+
+export function habitTrack(habit: { id: string; title: string } & HabitTimes, done: string[], recorded: string[], today: string): HabitTrack {
+  const { weeks, current, first } = habitWeeks(habit, done, recorded, today)
   const finished = weeks.filter((w) => w.state !== 'unknown' && w.monday !== dateOf(current))
   const known = finished.filter((w) => day(w.monday) >= first)
   const last = finished.slice(-LATEST_WEEKS)

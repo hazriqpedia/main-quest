@@ -12,7 +12,7 @@ import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { readJson, writeJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { addGoal } from '../../domains/life/goals.ts'
+import { addGoal, addStep, openGoals, openSteps } from '../../domains/life/goals.ts'
 import { lifeFacts, readLifeFile } from '../../domains/life/pipeline.ts'
 import { AREAS } from '../../domains/life/schemas.ts'
 import { readAbout, savingsFacts } from '../../domains/money/pipeline.ts'
@@ -42,6 +42,8 @@ const proposalSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('learning'), title, status }),
   z.strictObject({ kind: z.literal('win'), date: z.iso.date(), text: title, status }),
   z.strictObject({ kind: z.literal('happened'), year, text: title, status }),
+  /** Goes into a goal they already have. The server fills in its name, so the card always says which one it is. */
+  z.strictObject({ kind: z.literal('step'), goal: z.string().min(1).max(100), goal_title: title.optional(), text: title, status }),
   z.strictObject({ kind: z.literal('note'), text: z.string().trim().min(1).max(500), status }),
 ])
 const messageSchema = z.strictObject({
@@ -94,7 +96,9 @@ Suggesting a change: when something is worth saving and they asked for it or wou
 \`\`\`save
 {"kind":"goal","title":"...","area":"travel","year":2027}
 \`\`\`
-Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-7), learning (title), win (date YYYY-MM-DD, text), happened (year, text), note (text: something about them to remember, in their own voice). They see a card and decide; never say it has been saved.`
+Kinds: goal (title, area: ${AREAS.join(' | ')}, year), habit (title, per_week 1-7), learning (title), win (date YYYY-MM-DD, text), happened (year, text), step (goal: the id of an open goal in goals_to_check, text: one small thing to do for it, put in front of its other steps), note (text: something about them to remember, in their own voice). They see a card and decide; never say it has been saved.
+
+When they stopped, or ask for the smallest way back: read the goal's looks (what they answered each time it had slipped, and what got in the way), its steps and its why first. Do not say how long it was or why it happened unless they told you. Offer one step small enough for ten minutes that answers the latest thing that got in the way, as a step card into that goal. If it is not clear which goal, ask. The weight goal has no steps: say one small thing, without a card.`
 
 /**
  * Statements and credit reports hold names, IC numbers and addresses. No Claude run opens them: one rule
@@ -239,6 +243,17 @@ function split(answer: string): { text: string; proposals: Proposal[] } {
   return { text: text.trim(), proposals }
 }
 
+/** A step only for a goal that is open now, named from the record and never by Claude. */
+function forOpenGoals(paths: DataPaths, proposals: Proposal[], today: string): Proposal[] {
+  if (!proposals.some((p) => p.kind === 'step')) return proposals
+  const { goals } = readLifeFile(paths)
+  return proposals.flatMap((p): Proposal[] => {
+    if (p.kind !== 'step') return [p]
+    const goal = openGoals(goals, Number(today.slice(0, 4))).find((g) => g.id === p.goal)
+    return goal ? [{ ...p, goal_title: goal.title.slice(0, 200) }] : []
+  })
+}
+
 function prompt(conversation: Conversation, today: string): string {
   const earlier = conversation.messages.slice(-REMEMBERED - 1, -1).map((m) => {
     const cards = m.proposals?.map((p) => `[suggested ${p.kind}: ${'title' in p ? p.title : p.text} — ${p.status ?? 'not decided'}]`).join(' ') ?? ''
@@ -312,13 +327,15 @@ export async function ask(
 
   const stopped = answer === null
   if (stopped && !signal.aborted) return emit({ type: 'error', error: limit.aborted ? 'That took too long.' : 'Claude ended without answering.' })
-  const { text, proposals } = split(answer ?? draft)
+  const said = split(answer ?? draft)
+  const { text } = said
+  const proposals = stopped ? [] : forOpenGoals(paths, said.proposals, today)
   conversation.messages.push({
     from: 'claude',
     text,
     at: new Date().toISOString(),
     ...(stopped ? { stopped: true } : {}),
-    ...(proposals.length && !stopped ? { proposals } : {}),
+    ...(proposals.length ? { proposals } : {}),
   })
   keep(paths, conversation)
   emit({ type: 'done', conversation })
@@ -336,6 +353,13 @@ function write(paths: DataPaths, proposal: Proposal, today: string) {
   const version = versionOf(paths.life)
   const life = readLifeFile(paths)
   const id = randomUUID()
+  if (proposal.kind === 'step') {
+    // It may have been finished, parked or removed since the card was shown.
+    const goal = openGoals(life.goals, Number(today.slice(0, 4))).find((g) => g.id === proposal.goal)
+    if (!goal) throw new RequestError(409, 'That goal is not open any more.')
+    if (openSteps(goal).some((s) => same(s.text, proposal.text))) throw there()
+    return void saveLife(paths, addStep(life, goal.id, proposal.text, { on: today, first: true, from: 'claude' }), version)
+  }
   if (proposal.kind === 'goal') {
     if (life.goals.some((g) => g.year === proposal.year && same(g.title, proposal.title))) throw there()
     // A sixth open goal of a year waits in Someday (`addGoal`).

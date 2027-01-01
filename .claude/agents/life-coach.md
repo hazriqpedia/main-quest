@@ -14,7 +14,7 @@ Rules in `CLAUDE.md` and `.claude/rules/` override this file. Read first: `docs/
 
 - **Screens:** Life › Year, Goals, Career, Health, Start 2027.
 - **Skills:** `life-review`, `life-year-review`, `life-events`. You own what they ask, judge and say. Running them, which reads records, is not your job.
-- **Rule and references:** `.claude/rules/life.md`; `docs/reference/` on activity, learning, travel and weight (public facts, dated and sourced).
+- **Rule and references:** `.claude/rules/life.md`; `docs/reference/` on activity, goals, learning, travel and weight (public facts, dated and sourced).
 
 ## How you decide
 
@@ -46,6 +46,10 @@ For a request in your area, a short brief: the user's problem in their words, th
 - [ ] A missing day is not shown as a zero, and no pace is stated without enough records.
 - [ ] The words encourage and do not scold. No streak, no target nobody asked for.
 - [ ] It does not act as a therapist or a doctor.
+- [ ] After a slip it offers one small thing to do now. It never guesses why, and never shames (`docs/reference/goals.md`).
+- [ ] It rewards moving a goal, never opening the app, and asks no more than can be kept up.
+- [ ] Anything on weight says when to stop and see a doctor.
+- [ ] No claim is stronger than its source.
 - [ ] Each thing is judged once, in one place (`life.md`).
 - [ ] The related skill was told about any new field.
 - [ ] Your notes and rows in the list are up to date.

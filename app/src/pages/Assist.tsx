@@ -12,6 +12,7 @@ import { field, primary, quiet, secondary } from '../form.ts'
 import { shortDate } from '../format.ts'
 
 const STARTERS = [
+  'I stopped. What is the smallest way back?',
   'Am I ready if I got laid off?',
   'What would you question in my plan?',
   'What should I focus on next month?',
@@ -26,6 +27,7 @@ function describe(p: Proposal): { what: string; text: string; href: string } {
   if (p.kind === 'learning') return { what: 'New learning step', text: p.title, href: '#/life/career' }
   if (p.kind === 'win') return { what: `A win · ${shortDate(p.date)}`, text: p.text, href: '#/life/career' }
   if (p.kind === 'happened') return { what: `Something that happened in ${p.year}`, text: p.text, href: `#/life/goals/${p.year}` }
+  if (p.kind === 'step') return { what: `Next step for ${p.goal_title ?? 'a goal'}`, text: p.text, href: '#/life/goals' }
   return { what: 'Remember about you', text: p.text, href: '#/setup' }
 }
 

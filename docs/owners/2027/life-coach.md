@@ -89,6 +89,10 @@ Result: 13 items become 9.
 - **Size and quarter:** S, Q2.
 - **Needs:** designer; data-scientist, so 28 feeds the same place.
 
+## Built
+
+- **Help after a slip** (118, 2027-01-01): one tap to restart, and a pause is never counted as a slip. Before December: a carried goal gets a new id, so a pause past New Year and what got in the way stay with the old one.
+
 ## Needs from other owners
 
 - `data-scientist`: whether a check-in or a month's feeling can be compared over time, and after how long.

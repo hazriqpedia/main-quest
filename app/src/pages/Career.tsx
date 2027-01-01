@@ -39,7 +39,7 @@ function Learning({ data, write }: { data: LifeData; write: Write }) {
   const change = (next: Parameters<Write>[0]) => void write(next).catch(() => undefined)
   return (
     <div className="mt-6">
-      <h3 className="mb-1 text-xs text-zinc-500">Other learning</h3>
+      {learning.length > 0 && <h3 className="mb-1 text-xs text-zinc-500">Other learning</h3>}
       <ul className="divide-y divide-zinc-800/40">
         {learning.map((step) => (
           <li key={step.id} className="group flex items-start gap-3 py-2">

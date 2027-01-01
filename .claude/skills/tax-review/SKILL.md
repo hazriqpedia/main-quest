@@ -33,7 +33,8 @@ This writes `data/money/tax-YYYY.facts.json`: the year's entries by relief with 
 - **Receipts.** Name entries with no receipt marked (`totals.without_receipt`), the biggest first.
 - **Compared with last year.** From `last_year`: what they used then and not now, and what is new. Say plainly if last year has nothing recorded.
 - **The list.** If `list.exact` is false, the list for this year has not been read: say caps may differ and that the figures are from an earlier year.
-- **Unknown stays unknown.** Filing dates, tax rates, what a relief is worth in ringgit, and who qualifies for status-based reliefs are not in the records or on the pages read. Say so and point to the LHDN site. Never estimate tax saved or owed.
+- **Filing.** `filing` has LHDN's dates for someone with a salary and no business, and `filed_on` the day it was sent. Once filed, suggest nothing to add to that year. With `filing` null, the dates are not known: say so.
+- **Unknown stays unknown.** Tax rates, what a relief is worth in ringgit, and who qualifies for status-based reliefs are not in the records or on the pages read. Say so and point to the LHDN site. Never estimate tax saved or owed.
 - **Challenge choices, not the person.** If a relief they use clashes with something they said they want (money they need to reach, Hajj, an emergency cushion), say so. Disagree with earlier advice, yours included, when the records now say otherwise, and say why.
 - **Be honest about thin records.** A year with a few entries may be missing most of what happened. Say what would make you surer.
 - Avoid the words in `core/plain.ts` (`PLAIN_WORDS`). No praise without a figure. If a sentence would be true for anyone, cut it. No guilt, no hype. Not tax or financial advice: options and trade-offs, never "pay this" or "claim that".

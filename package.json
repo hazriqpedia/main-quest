@@ -29,6 +29,7 @@
     "life:year": "node --disable-warning=ExperimentalWarning domains/life/year-cli.ts",
     "backup": "node --disable-warning=ExperimentalWarning core/backup-cli.ts backup",
     "restore": "node --disable-warning=ExperimentalWarning core/backup-cli.ts restore",
+    "nudge": "node --disable-warning=ExperimentalWarning scripts/nudge.mjs",
     "money:close": "node --disable-warning=ExperimentalWarning domains/money/cli.ts close",
     "test": "vitest",
     "test:run": "vitest run",
@@ -36,6 +37,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p app --noEmit",
     "check:screens": "node --disable-warning=ExperimentalWarning scripts/screens.mjs",
+    "check:claude": "node --disable-warning=ExperimentalWarning scripts/check-claude.mjs",
     "guard": "node .githooks/guard.mjs all"
   },
   "dependencies": {

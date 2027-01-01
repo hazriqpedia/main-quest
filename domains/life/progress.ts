@@ -4,18 +4,15 @@
  * lately. Pure.
  */
 import { addMonths } from '../../core/month.ts'
+import { habitWeeks } from './goal-track.ts'
 import type { GoalView } from './goals.ts'
-import { timesIn, type HabitTimes, type WeighIn } from './weight.ts'
+import type { HabitTimes, WeighIn } from './weight.ts'
 
 /** "Lately" is the last six weeks. */
 const LATELY_DAYS = 42
 const WEEKS = 8
 
 const day = (date: string) => Date.parse(date) / 86_400_000
-const monday = (date: string) => {
-  const number = day(date)
-  return number - ((new Date(number * 86_400_000).getUTCDay() + 6) % 7)
-}
 
 export interface GoalNumbers {
   /** Sen, or hundredths of a gram. */
@@ -57,27 +54,15 @@ export function goalNumbers(goal: GoalView, { today, plan, hajj, waiting = false
   }
 }
 
-export function habitRecord(habit: HabitTimes & { done: string[] }, today: string) {
-  const wanted = (week: number) => timesIn(habit, new Date(week * 86_400_000).toISOString().slice(0, 10))
-  const done = new Set(habit.done)
-  const weeks = new Map<number, number>()
-  for (const date of done) weeks.set(monday(date), (weeks.get(monday(date)) ?? 0) + 1)
-  const current = monday(today)
-  const last = Array.from({ length: WEEKS }, (_, i) => ({ days: weeks.get(current - (i + 1) * 7) ?? 0, wanted: wanted(current - (i + 1) * 7) }))
-
-  let best = 0
-  let run = 0
-  const first = Math.min(...weeks.keys(), current)
-  for (let week = first; week < current; week += 7) {
-    run = (weeks.get(week) ?? 0) >= wanted(week) ? run + 1 : 0
-    best = Math.max(best, run)
-  }
+/** The last finished weeks of a habit. A week with nothing on record is not known, so it is never counted as missed. */
+export function habitRecord(habit: HabitTimes, done: string[], recorded: string[], today: string) {
+  const { weeks, current } = habitWeeks(habit, done, recorded, today)
+  const last = weeks.filter((w) => day(w.monday) < current).slice(-WEEKS)
   return {
-    weeks_met_of_last_8: last.filter((w) => w.days >= w.wanted).length,
-    days_last_8_weeks: last.reduce((total, w) => total + w.days, 0),
-    best_streak: best,
-    /** Weeks with anything at all, so a short record is not read as a poor one. */
-    weeks_recorded: last.filter((w) => w.days > 0).length,
+    finished_weeks: WEEKS,
+    weeks_known: last.filter((w) => w.state !== 'unknown').length,
+    weeks_met: last.filter((w) => w.state === 'met').length,
+    days: last.reduce((total, w) => total + w.days, 0),
   }
 }
 

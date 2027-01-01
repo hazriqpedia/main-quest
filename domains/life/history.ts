@@ -8,7 +8,7 @@ import { relative } from 'node:path'
 import type { DataPaths } from '../../core/paths.ts'
 import { startYear } from '../../core/month.ts'
 import { closedMonths, facts as monthFacts, savingsFacts, writeCreditFacts, writeLoansFacts, writePlanFacts, writeTaxFacts, writeYearFacts } from '../money/pipeline.ts'
-import { goalKey, type YearGoals } from './goals.ts'
+import { goalKey, learningDone, type YearGoals } from './goals.ts'
 import type { Life } from './schemas.ts'
 
 const quietly = <T>(run: () => T): T | null => {
@@ -113,7 +113,7 @@ export function planHistory(
         })),
         happened: (entry?.happened ?? []).map((h) => h.text),
         wins: life.wins.filter((w) => w.date.startsWith(`${y}-`)).map((w) => w.text),
-        learning_finished: life.learning.filter((l) => l.done_on?.startsWith(`${y}-`)).map((l) => l.title),
+        learning_finished: learningDone(life).filter((l) => l.done_on.startsWith(`${y}-`)).map((l) => l.title),
         that_year: snapshots[at] ?? null,
         money: money && { months_closed: money.months_closed, totals: money.totals, score: money.score },
         weight: weights.length ? { first_kg: weights[0]!.kg, last_kg: weights.at(-1)!.kg } : null,

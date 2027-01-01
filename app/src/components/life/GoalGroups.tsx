@@ -105,7 +105,7 @@ export function AreaGoals({ area, data, write }: { area: Area; data: LifeData; w
           {goals.map((g) => <GoalRow key={g.id} goal={g} data={data} write={write} lanes={lanes} said={goalSaid(data, year, g.id)} />)}
         </ul>
       )}
-      <div className="mt-3"><NewGoal year={year} accounts={data.accounts} write={write} area={area} full={all.filter((g) => !g.done && !g.let_go).length >= MAX_OPEN_GOALS} /></div>
+      <div className="mt-3"><NewGoal year={year} data={data} write={write} area={area} full={all.filter((g) => !g.done && !g.let_go).length >= MAX_OPEN_GOALS} /></div>
     </div>
   )
 }

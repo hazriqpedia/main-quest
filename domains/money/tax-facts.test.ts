@@ -28,7 +28,7 @@ describe('the tax facts Claude reads', () => {
   })
 
   it('says where the list comes from and what it does not cover', () => {
-    expect(facts.list).toMatchObject({ assessment_year: 2025, exact: false })
+    expect(facts.list).toMatchObject({ assessment_year: 2026, exact: true })
     expect(facts.list.source.reliefs).toContain('hasil.gov.my')
     expect(facts.list.not_tracked).toMatch(/who you are/)
   })

@@ -133,6 +133,28 @@ describe('saving what Claude suggests', () => {
     expect(JSON.parse(readFileSync(paths.about, 'utf8')).notes.at(-1).text).toBe('An invented wish.')
   })
 
+  it('puts a step into a goal that is open now, in front, under its real name', async () => {
+    const year = new Date().getFullYear()
+    const goal = (id: string, extra: object = {}) => ({ id, year, title: `Invented ${id}`, area: 'other', done: false, steps: [{ id: 's', text: 'Big step' }], ...extra })
+    const life = (goals: object[]) => writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals, happened: [] }))
+    const stored = () => JSON.parse(readFileSync(paths.life, 'utf8')).goals[0].steps.map((s: { text: string }) => s.text)
+    life([goal('kite'), goal('over', { done: true }), goal('later', { someday: true }), goal('gone', { let_go: true }), goal('old', { year: year - 1 })])
+    const step = (id: string) => suggest({ kind: 'step', goal: id, goal_title: 'A name it made up', text: 'Tiny step' })
+    for (const id of ['over', 'later', 'gone', 'old', 'weight_goal', 'nothing']) expect(done(await send('Help', step(id))).messages[1]).not.toHaveProperty('proposals')
+
+    const { id, messages } = done(await send('I stopped', step('kite')))
+    expect(messages[1]!.proposals).toEqual([{ kind: 'step', goal: 'kite', goal_title: 'Invented kite', text: 'Tiny step' }])
+    expect(stored()).toEqual(['Big step'])
+    applyProposal(paths, { id, message: 1, index: 0, action: 'save' })
+    expect(stored()).toEqual(['Tiny step', 'Big step'])
+
+    // Finished since the card was shown: nothing is written.
+    const again = done(await send('More', suggest({ kind: 'step', goal: 'kite', text: 'Other step' })))
+    life([goal('kite', { done: true })])
+    expect(() => applyProposal(paths, { id: again.id, message: 1, index: 0, action: 'save' })).toThrow('not open any more')
+    expect(stored()).toEqual(['Big step'])
+  })
+
   it('can be turned down', async () => {
     const { id } = done(await send('Idea?', suggest({ kind: 'learning', title: 'Invented step' })))
     expect(applyProposal(paths, { id, message: 1, index: 0, action: 'dismiss' }).messages[1]!.proposals![0]!.status).toBe('dismissed')

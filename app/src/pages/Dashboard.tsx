@@ -14,6 +14,7 @@ import { Greeting } from '../components/home/Greeting.tsx'
 import { Stand } from '../components/home/Stand.tsx'
 import { Suggests } from '../components/home/Suggests.tsx'
 import { MainPoint, Todo } from '../components/home/Todo.tsx'
+import { YourGoals } from '../components/home/YourGoals.tsx'
 import { WithAside } from '../components/Layout.tsx'
 import { PageFooter, PageHeader, type PageScore } from '../components/Page.tsx'
 import { Card } from '../components/ui.tsx'
@@ -83,7 +84,10 @@ export function Dashboard() {
           </>
         }
       >
-        <Todo data={data} onImported={setData} />
+        <div className="space-y-8">
+          <YourGoals onChanged={load} />
+          <Todo data={data} onImported={setData} />
+        </div>
         <Suggests data={data} onDone={load} />
       </WithAside>
       <PageFooter>

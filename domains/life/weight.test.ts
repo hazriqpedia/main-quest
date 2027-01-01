@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeTimes, habitWeek, timesIn, weightPlan, weightTrend } from './weight.ts'
+import { changeWeightGoal, changeTimes, habitWeek, timesIn, weightPlan, weightTrend } from './weight.ts'
 
 // All invented.
 const weigh = (date: string, kg: number) => ({ date, kg })
@@ -101,5 +101,16 @@ describe('changing how often a habit is done', () => {
     expect(habitWeek(once, '2026-11-11')).toMatchObject({ met: true, streak: 1 })
     expect(changeTimes(once, 2, '2026-11-13')).toMatchObject({ per_week: 2, was: [{ until: '2026-11-11', per_week: 3 }] })
     expect(changeTimes(habit, 3, '2026-11-11')).toBe(habit)
+  })
+})
+
+describe('changing the weight goal', () => {
+  const now = { kg: 90, today: '2027-03-04' }
+  it('starts from today’s weight, then keeps the start and what was aimed for before', () => {
+    const first = changeWeightGoal(undefined, { target_kg: 80, by: '2027-12-01' }, now)
+    expect(first).toEqual({ target_kg: 80, by: '2027-12-01', start_kg: 90, start_date: '2027-03-04' })
+    const eased = changeWeightGoal(first, { target_kg: 84 }, { kg: 88, today: '2027-05-06' })
+    expect(eased).toEqual({ target_kg: 84, start_kg: 90, start_date: '2027-03-04', was: [{ until: '2027-05-06', target_kg: 80, by: '2027-12-01' }] })
+    expect(changeWeightGoal(eased, { target_kg: 84 }, { kg: 87, today: '2027-06-07' }).was).toHaveLength(1)
   })
 })

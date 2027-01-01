@@ -164,8 +164,8 @@ const suggestedSteps = ({ steps, first_step }: Suggested, newId: () => string): 
     .map((text) => ({ id: newId(), text, from: 'claude' as const }))
 
 /** Takes Claude's plan for a goal: its steps in place of those still open. What was done stays. */
-export function takePlan(life: Life, id: string, plan: Suggested & { title?: string }, newId: () => string = () => crypto.randomUUID()): Life {
-  const steps = suggestedSteps(plan, newId)
+export function takePlan(life: Life, id: string, plan: Suggested & { title?: string }, newId: () => string = () => crypto.randomUUID(), on?: string): Life {
+  const steps = suggestedSteps(plan, newId).map((s) => (on ? { ...s, set_on: on } : s))
   const named = plan.title ? renameGoal(life, id, plan.title) : life
   return changeGoal(named, id, (g) => {
     if (!steps.length && !plan.by) return g
@@ -200,7 +200,7 @@ export function renameGoal(life: Life, id: string, title: string): Life {
 }
 
 /** Parks a goal in Someday. Only on the user's tap. */
-export const park = (life: Life, id: string): Life => ({ ...life, goals: life.goals.map((g) => (g.id === id ? { ...g, someday: true } : g)) })
+export const park = (life: Life, id: string, on?: string): Life => changeGoal(life, id, (g) => ({ ...g, someday: true, ...(on ? { parked_on: on } : {}) }))
 
 /**
  * The copy of a goal for a later year. What happened to the old one stays with the old one: its
@@ -210,26 +210,33 @@ export function copyFor(goal: LifeGoal, year: number, id: string): LifeGoal {
   const copy: LifeGoal = { ...goal, id, year, done: false, carried_from: goal.carried_from ?? goal.year }
   delete copy.done_on
   delete copy.someday
+  delete copy.parked_on
   delete copy.let_go
+  delete copy.let_go_on
   delete copy.slipped
   // The new year starts with what is still to do, and a history of its own.
   delete copy.set_on
   delete copy.by
+  delete copy.was_by
   const open = goal.steps?.filter((s) => !s.done_on) ?? []
   delete copy.steps
   if (open.length) copy.steps = open
-  if (copy.link?.kind === 'account' && copy.link.was) {
+  if (copy.link && copy.link.kind !== 'hajj') {
     copy.link = { ...copy.link }
     delete copy.link.was
+    if (copy.link.kind === 'spending') {
+      delete copy.link.since
+      delete copy.link.before
+    }
   }
   return copy
 }
 
 /** Carries an unfinished goal into a later year, once. A year with no room takes it in Someday. */
-export function carryGoal(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID()): Life {
+export function carryGoal(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), on?: string): Life {
   const goal = life.goals.find((g) => g.id === id)
   if (!goal || hasCopy(life.goals, goal)) return life
-  return addGoal(life, copyFor(goal, year, newId())).life
+  return addGoal(life, { ...copyFor(goal, year, newId()), ...(on ? { set_on: on } : {}) }).life
 }
 
 /** Takes back a goal that was let go, while its year has room. */
@@ -240,6 +247,7 @@ export function takeBack(life: Life, id: string): Life {
       if (g.id !== id) return g
       const rest = { ...g }
       delete rest.let_go
+      delete rest.let_go_on
       return rest
     }),
   }
@@ -249,16 +257,17 @@ export function takeBack(life: Life, id: string): Life {
  * Moves a goal out of Someday into a year, unless that year is full. Brought to a later year than it
  * was parked in, it goes as a copy, so the earlier year keeps its record.
  */
-export function bringBack(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), full = yearIsFull(life.goals, year)): Life {
+export function bringBack(life: Life, id: string, year: number, newId: () => string = () => crypto.randomUUID(), full = yearIsFull(life.goals, year), on?: string): Life {
   if (full) throw new Error(`${year} already has ${MAX_OPEN_GOALS} open goals. Finish one or put one in Someday first.`)
   const goal = life.goals.find((g) => g.id === id)
-  if (goal && goal.year < year) return { ...life, goals: [...life.goals, copyFor(goal, year, newId())] }
+  if (goal && goal.year < year) return { ...life, goals: [...life.goals, { ...copyFor(goal, year, newId()), ...(on ? { set_on: on } : {}) }] }
   return {
     ...life,
     goals: life.goals.map((g) => {
       if (g.id !== id) return g
       const rest = { ...g, year }
       delete rest.someday
+      delete rest.parked_on
       return rest
     }),
   }
@@ -287,13 +296,15 @@ const asSteps = (goal: LifeGoal, newId: () => string): LifeGoal => {
 }
 
 /** Adds a step, still to do, or already done on a day: one line about what happened. */
-export function addStep(life: Life, id: string, text: string, { done_on, from, newId = () => crypto.randomUUID() }: { done_on?: string; from?: 'claude'; newId?: () => string } = {}): Life {
+export function addStep(life: Life, id: string, text: string, { done_on, on, first = false, from, newId = () => crypto.randomUUID() }: { done_on?: string; /** The day it is written down. */ on?: string; /** In front of those still to do, even when there are already as many as a goal keeps. */ first?: boolean; from?: 'claude'; newId?: () => string } = {}): Life {
   const line = text.trim().slice(0, 200)
   if (!line) return life
   return changeGoal(life, id, (goal) => {
     const g = asSteps(goal, newId)
-    if (!done_on && openSteps(g).length >= MAX_OPEN_STEPS) throw new Error(`${MAX_OPEN_STEPS} steps at a time is enough. Finish or remove one first.`)
-    return { ...g, steps: [...(g.steps ?? []), { id: newId(), text: line, ...(done_on ? { done_on } : {}), ...(from ? { from } : {}) }] }
+    if (!done_on && !first && openSteps(g).length >= MAX_OPEN_STEPS) throw new Error(`${MAX_OPEN_STEPS} steps at a time is enough. Finish or remove one first.`)
+    const step: Step = { id: newId(), text: line, ...(on ? { set_on: on } : {}), ...(done_on ? { done_on } : {}), ...(from ? { from } : {}) }
+    const at = first ? (g.steps ?? []).findIndex((s) => !s.done_on) : -1
+    return { ...g, steps: at < 0 ? [...(g.steps ?? []), step] : g.steps!.toSpliced(at, 0, step) }
   })
 }
 
@@ -325,17 +336,22 @@ export function removeStep(life: Life, id: string, step: string | null): Life {
 }
 
 /** Gives a goal up on purpose, while its year is running. Why it slipped is asked, never required. */
-export const letGo = (life: Life, id: string): Life => changeGoal(life, id, (g) => ({ ...g, let_go: true }))
+export const letGo = (life: Life, id: string, on?: string): Life => changeGoal(life, id, (g) => ({ ...g, let_go: true, ...(on ? { let_go_on: on } : {}) }))
 
-/** Changes what a goal says and follows. A target that moves keeps the one it had. */
-export function editGoal(life: Life, id: string, edit: { title: string; area: LifeGoal['area']; target?: number; by?: string }, today: string): Life {
+/** Changes what a goal says and follows. A target or a month that moves keeps the one it had. */
+export function editGoal(life: Life, id: string, edit: { title: string; area: LifeGoal['area']; /** In ringgit or grams: the amount to reach, or not to pass in a month. */ target?: number; by?: string; /** A figure to follow from now on, for a goal that follows none. */ link?: LifeGoal['link'] }, today: string): Life {
   return changeGoal(renameGoal(life, id, edit.title), id, (g) => {
     const next: LifeGoal = { ...g, area: edit.area }
     delete next.by
     if (edit.by) next.by = edit.by
+    if (g.by && g.by !== edit.by) next.was_by = [...(g.was_by ?? []), { until: today, by: g.by }]
     if (next.link?.kind === 'account' && edit.target !== undefined && edit.target !== next.link.target) {
       next.link = { ...next.link, target: edit.target, was: [...(next.link.was ?? []), { until: today, target: next.link.target }] }
     }
+    if (next.link?.kind === 'spending' && edit.target !== undefined && edit.target !== next.link.limit_rm) {
+      next.link = { ...next.link, limit_rm: edit.target, was: [...(next.link.was ?? []), { until: today, limit_rm: next.link.limit_rm }] }
+    }
+    if (!next.link && edit.link) next.link = edit.link
     return next
   })
 }
@@ -361,6 +377,12 @@ export function learningToGoal(life: Life, learning: string, goal: string): Life
   const moved = addStep(life, goal, step.title, step.done && step.done_on ? { done_on: step.done_on } : {})
   return { ...moved, learning: moved.learning.filter((l) => l.id !== learning) }
 }
+
+/** What was learnt, with its day: loose learning, and the finished steps of career goals, where learning moves to. */
+export const learningDone = (life: Pick<Life, 'learning' | 'goals'>): { title: string; done_on: string }[] => [
+  ...life.learning.flatMap((l) => (l.done && l.done_on ? [{ title: l.title, done_on: l.done_on }] : [])),
+  ...life.goals.filter((g) => g.area === 'career').flatMap((g) => doneSteps(g).map((s) => ({ title: s.text, done_on: s.done_on! }))),
+]
 
 /** The theme set for a year, if any. */
 export const themeOf = (life: Pick<Life, 'themes'>, year: number) => life.themes.find((t) => t.year === year)?.text

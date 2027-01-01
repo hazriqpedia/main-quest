@@ -604,3 +604,35 @@ Asked for: the monthly cost of getting to the office on This month by itself, wi
 - **It begins in the month it is ticked,** so a month that has passed and is still open does not gain an unpaid bill.
 - **A day of the month, not a 30-day count.** A pass that runs 30 days drifts from it; the day can be changed, and may stay empty until it is known.
 - **A bill with a due day has its own line in To do from a week before** (the user's choice, over keeping To do short). Inside "Pay 5 bills" its date was lost. Bills without a day stay together.
+
+## 2027-01-01 (Goals come first)
+
+Asked for: help to set, review and reach goals, with better guidance from Claude. Studied from the code and public research by `user`, `life-coach`, `data-scientist` and, for this study, a behavioural psychologist; settled by `product-owner`, then by the user.
+
+- **Goals before the one-press close** (the user's choice). Items 2, 3, 5, 17, 18, 100 and 101 move to Q2. The cost: a close stays slow until about June, 102 waits behind 100, and there is no trip planner before Hari Raya.
+- **A goal is asked about after 10 quiet days,** not 60, and not the 21 `product-owner` proposed: help is most use soon after a missed week. Goals that follow a saving stay at 60, since balances are checked about once a month. Someday and letting go are still offered only at 60.
+- **Every open goal shows on the Dashboard, and one that slipped is larger and marked** (the user's choice, over one step with the rest folded). Only one is marked at a time, and misses are never counted.
+- **A second kind of notification** (120): one a week at most, only when a goal has slipped, without names or figures, and off until turned on. Every other reminder stays in the app. If macOS cannot run it without wider access to the data folder, it is dropped.
+- **The notification reads one date, not the records** (120). macOS keeps scheduled jobs out of Documents, so the app leaves the day a goal would next be asked about in `~/Library/Application Support/main-quest`, and a plain shell script compares it with today. It stops after four in a row without the goals being opened. A step ticked on another Mac is only known here once the goals are opened here.
+- **The locks are tested on the real server and on real Claude runs** (21): the tests ask it the way another website would, and `npm run check:claude` starts both kinds of run on invented files and asks them to break out.
+- **Last month's suggestions are asked about on Review, three at most, one tap each** (4), and only while the month is open. They ask whether advice helped; `looks` ask whether a goal still fits, so they are kept apart. Not answering means nothing.
+- **A spending goal is judged by the app, month by month, and ticked by the user** (119). It stays out of the month score and is never set beside weight.
+- **No habits for every goal, weekly check-ins, hours or confidence ratings.** A skill is counted in things finished.
+- **The psychologist is a checklist for `life-coach`,** not a tenth agent: it would own no screen, and its best points are rules to apply every time. What was read is in `reference/goals.md`.
+- **Belanja's entry ids leave item 1** and become 121: a later sync can still fetch them, while a lost view is gone.
+- **A copy of `life.view.json` no longer counts as a copy of `life.json`** (found while building item 1). The ten-minute rule matched names by how they begin, so after a Refresh the user's own file could be replaced without an earlier copy.
+- **The facts behind each view are taken before Claude reads, and kept once the view is saved** (`security`): other screens rewrite facts too, so a later copy may not be what Claude saw.
+- **Your goals replaces four things on the Dashboard** (116): the Goals and Health lines under Claude suggests, “% of the year gone” (beside “0 done” it only says late), and the weigh-in line in To do. Career always has a line there, since it now stands for the whole life view in Update all.
+- **What Claude reads about goals was wrong in four places** (117). A week with nothing on record counted as missed; a goal let go counted as one that slipped; areas were ranked by the share finished, which one goal out of one always wins; and on the first of a month last month's advice disappeared. The month review now reads the goals, to say what money does for them, and never judges them.
+- **Help after a slip is one tap in the goal's own row** (118), with the same words on the Dashboard and Goals. Each answer starts the 10 days again, so a slip is asked about once. Saying why is optional and comes after, never before.
+- **A pause ends within three months;** longer is what Someday is for. After it ends, ten days pass before anything is asked.
+- **The Life review line in To do is gone:** its place is taken by the goal that slipped. An old view is still offered under Claude suggests and in Update all.
+- **Ask can put a step into a goal that is open,** as a card. The app looks the goal up and names it, so Claude cannot put one anywhere else, and it is written only on Save.
+- **Tax for 2026 uses LHDN's payroll document** (14), since its relief page still ends at 2025. Each change names its source, and the page is to be read again in March. Filing dates are kept by year and never carried from one to the next.
+- **Medical reliefs of 2026 share one RM10,000** (14): LHDN's form says so for 2026 only, so 2025 is left as it was.
+- **A spending goal needs the whole month to say under** (119). A closed month without its purchases, one synced too early, or one written down much less than usual cannot be told. The other way, forgetting to log would pass the goal.
+- **The suggested limit is one about a quarter of full months already kept** (119), rounded up to RM10, shown with how many kept it, and never at or above usual. Our choice, not a published figure: in a simulation (`spending-goal.test.ts`), spending that did not change stays within it in just over a quarter of months (27% with twelve months to go by, 28% with six), so one month under says little and several say something.
+- **Logging is judged by the other kinds of spending** (119): fewer entries of the kind itself is what the goal is for. Logging that did not change still reads “cannot tell” in about 1 month in 13.
+- **After a file added by hand, the last sync's note is no longer trusted** for how far the month went, since a part file would pass as whole. It is marked, not removed: only it knows others' part of a shared bill once they have paid.
+- **Categories only, no single shops, and never "you saved"** (119): money not spent on one kind may be spent on another.
+- **Marking tax as filed is the user's tap.** The app files nothing and never says what is owed.

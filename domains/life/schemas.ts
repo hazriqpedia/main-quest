@@ -1,8 +1,9 @@
 /** Goals year by year, what happened, learning and wins. */
 import { z } from 'zod'
 import { idSchema } from '../../core/schemas.ts'
+import { CATEGORIES } from '../money/categories.ts'
 
-export const AREAS = ['career', 'money', 'health', 'travel', 'home', 'faith', 'other'] as const
+export const AREAS = ['career', 'money', 'health', 'travel', 'home', 'people', 'faith', 'other'] as const
 
 const year = z.number().int().min(1950).max(2100)
 const text = z.string().trim().min(1)
@@ -22,6 +23,18 @@ const linkSchema = z.discriminatedUnion('kind', [
     was: z.array(z.strictObject({ until: z.iso.date(), target: z.number().positive() })).optional(),
   }),
   z.strictObject({ kind: z.literal('hajj') }),
+  /** One kind of spending kept under a limit each month (`domains/money/spending-goal.ts`). */
+  z.strictObject({
+    kind: z.literal('spending'),
+    category: z.enum(CATEGORIES),
+    limit_rm: z.number().positive(),
+    /** The day it began to be followed. */
+    since: z.iso.date().optional(),
+    /** Limits it had before, and the day each was changed. */
+    was: z.array(z.strictObject({ until: z.iso.date(), limit_rm: z.number().positive() })).optional(),
+    /** What was usual when it began, kept as it was. */
+    before: z.strictObject({ usual_rm: z.number().positive(), months: z.number().int().positive(), from: month, to: month }).optional(),
+  }),
 ])
 
 export const lifeGoalSchema = z.strictObject({
@@ -39,16 +52,21 @@ export const lifeGoalSchema = z.strictObject({
   first_step: line.optional(),
   /** Parked in Someday: kept, but not one of the year's open goals. */
   someday: z.literal(true).optional(),
+  /** The day it was parked. Left out before this was kept, and on a goal that began in Someday. */
+  parked_on: z.iso.date().optional(),
   /** The name it first had, kept when it is reworded so it is still known as the same goal. */
   renamed_from: text.optional(),
   /** Given up on purpose when the year was closed. Stays in its year's record, no longer open. */
   let_go: z.literal(true).optional(),
+  let_go_on: z.iso.date().optional(),
   /** On a goal carried from an earlier year: why it slipped, in the user's words. */
   slipped: line.optional(),
   /** What to do, in order, and what was done: a step with a date is history and stays. */
-  steps: z.array(z.strictObject({ id, text: line, done_on: z.iso.date().optional(), /** Taken from Claude's plan. */ from: z.literal('claude').optional() })).optional(),
+  steps: z.array(z.strictObject({ id, text: line, /** The day it was written down. */ set_on: z.iso.date().optional(), done_on: z.iso.date().optional(), /** Taken from Claude's plan. */ from: z.literal('claude').optional() })).optional(),
   /** The month it should be done by, for a goal that follows no figure. */
   by: month.optional(),
+  /** Months it was to be done by before, and the day each was changed. */
+  was_by: z.array(z.strictObject({ until: z.iso.date(), by: month })).optional(),
   /** The day it was written down. Left out on goals from before this was kept. */
   set_on: z.iso.date().optional(),
 })
@@ -59,7 +77,14 @@ const kilograms = z.number().min(30).max(300)
 export const healthSchema = z.strictObject({
   /** Where the weight is headed, and where it started when the goal was set. */
   weight_goal: z
-    .strictObject({ target_kg: kilograms, by: z.iso.date().optional(), start_kg: kilograms, start_date: z.iso.date() })
+    .strictObject({
+      target_kg: kilograms,
+      by: z.iso.date().optional(),
+      start_kg: kilograms,
+      start_date: z.iso.date(),
+      /** Targets it had before, and the day each was changed. */
+      was: z.array(z.strictObject({ until: z.iso.date(), target_kg: kilograms, by: z.iso.date().optional() })).optional(),
+    })
     .optional(),
   /** Things done a few times a week, ticked day by day. */
   habits: z
@@ -121,6 +146,20 @@ export const lifeSchema = z.strictObject({
   themes: z.array(z.strictObject({ year, text: line })).default([]),
   /** Left out until the first answer, so a file without one reads and hashes as it did. */
   felt: z.array(feltSchema).refine((list) => new Set(list.map((f) => f.year)).size === list.length, 'a year is answered twice').optional(),
+  /** What was answered when a goal had slipped. `goal` is its id, or `weight_goal`. Left out until the first answer. */
+  looks: z
+    .array(z.strictObject({
+      goal: id,
+      on: z.iso.date(),
+      /** `back` was not asked: a goal taken up again after Someday or being let go. */
+      answer: z.enum(['smaller', 'keep', 'pause', 'back']),
+      /** The day a pause ends. */
+      until: z.iso.date().optional(),
+      got_in_way: line.optional(),
+      /** What to do if it happens again. */
+      plan: line.optional(),
+    }))
+    .optional(),
 })
 
 const point = z.strictObject({ title: text, detail: text })

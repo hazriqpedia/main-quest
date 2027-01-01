@@ -8,7 +8,7 @@ import { sha256 } from '../../core/files.ts'
 import { payFor } from './assemble.ts'
 import type { ReadStatement } from './regular.ts'
 import { foundIn, summarise } from './tax.ts'
-import { BY_STATUS, catalogFor, TAX_SOURCES } from './tax-catalog.ts'
+import { BY_STATUS, catalogFor, filingFor, TAX_SOURCES } from './tax-catalog.ts'
 import type { Account, MonthLog, Setup, TaxEntry, TaxFigure } from './schemas.ts'
 
 /** Changes only when the ledger does, so the written view can be marked as older. */
@@ -18,7 +18,8 @@ export function taxBasis(year: number, entries: TaxEntry[], figures: TaxFigure[]
   return sha256(JSON.stringify(totals.length ? [year, sorted, totals] : [year, sorted]))
 }
 
-export function taxFacts({ year, today, entries, figures = [], dismissed = [], statements = [], previous, previousFigures = [], setup, accounts, logs }: {
+export function taxFacts({ year, today, entries, figures = [], dismissed = [], statements = [], previous, previousFigures = [], setup, accounts, logs, filed_on }: {
+  filed_on?: string
   figures?: TaxFigure[]
   dismissed?: string[]
   statements?: ReadStatement[]
@@ -44,7 +45,10 @@ export function taxFacts({ year, today, entries, figures = [], dismissed = [], s
     /** The year is still open: spending now can still count in it. */
     year_open: summary.days_left !== null,
     days_left: summary.days_left,
-    list: { assessment_year: summary.ya, exact: summary.exact, source: TAX_SOURCES, not_tracked: BY_STATUS },
+    list: { assessment_year: summary.ya, exact: summary.exact, source: { ...TAX_SOURCES, list: catalogFor(year).source }, not_tracked: BY_STATUS },
+    /** The day the return was sent, and the dates for someone with a salary and no business. Null when not known: never fill in. */
+    filed_on: filed_on ?? null,
+    filing: filingFor(year),
     /** Pay in force in December of the year. Gross is what is typed in Setup; it is not aggregate income. */
     pay_in_force: pay ? { gross_rm: pay.gross_rm ?? null, net_rm: pay.net_rm } : null,
     totals: summary.totals,

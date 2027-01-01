@@ -57,7 +57,7 @@ export function Stand({ data }: { data: HomeData }) {
               label={`Goals ${g.year}`}
               href={`#/life/goals/${g.year}`}
               care={g.year === thisYear && g.done < g.total && care('Goals')}
-              notes={[g.year === thisYear && g.done < g.total && (g.year_gone_pct === 0 ? 'the year has just begun' : `${g.year_gone_pct}% of the year gone`), g.starts_in !== null && `starts in ${g.starts_in} ${g.starts_in === 1 ? 'day' : 'days'}`]}
+              notes={[g.starts_in !== null && `starts in ${g.starts_in} ${g.starts_in === 1 ? 'day' : 'days'}`]}
             >
               {good?.about === 'goals' && good.year === g.year ? <Good>All {g.total} done</Good> : g.starts_in !== null ? `${g.total} ${g.total === 1 ? 'goal' : 'goals'}` : `${g.done} of ${g.total} done`}
             </Row>
