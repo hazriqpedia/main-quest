@@ -108,8 +108,19 @@ textarea:focus-visible {
     transform: translateY(0.2em);
   }
 }
+/* A tick just made strokes itself in. */
+.draw {
+  stroke-dasharray: 16;
+  animation: draw 0.3s ease-out;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 16;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .greet {
+  .greet,
+  .draw {
     animation: none;
   }
   .shine {

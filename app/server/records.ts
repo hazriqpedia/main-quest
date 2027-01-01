@@ -5,6 +5,7 @@ import { parseWith, readJson, sha256, writeJson } from '../../core/files.ts'
 import { addMonths, isMonth } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, profileSchema } from '../../core/schemas.ts'
+import { aheadFor } from '../../domains/money/ahead-file.ts'
 import { isAuto } from '../../domains/money/assemble.ts'
 import { checklistOf } from '../../domains/money/checklist.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
@@ -57,7 +58,20 @@ export function summarise(paths: DataPaths, month: string, now = new Date()): { 
       card.count += 1
       card.total_sen += paid
     }
-    return { summary: { ...totals, spending, belanja_sync: belanja_sync ?? null, cards, owed, shares, auto, checklist }, problem: null }
+    const through = belanja_sync?.through ?? spending?.recorded_to ?? null
+    const by_kind = Object.entries(record.variable_by_category_sen).filter(([, sen]) => sen > 0).sort((a, b) => b[1] - a[1])
+    const bought = by_kind.length > 0 && spending && spending.spent_sen !== null ? { spent_sen: spending.spent_sen, through, by_kind } : null
+    // The same words as Review and the Dashboard. Neither the usual nor a goal moves the limit, so they are not gathered here.
+    const today = now.toLocaleDateString('en-CA')
+    let limit: Summary['limit'] = null
+    if (month === today.slice(0, 7)) {
+      try {
+        limit = aheadFor(paths, record, undefined, undefined, { today, full: [] }).running?.limit ?? null
+      } catch {
+        // A warning that cannot be worked out is left to Review to report.
+      }
+    }
+    return { summary: { ...totals, spending, belanja_sync: belanja_sync ?? null, cards, owed, shares, auto, checklist, bought, limit }, problem: null }
   } catch (error) {
     return { summary: null, problem: (error as Error).message }
   }
@@ -126,7 +140,21 @@ export function readRecords(paths: DataPaths, month: string): Records {
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
     profileVersion: versionOf(paths.profile),
     setupSavedOn: savedOn(paths.setup, paths.profile),
+    behind: behindOf(paths, month),
     ...summarise(paths, month),
+  }
+}
+
+/** The month before, while it was started and not closed: what is still not ticked there. */
+function behindOf(paths: DataPaths, month: string): Records['behind'] {
+  const before = addMonths(month, -1)
+  if (!existsSync(paths.setup) || !existsSync(paths.log(before)) || existsSync(paths.monthFile(before))) return null
+  try {
+    const { owed } = preview(paths, before)
+    return { month: before, items: owed.map((o) => ({ name: o.name, amount_sen: o.amount_sen, due: o.due })) }
+  } catch {
+    // A broken old entry is reported on its own month.
+    return null
   }
 }
 

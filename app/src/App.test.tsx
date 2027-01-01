@@ -123,18 +123,6 @@ describe('This month', () => {
     expect(screen.getByRole('link', { name: 'This month' }).getAttribute('href')).toBe('#/month/2027-01')
   })
 
-  it('says when the month before is still open, and not once it is closed', async () => {
-    at('2027-01-01T08:00:00')
-    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, json: async () => (url.includes('/months') ? { '2026-12': 'open' } : {}) }))
-    await open('#/month/2027-01')
-    expect((await screen.findByText(/December 2026 is still open/)).querySelector('a')!.getAttribute('href')).toBe('#/month/2026-12')
-    cleanup()
-    vi.resetModules()
-    vi.stubGlobal('fetch', async (url: string) => ({ ok: true, json: async () => (url.includes('/months') ? { '2026-12': 'closed' } : {}) }))
-    await open('#/month/2027-01')
-    expect(screen.queryByText(/is still open/)).toBeNull()
-  })
-
   it('moves on when the month turns in a tab left open', async () => {
     at('2026-12-31T23:58:00')
     await open('#/about')

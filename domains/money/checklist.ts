@@ -20,7 +20,10 @@ export interface Checklist {
   out: Part
   /** How far money out is above money in. Null when it is not, or no income is entered. */
   over_sen: number | null
-  bank_bills: Part
+  bank_bills: Part & {
+    /** Bank bills with no amount yet. */
+    waiting: number
+  }
   cards: Part & {
     /** Cards with no statement amount yet. */
     waiting: number
@@ -131,7 +134,7 @@ export function checklistOf({ month, setup, log, last }: {
     income_sen: income,
     out: { total_sen: out, paid_sen: bankBills.paid_sen + cards.paid_sen },
     over_sen: income !== null && out > income ? out - income : null,
-    bank_bills: bankBills,
+    bank_bills: { ...bankBills, waiting: now.bankWaiting },
     cards: { ...cards, waiting: now.cardsWaiting },
     bills: now.bills,
     change: changeFrom(now, before),

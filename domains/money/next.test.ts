@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amountNote, endingIn, fitOf, countdownFor, nextUp, paceOf, stepTitle, type NextInput } from './next.ts'
+import { amountNote, endingIn, fitOf, countdownFor, nextUp, stepTitle, type NextInput } from './next.ts'
 import { planFor } from './plan.ts'
 import { setupSchema } from './schemas.ts'
 
@@ -88,8 +88,8 @@ describe('nextUp', () => {
   })
 
   it('offers a sync only when the purchases are old', () => {
-    expect(kinds({ owed: [], counted_to: '2027-03-04' })).toEqual([])
-    expect(kinds({ owed: [], counted_to: '2027-03-03' })).toEqual(['sync'])
+    expect(kinds({ owed: [], counted_to: '2027-03-06' })).toEqual([])
+    expect(kinds({ owed: [], counted_to: '2027-03-05' })).toEqual(['sync'])
     expect(kinds({ owed: [], counted_to: null, today: '2027-03-05' })).toEqual([])
     expect(kinds({ owed: [], counted_to: null })).toEqual(['sync'])
   })
@@ -133,12 +133,6 @@ describe('fitOf', () => {
 })
 
 describe('small words', () => {
-  it('keeps pace with everyday buying', () => {
-    expect(paceOf('2027-03', '2027-03-15', 90000, 120000)).toEqual({ spent_sen: 90000, planned_sen: 120000, over_sen: 0, day: 15, days: 31 })
-    expect(paceOf('2027-03', '2027-04-02', 130000, 120000)).toMatchObject({ over_sen: 10000, day: 31 })
-    expect(paceOf('2027-03', '2027-03-15', null, 120000)).toBeNull()
-    expect(paceOf('2027-03', '2027-03-15', 90000, 0)).toBeNull()
-  })
   it('notes a changed amount, and asks about an odd one', () => {
     expect(amountNote(90, 110)).toEqual({ odd: false, change_sen: -2000 })
     expect(amountNote(1100, 110)).toEqual({ odd: true, change_sen: 99000 })

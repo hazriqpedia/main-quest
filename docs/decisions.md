@@ -684,3 +684,16 @@ A saving could read “goal reached” on Savings while a goal that follows it a
 - **The account's own target is the fallback** when no goal follows it, and returns if the goal is let go or put in Someday.
 - **An open month is judged by its own year's goals.** Closed months keep their figures and scores.
 - **The month's pace is now checked against the goal,** so a target met last year no longer earns marks where this year has a goal.
+
+## 2027-01-01 (This month in 2.0)
+
+Reviewed by `product-owner`, `financial-advisor` and `designer`. The same bills were listed twice (the Next card and the rows), and the page said nothing about spending.
+
+- **One list, ticked in place.** The Next card is gone. Bills, Credit cards and Savings stay as groups (the user's choice over one list by date).
+- **Sync saves what only adds** (the user's choice), as Refresh and Close already did. Anything dropped or edited still asks.
+- **What Belanja has as paid can be ticked in one tap** (the user's choice; replaces "a hint, never a tick"). Only paid in full, for the same amount, with the names shown first and Undo.
+- **Review's limit warning is said here too** (the user's choice; widens the 31 December "one limit, one place"). The words and the figure are Review's.
+- **The totals are shorter:** money in, money out, savings. The card and bank lines, the utility total and everyday against the plan left this screen; the bar against the plan was a second limit.
+- **Money is not saved until it is moved,** and a total with an amount missing says "at least".
+- **Fun, chosen by the user:** a calendar that fills as bills are ticked, "What was it?" about the biggest new purchase (kept as a note), and a tick that draws itself. Guessing the spending before a sync was turned down. Still no streaks or points.
+- **Typing purchases here was not built:** Belanja stays the only source.

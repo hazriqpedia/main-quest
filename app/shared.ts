@@ -330,6 +330,19 @@ export type Summary = ClosedMonth['totals'] & {
   auto: Record<string, { count: number; total_sen: number }>
   /** Totals for This month's side column. */
   checklist: Checklist
+  /** Everyday purchases on record, by kind, most first. Never projected. */
+  bought: { spent_sen: number; through: string | null; by_kind: [string, number][] } | null
+  /** Review's own warning about this month's limit, in its words. */
+  limit: { text: string; tone: 'red' | 'amber' | null } | null
+}
+
+/** What a pull brought that was not here before. */
+export interface CameIn {
+  count: number
+  total_sen: number
+  /** Kind and how many, most first. */
+  kinds: [string, number][]
+  biggest: { shop: string; date: string; amount_sen: number } | null
 }
 
 /**
@@ -347,6 +360,7 @@ export interface BelanjaSyncResult {
   purchases: number
   /** Against the export already added: purchases to add, to drop, and to leave as they are. */
   diff: { added: number; removed: number; unchanged: number }
+  came: CameIn
   /** The entries add up to Belanja's own total for the month. */
   total_matches: boolean
   spending_sen: number
@@ -404,6 +418,8 @@ export interface Records {
   setupSavedOn: string | null
   summary: Summary | null
   problem: string | null
+  /** The month before, while it is not closed, with what is still not ticked there. */
+  behind: { month: string; items: { name: string; amount_sen: number | null; due: string | null }[] } | null
   /** A usual month as planned. */
   plan: Plan | null
   planView: PlanViewData

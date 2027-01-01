@@ -42,6 +42,12 @@ function summary(found: CardStatement, month: string, typed: string, reread: () 
   )
 }
 
+/** Attaches a PDF to the card's month, asking first when one is there. Null when the person said no. */
+export async function attachStatement(found: CardStatement, month: string, file: File): Promise<CardStatement[] | null> {
+  if (found.attached && !window.confirm(`Replace the ${found.card} statement already attached?`)) return null
+  return (await api<{ statements: CardStatement[] }>('statement', { method: 'PUT', month, body: { card: found.card_id, pdf: await asText(file) } })).statements
+}
+
 /** Chooses a PDF and attaches it to the card's month. Asks first when one is already there. */
 export function AttachButton({ found, month, label, name, onChange }: {
   found: CardStatement
@@ -55,11 +61,11 @@ export function AttachButton({ found, month, label, name, onChange }: {
   const [busy, setBusy] = useState(false)
   const attach = async (file: File | undefined) => {
     if (!file) return
-    if (found.attached && !window.confirm(`Replace the ${found.card} statement already attached?`)) return
     setBusy(true)
     setProblem(undefined)
     try {
-      onChange((await api<{ statements: CardStatement[] }>('statement', { method: 'PUT', month, body: { card: found.card_id, pdf: await asText(file) } })).statements)
+      const statements = await attachStatement(found, month, file)
+      if (statements) onChange(statements)
     } catch (reason) {
       setProblem((reason as Error).message)
     }
@@ -77,11 +83,13 @@ export function AttachButton({ found, month, label, name, onChange }: {
   )
 }
 
-export function StatementAttach({ found, month, typed, onChange, onUse }: {
+export function StatementAttach({ found, month, typed, locked, onChange, onUse }: {
   found: CardStatement
   month: string
   /** What the card's amount box holds now. */
   typed: string
+  /** A closed month shows what is attached and offers no change. */
+  locked?: boolean
   onChange: (statements: CardStatement[]) => void
   /** Put the statement's total in the amount box, replacing what is there. */
   onUse: () => void
@@ -101,8 +109,8 @@ export function StatementAttach({ found, month, typed, onChange, onUse }: {
     <div className="mt-1 border-t border-zinc-800/40 py-1 pl-8 text-xs text-zinc-500">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {found.attached && <span className="text-zinc-300">Statement attached ✓{found.attached_on && ` ${shortDate(found.attached_on)}`}</span>}
-        <AttachButton found={found} month={month} label={found.attached ? 'Replace' : 'Attach statement (PDF)'} name={`${found.card} statement file`} onChange={onChange} />
-        {found.attached && !demo && (
+        {!locked && <AttachButton found={found} month={month} label={found.attached ? 'Replace' : 'Attach statement (PDF)'} name={`${found.card} statement file`} onChange={onChange} />}
+        {found.attached && !demo && !locked && (
           <button
             type="button"
             className={quiet}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { check, diffRows, throughFor, toCsv, windowsFor, type BelanjaEntry } from './belanja-sync.ts'
+import { check, diffRows, throughFor, toCsv, windowsFor, newRows, type BelanjaEntry } from './belanja-sync.ts'
 import { parseBelanja } from './parse.ts'
 
 // Invented entries.
@@ -211,5 +211,18 @@ describe('repayments after a month is over', () => {
     expect(afterMonth('2026-05', '2026-05-31', new Date(2026, 5, 9))).toEqual({ start: '2026-06-01', end: '2026-06-09' })
     expect(afterMonth('2026-05', '2026-05-31', new Date(2026, 4, 20))).toBeNull()
     expect(afterMonth('2026-12', '2026-12-31', new Date(2027, 0, 2))).toEqual({ start: '2027-01-01', end: '2027-01-02' })
+  })
+})
+
+describe('what is new in a pull', () => {
+  const buy = (date: string, merchant: string, amountSen: number) => ({ date, merchant, rawCategory: 'food', amountSen, time: '10:00' })
+  it('does not call an edited or part repaid purchase new', () => {
+    const before = [buy('2026-11-03', 'Kedai Contoh', 24000)]
+    expect(newRows(before, [buy('2026-11-03', 'Kedai Contoh', 6000)])).toEqual([])
+    expect(newRows(before, [buy('2026-11-03', 'Kedai Contoh', 6000), buy('2026-11-04', 'Warung Contoh', 750)])).toEqual([buy('2026-11-04', 'Warung Contoh', 750)])
+  })
+  it('counts a second purchase of the same thing', () => {
+    const one = buy('2026-11-03', 'Kedai Contoh', 500)
+    expect(newRows([one], [one, { ...one }])).toHaveLength(1)
   })
 })

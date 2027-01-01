@@ -4,7 +4,7 @@
  * press on any day, as often as you like: with nothing new it says so and writes nothing.
  */
 import { useRef, useState } from 'react'
-import type { BelanjaSyncResult, Summary } from '../../shared.ts'
+import type { BelanjaSyncResult, CameIn, Summary } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { primary, quiet, secondary } from '../form.ts'
 import { dayLabel, monthLabel } from '../format.ts'
@@ -19,7 +19,11 @@ const localDay = (iso: string) => {
   return dayLabel(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
 }
 
-export function SyncBelanja({ month, correcting, locked, synced, onDone }: {
+/** What was new, or how many the month now holds when that cannot be told. */
+const added = (came: CameIn | undefined, rows: number) =>
+  came?.count ? `Added ${came.count} purchase${came.count === 1 ? '' : 's'} from Belanja.` : `Saved from Belanja: ${rows} purchases this month.`
+
+export function SyncBelanja({ month, correcting, locked, synced, onDone, onCame }: {
   month: string
   correcting: boolean
   locked: boolean
@@ -27,6 +31,8 @@ export function SyncBelanja({ month, correcting, locked, synced, onDone }: {
   synced: Summary['belanja_sync']
   /** Called with the new totals once something is recorded. */
   onDone: (result: Applied) => void
+  /** What the pull brought that was not here before, once it is saved. */
+  onCame: (came: CameIn) => void
 }) {
   const [running, setRunning] = useState(false)
   const [applying, setApplying] = useState(false)
@@ -43,9 +49,14 @@ export function SyncBelanja({ month, correcting, locked, synced, onDone }: {
     setSaid(undefined)
     setFound(undefined)
     try {
-      const result = await api<BelanjaSyncResult>('belanja-sync', { method: 'POST', body: { month, correcting }, signal: stop.current.signal })
+      // A pull that only adds purchases is saved at once; anything dropped or edited still waits to be looked at.
+      const result = await api<BelanjaSyncResult>('belanja-sync', { method: 'POST', body: { month, correcting, save_new: true }, signal: stop.current.signal })
       if (result.state === 'new' || result.state === 'changed') setFound(result)
-      else {
+      else if (result.state === 'added') {
+        setSaid(added(result.came, result.purchases))
+        onCame(result.came)
+        onDone({ summary: result.summary ?? null, problem: result.problem ?? null })
+      } else {
         setSaid(result.state === 'empty' ? `Belanja has nothing for ${name} yet.` : `Up to date with Belanja, counted through ${dayLabel(result.through)}.`)
         onDone({ summary: result.summary ?? null, problem: result.problem ?? null })
       }
@@ -59,9 +70,10 @@ export function SyncBelanja({ month, correcting, locked, synced, onDone }: {
     setApplying(true)
     setFailed(undefined)
     try {
-      const result = await api<Applied & { rows: number }>('belanja-sync/apply', { method: 'POST', body: { month } })
-      setSaid(`Added ${result.rows} purchases from Belanja.`)
+      const result = await api<Applied & { rows: number; came: CameIn }>('belanja-sync/apply', { method: 'POST', body: { month } })
+      setSaid(added(result.came, result.rows))
       setFound(undefined)
+      onCame(result.came)
       onDone(result)
     } catch (reason) {
       setFailed((reason as Error).message)

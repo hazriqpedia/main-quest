@@ -88,7 +88,7 @@ export function runningOf(month: string, limit_sen: number | null, input: Runnin
     if (counted) {
       const left = limit_sen - spent_sen
       if (left < 0) limit = { text: `${rm(left)} past your limit, as of ${day(through)}.`, tone: 'red' }
-      else if (spent_sen >= limit_sen * WARN.share && daysLeft >= WARN.daysLeft) limit = { text: `Nearly at your limit with ${daysLeft} days to go.`, tone: 'amber' }
+      else if (spent_sen >= limit_sen * WARN.share && daysLeft >= WARN.daysLeft) limit = { text: stale ? `Nearly at your limit, as of ${day(through)}.` : `Nearly at your limit with ${daysLeft} days to go.`, tone: 'amber' }
       if (left > 0 && synced && !stale && daysLeft >= WARN.daysLeft) {
         const week = Math.floor(Math.min((left / daysLeft) * 7, left) / WARN.weekRoundSen) * WARN.weekRoundSen
         if (week > 0) weekly = `${rm(left)} of your limit left and ${daysLeft} days to go, about ${rm(week)} a week.`

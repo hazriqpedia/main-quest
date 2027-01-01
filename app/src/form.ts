@@ -17,9 +17,12 @@ export const letterId = (prefix: string) => `${prefix}-${Array.from(crypto.getRa
 /** One typed or pasted line, without the characters nobody can see, which the saved files refuse. */
 export const cleanLine = (text: string, most: number) => text.replace(new RegExp(HIDDEN_CHARACTERS, 'gu'), ' ').trim().slice(0, most).trim()
 
+/** "RM 1,234.50", as pasted, without what is not the number. */
+export const withoutRm = (text: string) => text.replace(/^\s*rm\s*/i, '').replaceAll(',', '')
+
 /** Empty means "not entered". Anything unreadable stops the save with a message. */
 export function amount(text: string, what: string): number | undefined {
-  const cleaned = text.replaceAll(',', '').trim()
+  const cleaned = withoutRm(text).trim()
   if (cleaned === '') return undefined
   const value = Number(cleaned)
   if (!Number.isFinite(value) || value < 0) throw new Error(`${what}: "${text}" is not an amount.`)

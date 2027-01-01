@@ -48,7 +48,7 @@ describe('this month’s totals', () => {
   it('counts what has an amount, ticked or not, and says how much is paid', () => {
     const result = checklist({ card_statements: [{ card_id: 'blue', amount_rm: 800 }], settled: ['rent'] })
     expect(result.income_sen).toBe(500000)
-    expect(result.bank_bills).toEqual({ total_sen: 150000, paid_sen: 150000 })
+    expect(result.bank_bills).toEqual({ total_sen: 150000, paid_sen: 150000, waiting: 1 })
     expect(result.cards).toEqual({ total_sen: 80000, paid_sen: 0, waiting: 1 })
     // Utilities however they are paid; water still waits for its amount.
     expect(result.bills).toEqual({ total_sen: 160000, waiting: 1 })
