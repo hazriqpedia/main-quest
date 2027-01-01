@@ -619,3 +619,4 @@ Asked for: help to set, review and reach goals, with better guidance from Claude
 - **Belanja's entry ids leave item 1** and become 121: a later sync can still fetch them, while a lost view is gone.
 - **A copy of `life.view.json` no longer counts as a copy of `life.json`** (found while building item 1). The ten-minute rule matched names by how they begin, so after a Refresh the user's own file could be replaced without an earlier copy.
 - **The facts behind each view are taken before Claude reads, and kept once the view is saved** (`security`): other screens rewrite facts too, so a later copy may not be what Claude saw.
+- **Your goals replaces four things on the Dashboard** (116): the Goals and Health lines under Claude suggests, “% of the year gone” (beside “0 done” it only says late), and the weigh-in line in To do. Career always has a line there, since it now stands for the whole life view in Update all.

@@ -20,9 +20,7 @@ export const KIND_OF: Record<Said['from'], RefreshKind> = {
   Tax: 'tax',
   Credit: 'credit',
   Savings: 'savings',
-  Goals: 'life',
   Career: 'life',
-  Health: 'life',
 }
 const NAMES: Partial<Record<RefreshKind, string>> = { money: 'Money advice', plan: 'Plan', loans: 'Loans', tax: 'Tax', credit: 'Credit', savings: 'Savings', life: 'Goals, career and health' }
 

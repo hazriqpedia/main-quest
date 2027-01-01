@@ -32,6 +32,7 @@ Life opens on the year (`#/life`, `#/life/2025`), then Goals, Career and Health 
 Goals (`#/life/goals/2027`) is the one place where a year's goals are chosen; Start 2027 only closes the old year. The rows (`app/src/components/life/GoalRow.tsx`, `Track.tsx`) are the same on Goals, Career and Health.
 
 - **How a goal moved is worked out, never stored** (`domains/life/goal-track.ts`, pure): the balance it started from, each month's share, pace, quiet since, next up. Screens only draw it.
+- **A goal has slipped after 10 days** without a step or a weigh-in (`SLIPPED_DAYS`), 60 for a saving. `goalRows` is the one order for the Dashboard's **Your goals** and for Next up, and marks only the first.
 - **A pace word needs enough records;** without them the plan is stated. Never compare a balance with zero: count from last December.
 - **Whether the plan supports a goal** is worked out in `fit.ts` (pure), for ringgit goals that follow a saving: where the plan ends the year, transfers to spare, the word, and one suggested target. It is a sum about the plan, never a forecast. No word on a balance over 35 days old. Dated costs are named, never taken off.
 - **Claude gives every goal a verdict and a call** (`VERDICTS`, `CALLS` in `schemas.ts`; words in `words.ts`). It never types an amount: the app fills its own figure into Edit, and only Save changes a target, with the name (`retitle`) and the old target kept.

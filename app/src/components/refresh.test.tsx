@@ -34,8 +34,8 @@ afterEach(() => {
 })
 
 describe('Update all', () => {
-  it('lists only what is older, counting Goals, Career and Health once', () => {
-    const says = [said('Money', true, '#/review/2026-11'), said('Plan', false), said('Savings', true), said('Goals', true), said('Career', true), said('Health', false)]
+  it('lists only what is older, each view once', () => {
+    const says = [said('Money', true, '#/review/2026-11'), said('Plan', false), said('Savings', true), said('Career', true)]
     expect(olderJobs(says).map((j) => j.kind)).toEqual(['money', 'savings', 'life'])
     expect(olderJobs(says)[0]!.month).toBe('2026-11')
     expect(olderJobs([said('Plan', false)])).toEqual([])

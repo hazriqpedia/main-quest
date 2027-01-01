@@ -45,14 +45,13 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 116 | **Your goals on the Dashboard:** the next step for each, ticked there. One that slipped comes first, larger, with a plain signal | product-owner | High | planned | Now | 2 | M | life-coach, designer |
 
 ### Next
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
 | 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | Medium | planned | Q1 | 2 | S | life-coach, security |
-| 118 | **Help after a slip:** after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | High | planned | Q1 | 2 | M | 116, data-scientist, security |
+| 118 | **Help after a slip:** after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | High | planned | Q1 | 2 | M | data-scientist, security |
 | 14 | Tax ready to file: what is counted, which receipts are missing, when you filed | financial-advisor | Medium | planned | Q1 | 1 | S | security, LHDN's new list and dates |
 | 110 | A goal you already have can follow a saving, from Edit | life-coach | Medium | planned | Q1 | 2 | S | financial-advisor, data-scientist, designer |
 | 119 | **A spending goal that follows real purchases,** one kind of spending, month by month | life-coach | High | planned | Q1 | 2 | M | 110, 117, financial-advisor, data-scientist |
@@ -71,7 +70,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 54 | Claude sessions that build the app cannot open or change your records | security | Medium | planned | Q2 | data | S | nothing |
 | 6 | Tick the bills Belanja says are paid, in one tap, with undo | financial-advisor | Medium | planned | Q2 | 3 | S | security, data-scientist, the user |
 | 10 | A Mac notification when a bill is nearly due and not ticked, without names or amounts | product-owner | Medium | planned | Q2 | 1 | M | 120, security |
-| 70 | A shorter Dashboard: one thing to do first, and every bill | product-owner | Medium | planned | Q2 | 1 | S | 116 |
+| 70 | A shorter Dashboard: one thing to do first, and every bill | product-owner | Medium | planned | Q2 | 1 | S | nothing |
 | 30 | Review is a tab again in Credit's place; Ask and Setup have words | designer | Medium | planned | Q2 | 1 | S | financial-advisor |
 | 29 | **If pay stops or you fall ill:** what to stop paying, your policies, nominations and will | financial-advisor | High | planned | Q2 | 4 | M | life-coach, security |
 | 59 | Text is easy to read, in plain words, with one name for each thing | designer | Medium | planned | Q2 | 1 | S | nothing |
@@ -118,6 +117,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 116 | Your goals on the Dashboard: the next step for each, ticked there; one that slipped comes first, larger and marked | product-owner | built | 2027-01-01 | 2 |
 | 83 | "People" as a part of life a goal can belong to | life-coach | built | 2027-01-01 | 2 |
 | 1 | Claude's past views and the figures behind them are kept, and a changed, parked or dropped goal keeps its date | data-scientist | built | 2027-01-01 | 2 |
 | 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |

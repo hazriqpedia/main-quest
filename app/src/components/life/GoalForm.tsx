@@ -91,8 +91,8 @@ export function NewGoal({ year, accounts, write, area: fixed, full = false }: {
       }}
     >
       {full && <p className="text-xs text-zinc-400">{year} already has {MAX_OPEN_GOALS} open goals, so this one goes to Someday.</p>}
-      <input autoFocus aria-label="Goal" placeholder="What do you want to do?" maxLength={200} className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
-      <input aria-label="First step" placeholder="The first step (optional)" maxLength={200} className={`${field} w-full`} value={step} onChange={(e) => setStep(e.target.value)} />
+      <input autoFocus aria-label="Goal" placeholder="What will be finished? Such as: build one small tool and show it to someone" maxLength={200} className={`${field} w-full`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      <input aria-label="First step" placeholder="The first step, small enough for a week (optional)" maxLength={200} className={`${field} w-full`} value={step} onChange={(e) => setStep(e.target.value)} />
       {!fixed && <Choices label="Part of life" options={AREA_CHOICES} value={area} onChange={setArea} />}
       {!fixed && (
         <Choices

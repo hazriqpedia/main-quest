@@ -57,7 +57,7 @@ export function planLeft(goal: GoalView, item: Advice | undefined) {
   return wanted.title || wanted.steps || wanted.by ? wanted : null
 }
 
-function AddStep({ goal, write, onDone, already = false }: { goal: GoalView; write: Write; onDone: () => void; /** It happened already: one dated line. */ already?: boolean }) {
+export function AddStep({ goal, write, onDone, already = false }: { goal: GoalView; write: Write; onDone: () => void; /** It happened already: one dated line. */ already?: boolean }) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string>()
   const label = already ? 'What you did' : 'Next step'

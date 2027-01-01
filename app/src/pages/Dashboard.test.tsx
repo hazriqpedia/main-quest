@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** The Dashboard against the real data service, on a throwaway copy of invented data. */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -11,12 +11,24 @@ import { preview } from '../../../domains/money/pipeline.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import type { HomeData } from '../../shared.ts'
 import { readHome } from '../../server/home.ts'
+import { readLife, saveLife } from '../../server/life.ts'
 import { readRecords } from '../../server/records.ts'
 import { Dashboard } from './Dashboard.tsx'
 
 let root: string
 let paths: DataPaths
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('en-CA')
+
+/** The front page's answer, and the real life records beside it, which the goals card reads and ticks. */
+const serve = (home: () => unknown, now = () => new Date()) =>
+  vi.stubGlobal('fetch', async (url: string, options?: { method?: string; body?: string }) => {
+    if (!new URL(url, 'http://localhost').pathname.endsWith('/life')) return { ok: true, status: 200, json: async () => home() }
+    if (options?.method === 'PUT') {
+      const sent = JSON.parse(options.body!)
+      saveLife(paths, sent.value, sent.version)
+    }
+    return { ok: true, status: 200, json: async () => readLife(paths, now()) }
+  })
 
 beforeEach(() => {
   // One known day, whatever day the tests run on; a test about another day says so.
@@ -26,7 +38,7 @@ beforeEach(() => {
   paths = dataPaths(root)
   writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [{ id: 'a', year: new Date().getFullYear(), title: 'Invented open goal', area: 'travel', done: false }], happened: [] }))
   writeFileSync(paths.activity, JSON.stringify({ schema_version: 1, source_folder: '/invented', imported_on: day(45), through: day(45), days: [{ date: day(46), walk_min: 33 }], weigh_ins: [] }))
-  vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths) }))
+  serve(() => readHome(paths))
 })
 afterEach(() => {
   cleanup()
@@ -38,10 +50,10 @@ afterEach(() => {
 /** The real answer with a few parts swapped, for what the invented data does not hold. */
 const having = (change: (data: HomeData) => Partial<HomeData>) => {
   const data = readHome(paths)
-  vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ...data, ...change(data) }) }))
+  serve(() => ({ ...data, ...change(data) }))
 }
 const todo = (id: string, more: Partial<HomeData['todo'][number]> = {}): HomeData['todo'][number] => ({ id, title: `Invented ${id}`, detail: null, href: '#/x', due: null, days: null, late: false, ...more })
-const at = (when: string) => vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(`${when}T12:00:00`)) }))
+const at = (when: string) => serve(() => readHome(paths, new Date(`${when}T12:00:00`)), () => new Date(`${when}T12:00:00`))
 const list = () => screen.findByRole('region', { name: 'To do' })
 
 describe('Dashboard', () => {
@@ -112,7 +124,7 @@ describe('Dashboard', () => {
     mkdirSync(backups)
     const made = new Date(Date.now() - 70 * 86_400_000)
     writeFileSync(join(backups, `main-quest-${made.toISOString().slice(0, 19).replace(/:/g, '')}Z.mqbackup`), 'invented')
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), backups, 2) }))
+    serve(() => readHome(paths, new Date(), backups, 2))
     render(<Dashboard />)
     const late = (await within(await list()).findByText('Backup')).closest('li')!
     expect(late.textContent).toContain('Last:')
@@ -120,13 +132,13 @@ describe('Dashboard', () => {
     expect(late.textContent).toContain('npm run backup')
     cleanup()
 
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), backups, 3) }))
+    serve(() => readHome(paths, new Date(), backups, 3))
     render(<Dashboard />)
     expect(within(await list()).queryByText('Backup')).toBeNull()
   })
 
   it('asks for a first backup when there is none', async () => {
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => readHome(paths, new Date(), join(root, 'no-backups-here')) }))
+    serve(() => readHome(paths, new Date(), join(root, 'no-backups-here')))
     render(<Dashboard />)
     const first = within(await list()).getByText('Backup').closest('li')!
     expect(first.textContent).toContain('Not run yet')
@@ -179,7 +191,7 @@ describe('Dashboard', () => {
   })
 
   it('uses green once at most, for something finished and not for being on track', async () => {
-    having(() => ({ good: { about: 'goals', year: 2031 }, goals: [{ year: 2031, done: 3, total: 3, year_gone_pct: 90, starts_in: null }, { year: 2032, done: 1, total: 4, year_gone_pct: 0, starts_in: 9 }] }))
+    having(() => ({ good: { about: 'goals', year: 2031 }, goals: [{ year: 2031, done: 3, total: 3, starts_in: null }, { year: 2032, done: 1, total: 4, starts_in: 9 }] }))
     const done = render(<Dashboard />)
     expect((await screen.findByRole('link', { name: 'Goals 2031' })).textContent).toContain('✓ All 3 done')
     expect(done.container.querySelectorAll('.text-green-400')).toHaveLength(1)
@@ -195,7 +207,7 @@ describe('Dashboard', () => {
     const stand = within(await screen.findByRole('region', { name: 'How you stand' }))
     expect(stand.getByRole('link', { name: 'If pay stopped' }).getAttribute('href')).toBe('#/life/career')
     const goals = stand.getByRole('link', { name: `Goals ${new Date().getFullYear()}` })
-    expect(goals.textContent).toMatch(/0 of 1 done\d+% of the year gone/)
+    expect(goals.textContent).toMatch(/0 of 1 done$/)
     expect(goals.getAttribute('href')).toBe(`#/life/goals/${new Date().getFullYear()}`)
   })
 
@@ -208,7 +220,7 @@ describe('Dashboard', () => {
 
   it('says when balances are out of date, with where to update them', async () => {
     const data = readHome(paths)
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ ...data, savings: { ...data.savings!, headline: { ...data.savings!.headline, stale: { count: 2, since: '2024-09' } } } }) }))
+    serve(() => ({ ...data, savings: { ...data.savings!, headline: { ...data.savings!.headline, stale: { count: 2, since: '2024-09' } } } }))
     render(<Dashboard />)
     const savings = within(await screen.findByRole('region', { name: 'How you stand' })).getByRole('link', { name: 'Savings' })
     expect(savings.textContent).toContain('2 balances are out of date, the oldest last checked in September 2024')
@@ -303,7 +315,6 @@ describe('Dashboard', () => {
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('Happy New Year')
     expect(screen.getByTestId('firework')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Your 2027: Invented theme · 1 goal' }).getAttribute('href')).toBe('#/life/goals/2027')
-    expect(screen.getByRole('link', { name: 'Goals 2027' }).textContent).toContain('the year has just begun')
     cleanup()
     at('2027-01-03')
     render(<Dashboard />)
@@ -326,8 +337,8 @@ describe('Dashboard', () => {
   })
 
   it('asks again when the day turns in an open tab', async () => {
-    const asked = vi.fn(async () => ({ ok: true, status: 200, json: async () => readHome(paths) }))
-    vi.stubGlobal('fetch', asked)
+    const asked = vi.fn(() => readHome(paths))
+    serve(asked)
     vi.setSystemTime(new Date('2026-12-31T23:58:00'))
     render(<Dashboard />)
     expect((await screen.findByText('Thursday 31 December'))).toBeTruthy()
@@ -429,5 +440,94 @@ describe('Dashboard', () => {
     having(() => ({ health: { weight_kg: 90, goal_kg: 80, trend: { change_kg: -1.2, weeks: 4 } } }))
     render(<Dashboard />)
     expect(await screen.findByText('−1.2 kg in 4 weeks')).toBeTruthy()
+  })
+
+  it('always has a line for the life view, or an old one would never be offered', () => {
+    writeFileSync(paths.lifeView, JSON.stringify({ schema_version: 1, written_on: day(3), based_on: 'old', goals: { summary: 'g' }, career: { summary: 'Invented career.' }, health: { summary: 'h' } }))
+    expect(readHome(paths).says).toContainEqual(expect.objectContaining({ from: 'Career', title: 'Invented career.', older: true }))
+  })
+})
+
+describe('Your goals on the Dashboard', () => {
+  const goal = (id: string, extra: object = {}) => ({ id, year: 2026, title: `Invented ${id}`, area: 'career', done: false, set_on: day(2), ...extra })
+  const step = (text: string, done_on?: string) => ({ id: text, text, ...(done_on ? { done_on } : {}) })
+  const life = (value: object) => writeFileSync(paths.life, JSON.stringify({ schema_version: 1, goals: [], happened: [], ...value }))
+  const stored = () => JSON.parse(readFileSync(paths.life, 'utf8'))
+  const card = async () => {
+    await screen.findByRole('link', { name: 'All of 2026' })
+    return within(screen.getByRole('region', { name: 'Your goals' }))
+  }
+  const order = (c: Awaited<ReturnType<typeof card>>) => c.getAllByRole('listitem').map((li) => li.textContent)
+
+  it('shows a step for each goal and for weight, with nothing said of one that is moving', async () => {
+    writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: [{ date: day(3), kg: 99 }] }))
+    life({ goals: ['a', 'b', 'c', 'd', 'e'].map((id) => goal(id, { steps: [step(`Do ${id}`)] })), health: { weight_goal: { target_kg: 80, start_kg: 100, start_date: day(40) }, habits: [] } })
+    render(<Dashboard />)
+    const c = await card()
+    expect(c.getAllByRole('listitem')).toHaveLength(6)
+    expect(c.getAllByRole('checkbox')).toHaveLength(5)
+    expect(c.getByText('Next: 98 kg')).toBeTruthy()
+    expect(c.getByRole('link', { name: 'Weigh in' }).getAttribute('href')).toBe('#/life/health')
+    expect(c.queryByText(/Quiet|No weigh-in|No step ticked/)).toBeNull()
+  })
+
+  it('puts the one that slipped first, marks only that one, and never in red', async () => {
+    life({ goals: [goal('fine', { steps: [step('x', day(1)), step('Go on')] }), goal('late', { steps: [step('y', day(11)), step('Back to it')] }), goal('longest', { steps: [step('z', day(14)), step('Open the file')] })] })
+    render(<Dashboard />)
+    const c = await card()
+    expect(order(c)[0]).toContain('No step ticked for 14 days')
+    expect(order(c)[0]).toContain('Open the file')
+    expect(c.getAllByText(/No step ticked/)).toHaveLength(1)
+    expect(screen.getByRole('region', { name: 'Your goals' }).querySelector('[class*="red"]')).toBeNull()
+  })
+
+  it('ticks a step, and asks for the next one only when it was the last', async () => {
+    life({ goals: [goal('a', { steps: [step('First'), step('Second')] })] })
+    render(<Dashboard />)
+    const c = await card()
+    fireEvent.click(c.getByRole('checkbox', { name: 'First done' }))
+    await waitFor(() => expect(stored().goals[0].steps[0].done_on).toBe(day(0)))
+    expect(await c.findByRole('checkbox', { name: 'Second done' })).toBeTruthy()
+    expect(c.queryByText('What is next?')).toBeNull()
+    fireEvent.click(c.getByRole('checkbox', { name: 'Second done' }))
+    fireEvent.change(await c.findByLabelText('Next step: Invented a', { selector: 'input' }), { target: { value: 'Third' } })
+    fireEvent.click(c.getByRole('button', { name: 'Add' }))
+    expect(await c.findByRole('checkbox', { name: 'Third done' })).toBeTruthy()
+    expect(stored().goals[0].steps).toHaveLength(3)
+  })
+
+  it('keeps every row in its place after a tick, which can be taken back', async () => {
+    life({ goals: [goal('late', { steps: [step('y', day(14)), step('Back to it')] }), goal('b', { steps: [step('Do b'), step('More b')] }), goal('c', { steps: [step('Do c')] })] })
+    render(<Dashboard />)
+    const c = await card()
+    const titles = () => c.getAllByRole('link', { name: /^Invented/ }).map((a) => a.textContent)
+    const before = titles()
+    fireEvent.click(c.getByRole('checkbox', { name: 'Back to it done' }))
+    expect((await c.findByRole('status')).textContent).toContain('Done: Back to it.')
+    expect(titles()).toEqual(before)
+    expect(c.queryByText(/No step ticked/)).toBeNull()
+    fireEvent.click(c.getByRole('button', { name: 'Undo' }))
+    expect(await c.findByRole('checkbox', { name: 'Back to it done' })).toBeTruthy()
+    expect(stored().goals[0].steps[1]).not.toHaveProperty('done_on')
+    expect(document.activeElement?.textContent).toBe('Invented late')
+  })
+
+  it('offers Claude’s next step for a goal without one, until it has been used', async () => {
+    life({ goals: [goal('a')] })
+    writeFileSync(paths.lifeView, JSON.stringify({ schema_version: 1, written_on: day(1), based_on: 'x', goals: { summary: 'g', checks: [{ ref: 'a', verdict: 'doable', judgement: 'j', next: 'Invented next' }] }, career: { summary: 'c' }, health: { summary: 'h' } }))
+    render(<Dashboard />)
+    const c = await card()
+    fireEvent.click(c.getByRole('button', { name: 'Use this step: Invented next' }))
+    fireEvent.click(await c.findByRole('checkbox', { name: 'Invented next done' }))
+    expect(await c.findByText('What is next?')).toBeTruthy()
+    expect(c.queryByText(/Claude suggests/)).toBeNull()
+    expect(stored().goals[0].steps[0]).toMatchObject({ from: 'claude', done_on: day(0) })
+  })
+
+  it('is not there when the year has no open goal and no weight goal', async () => {
+    life({ goals: [goal('a', { done: true })] })
+    render(<Dashboard />)
+    await list()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Your goals' })).toBeNull())
   })
 })

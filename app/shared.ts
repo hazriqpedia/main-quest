@@ -400,7 +400,7 @@ export type { Upkeep, Coming }
 
 /** The one thing each of Claude's reviews puts first. */
 export interface Said {
-  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Credit' | 'Savings' | 'Goals' | 'Career' | 'Health'
+  from: 'Money' | 'Plan' | 'Loans' | 'Tax' | 'Credit' | 'Savings' | 'Career'
   href: string
   title: string
   detail: string
@@ -431,7 +431,7 @@ export interface HomeData {
   /** Months the money would last if pay stopped; `regular_only` when usual spending is not known. */
   cushion: { months: number; regular_only: boolean } | null
   hajj_turn: LifeData['hajj_turn']
-  goals: { year: number; done: number; total: number; /** How much of that calendar year has passed, in percent. */ year_gone_pct: number; /** Days until a year that has not begun. */ starts_in: number | null }[]
+  goals: { year: number; done: number; total: number; /** Days until a year that has not begun. */ starts_in: number | null }[]
   health: {
     weight_kg: number | null
     goal_kg: number | null

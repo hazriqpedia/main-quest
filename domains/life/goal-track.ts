@@ -10,6 +10,12 @@ import { timesIn, type HabitTimes, type WeighIn, type WeightPlan } from './weigh
 
 /** Nothing moved for this long, and we looked: the goal is quiet. */
 export const QUIET_DAYS = 60
+/**
+ * A step or a weigh-in this long ago and the goal has slipped: soon enough to help with the next small
+ * thing. Our choice, not a published limit (docs/reference/goals.md). A saving is checked about monthly,
+ * so it waits for QUIET_DAYS.
+ */
+export const SLIPPED_DAYS = 10
 /** A change smaller than this share of the year's distance is no movement. */
 const STILL = 0.02
 /** Two checks closer than this say more about the day than the pace. */
@@ -63,6 +69,8 @@ export interface GoalTrack {
   last_checked: string | null
   pace: PaceWord | null
   quiet_since: string | null
+  /** Since when nothing was done, once that is long enough to offer a way back. */
+  slipped_since: string | null
   steps_done: number
   last_step: { text: string; done_on: string } | null
   next: { id: string | null; text: string } | null
@@ -141,6 +149,7 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
     last_checked: held?.checks.at(-1)?.date ?? null,
     pace: null,
     quiet_since: null,
+    slipped_since: null,
     steps_done: done.length,
     last_step: last ? { text: last.text, done_on: last.done_on! } : null,
     next: open ? (openSteps(goal)[0] ?? null) : null,
@@ -167,31 +176,49 @@ export function goalTrack(goal: GoalView, { today, held, numbers, waiting = fals
       if (running && open) {
         track.pace = balancePace(held, target, year, today)
         track.quiet_since = balanceQuiet(held, start.balance, target, year, today)
+        track.slipped_since = track.quiet_since
       }
     }
   }
   if (!goal.link && running && open) {
     const since = latest(last?.done_on ?? goal.set_on ?? '', `${year}-01-01`)
     if (between(since, today) >= QUIET_DAYS) track.quiet_since = since
+    if (between(since, today) >= SLIPPED_DAYS) track.slipped_since = since
   }
   return track
 }
 
-/** The next step worth doing: a goal gone quiet first, then the nearest month, then the one longest untouched. */
+const NEVER = '9999'
+/** What slipped longest ago, then what has a step, the nearest month, and the one longest untouched. */
+const orderOf = (g: GoalView, t: GoalTrack) => [t.slipped_since ?? NEVER, t.next ? '0' : '1', g.by ?? NEVER, t.last_step?.done_on ?? '']
+const byOrder = (a: string[], b: string[]) => {
+  const at = a.findIndex((v, i) => v !== b[i])
+  return at < 0 ? 0 : a[at]! < b[at]! ? -1 : 1
+}
+
+/** The next step worth doing: the first in the order the Dashboard shows, so the two pages never disagree. */
 export function nextUp(goals: GoalView[], tracks: Record<string, GoalTrack>): { goal: string; step: { id: string | null; text: string } } | null {
-  const never = '9999'
-  const key = (g: GoalView) => {
-    const t = tracks[g.id]!
-    return [t.quiet_since ?? never, g.by ?? never, t.last_step?.done_on ?? '']
-  }
-  const first = goals
-    .filter((g) => tracks[g.id]?.next)
-    .toSorted((a, b) => {
-      const [one, two] = [key(a), key(b)]
-      const at = one.findIndex((v, i) => v !== two[i])
-      return at < 0 ? 0 : one[at]! < two[at]! ? -1 : 1
-    })[0]
+  const first = goals.filter((g) => tracks[g.id]?.next).toSorted((a, b) => byOrder(orderOf(a, tracks[a.id]!), orderOf(b, tracks[b.id]!)))[0]
   return first ? { goal: first.id, step: tracks[first.id]!.next! } : null
+}
+
+/** The id the weight goal goes by, here and in Claude's view. */
+export const WEIGHT = 'weight_goal'
+
+/**
+ * Every open goal of the running year, and the weight goal, in the order to look at them. Only the first
+ * can carry how long it has been: one thing to come back to, never a list of what was missed. Weight leads
+ * only when no goal has slipped: an old weigh-in must not hide a goal, and weighing is not for everyone.
+ */
+export function goalRows(goals: GoalView[], tracks: Record<string, GoalTrack>, weight: WeightTrack | null, today: string): { id: string; slipped_days: number | null }[] {
+  const rows = goals.filter((g) => !g.done && !g.let_go && !g.someday && tracks[g.id]).map((g) => ({ id: g.id, since: tracks[g.id]!.slipped_since, order: orderOf(g, tracks[g.id]!) }))
+  if (weight && !weight.reached) {
+    const since = weight.days_since >= SLIPPED_DAYS ? weight.latest_date : null
+    rows.push({ id: WEIGHT, since, order: [since ? '9998' : NEVER, '0', NEVER, weight.latest_date] })
+  }
+  return rows
+    .toSorted((a, b) => byOrder(a.order, b.order))
+    .map(({ id, since }, at) => ({ id, slipped_days: at === 0 && since ? between(since, today) : null }))
 }
 
 /** The one goal to ask about: whichever has been quiet longest. */
