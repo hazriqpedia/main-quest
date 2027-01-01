@@ -48,7 +48,17 @@ describe('how steady a habit has been', () => {
   // Monday 7 April 2031 starts the running week.
   const done = ['2031-03-31', '2031-04-01', '2031-04-02', '2031-03-24', '2031-04-07']
   it('looks at the eight finished weeks before this one', () => {
-    expect(habitRecord({ per_week: 3, done }, '2031-04-10')).toEqual({ weeks_met_of_last_8: 1, days_last_8_weeks: 4, best_streak: 1, weeks_recorded: 2 })
+    expect(habitRecord({ per_week: 3 }, done, [], '2031-04-10')).toEqual({ finished_weeks: 8, weeks_known: 2, weeks_met: 1, days: 4 })
+  })
+  it('counts a week with nothing on record as unknown, and only one that was recorded as missed', () => {
+    expect(habitRecord({ per_week: 1 }, [], [], '2031-04-10')).toEqual({ finished_weeks: 8, weeks_known: 0, weeks_met: 0, days: 0 })
+    // Something else was recorded in the weeks of 10 and 17 March, after the habit had begun on the 3rd.
+    expect(habitRecord({ per_week: 1 }, ['2031-03-03'], ['2031-02-24', '2031-03-11', '2031-03-18'], '2031-04-10')).toMatchObject({ weeks_known: 3, weeks_met: 1 })
+  })
+  it('looks back across New Year', () => {
+    // Before the first Monday of the year there are still eight finished weeks.
+    expect(habitRecord({ per_week: 1 }, ['2030-11-04'], [], '2031-01-01')).toMatchObject({ weeks_known: 1, weeks_met: 1 })
+    expect(habitRecord({ per_week: 1 }, ['2030-12-16', '2030-12-23'], [], '2031-01-08')).toMatchObject({ weeks_known: 2, weeks_met: 2 })
   })
 })
 

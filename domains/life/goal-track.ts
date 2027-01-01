@@ -270,7 +270,8 @@ export interface HabitTrack {
   suggested: { per_week: number; direction: 'lower' | 'raise' } | null
 }
 
-export function habitTrack(habit: { id: string; title: string } & HabitTimes, done: string[], recorded: string[], today: string): HabitTrack {
+/** Each week from eight before the year began to the running one. The one rule for whether a week was met, missed or is not known. */
+export function habitWeeks(habit: HabitTimes, done: string[], recorded: string[], today: string): { weeks: HabitTrack['weeks']; current: number; first: number } {
   const monday = (date: string) => day(date) - ((new Date(date).getUTCDay() + 6) % 7)
   const days = new Map<number, number>()
   for (const date of new Set(done)) days.set(monday(date), (days.get(monday(date)) ?? 0) + 1)
@@ -280,7 +281,8 @@ export function habitTrack(habit: { id: string; title: string } & HabitTimes, do
   const current = monday(today)
   const first = monday(`${year}-01-01`) + (monday(`${year}-01-01`) < day(`${year}-01-01`) ? 7 : 0)
   // The latest weeks are judged across New Year, or every habit would lose its word each January.
-  const from = first - LATEST_WEEKS * 7
+  // Before the year's first Monday the eight finished weeks end at the running one.
+  const from = Math.min(first, current) - LATEST_WEEKS * 7
   // Before its first day in this stretch the habit may not have been taken up yet, so those weeks were not missed.
   const began = Math.min(...[...days.keys()].filter((m) => m >= from))
   for (let week = from; week <= current; week += 7) {
@@ -288,6 +290,11 @@ export function habitTrack(habit: { id: string; title: string } & HabitTimes, do
     const state = count >= timesIn(habit, dateOf(week)) ? 'met' : week === current ? 'running' : count > 0 ? 'some' : seen.has(week) && week > began ? 'none' : 'unknown'
     weeks.push({ monday: dateOf(week), days: count, state })
   }
+  return { weeks, current, first }
+}
+
+export function habitTrack(habit: { id: string; title: string } & HabitTimes, done: string[], recorded: string[], today: string): HabitTrack {
+  const { weeks, current, first } = habitWeeks(habit, done, recorded, today)
   const finished = weeks.filter((w) => w.state !== 'unknown' && w.monday !== dateOf(current))
   const known = finished.filter((w) => day(w.monday) >= first)
   const last = finished.slice(-LATEST_WEEKS)

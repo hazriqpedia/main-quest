@@ -1,8 +1,8 @@
 /** Life joined with what the money side knows. Reads files; the sums are in the pure modules. */
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { readJson, sha256, writeJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
-import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/schemas.ts'
+import { goalsFileSchema, narrativeSchema, profileSchema, type Narrative } from '../../core/schemas.ts'
 import { PUBLIC } from '../money/benchmarks.ts'
 import { isOnce, isOwed } from '../money/assemble.ts'
 import { age } from '../money/insights.ts'
@@ -279,10 +279,17 @@ const quietly = <T>(run: () => T): T | null => {
 
 /** Advice already given, so a new review builds on it and does not contradict it. */
 function said(paths: DataPaths, month: string) {
-  const narrative = quietly(() => (existsSync(paths.narrative(month)) ? readJson(paths.narrative(month), narrativeSchema) : null))
+  // A new month has no advice until it is refreshed, and what was said last still stands.
+  let narrative: Narrative | null = null
+  const written = existsSync(paths.months) ? readdirSync(paths.months).flatMap((name) => /^(\d{4}-\d{2})\.narrative\.json$/.exec(name)?.[1] ?? []).filter((m) => m <= month) : []
+  for (const m of written.toSorted().reverse()) {
+    narrative = quietly(() => readJson(paths.narrative(m), narrativeSchema))
+    if (narrative) break
+  }
   const view = quietly(() => (existsSync(paths.savingsView) ? readJson(paths.savingsView, savingsViewSchema) : null))
   return {
-    this_month: narrative && { summary: narrative.summary, improve: narrative.improve, consider: narrative.consider },
+    /** The latest month with advice, which may be an earlier one. */
+    month_review: narrative && { month: narrative.month, summary: narrative.summary, improve: narrative.improve, consider: narrative.consider },
     savings: view && { summary: view.summary, points: view.points, options: view.options.map((o) => o.name), questions: view.questions },
   }
 }
@@ -304,6 +311,7 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
 
   // What the review judges goals from. Worked out here so Claude never has to.
   const days = readActivity(paths)?.days ?? []
+  const seen = days.filter(moreThanSteps).map((d) => d.date)
   const year = Number(today.slice(0, 4))
   const goalsOf = (wanted: number) =>
     overview.years.filter((y) => y.year === wanted).flatMap((y) => y.goals).map((goal) => goalForClaude(goal, tracks[goal.id], numbers[goal.id] ?? null, fits[goal.id]))
@@ -330,7 +338,7 @@ export function lifeFacts(paths: DataPaths, now = new Date()) {
       per_week: h.per_week,
       was: h.was ?? [],
       follows: follows(h.title)?.kind ?? null,
-      ...habitRecord({ per_week: h.per_week, was: h.was, done: [...h.done, ...healthTicks(h.title, days)] }, today),
+      ...habitRecord(h, [...h.done, ...healthTicks(h.title, days)], follows(h.title) ? seen : [], today),
     })),
     time_ahead: [timeAhead(year, today), timeAhead(year + 1, today)],
     recently: recently({

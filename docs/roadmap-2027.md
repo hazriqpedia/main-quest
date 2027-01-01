@@ -50,7 +50,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you get | Owner | Priority | Status | When | Bet | Size | Needs first |
 |---|---|---|---|---|---|---|---|---|
-| 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | Medium | planned | Q1 | 2 | S | life-coach, security |
 | 118 | **Help after a slip:** after 10 quiet days, make it smaller, still on it, or pause, and what got in the way. Ask can put a step into a goal | life-coach | High | planned | Q1 | 2 | M | data-scientist, security |
 | 14 | Tax ready to file: what is counted, which receipts are missing, when you filed | financial-advisor | Medium | planned | Q1 | 1 | S | security, LHDN's new list and dates |
 | 110 | A goal you already have can follow a saving, from Edit | life-coach | Medium | planned | Q1 | 2 | S | financial-advisor, data-scientist, designer |
@@ -118,6 +117,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
 | 116 | Your goals on the Dashboard: the next step for each, ticked there; one that slipped comes first, larger and marked | product-owner | built | 2027-01-01 | 2 |
+| 117 | Claude gets the right facts about your goals: the month review reads them, and a week with no record is not a week missed | data-scientist | built | 2027-01-01 | 2 |
 | 83 | "People" as a part of life a goal can belong to | life-coach | built | 2027-01-01 | 2 |
 | 1 | Claude's past views and the figures behind them are kept, and a changed, parked or dropped goal keeps its date | data-scientist | built | 2027-01-01 | 2 |
 | 99 | Every unpaid bill by name on the Dashboard, last month's too | product-owner | built | 2027-01-01 | 1 |

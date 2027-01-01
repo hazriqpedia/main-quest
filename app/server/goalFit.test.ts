@@ -1,5 +1,5 @@
 /** What the plan does for a goal, from the records to the facts Claude reads, and what makes a written view old. All invented. */
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -101,6 +101,24 @@ describe('a goal against the plan', () => {
     expect(read(paths.savingsFacts).before_saving_more).toMatchObject({ short_to_december: { through: '2027-12' }, instalments_with_extra_cost: dear })
     expect(read(paths.planFacts).plan.instalments_with_extra_cost).toEqual(dear)
     expect(read(paths.loansFacts).loans.count).toBeGreaterThan(0)
+  })
+})
+
+describe('what the money review said', () => {
+  const said = (month: string, summary: string) =>
+    writeFileSync(paths.narrative(month), JSON.stringify({ month, based_on: 'x', summary, going_well: [], improve: [], consider: [], watch: [], coming_up: [], questions: [] }))
+
+  it('is the latest month with advice, named, and never one still ahead', () => {
+    rmSync(paths.months, { recursive: true, force: true })
+    expect(lifeFacts(paths, NOW).said_before.month_review).toBeNull()
+    mkdirSync(paths.months, { recursive: true })
+    said('2026-10', 'Invented October')
+    said('2026-11', 'Invented November')
+    said('2027-01', 'Invented January')
+    expect(lifeFacts(paths, NOW).said_before.month_review).toMatchObject({ month: '2026-11', summary: 'Invented November' })
+    // One that cannot be read does not hide the one before it.
+    writeFileSync(paths.narrative('2026-12'), '{}')
+    expect(lifeFacts(paths, NOW).said_before.month_review).toMatchObject({ month: '2026-11' })
   })
 })
 
