@@ -2,7 +2,7 @@
 /** The real screen on the invented months: the answer first, the detail folded. */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createHash } from 'node:crypto'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,9 +59,15 @@ const open = async (month: string) => {
   await screen.findByRole('heading', { level: 1 })
   return view.container
 }
-/** The score is first in the side column; how it came out is further down. */
-const side = () => within(screen.getByRole('complementary')).getByRole('region', { name: 'Month score' })
-const behind = () => within(within(screen.getByRole('complementary')).getByRole('region', { name: 'Behind the score' }))
+/** The score in the header's corner. */
+const corner = () => screen.getByRole('button', { name: /month score/ })
+const unfold = (title: string) => fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}`) }))
+const region = (name: string | RegExp) => within(screen.getByRole('region', { name }))
+const claude = () => region('Claude’s view')
+const behind = () => {
+  unfold('Behind the score')
+  return region('Behind the score')
+}
 /** Back to an open month with nothing ticked. */
 const reopen = () => {
   rmSync(paths.monthFile('2026-10'), { force: true })
@@ -96,8 +102,9 @@ describe('Review: check these first', () => {
     const before = titles()
     expect(before[0]).toContain('SPayLater took more than your plans')
     expect(first().getByText(/Unrecorded Gadget/)).toBeTruthy()
-    // The full lists come after it.
-    expect(screen.getByRole('region', { name: 'Check these first' }).compareDocumentPosition(screen.getByRole('region', { name: 'Statement check' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The full lists are folded under Cards and bills.
+    unfold('Cards and bills')
+    expect(screen.getByRole('region', { name: 'Statement check' })).toBeTruthy()
 
     fireEvent.click(first().getByRole('button', { name: /fine: SPayLater/ }))
     fireEvent.click(await first().findByText('1 marked fine'))
@@ -110,6 +117,7 @@ describe('Review: check these first', () => {
     statement('2026-10', lines)
     await open('2026-10')
     expect(screen.queryByRole('region', { name: 'Check these first' })).toBeNull()
+    unfold('Cards and bills')
     expect(screen.getByRole('region', { name: 'Statement check' })).toBeTruthy()
   })
 
@@ -126,6 +134,7 @@ describe('Review: regular payments', () => {
     statement('2026-09', [['2026-08-20', 'DEMOCLOUD.COM', 17.25], ['2026-08-22', 'STREAMING CONTOH', 35]])
     statement('2026-10', [['2026-09-20', 'DEMOCLOUD.COM', 17.25], ['2026-09-28', 'CONTOH MART', 8.25]])
     await open('2026-10')
+    unfold('Cards and bills')
     const missing = within(regular().getByRole('region', { name: 'Not charged this time' }))
     expect(missing.getByText('Streaming')).toBeTruthy()
     expect(missing.getByText(/Last charged 22 Aug 2026/)).toBeTruthy()
@@ -136,6 +145,7 @@ describe('Review: regular payments', () => {
   it('says when there is nothing earlier to compare with', async () => {
     statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35]])
     await open('2026-10')
+    unfold('Cards and bills')
     expect(regular().getByText('Nothing stands out on the statements read.')).toBeTruthy()
     expect(regular().getByText(/statement of the month before/)).toBeTruthy()
   })
@@ -143,6 +153,7 @@ describe('Review: regular payments', () => {
   it('stays away with no statement, or one that does not add up', async () => {
     statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35]], 99)
     await open('2026-10')
+    unfold('Cards and bills')
     expect(screen.queryByRole('region', { name: 'Regular payments' })).toBeNull()
   })
 })
@@ -152,9 +163,10 @@ describe('Review', () => {
     const page = await open('2026-10')
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You had RM 1,599.90 of spending money left.')
-    expect(screen.getByText('You paid out RM 250.00 more than your recent average (your last 3 months).')).toBeTruthy()
-    expect(screen.getByText('See the details').closest('details')!.open).toBe(false)
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
+    expect(page.querySelectorAll('[aria-expanded="true"]')).toHaveLength(0)
+    unfold('Month by month')
+    expect(screen.getByText('You paid out RM 250.00 more than your recent average (your last 3 months).')).toBeTruthy()
   })
 
   describe('a month that went over', () => {
@@ -173,9 +185,9 @@ describe('Review', () => {
     it('says so in red, why, and what was really saved, with nothing green', async () => {
       goOver()
       const page = await open('2026-10')
-      expect(screen.getByText('Over', { selector: 'span' }).className).toContain('text-red-400')
+      expect(screen.getByRole('heading', { level: 1 }).querySelector('.text-red-400')!.textContent).toMatch(/^RM /)
       expect(screen.getByText('Bills and savings left RM 480.00 to spend. You spent RM 880.10.')).toBeTruthy()
-      expect(screen.getByText(/Against September, which had/)).toBeTruthy()
+      expect(screen.getByRole('link', { name: 'September' }).parentElement!.textContent).toMatch(/^Against September, which had/)
       expect(screen.getByText('Moved to savings').closest('li')!.textContent).toContain('RM 2,000.00 more')
       expect(screen.getByText(/was really saved/)).toBeTruthy()
       expect(page.querySelector('.text-green-400')).toBeNull()
@@ -227,57 +239,47 @@ describe('Review', () => {
       expect(screen.queryByRole('link', { name: /Add a note/ })).toBeNull()
     })
 
-    it('says what matters most right after the answer, from the figures until Claude has written', async () => {
+    it('says what matters most, from the figures until Claude has written', async () => {
       goOver()
       await open('2026-10')
       const box = screen.getByRole('region', { name: 'Most important this month' })
-      expect(within(box).getByText(/^Stop at RM 480\.00 of everyday spending/)).toBeTruthy()
+      expect(within(box).getByText(/^Start with /)).toBeTruthy()
       const why = screen.getByRole('heading', { name: 'What pushed it over' })
-      expect(box.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(why.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
   })
 
-  it('puts what to do before what to check, and folds the checks', async () => {
+  it('keeps Claude at the foot, after what waits for a tap, with the full lists folded', async () => {
     statement('2026-10', [['2026-09-22', 'STREAMING CONTOH', 35], ['2026-09-24', 'CONTOH MART', 8.25]])
+    reopen()
     await open('2026-10')
-    const advice = screen.getByRole('region', { name: 'Claude’s advice' })
-    const checks = screen.getByRole('region', { name: 'To check' })
-    expect(advice.compareDocumentPosition(checks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(within(checks).getByText('Regular payments').closest('details')!.open).toBe(false)
-    expect(within(checks).getByText(/not in Belanja$/, { selector: 'summary span' })).toBeTruthy()
+    const foot = screen.getByRole('region', { name: 'Claude’s view' })
+    const todo = screen.getByRole('region', { name: 'To do' })
+    expect(todo.compareDocumentPosition(foot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(foot.closest('footer')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Cards and bills/ }).getAttribute('aria-expanded')).toBe('false')
+    unfold('Cards and bills')
+    expect(screen.getByText(/not in Belanja$/, { selector: 'summary span' })).toBeTruthy()
   })
 
-  it('lists what was spent by kind, biggest first, beside the story', async () => {
+  it('lists what was spent by kind, biggest first', async () => {
     await open('2026-10')
-    const spent = within(within(screen.getByRole('complementary')).getByRole('region', { name: 'What you spent on' }))
-    const amounts = spent.getAllByRole('listitem').map((li) => Number(li.textContent!.match(/RM ([\d,.]+)/)![1]!.replace(',', '')))
+    const amounts = region('What you spent on').getAllByRole('listitem').map((li) => Number(li.textContent!.match(/RM ([\d,.]+)/)![1]!.replace(',', '')))
     expect(amounts.length).toBeGreaterThan(1)
     expect(amounts).toEqual([...amounts].sort((a, b) => b - a))
   })
 
-  it('shows two insights at a time, and turns the page both ways', async () => {
+  it('shows three facts at most, with nothing to turn', async () => {
     await open('2026-10')
-    const card = within(screen.getByRole('region', { name: 'Insights' }))
-    const shown = () => card.getAllByRole('listitem').map((li) => li.textContent)
-    const first = shown()
-    expect(first).toHaveLength(2)
-    expect(card.getByRole('status').textContent).toBe('1 of 2')
-    fireEvent.click(card.getByRole('button', { name: 'More insights' }))
-    expect(card.getByRole('status').textContent).toBe('2 of 2')
-    expect(shown()).not.toEqual(first)
-    fireEvent.click(card.getByRole('button', { name: 'Previous insights' }))
-    expect(shown()).toEqual(first)
-    // Past the first page is the last one.
-    fireEvent.click(card.getByRole('button', { name: 'Previous insights' }))
-    expect(card.getByRole('status').textContent).toBe('2 of 2')
+    const card = region('Worth knowing')
+    expect(card.getAllByRole('listitem')).toHaveLength(3)
+    expect(card.queryByRole('button')).toBeNull()
   })
 
-  it('ends with a few light facts, ending on a nice one when there is one', async () => {
+  it('states the facts from the exports, never as Claude typed them', async () => {
     await open('2026-10')
-    const facts = within(screen.getByRole('region', { name: 'Insights' }))
-    expect(facts.getAllByRole('listitem').length).toBeGreaterThan(0)
     // The facts are worked out from the exports, never typed by Claude.
-    expect(facts.getByText(/RM 310\.00 at Sample Burger/)).toBeTruthy()
+    expect(region('Worth knowing').getByText(/RM 310\.00 at Sample Burger/)).toBeTruthy()
   })
 
   it('shows Claude’s quip beside the fact it picked, and no fact it made up', async () => {
@@ -287,21 +289,21 @@ describe('Review', () => {
     await open('2026-10')
     expect(screen.getByText('Worth every sen, we hope.')).toBeTruthy()
     expect(screen.queryByText('No such fact.')).toBeNull()
-    expect(within(screen.getByRole('region', { name: 'Insights' })).getAllByRole('listitem')).toHaveLength(2)
+    expect(region('Worth knowing').getAllByRole('listitem')).toHaveLength(3)
   })
 
-  it('colours only the saved percentage', async () => {
+  it('marks only the saved percentage, and never in red', async () => {
     await open('2026-10')
 
     const share = screen.getByText('13%', { selector: 'strong' })
-    expect(share.className).toContain('text-red-400')
-    expect(share.parentElement!.className).not.toContain('text-red-400')
+    expect(share.className).not.toContain('text-red-400')
+    expect(share.parentElement!.textContent).toContain('20% is the share you set, not a rule.')
   })
 
   it('shows Claude’s advice for a closed month, with no preview label', async () => {
     await open('2026-10')
-    expect(screen.getByRole('heading', { name: 'Claude’s advice' })).toBeTruthy()
-    expect(screen.queryByText('preview')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Claude’s view' })).toBeTruthy()
+    expect(screen.queryByText(/preview/)).toBeNull()
   })
 
   it('lets a closed month be closed again, with a reason, so its advice can be written afresh', async () => {
@@ -311,27 +313,28 @@ describe('Review', () => {
     expect((screen.getByRole('button', { name: 'Close again' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('labels an open month a preview and flags what needs doing', async () => {
+  it('labels an open month a preview and lists what is still to pay', async () => {
     reopen()
     await open('2026-10')
 
-    expect(screen.getByText('preview')).toBeTruthy()
+    expect(screen.getByText(/October 2026 · preview, can still change/)).toBeTruthy()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('You have RM 1,599.90 of spending money left.')
     expect(screen.getByText(/^Counts what is still to pay/)).toBeTruthy()
-    const flags = within(screen.getByRole('region', { name: 'To check' }))
-    const unpaid = flags.getByText(/^Not paid yet:/).closest('li')!
-    expect(within(unpaid).getByText(/Why it matters: A bill you forget/)).toBeTruthy()
-    expect(within(unpaid).getByRole('link', { name: 'Fix' }).getAttribute('href')).toBe('#/month/2026-10')
+    const todo = region('To do')
+    expect(todo.getByText('Still to pay')).toBeTruthy()
+    expect(todo.getByRole('link', { name: 'Tick them in October’s payments' }).getAttribute('href')).toBe('#/month/2026-10')
+    expect(screen.queryByText(/^Not paid yet:/)).toBeNull()
   })
 
   it('shows the whole advice for a preview, and says when it is out of date', async () => {
     reopen() // the closed month's text stays on disk, written for other figures
     await open('2026-10')
-    const advice = within(screen.getByRole('region', { name: 'Claude’s advice' }))
+    const advice = claude()
 
-    for (const heading of ['Doing well', 'To improve', 'Worth considering', 'Keep an eye on', 'Claude is asking']) {
-      expect(advice.getByRole('heading', { name: heading })).toBeTruthy()
+    for (const tab of ['Doing well', 'To improve', 'Worth considering', 'Keep an eye on', 'Ahead']) {
+      expect(advice.getByRole('tab', { name: new RegExp(`^${tab}`) })).toBeTruthy()
     }
+    expect(advice.getByRole('heading', { name: 'Claude is asking' })).toBeTruthy()
     expect(advice.getByText('Set a weekly limit for eating out')).toBeTruthy()
     expect(advice.getByText('Food is where this month differed most.')).toBeTruthy()
     expect(advice.getByText(/Is the year-end trip booked/)).toBeTruthy()
@@ -374,7 +377,7 @@ describe('Review', () => {
     rmSync(paths.csv('2026-10'), { force: true })
     const page = await open('2026-10')
     expect(page.textContent).not.toContain('Belanja counted through')
-    fireEvent.click(within(screen.getByRole('region', { name: 'Claude’s advice' })).getByRole('button', { name: 'Refresh' }))
+    fireEvent.click(claude().getByRole('button', { name: 'Refresh' }))
 
     await waitFor(() => expect(asked).toHaveLength(2))
     expect(asked).toEqual([
@@ -382,7 +385,7 @@ describe('Review', () => {
       { path: '/api/refresh', body: { kind: 'money', month: '2026-10' } },
     ])
     expect(readFileSync(paths.csv('2026-10'), 'utf8')).toContain('Kedai Contoh')
-    expect(await screen.findByText('Belanja counted through 31 Oct')).toBeTruthy()
+    expect(await screen.findByText(/Belanja counted through 31 Oct$/)).toBeTruthy()
     expect(await screen.findByText(/Added 1 purchase from Belanja/)).toBeTruthy()
   })
 
@@ -397,7 +400,7 @@ describe('Review', () => {
     expect(readFileSync(paths.csv('2026-10'), 'utf8')).toContain('Kedai Contoh')
   })
 
-  it('puts the most important point first, sized from the facts, with the extras folded', async () => {
+  it('puts the most important point up the page, sized from the facts, and the rest in tabs', async () => {
     const written = JSON.parse(readFileSync(paths.narrative('2026-10'), 'utf8'))
     const point = (n: number) => ({ title: `Point ${n}`, detail: `Detail ${n}.` })
     writeFileSync(paths.narrative('2026-10'), JSON.stringify({
@@ -408,17 +411,13 @@ describe('Review', () => {
     }))
     reopen()
     await open('2026-10')
-    const advice = within(screen.getByRole('region', { name: 'Claude’s advice' }))
+    const advice = claude()
 
-    expect(within(screen.getByRole('region', { name: 'Most important this month' })).getByText('Look at food first')).toBeTruthy()
+    expect(region('Most important this month').getByText('Look at food first')).toBeTruthy()
     expect(advice.queryByText('Look at food first')).toBeNull()
-    // Two of each are open; the third of each waits under one line.
-    const more = advice.getByText(/^More from Claude/).closest('details')!
-    expect(more.open).toBe(false)
-    expect(within(more).getByText('Point 3')).toBeTruthy()
-    expect(within(more).getByText('Point 6')).toBeTruthy()
-    expect(within(more).queryByText('Point 1')).toBeNull()
-    expect(advice.getByText('Point 1').closest('details')).toBeNull()
+    expect(advice.getByRole('tab', { name: /^To improve\s*3/ }).getAttribute('aria-selected')).toBe('true')
+    expect(advice.getByRole('tab', { name: /^Worth considering\s*3/ })).toBeTruthy()
+    expect(advice.getByText('Point 3')).toBeTruthy()
   })
 
   it('keeps an answer to Claude’s question', async () => {
@@ -445,7 +444,8 @@ describe('Review', () => {
   it('saves shop categories chosen on the screen', async () => {
     reopen()
     await open('2026-10')
-    const shops = within(screen.getByRole('region', { name: /Filed as other/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Name \d+ shops?$/ }))
+    const shops = region(/Filed as other/)
     expect(shops.getByRole('button', { name: /Save/ }).hasAttribute('disabled')).toBe(true)
 
     fireEvent.click(shops.getByRole('button', { name: /^Category for / }))
@@ -487,12 +487,12 @@ describe('Review', () => {
     const july = readFileSync(paths.csv('2026-07'), 'utf8')
     for (const month of ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06']) writeFileSync(paths.csv(month), july.replaceAll('2026-07-', `${month}-`))
     await open('2026-10')
-    const card = within(side())
-    expect(card.getByRole('progressbar', { name: 'Month score' }).getAttribute('aria-valuenow')).toBe('72')
-    expect(card.getByText('Getting by')).toBeTruthy()
+    expect(corner().textContent).toContain('72/100')
+    expect(corner().textContent).toContain('Getting by')
+    const card = behind()
     expect(card.getByText('▼ 14 down from September')).toBeTruthy()
     // What changed: the biggest part first, with this month's reason and last month's.
-    const changed = behind().getByText('What changed the score').nextElementSibling!
+    const changed = card.getByText('What changed the score').nextElementSibling!
     expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Spending')
     expect(within(changed as HTMLElement).getAllByRole('listitem')[0]!.textContent).toContain('Before:')
     const raise = card.getByText('What would raise it').nextElementSibling!
@@ -502,32 +502,31 @@ describe('Review', () => {
 
   it('lists every part of the score with its points, and shows the trend beside the story', async () => {
     await open('2026-10')
-    const card = behind()
-    const parts = card.getByText('Where the points came from').nextElementSibling as HTMLElement
+    const parts = behind().getByText('Where the points came from').nextElementSibling as HTMLElement
     expect(within(parts).getAllByRole('listitem').length).toBeGreaterThanOrEqual(3)
     expect(within(parts).getAllByRole('listitem')[0]!.textContent).toMatch(/counts \d+%/)
-    expect(card.getByText('Score over time')).toBeTruthy()
-    expect(card.getByRole('img', { name: /^Month score: from/ })).toBeTruthy()
+    expect(region('Score over time').getByRole('img', { name: /^Month score: from/ })).toBeTruthy()
   })
 
   it('has nothing to compare the first scored month with, and keeps how it works folded away', async () => {
     const page = await open('2026-07')
-    const card = within(side())
+    const card = behind()
     expect(card.getByText(/nothing to compare with yet/)).toBeTruthy()
-    expect(behind().queryByText('What changed the score')).toBeNull()
+    expect(card.queryByText('What changed the score')).toBeNull()
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
-    expect(behind().getByText('How this score works').closest('details')!.textContent).toContain('Money health on the Savings page')
+    expect(card.getByText('How this score works').closest('details')!.textContent).toContain('Money health on the Savings page')
   })
 
   it('marks the score of an open month as not final', async () => {
     reopen()
     await open('2026-10')
-    expect(within(side()).getByText('so far')).toBeTruthy()
+    expect(corner().textContent).toContain('not final')
   })
 
-  it('says when nothing is entered', async () => {
+  it('says when nothing was recorded in a month gone by, with no figures from today’s plan', async () => {
     render(<Review month="2020-01" />)
-    expect(await screen.findByText(/Nothing entered for January 2020 yet/)).toBeTruthy()
+    expect(await screen.findByText(/Nothing was recorded for January 2020/)).toBeTruthy()
+    expect(screen.queryByText(/to spend after bills and savings/)).toBeNull()
   })
 })
 
@@ -568,5 +567,80 @@ describe('last month’s suggestions', () => {
     await open('2026-10')
     fireEvent.click(screen.getByRole('button', { name: 'Skipped it', pressed: true }))
     await waitFor(() => expect(saved()).toEqual([]))
+  })
+})
+
+describe('the month ahead', () => {
+  const on = (day: string) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(`${day}T12:00:00`))
+  }
+  afterEach(() => void vi.useRealTimers())
+  const block = (month: string) => within(screen.getByRole('region', { name: month }))
+
+  it('ends the latest month with what the next has to spend, and one limit', async () => {
+    on('2026-11-02')
+    await open('2026-10')
+    // 4,000 pay less rent 900, electricity 110, streaming 35 and 500 saved; the plan gives 1,200 to spend.
+    expect(block('November').getByText(/^RM [\d,.]+ to spend after bills and savings\. You spent RM [\d,.]+ in October\./)).toBeTruthy()
+    expect(block('November').getByText('Keep everyday spending within RM 1,200.00, your plan.')).toBeTruthy()
+    expect(block('November').queryByRole('link', { name: /Start/ })).toBeNull()
+  })
+
+  it('fills a month that has begun with nothing entered, and gives the same limit as the month before', async () => {
+    on('2026-11-02')
+    render(<Review month="2026-11" />)
+    await screen.findByRole('region', { name: 'November' })
+    expect(block('November').getByText('Keep everyday spending within RM 1,200.00, your plan.')).toBeTruthy()
+    expect(block('November').getByRole('link', { name: 'Start November’s payments' }).getAttribute('href')).toBe('#/month/2026-11')
+  })
+
+  it('reads what Belanja already has against the limit, before the payments are started', async () => {
+    const november = readFileSync(paths.csv('2026-10'), 'utf8').replaceAll('2026-10', '2026-11')
+    writeFileSync(paths.csv('2026-11'), november)
+    on('2026-11-29')
+    await open('2026-11')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^RM [\d,.]+ spent so far$/)
+    expect(screen.getByText(/^Your limit for everyday spending is RM 1,200\.00\. November’s payments are not started\.$/)).toBeTruthy()
+    expect(block('Rest of November').getByText(/of your RM 1,200\.00 limit used, counted to \d+ November\.$/)).toBeTruthy()
+    // With no card bill entered there is nothing to say about the bank.
+    expect(screen.queryByText(/leave your bank/)).toBeNull()
+    expect(block('Rest of November').getByRole('link', { name: 'Start November’s payments' })).toBeTruthy()
+    expect(region('To pay in November').getByText('Rent')).toBeTruthy()
+    expect(region('What you spent on')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /month score/ })).toBeNull()
+    const data = loadMonths(paths)
+    expect(data.months.map((m) => m.month)).not.toContain('2026-11')
+    expect(existsSync(paths.log('2026-11'))).toBe(false)
+  })
+
+  it('names what lands in a later month, with no button to start it', async () => {
+    on('2026-11-02')
+    render(<Review month="2026-12" />)
+    await screen.findByRole('region', { name: 'December' })
+    expect(block('December').getByText(/^Road tax is due: RM 240\.00\. Once a year, so RM 20\.00 a month/)).toBeTruthy()
+    // The trip is not in the plan, so it is named and never taken off.
+    expect(block('December').getByText('Year-end trip, about RM 1,500.00, is not in the plan.')).toBeTruthy()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^RM [\d,.]+ to spend$/)
+    expect(block('December').queryByRole('link', { name: /Start/ })).toBeNull()
+  })
+
+  it('says how the limit stands while the month runs, and shows no score', async () => {
+    const october = (path: string) => readFileSync(path, 'utf8').replaceAll('2026-10', '2026-11')
+    const log = JSON.parse(october(paths.log('2026-10')))
+    writeFileSync(paths.log('2026-11'), JSON.stringify({ ...log, settled: [], card_statements: [], ticked_at: {} }))
+    writeFileSync(paths.csv('2026-11'), october(paths.csv('2026-10')))
+    on('2026-11-29')
+    await open('2026-11')
+    expect(screen.getByText(/November 2026 · so far, can still change/)).toBeTruthy()
+    expect(block('Rest of November').getByText(/of your RM 1,200\.00 limit used, counted to \d+ November\.$/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /month score/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Behind the score/ })).toBeNull()
+  })
+
+  it('says nothing ahead on an older month', async () => {
+    on('2026-11-02')
+    await open('2026-09')
+    expect(screen.queryByRole('region', { name: 'October' })).toBeNull()
   })
 })

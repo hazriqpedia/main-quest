@@ -484,14 +484,14 @@ describe('Goals: planning a year', () => {
       expect((screen.getByLabelText('Goal') as HTMLInputElement).value).toBe('Invented a')
     })
 
-    it('names the months the plan does not cover, and Savings’ own target when it differs', async () => {
+    it('names the months the plan does not cover, with no second target beside the goal', async () => {
       planned(170, { pay: 100, own: { goal: { target: 7000, by: '2028-03' } } })
       life({ goals: [saving(3000)] })
       await open()
       expect(screen.getByText(/money is short in Jan and 11 more months$/)).toBeTruthy()
       unfold('Fill the fund to RM 3,000')
       expect(screen.getByText(/^Jan and 11 more months cost more than your pay/)).toBeTruthy()
-      expect(screen.getByText(/has RM 7,000\.00 as its own target, by Mar 2028/)).toBeTruthy()
+      expect(screen.queryByText(/as its own target/)).toBeNull()
     })
 
     it('asks one question when it cannot tell, with no advice beside it', async () => {

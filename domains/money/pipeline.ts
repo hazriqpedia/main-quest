@@ -3,10 +3,11 @@ import { lastStatements, paidStatements, regularFor, statementsOf, statementsFor
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
-import { isMonth, monthEnded } from '../../core/month.ts'
+import { addMonths, isMonth, monthEnded } from '../../core/month.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { SCHEMA_VERSION, goalsFileSchema, narrativeSchema, profileSchema, reviewSchema } from '../../core/schemas.ts'
-import { accountGoals, transfersFrom } from './accounts.ts'
+import { accountGoals, ledger, transfersFrom, type Transfer } from './accounts.ts'
+import { followGoals } from './targets.ts'
 import { categorize } from './categorize.ts'
 import { PUBLIC, SOURCES } from './benchmarks.ts'
 import { healthScore } from './health.ts'
@@ -16,6 +17,7 @@ import { lifeSchema } from '../life/schemas.ts'
 import { readSpendRecord } from './spending-goal-file.ts'
 import { spendingTrack } from './spending-goal.ts'
 import { suggestionFacts } from './suggestions-file.ts'
+import { aheadFor } from './ahead-file.ts'
 import { readActivity } from '../life/activity-file.ts'
 import { spreadOf } from './spread.ts'
 import type { SavingsAccount } from './savings.ts'
@@ -43,6 +45,7 @@ import { loadYearSpending, readYearAnswers, reviewBasis, spendingFacts } from '.
 import {
   aboutSchema,
   accountsFileSchema,
+  type Account,
   closedMonthSchema,
   creditFileSchema,
   draftMonthSchema,
@@ -88,6 +91,17 @@ export function monthLogs(paths: DataPaths): MonthLog[] {
     .map((name) => readJson(join(paths.logs, name), logSchema))
 }
 
+/** The accounts as a month holds them: a Life goal that follows one sets its target. */
+function accountsHeld(paths: DataPaths, accounts: Account[], transfers: Transfer[], month: string) {
+  let goals: ReturnType<typeof lifeSchema.parse>['goals'] = []
+  try {
+    if (existsSync(paths.life)) goals = readJson(paths.life, lifeSchema).goals
+  } catch {
+    // A goals file that cannot be read is said where it is kept; the accounts keep their own targets.
+  }
+  return followGoals(accounts, goals, month, (account) => Math.max(ledger(account, transfers, month).balance, 0) / 100)
+}
+
 function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth; inputs: Snapshot } {
   if (!existsSync(paths.setup)) throw new Error('Nothing set up yet. Fill in the Setup screen first.')
   const setup = readJson(paths.setup, setupSchema)
@@ -105,7 +119,8 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
   const other = goalsPath ? readJson(goalsPath, goalsFileSchema) : null
   const accounts = accountsPath ? readJson(accountsPath, accountsFileSchema).accounts : []
   // Money goals live on their accounts; the goals file keeps the rest, and events.
-  const fromAccounts = accountGoals(accounts, transfersFrom(monthLogs(paths), setup), setup, month)
+  const transfers = transfersFrom(monthLogs(paths), setup)
+  const fromAccounts = accountGoals(accountsHeld(paths, accounts, transfers, month), transfers, setup, month)
   const goals = { schema_version: 1 as const, goals: [...fromAccounts, ...(other?.goals ?? [])], events: other?.events ?? [] }
   const rules = rulesPath ? readJson(rulesPath, merchantRulesSchema).rules : []
   const inputs = parseWith(snapshotSchema, assemble(setup, log, goals), `Inputs for ${month}`)
@@ -197,7 +212,10 @@ export function savings(paths: DataPaths, now = new Date()) {
     // A month that cannot be worked out only hides how long the cushion lasts.
   }
   const profile = existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null
-  const overview = savingsOverview({ file, transfers, setup, today: date, usualMonthlySen: usual, birthday: profile?.about.birthday ?? null })
+  const heldTo = accountsHeld(paths, file.accounts, transfers, date.slice(0, 7))
+  const overview = savingsOverview({ file: { ...file, accounts: heldTo }, transfers, setup, today: date, usualMonthlySen: usual, birthday: profile?.about.birthday ?? null })
+  // Marks Claude's view as old when a Life goal changes a target. Unchanged for those no goal follows.
+  const followed = heldTo.filter((a) => a.goal_from !== undefined).map((a) => [a.id, a.goal])
 
   const month = date.slice(0, 7)
   const plan = planFor(setup, month)
@@ -249,7 +267,7 @@ export function savings(paths: DataPaths, now = new Date()) {
   return {
     file,
     today: date,
-    based_on: sha256(JSON.stringify([file, transfers, about])),
+    based_on: sha256(JSON.stringify(followed.length ? [file, transfers, about, followed] : [file, transfers, about])),
     overview,
     net,
     insights,
@@ -348,7 +366,7 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
     month,
     setup,
     profile: existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null,
-    accounts: existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [],
+    accounts: accountsHeld(paths, existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [], transfersFrom(monthLogs(paths), setup), month),
     transfers: transfersFrom(monthLogs(paths), setup),
     current,
     history: closedMonths(paths),
@@ -359,13 +377,24 @@ export function facts(paths: DataPaths, month: string, now = new Date()) {
   const score = scored.views[month] ? scoreFacts(scored.views[month]!, scored.run) : null
   const statements = statementsOf(paths, month).filter((s) => s.attached)
   const regular = regularFor(paths, [month])[month] ?? null
-  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular, spending_goals: spendingGoals(paths, month, now), suggestions: suggestionFacts(paths, month) }
+  const result = { ...worked, score, checks: checksOf(paths, month, statements, regular), statement_check: statements, regular_payments: regular, spending_goals: spendingGoals(paths, month, now), suggestions: suggestionFacts(paths, month), next_month: nextMonth(paths, month, current, now) }
   writeJson(paths.facts(month), result)
   // Beside it: how money is really spent over many months, so advice can compare and not only total.
   const habits = loadHabits(paths, [...closedMonths(paths).filter((m) => m.month !== month), current])[month]
   if (habits) writeJson(paths.habitsFacts, { ...habits, fun_candidates: funFacts(habits) })
   refreshSplitsFacts(paths, now)
   return result
+}
+
+/** What the app shows about the month after, so that Claude repeats none of it and sets no second limit. */
+function nextMonth(paths: DataPaths, month: string, current: DraftMonth | ClosedMonth, now: Date) {
+  try {
+    const about = addMonths(month, 1)
+    const narrative = existsSync(paths.narrative(month)) ? readJson(paths.narrative(month), narrativeSchema) : null
+    return aheadFor(paths, preview(paths, about, now), current, narrative?.top?.ref)
+  } catch {
+    return null
+  }
 }
 
 /** Open goals of the month's year about one kind of spending, each with that month and how the months so far went. */
@@ -440,7 +469,7 @@ export function writePlanFacts(paths: DataPaths, now = new Date()) {
     month,
     setup,
     profile: existsSync(paths.profile) ? readJson(paths.profile, profileSchema) : null,
-    accounts: existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [],
+    accounts: accountsHeld(paths, existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [], transfersFrom(monthLogs(paths), setup), month),
     transfers: transfersFrom(monthLogs(paths), setup),
     current: months.find((m) => m.month === month) ?? preview(paths, month, now),
     history: closed,
@@ -467,7 +496,7 @@ export function writeLoansFacts(paths: DataPaths, now = new Date()) {
     .filter((m) => !closed.some((c) => c.month === m))
     .map((m) => preview(paths, m, now))
   const months = [...closed, ...open]
-  const accounts = existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : []
+  const accounts = accountsHeld(paths, existsSync(paths.accounts) ? readJson(paths.accounts, accountsFileSchema).accounts : [], transfersFrom(monthLogs(paths), setup), month)
   const worked = adviceFacts({
     month,
     setup,

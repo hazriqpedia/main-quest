@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addMonths } from '../../core/month.ts'
-import { categoryUsual, type MonthSpend } from './usual.ts'
+import { categoryUsual, pastUsual, type MonthSpend } from './usual.ts'
 
 /** Food in the months before October 2031, oldest first, in ringgit. Null is a month with no full record. */
 const before = (...rm: (number | null)[]): MonthSpend[] =>
@@ -51,5 +51,19 @@ describe('what is usual for a kind of spending', () => {
       if (Object.values(categoryUsual('2031-10', spend(), full).categories).some((c) => c.above)) alerts++
     }
     expect(alerts / runs).toBeLessThan(ceiling)
+  })
+})
+
+describe('a kind past its usual on one month alone', () => {
+  const full = before(400, 410, 390, 400, 420, 400)
+
+  it('names the one furthest past a whole usual month, whatever the month before did', () => {
+    expect(pastUsual('2031-10', { food: 90000, fun: 2000 }, full)).toEqual({ category: 'food', now_sen: 90000, usual_sen: 40000, months: 6 })
+    expect(food(900, full)!.above).toBe(false)
+  })
+
+  it('says nothing within the ordinary swing, or under six full months', () => {
+    expect(pastUsual('2031-10', { food: 43000 }, full)).toBeNull()
+    expect(pastUsual('2031-10', { food: 90000 }, before(400, 400, 400, 400, 400))).toBeNull()
   })
 })

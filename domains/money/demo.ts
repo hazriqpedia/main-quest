@@ -1,5 +1,6 @@
 /** Runs the real pipeline over the invented fixtures, in a throwaway folder. */
 import { writeDemoCoffee } from '../life/coffee-demo.ts'
+import { writeDemoThings } from './things-demo.ts'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { dataPaths } from '../../core/paths.ts'
@@ -118,7 +119,7 @@ const DEMO_SPLITS: Split[] = [
 ]
 
 /** Closes four months and returns the last. With `loans`, the demo also owes a few invented ones. */
-export function runDemo(target: string, options: { loans?: boolean; life?: boolean; splits?: boolean; coffee?: boolean } = {}): ClosedMonth {
+export function runDemo(target: string, options: { loans?: boolean; life?: boolean; splits?: boolean; coffee?: boolean; things?: boolean } = {}): ClosedMonth {
   // Never reads MAIN_QUEST_DATA: the folder removed here is only ever the demo's own.
   const paths = dataPaths(target)
   rmSync(paths.base, { recursive: true, force: true })
@@ -137,6 +138,7 @@ export function runDemo(target: string, options: { loans?: boolean; life?: boole
   if (options.life) writeDemoLife(paths)
   if (options.splits) for (const bill of DEMO_SPLITS) writeJson(paths.split(bill.id), bill)
   if (options.coffee) writeDemoCoffee(paths)
+  if (options.things) writeDemoThings(paths)
   const setup = readJson(paths.setup, setupSchema)
   writeJson(paths.planView, { ...PLAN_VIEW, based_on: planBasis(setup, '2026-10') })
   writeJson(paths.loansView, { ...LOANS_VIEW, based_on: loansBasis(setup, '2026-10') })

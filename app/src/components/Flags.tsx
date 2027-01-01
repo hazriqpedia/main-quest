@@ -5,7 +5,7 @@ import type { MonthView } from '../../shared.ts'
 /** Listed one by one under “Filed as other”, where they can be given a category. */
 const OTHERS = ['unmatched_merchants', 'other_share_high']
 /** Where each can be put right. Saving below the goal has its own line on Review. */
-const ON_THIS_MONTH = ['statement_missing', 'still_unpaid', 'commitment_unpaid', 'no_income', 'no_transactions', 'export_may_be_incomplete']
+export const ON_THIS_MONTH = ['statement_missing', 'still_unpaid', 'commitment_unpaid', 'no_income', 'no_transactions', 'export_may_be_incomplete']
 
 /** One plain sentence on why a warning is worth a look, for the ones that need it. */
 const WHY: Record<string, string> = {

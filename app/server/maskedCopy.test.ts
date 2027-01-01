@@ -35,7 +35,7 @@ describe('the copy Claude reads', () => {
     for (const name of ['life.json', 'notes.md', 'money/setup.json', 'money/year-2026.facts.json']) put(name, '{}')
     for (const name of [
       'money/raw/statements/2026-11-demo.pdf', 'money/raw/belanja/2026-11.csv', 'history/2026-11-demo.pdf', 'history/life.1.json', 'money-splitter/projects/a.json',
-      'coffee/bags/b-a.json', 'coffee/cafes.json', 'coffee/settings.json', 'history/bags-b-a.1.json', 'history/coffee-cafes.1.json',
+      'coffee/bags/b-a.json', 'coffee/cafes.json', 'coffee/settings.json', 'history/bags-b-a.1.json', 'history/coffee-cafes.1.json', 'things/things.json', 'history/things-things.1.json',
       'money/year-2026.json', 'ctos-new.pdf', 'payslip.pdf', 'money/scan.png', 'export.xml', 'export.zip', 'letter.txt', '.hidden.json',
     ]) put(name, '{}')
     symlinkSync(join(root, 'money/raw/statements/2026-11-demo.pdf'), join(root, 'linked.json'))

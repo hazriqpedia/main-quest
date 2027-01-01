@@ -86,4 +86,6 @@ Bills shared with friends are split in the app since 2026-12-30 (Split, `.claude
 
 Coffee (since 2027-01-01, `.claude/rules/coffee.md`) remembers bags and café cups worth recalling. It is for the user to look up, is never asked for, and Claude does not read it yet.
 
+Things (since 2027-01-01, `.claude/rules/things.md`) keeps what is to be bought and what is owned, with warranties. It is written down only when the user likes, and Claude does not read it.
+
 **Avoid:** anything that needs daily or weekly typing (mood, food logs); data that goes stale is worse than none. Do not change score weights or curves until item 1 gives enough months to check the change against.

@@ -36,7 +36,7 @@ describe('header', () => {
 
   it('has its own second row for Life', async () => {
     await open('#/life/career')
-    expect(names(screen.getByRole('navigation', { name: 'Life' }))).toEqual(['Year', 'Goals', 'Career', 'Health'])
+    expect(names(screen.getByRole('navigation', { name: 'Life' }))).toEqual(['Year', 'Goals', 'Career', 'Health', 'Things'])
     expect(screen.getByRole('link', { name: 'Career' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByRole('button', { name: 'Previous month' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Life' }).getAttribute('aria-current')).toBe('page')
@@ -104,7 +104,7 @@ describe('header', () => {
     expect(names(screen.getByRole('navigation', { name: 'Finance' }))).toEqual(['This month', 'Planning', 'Savings', 'Loans', 'Tax', 'Credit', 'Year'])
     // Review is opened from This month, so that tab stays lit.
     expect(screen.getByRole('link', { name: 'This month' }).getAttribute('aria-current')).toBe('true')
-    expect(screen.getByRole('link', { name: '← This month' }).getAttribute('href')).toBe('#/month/2026-09')
+    expect(screen.getByRole('link', { name: '← September’s payments' }).getAttribute('href')).toBe('#/month/2026-09')
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Finance' }).getAttribute('aria-current')).toBe('page')
   })

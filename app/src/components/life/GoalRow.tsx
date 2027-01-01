@@ -28,7 +28,6 @@ import { shortDate, wholeRm } from '../../format.ts'
 import { Questions } from '../about/Questions.tsx'
 import { Firework } from '../AllPaid.tsx'
 import { Check, TrashButton } from '../rows.tsx'
-import { held } from '../savings/words.ts'
 import { Tag } from '../ui.tsx'
 import { AfterSlip, WhatHappened } from './AfterSlip.tsx'
 import { EditGoal } from './GoalForm.tsx'
@@ -285,8 +284,6 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
   const offer = next && !goal.steps?.some((s) => s.text === next) ? next : undefined
   const line = standing(goal, track, numbers, data.today, { fit, plan: data.plan_years[goal.year] })
   const details = planDetail(goal, track, numbers, fit)
-  const account = goal.link?.kind === 'account' ? data.accounts.find((a) => a.id === (goal.link as { account: string }).account) : undefined
-  const elsewhere = isOpen && goal.year >= now && account?.goal && account.goal.target !== goal.progress?.target ? account.goal : null
   const whyAsked = Boolean(isOpen && !demo && !goal.why && said && !answered(goal, said) && call && CHANGES.includes(call) && judged?.verdict !== 'unclear')
   const short = isOpen && track.to_go !== 0 && fit && numbers?.planned_monthly_sen ? (data.plan_years[goal.year]?.short ?? []) : []
   const full = (data.years.find((y) => y.year === goal.year)?.goals ?? []).filter((g) => !g.done && !g.let_go).length >= MAX_OPEN_GOALS
@@ -360,17 +357,12 @@ export function GoalRow({ goal, data, write, said, lanes = true, ask = false, ar
             <EditGoal goal={all.find((g) => g.id === goal.id) ?? goal} data={data} write={write} unit={track.unit ?? 'RM'} toTarget={editing === 'all' ? undefined : editing} onClose={() => { setEditing(false); row.current?.focus() }} />
           ) : (
             <>
-              {(details.length > 0 || short.length > 0 || elsewhere) && (
+              {(details.length > 0 || short.length > 0) && (
                 <div className="space-y-0.5 text-xs leading-relaxed tabular-nums text-zinc-400">
                   {details.map((d) => <p key={d}>{d}</p>)}
                   {short.length > 0 && (
                     <p>
                       {monthsNamed(short.map((m) => m.month), goal.year)} {short.length === 1 ? 'costs' : 'cost'} more than your pay and what the months before leave. See <a href="#/planning" className="text-zinc-300 underline underline-offset-4">Planning</a>.
-                    </p>
-                  )}
-                  {elsewhere && (
-                    <p>
-                      <a href="#/savings" className="text-zinc-300 underline underline-offset-4">Savings</a> has {held(elsewhere.target, account!.unit)} as its own target{elsewhere.by && `, by ${shortMonth(elsewhere.by)}`}.
                     </p>
                   )}
                 </div>

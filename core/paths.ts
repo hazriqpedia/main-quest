@@ -73,6 +73,8 @@ export function dataPaths(root = configuredDataFolder()) {
     coffeeBag: (id: string) => join(base, 'coffee', 'bags', `${id}.json`),
     coffeeCafes: join(base, 'coffee', 'cafes.json'),
     coffeeSettings: join(base, 'coffee', 'settings.json'),
+    /** Things to buy, and things owned, with their warranties. Claude does not read this folder. */
+    things: join(base, 'things', 'things.json'),
     profile: join(base, 'profile.json'),
     merchantRules: join(base, 'merchant_rules.json'),
     /** Bills and receipts found in email, waiting for the user to file them on This month. */

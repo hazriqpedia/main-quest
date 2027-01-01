@@ -59,6 +59,7 @@ The detail lives in `.claude/rules/`. A rule loads by itself when a matching fil
 | `money-screens.md` | Planning, Loans, Tax, Credit, Review and This month |
 | `life.md` | A year of life and goals |
 | `coffee.md` | Coffee: bags, cafés, cups and prices |
+| `things.md` | Things: what is to be bought, what is owned and warranties |
 | `claude-runs.md` | Ask Claude, the Refresh buttons, what Claude may read, PDFs |
 | `connectors.md` | Sync from Belanja and the receipts scan |
 
@@ -70,7 +71,7 @@ Never loosen these, whichever file you are in:
 
 ## Code
 
-TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain (money, life, home: what is due and coming up), `app/` is the screens (React, Tailwind v4, `npm run dev` on port 5175). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
+TypeScript run directly by Node 24, no build step: use `.ts` import extensions and no syntax that needs compiling (enums, namespaces, parameter properties). `core/` is shared, `domains/<name>/` holds each domain (money, life, home: what is due and coming up), `app/` is the screens (React, Tailwind v4, `npm run dev`, port in `app/vite.config.ts`). Calculations in `domains/money/compute.ts` stay pure; no financial math in `app/src` (only scaling for charts).
 
 The app is local only: no build or deploy. Every write goes through `app/server/records.ts` (validated, versioned, backed up) after `checkWrite`. Do not name a folder `data/` anywhere in the code; the guard blocks it.
 

@@ -42,7 +42,7 @@ export interface SavingsAccount {
   rate_pct: number | null
   /** Put in each month by the savings plan. */
   monthly_sen: number
-  goal: { target: number; by: string | null; percent: number; remaining: number; per_month: number | null } | null
+  goal: { target: number; by: string | null; percent: number; remaining: number; per_month: number | null; from?: number } | null
   gold: Gold | null
   /** Gold only: what it was worth at the prices typed in, by month. */
   value_series: { month: string; value: number }[]
@@ -214,6 +214,7 @@ export function savingsOverview({ file, transfers, setup, today, usualMonthlySen
           ? {
               target: toSen(account.goal.target),
               by: account.goal.by ?? null,
+              ...('goal_from' in account ? { from: account.goal_from as number } : {}),
               percent: progress.percent,
               remaining: Math.max(toSen(account.goal.target) - book.balance, 0),
               per_month: account.unit === 'RM' ? perMonth(progress, transferWaiting(book, monthly, setup.payday, today)) : null,

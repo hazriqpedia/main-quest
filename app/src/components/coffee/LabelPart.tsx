@@ -6,7 +6,7 @@ import { demo } from '../../api.ts'
 import { cleanLine, field, quiet } from '../../form.ts'
 import { shortDate } from '../../format.ts'
 import { Section } from '../ui.tsx'
-import { Day, Line, Named } from './parts.tsx'
+import { Day, Line, Named } from '../fields.tsx'
 
 const LINES = [['roaster', 'Roaster'], ['country', 'Country'], ['region', 'Region'], ['farm', 'Farm'], ['variety', 'Variety'], ['process', 'Process'], ['height', 'Height grown']] as const
 const ROAST: Record<Roast, string> = { light: 'Light', 'medium-light': 'Medium light', medium: 'Medium', 'medium-dark': 'Medium dark', dark: 'Dark' }

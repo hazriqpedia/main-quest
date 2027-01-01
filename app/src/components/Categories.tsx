@@ -3,7 +3,7 @@ import { USUAL } from '../../../domains/money/usual.ts'
 import { addMonths } from '../../../core/month.ts'
 import type { MonthView } from '../../shared.ts'
 import { monthLabel, rm, wholeRm } from '../format.ts'
-import { Card } from './ui.tsx'
+import { Card, Section } from './ui.tsx'
 
 /** A smaller difference than this is not worth an arrow. */
 const WORTH_SAYING_SEN = 5000
@@ -26,12 +26,7 @@ export function SpentOn({ month, before }: { month: MonthView; before?: MonthVie
     return complete ? by : Math.max(by, 0)
   }
   return (
-    <section aria-label="What you spent on">
-      <Card className="p-5">
-        <div className="mb-3 flex items-baseline justify-between gap-3">
-          <h2 className="text-xs uppercase tracking-wider text-zinc-500">What you spent on</h2>
-          <span className="text-xs text-zinc-500">{compared ? 'against usual' : `${last ? `against ${monthLabel(last.month).split(' ')[0]} · ` : ''}no usual yet: ${known.months.length} of ${USUAL.from} full months`}</span>
-        </div>
+    <Section title="What you spent on" icon="cart" label="What you spent on" aside={compared ? 'against usual' : `${last ? `against ${monthLabel(last.month).split(' ')[0]} · ` : ''}no usual yet: ${known.months.length} of ${USUAL.from} full months`}>
         <ul className="space-y-2.5">
           {names.map((name) => {
             const more = change(name)
@@ -49,8 +44,8 @@ export function SpentOn({ month, before }: { month: MonthView; before?: MonthVie
             )
           })}
         </ul>
-      </Card>
-    </section>
+        {compared && names.some((name) => change(name) >= WORTH_SAYING_SEN) && <p className="mt-3 text-xs text-zinc-500">One high month is normal. Two in a row is worth a look.</p>}
+    </Section>
   )
 }
 

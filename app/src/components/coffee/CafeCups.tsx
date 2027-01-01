@@ -7,7 +7,8 @@ import { quiet, show } from '../../form.ts'
 import { dayLabel, rm, shortDate } from '../../format.ts'
 import { MoneyInput } from '../MoneyInput.tsx'
 import { Section } from '../ui.tsx'
-import { answerWords, cupPrice, Day, Judge, Line, Named, Tastes } from './parts.tsx'
+import { Day, Line, Named } from '../fields.tsx'
+import { answerWords, cupPrice, Judge, Tastes } from './parts.tsx'
 
 /** The rest wait behind Show all: this is the foot of a page about what is at home. */
 const SHOW = 10

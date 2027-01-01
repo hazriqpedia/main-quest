@@ -11,6 +11,7 @@ import { useToday } from './useToday.ts'
 import { About } from './pages/About.tsx'
 import { Assist } from './pages/Assist.tsx'
 import { Coffee } from './pages/Coffee.tsx'
+import { Things } from './pages/Things.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
 import { Life } from './pages/Life.tsx'
 import { LifeYear } from './pages/LifeYear.tsx'
@@ -32,6 +33,7 @@ const LIFE = [
   ['life/goals', 'Goals'],
   ['life/career', 'Career'],
   ['life/health', 'Health'],
+  ['life/things', 'Things'],
 ] as const
 const FINANCE = [
   ['month', 'This month'],
@@ -43,7 +45,7 @@ const FINANCE = [
   ['money-year', 'Year'],
 ] as const
 type Page = 'home' | (typeof LIFE)[number][0] | (typeof FINANCE)[number][0] | 'review' | 'rollover' | 'split' | 'coffee' | 'ask' | 'setup' | 'about'
-const PAGES: string[] = ['life', 'life/goals', 'life/career', 'life/health', 'month', 'planning', 'review', 'rollover', 'savings', 'loans', 'tax', 'credit', 'money-year', 'split', 'coffee', 'ask', 'setup', 'about']
+const PAGES: string[] = ['life', 'life/goals', 'life/career', 'life/health', 'life/things', 'month', 'planning', 'review', 'rollover', 'savings', 'loans', 'tax', 'credit', 'money-year', 'split', 'coffee', 'ask', 'setup', 'about']
 
 /** The invented data runs to October 2026. */
 const DEMO_DAY = '2026-10-31'
@@ -54,11 +56,11 @@ const MOVED: Record<string, string> = { year: 'life', career: 'life/career', hea
 const YEARLY: string[] = ['life', 'life/goals', 'tax', 'money-year']
 
 /**
- * #/ (Dashboard), #/life, #/life/2026, #/life/goals, #/life/goals/2027, #/life/career, #/life/health,
+ * #/ (Dashboard), #/life, #/life/2026, #/life/goals, #/life/goals/2027, #/life/career, #/life/health, #/life/things, #/life/things/<id>,
  * #/month/2026-11, #/planning, #/review/2026-11, #/rollover, #/savings, #/loans, #/tax, #/tax/2026, #/credit,
  * #/money-year/2026, #/split, #/split/<bill>, #/coffee, #/coffee/<bag>, #/ask, #/setup, #/about
  */
-function readHash(): { page: Page; month: string | undefined; year: number | undefined; bill: string | undefined; coffee: string | undefined } {
+function readHash(): { page: Page; month: string | undefined; year: number | undefined; bill: string | undefined; coffee: string | undefined; thing: string | undefined } {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/')
   const nested = parts.slice(0, 2).join('/')
   const page = parts.length > 1 && PAGES.includes(nested) ? nested : (parts[0] ?? '')
@@ -76,6 +78,7 @@ function readHash(): { page: Page; month: string | undefined; year: number | und
     year: YEARLY.includes(page) ? year : undefined,
     bill: page === 'split' && rest ? rest : undefined,
     coffee: page === 'coffee' && rest ? rest : undefined,
+    thing: page === 'life/things' && rest ? rest : undefined,
   }
 }
 
@@ -110,7 +113,7 @@ export function App() {
   const finance = monthly || route.page === 'savings' || route.page === 'planning' || route.page === 'loans' || route.page === 'tax' || route.page === 'credit' || route.page === 'money-year'
   const lifePage = route.page === 'life/goals' ? 'goals' : route.page === 'life/career' ? 'career' : route.page === 'life/health' ? 'health' : null
   // Starting the next year is opened from Life, and leads back to it.
-  const lifeArea = Boolean(lifePage) || route.page === 'life' || route.page === 'rollover'
+  const lifeArea = Boolean(lifePage) || route.page === 'life' || route.page === 'life/things' || route.page === 'rollover'
   const area = finance ? 'Finance' : lifeArea ? 'Life' : null
   const link = (active: boolean) => (active ? 'text-zinc-100' : 'text-zinc-500 hover:text-zinc-200')
 
@@ -176,6 +179,7 @@ export function App() {
         {route.page === 'split' && <Split id={route.bill} today={now} />}
         {route.page === 'coffee' && <Coffee at={route.coffee} today={now} />}
         {route.page === 'ask' && <Assist />}
+        {route.page === 'life/things' && <Things at={route.thing} today={now} />}
         {route.page === 'setup' && <Setup month={thisMonth} today={now} />}
         {route.page === 'about' && <About />}
         {route.page === 'rollover' && <Rollover />}
@@ -190,7 +194,7 @@ export function App() {
         {route.page === 'review' && (
           <>
             <a href={`#/month/${month}`} className="mb-4 inline-block text-sm text-zinc-400 hover:text-zinc-100">
-              ← This month
+              ← {monthLabel(month).split(' ')[0]}’s payments
             </a>
             <Review key={month} month={month} />
           </>

@@ -51,6 +51,29 @@ export function shopUsual(month: string, full: MonthSpend[]): { sen: number; mon
   return { sen: Math.round(median(past.map((m) => Object.values(m.categories).reduce((total, sen) => total + sen, 0)))), months: past.length }
 }
 
+/** How a kind's months have gone: the middle one, and whether an amount is well past its ordinary swing. */
+function swing(values: number[]) {
+  const usual = Math.round(median(values))
+  const middle = median(values.map(log))
+  const spread = Math.max(1.4826 * median(values.map((v) => Math.abs(log(v) - middle))), USUAL.floor)
+  const high = (sen: number) => usual > 0 && sen - usual > USUAL.overSen && log(sen) > log(usual) + USUAL.spreads * spread
+  return { usual, high }
+}
+
+/**
+ * The kind furthest past what it usually takes in a whole month, on one month alone. It fires by chance in
+ * about a quarter of months, so it is only ever said as a fact, never as “above usual”.
+ */
+export function pastUsual(month: string, current: Record<string, number>, full: MonthSpend[]) {
+  const past = full.filter((m) => m.month < month).sort((a, b) => a.month.localeCompare(b.month)).slice(-USUAL.months)
+  if (past.length < USUAL.from) return null
+  const found = Object.entries(current).flatMap(([category, now_sen]) => {
+    const { usual, high } = swing(past.map((m) => m.categories[category] ?? 0))
+    return high(now_sen) ? [{ category, now_sen, usual_sen: usual, months: past.length }] : []
+  })
+  return found.sort((a, b) => b.now_sen - b.usual_sen - (a.now_sen - a.usual_sen))[0] ?? null
+}
+
 /** `full` is every month with complete records; only those before `month` are read. */
 export function categoryUsual(month: string, current: Record<string, number>, full: MonthSpend[]): CategoryUsual {
   const past = full.filter((m) => m.month < month).sort((a, b) => a.month.localeCompare(b.month)).slice(-USUAL.months)
@@ -61,10 +84,7 @@ export function categoryUsual(month: string, current: Record<string, number>, fu
   const names = new Set([...Object.keys(current), ...past.flatMap((m) => Object.keys(m.categories))])
   const categories = [...names].map((name): [string, KindUsual] => {
     const values = past.map((m) => m.categories[name] ?? 0)
-    const usual = Math.round(median(values))
-    const middle = median(values.map(log))
-    const spread = Math.max(1.4826 * median(values.map((v) => Math.abs(log(v) - middle))), USUAL.floor)
-    const high = (sen: number) => usual > 0 && sen - usual > USUAL.overSen && log(sen) > log(usual) + USUAL.spreads * spread
+    const { usual, high } = swing(values)
     const now = current[name] ?? 0
     const last = previous?.categories[name] ?? 0
     const above = previous !== undefined && high(now) && high(last)

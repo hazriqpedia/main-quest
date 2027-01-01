@@ -12,7 +12,8 @@ import { Tap } from '../Tap.tsx'
 import { Section } from '../ui.tsx'
 import { Brews } from './Brews.tsx'
 import { LabelPart } from './LabelPart.tsx'
-import { Day, Judge, Line, Named, stateWords, Tastes } from './parts.tsx'
+import { Day, Line, Named } from '../fields.tsx'
+import { Judge, stateWords, Tastes } from './parts.tsx'
 
 type Edit = (change: (bag: Bag) => Bag) => void
 const drop = <K extends keyof Bag>(bag: Bag, ...keys: K[]): Bag => {

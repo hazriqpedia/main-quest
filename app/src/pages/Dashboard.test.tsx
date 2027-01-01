@@ -113,6 +113,20 @@ describe('Dashboard', () => {
     expect(home.next_month).toEqual({ month: '2026-11', fit: fitOf(readRecords(paths, '2026-11').plan) })
   })
 
+  it('says on this month’s tile when the everyday limit is passed', async () => {
+    having(() => ({
+      month: {
+        month: '2031-04',
+        story: { so_far: true, headline: 'h', income_sen: 500000, left_sen: 100000, over_sen: null, why: null, moved: null, after: null, left_of: 'spending', pay: [], usual: { tone: 'unknown', text: 't' }, saving: null },
+        planned: null,
+        limit: { text: 'RM 17.35 past your limit, as of 9 April.', tone: 'red' },
+      },
+    }))
+    render(<Dashboard />)
+    const top = within(await screen.findByRole('region', { name: 'At a glance' }))
+    expect(top.getByText('RM 17.35 past your limit, as of 9 April.').className).toContain('text-red-400')
+  })
+
   it('sends you to Setup when payday is not known', async () => {
     having(() => ({ dates: { month: '2031-04', marks: [], coming: [] } }))
     render(<Dashboard />)

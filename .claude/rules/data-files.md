@@ -43,6 +43,7 @@ Every file in the data folder, and who writes it.
 | `coffee/bags/<id>.json` | One bag of beans: price, label, when it was opened and finished, tastes, whether to buy it again, and brews. Not read by Claude | Coffee screen |
 | `coffee/cafes.json` | Cups at cafés, as written down | Coffee screen |
 | `coffee/settings.json` | Grams of coffee in a cup at home, by the day it changed | Coffee screen |
+| `things/things.json` | Things to buy and things owned: price, link, date bought, serial number, warranty, whether there is a receipt. Not read by Claude | Things screen |
 | `money/send-seen.json` | Cards whose statement the user has looked over as it is sent to Claude, with the day | This month |
 | `money/suggestions.json` | What became of Claude's suggestions of the month before (skipped, tried, worked), in the words they had, by month. Apart from `looks` in `life.json`, which are about goals | Review |
 | `money/checked.json` | Checks on Review the user marked fine, by month | Review |

@@ -653,3 +653,34 @@ Asked for: a place to remember which coffees were bought, what they tasted of, w
 - **Farm and region are two fields** (`security`): the git guard looks for a farm, a roaster, a shop and a café, and a region is an ordinary word.
 - **Roast dates are shown as days ago, never as ready or too old:** the sources disagree, from about a week to a month.
 - **One page, not two** (the user's choice after trying it, over `designer`'s At home and Cafés). One form adds either. Finished bags are closed to one line, since few bags are at home at a time and the page is for what is there now.
+
+## 2027-01-01 (Things)
+
+Asked for: a list of what to buy this year with price and link, ticked once owned, then its purchase date, serial number, warranty and receipt. Item 125.
+
+- **A fifth tab under Life** (the user's choice, over an icon beside Coffee or a Finance tab), an exception to "no new tab without replacing one".
+- **`financial-advisor` owns it** (the user's choice, over a new persona).
+- **Only whether there is a receipt is noted; no file is kept** (the user's choice, over attaching a PDF now or later).
+- **What was not bought stays, marked "since" its year** (`designer`, over `product-owner`'s yearly question).
+- **Out of spending, the plan and what Claude reads.** Belanja already has the purchase.
+
+## 2027-01-01 (Review looks ahead)
+
+Review explained a month after it was over: it could say many times that a month went over and give no number for the next one, and a month with nothing entered was one line. Looked at from the product, money, screen, data and user's side.
+
+- **Claude's view moved to the foot; its one point stays up.** It sat high because long checks buried it. Those now wait in To do, and its words are often older than the figures. This replaces "Advice comes before checks" and the three-section order.
+- **The month ahead says what there is to spend and one or two limits** (the user's choice over the room alone). This narrows the 24 December decision to This month and the Dashboard, which keep the plain fact.
+- **One voice on what to do:** the script's "Stop at" used the finished month's room, so it missed a yearly bill landing next.
+- **A warning at 90% of the limit with a week or more left, or once over.** "Half gone by the 12th" was asked for and left out: spending is lumpy. One kind past its usual month is a fact, not a warning, as it fires by chance too often.
+- **No score while a month runs:** early in a month a healthy one scores low.
+- **The Dashboard's month tile repeats the limit warning,** without advice, since one only on Review would be missed.
+- **Purchases count before the payments are started** (asked the same day). Review sets them against the limit. Nothing is written and the month joins no list, so no score or trend is read from a few days. The bank is not judged, as there is no card bill yet.
+
+## 2027-01-01 (One target for a saving)
+
+A saving could read “goal reached” on Savings while a goal that follows it aimed higher.
+
+- **A goal that follows a saving sets its target** (`product-owner`; replaces “Two targets for one account stay two” of 2026-12-31). Worked out when read, in `domains/money/targets.ts`; neither record is written.
+- **The account's own target is the fallback** when no goal follows it, and returns if the goal is let go or put in Someday.
+- **An open month is judged by its own year's goals.** Closed months keep their figures and scores.
+- **The month's pace is now checked against the goal,** so a target met last year no longer earns marks where this year has a goal.

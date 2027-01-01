@@ -11,6 +11,8 @@ export const STORY = {
   sameShare: 0.05,
 }
 
+export type Moved = Pick<Why, 'before' | 'moves' | 'rose'>
+
 /** Why a month went over: what there was to spend, and how each part moved from the month before. */
 export interface Why {
   text: string
@@ -43,6 +45,8 @@ export interface Story {
   /** How far past the spending money the month went. Null when it did not. */
   over_sen: number | null
   why: Why | null
+  /** The same comparison with the month before, for a month that did not go over. */
+  moved: Moved | null
   /** Said when something is unpaid: what would be left once it is. */
   after: string | null
   /** What `left_sen` is about: this month's own spending, or, in months closed before that was worked out, the bank. */
@@ -111,29 +115,18 @@ function againstPlan(spent: number, over: number, planned: number | undefined): 
 const NOT_A_HABIT = new Set(['other', 'bills'])
 
 function toChange(month: Month, room: number, spent: number): string[] {
-  // Days are left, and the limit is already behind: naming it as a target would be no help.
-  const running = month.belanja_sync?.month_ended === false
-  const first = room > 0
-    ? running ? 'You are already past the limit, so everything you buy now adds to it. Needs only until the month ends.' : `Stop at ${rm(room)} of everyday spending while bills and savings stay this high.`
-    : 'Spending less at the shops cannot fix this alone. Bring down a bill, or what you save.'
+  // The limit itself is said once, for the month ahead (`ahead.ts`).
+  const first = room > 0 ? [] : ['Spending less at the shops cannot fix this alone. Bring down a bill, or what you save.']
   const [category, sen] = Object.entries(month.variable_by_category_sen).filter(([name]) => !NOT_A_HABIT.has(name)).sort((a, b) => b[1] - a[1])[0] ?? []
-  if (!category || !sen || spent <= 0) return [first]
-  return [first, `Start with ${category}: ${rm(sen)}, ${Math.round((sen / spent) * 100)}% of what you spent and the biggest part of it.`]
+  if (!category || !sen || spent <= 0) return first
+  return [...first, `Start with ${category}: ${rm(sen)}, ${Math.round((sen / spent) * 100)}% of what you spent and the biggest part of it.`]
 }
 
-function whyOver(month: Month, before: Month | undefined, planned: number | undefined): Why | null {
+/** How each part moved from the month right before. Only when both counted purchases: otherwise the parts would not add up. */
+function movedFrom(month: Month, before: Month | undefined): Moved {
   const now = month.spending
-  if (!now || now.left_sen >= 0) return null
-  const room = now.income_sen - now.bills_sen - now.savings_sen
-  const spent = now.spent_sen ?? 0
-  const text = room < 0
-    ? `Bills and savings alone came to ${rm(room)} more than your money.${spent > 0 ? ` You also spent ${rm(spent)}.` : ''}`
-    : `Bills and savings left ${rm(room)} to spend. You spent ${rm(spent)}.`
-  const honest = { plan: now.spent_sen === null ? null : againstPlan(spent, -now.left_sen, planned), change: toChange(month, room, spent) }
-
-  // Only the month right before, and only when both counted purchases: otherwise the parts would not add up.
   const then = before?.month === addMonths(month.month, -1) ? before.spending : null
-  if (!then || then.spent_sen === null || now.spent_sen === null) return { text, before: null, moves: [], rose: [], ...honest }
+  if (!now || !then || then.spent_sen === null || now.spent_sen === null) return { before: null, moves: [], rose: [] }
   const all: Why['moves'] = [
     { label: 'Bills', push_sen: now.bills_sen - then.bills_sen },
     { label: 'Shops', push_sen: now.spent_sen - then.spent_sen },
@@ -146,12 +139,23 @@ function whyOver(month: Month, before: Month | undefined, planned: number | unde
     .sort((a, b) => b.more_sen - a.more_sen)
     .slice(0, 2)
   return {
-    text,
     before: { month: before!.month, left_sen: then.left_sen },
     moves: all.filter((m) => m.push_sen !== 0).sort((a, b) => b.push_sen - a.push_sen),
     rose,
-    ...honest,
   }
+}
+
+function whyOver(month: Month, before: Month | undefined, planned: number | undefined): Why | null {
+  const now = month.spending
+  if (!now || now.left_sen >= 0) return null
+  const room = now.income_sen - now.bills_sen - now.savings_sen
+  const spent = now.spent_sen ?? 0
+  const text = room < 0
+    ? `Bills and savings alone came to ${rm(room)} more than your money.${spent > 0 ? ` You also spent ${rm(spent)}.` : ''}`
+    : `Bills and savings left ${rm(room)} to spend. You spent ${rm(spent)}.`
+  const honest = { plan: now.spent_sen === null ? null : againstPlan(spent, -now.left_sen, planned), change: toChange(month, room, spent) }
+
+  return { text, ...movedFrom(month, before), ...honest }
 }
 
 function headline(month: DraftMonth | ClosedMonth): string {
@@ -207,6 +211,7 @@ export function storyOf(month: Month, before?: Month, planned_sen?: number): Sto
     left_of: spending ? 'spending' : 'bank',
     over_sen: spending && spending.left_sen < 0 ? -spending.left_sen : null,
     why: whyOver(month, before, planned_sen),
+    moved: spending && spending.left_sen >= 0 ? movedFrom(month, before) : null,
     after: spending ? bank(month) : after(month),
     pay: income === null || left === null
       ? []

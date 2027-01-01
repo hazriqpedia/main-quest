@@ -8,6 +8,8 @@ import { readJson } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import { goalsFileSchema, narrativeSchema, profileSchema } from '../../core/schemas.ts'
 import { upkeep, type Upkeep } from '../../domains/home/freshness.ts'
+import { readThingsFile } from '../../domains/money/things-file.ts'
+import { waiting } from '../../domains/money/things.ts'
 import { aheadByMonth, BILL_DAYS, goodNews, LAST_MONTH, todoList, type Todo } from '../../domains/home/front.ts'
 import { comingUp } from '../../domains/home/upcoming.ts'
 import { readActivity } from '../../domains/life/activity-file.ts'
@@ -294,15 +296,21 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const next = addMonths(month, 1)
   const cushion = life?.readiness.months_usual ?? life?.readiness.months_regular ?? null
 
+  // A warranty about to end. Anything else about a thing waits on its own page.
+  const warranties = (attempt(() => waiting(readThingsFile(paths).value?.things ?? [], today)) ?? [])
+    .filter((w) => w.kind === 'ending')
+    .map((w): Todo => ({ id: `warranty-${w.thing.id}`, title: `${w.thing.name}: warranty ends`, detail: `On ${shortDay(w.end!)}. Check it over while it is covered.`, href: `#/life/things/${w.thing.id}`, due: w.end }))
+
   return {
     today,
     fun,
     month_score: monthScore,
-    todo: todoList([...owed, ...yearEnd, ...chores, ...groundwork], today),
+    todo: todoList([...owed, ...yearEnd, ...warranties, ...chores, ...groundwork], today),
     upkeep: kept.map(({ id, title, last, next, href }) => ({ id, title, last, next: next ?? null, href })),
     month: {
       month,
       story: story ?? null,
+      limit: months?.ahead[month]?.running?.limit ?? null,
       // Before anything is entered there is only the plan to go by.
       planned: thisMonth && story ? null : attempt(() => fitOf(planOf(paths, month))),
     },
