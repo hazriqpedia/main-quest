@@ -16,3 +16,5 @@ f5fbdc7 domains/money/statement.test.ts
 41bcfcc core/guard.test.ts
 bfa17f0 core/guard.test.ts
 a0ad786 domains/money/regular.test.ts
+# A patterned made-up amount in a test that equals one in the data. Looked at 2027-01-02. Changed since.
+f5fbdc7 domains/money/checks.test.ts

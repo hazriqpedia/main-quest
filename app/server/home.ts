@@ -17,7 +17,8 @@ import { newerExport } from '../../domains/life/health-import.ts'
 import { yearClock } from '../../domains/life/goal-track.ts'
 import { weightTrend } from '../../domains/life/weight.ts'
 import { headline } from '../../domains/money/headline.ts'
-import { preview } from '../../domains/money/pipeline.ts'
+import { staleNotes } from '../../domains/money/about.ts'
+import { preview, readAbout } from '../../domains/money/pipeline.ts'
 import { setupSchema } from '../../domains/money/schemas.ts'
 import { monthDates } from '../../domains/home/month-dates.ts'
 import { greeting, isNewYear } from '../../domains/home/setup.ts'
@@ -301,11 +302,17 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
     .filter((w) => w.kind === 'ending')
     .map((w): Todo => ({ id: `warranty-${w.thing.id}`, title: `${w.thing.name}: warranty ends`, detail: `On ${shortDay(w.end!)}. Check it over while it is covered.`, href: `#/life/things/${w.thing.id}`, due: w.end }))
 
+  // A note Claude follows for ever is asked about once it is a year old.
+  const oldNotes = attempt(() => staleNotes(readAbout(paths).notes, today).length) ?? 0
+  const notes: Todo[] = oldNotes === 0
+    ? []
+    : [{ id: 'notes', title: `Check ${oldNotes} note${oldNotes === 1 ? '' : 's'} for Claude`, detail: 'A year old or more. Keep, change or forget each one.', href: '#/setup', due: null }]
+
   return {
     today,
     fun,
     month_score: monthScore,
-    todo: todoList([...owed, ...yearEnd, ...warranties, ...chores, ...groundwork], today),
+    todo: todoList([...owed, ...yearEnd, ...warranties, ...chores, ...notes, ...groundwork], today),
     upkeep: kept.map(({ id, title, last, next, href }) => ({ id, title, last, next: next ?? null, href })),
     month: {
       month,

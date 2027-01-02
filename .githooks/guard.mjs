@@ -83,6 +83,9 @@ function hasCardNumber(line) {
 
 const NUMBER = /(?<![\w.])(\d{1,3}(,\d{3})+|\d+)(\.\d+)?(?![\w]|\.\d)/g
 
+/** A port in a local address is part of the code, not money, whatever else it happens to equal. */
+const PORT = /(\b(?:localhost|127\.0\.0\.1):|\bport\b\s*[:=]?\s*)\d{2,5}(?![\w]|[.,]\d)/gi
+
 /** Only distinctive figures: round amounts and years would match ordinary code. */
 function distinctive(text) {
   const value = Number(text.replaceAll(',', ''))
@@ -291,7 +294,7 @@ function scanText(label, text, { lockfile = false } = {}) {
     if (mine.terms?.test(line)) problems.push(`${at}  a term from private-terms.txt`)
     const named = mine.names?.exec(line)
     if (named) problems.push(`${at}  ${nameProblem(mine.kinds.get(named[0].toLowerCase()))}`)
-    for (const [match] of line.matchAll(NUMBER)) {
+    for (const [match] of line.replace(PORT, '$1').matchAll(NUMBER)) {
       if (mine.numbers.has(Number(match.replaceAll(',', '')))) problems.push(`${at}  ${FIGURE}`)
     }
     if (hasSmallFigure(line, mine.small)) problems.push(`${at}  ${FIGURE}`)

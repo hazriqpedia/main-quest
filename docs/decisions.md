@@ -723,3 +723,4 @@ Reviewed by `product-owner`, `financial-advisor`, `designer`, `data-scientist` a
 - **Guessing your usual first is allowed here,** though it was turned down before a sync on This month: it changes nothing and is only said after an amount is typed.
 - **A kind is compared with its usual after six full months,** and marked when the two are more than RM 50 apart with four in five months on one side (was two thirds; `data-scientist`).
 - **Fun, chosen by the user:** how close you came, money coming free, a cost in months, guess first.
+- **2027-01-02, notes are re-confirmed, not cleaned by Claude.** Every view follows `about-me.json`, so the risk is a note that is out of date more than the cost of reading it. A note a year old asks Keep, Change or Forget in Setup and on the Dashboard; Claude is told the newer note wins and to ask when records disagree. No run that merges or drops notes, and no filtering by view.

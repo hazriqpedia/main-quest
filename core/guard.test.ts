@@ -93,6 +93,14 @@ describe('guard', () => {
     expect(commit('src/size.ts', 'export const MAX = 65536 * 2\n').status).toBe(0)
   })
 
+  it('takes a port in a local address for code, and nothing else beside it', () => {
+    const local = [`http://localhost:${SALARY.slice(0, 4)}/#/x`, `const host = '127.0.0.1:${SALARY.slice(0, 4)}'`, `  port: ${SALARY.slice(0, 4)},`, `Port ${SALARY.slice(0, 4)} is in use`]
+    write('data/life.md', `Paid ${SALARY.slice(0, 4)}\n`)
+    expect(commit('docs/run.md', `${local.join('\n')}\n`).status).toBe(0)
+    expect(commit('docs/pay.md', `http://localhost:80 paid ${SALARY.slice(0, 4)}\n`).status).not.toBe(0)
+    expect(commit('docs/report.md', `report: ${SALARY.slice(0, 4)}\n`).status).not.toBe(0)
+  })
+
   it('looks for the name of a dated cost, now or in an earlier copy', () => {
     write('data/goals.json', JSON.stringify({ events: [{ name: OUTING }] }))
     expect(commit('docs/note.md', `Saving for ${OUTING}.\n`).status).not.toBe(0)
