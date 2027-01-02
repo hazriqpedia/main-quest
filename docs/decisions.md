@@ -697,3 +697,9 @@ Reviewed by `product-owner`, `financial-advisor` and `designer`. The same bills 
 - **Money is not saved until it is moved,** and a total with an amount missing says "at least".
 - **Fun, chosen by the user:** a calendar that fills as bills are ticked, "What was it?" about the biggest new purchase (kept as a note), and a tick that draws itself. Guessing the spending before a sync was turned down. Still no streaks or points.
 - **Typing purchases here was not built:** Belanja stays the only source.
+
+## 2027-01-02 (Split: a receipt totals itself)
+
+- **The box for the printed total shows what the items come to until one is typed** (the user's report: 0.00 beside a receipt with items read as a wrong sum). It says it was added up, not checked.
+- **"Use RM …" empties the box instead of saving the sum as printed.** The saved copy did not follow later items, so adding one said "too much", and a receipt nobody had checked said "Adds up".
+- **The sword stands before the wordmark on the picture** (the user's choice), drawn in place at the wordmark's pixel size.

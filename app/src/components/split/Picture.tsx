@@ -12,6 +12,14 @@ import { isBlank, personName, receiptName } from './edit.ts'
 const WORDMARK =
   'M0 0h1v1h-1zM4 0h1v1h-1zM0 1h2v1h-2zM3 1h2v1h-2zM0 2h1v1h-1zM2 2h1v1h-1zM4 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM4 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM0 5h1v1h-1zM4 5h1v1h-1zM0 6h1v1h-1zM4 6h1v1h-1zM7 0h3v1h-3zM6 1h1v1h-1zM10 1h1v1h-1zM6 2h1v1h-1zM10 2h1v1h-1zM6 3h5v1h-5zM6 4h1v1h-1zM10 4h1v1h-1zM6 5h1v1h-1zM10 5h1v1h-1zM6 6h1v1h-1zM10 6h1v1h-1zM12 0h3v1h-3zM13 1h1v1h-1zM13 2h1v1h-1zM13 3h1v1h-1zM13 4h1v1h-1zM13 5h1v1h-1zM12 6h3v1h-3zM16 0h1v1h-1zM20 0h1v1h-1zM16 1h2v1h-2zM20 1h1v1h-1zM16 2h2v1h-2zM20 2h1v1h-1zM16 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM16 4h1v1h-1zM19 4h2v1h-2zM16 5h1v1h-1zM19 5h2v1h-2zM16 6h1v1h-1zM20 6h1v1h-1zM26 0h3v1h-3zM25 1h1v1h-1zM29 1h1v1h-1zM25 2h1v1h-1zM29 2h1v1h-1zM25 3h1v1h-1zM29 3h1v1h-1zM25 4h1v1h-1zM27 4h1v1h-1zM29 4h1v1h-1zM25 5h1v1h-1zM28 5h1v1h-1zM26 6h2v1h-2zM29 6h1v1h-1zM31 0h1v1h-1zM35 0h1v1h-1zM31 1h1v1h-1zM35 1h1v1h-1zM31 2h1v1h-1zM35 2h1v1h-1zM31 3h1v1h-1zM35 3h1v1h-1zM31 4h1v1h-1zM35 4h1v1h-1zM31 5h1v1h-1zM35 5h1v1h-1zM32 6h3v1h-3zM37 0h5v1h-5zM37 1h1v1h-1zM37 2h1v1h-1zM37 3h4v1h-4zM37 4h1v1h-1zM37 5h1v1h-1zM37 6h5v1h-5zM44 0h4v1h-4zM43 1h1v1h-1zM43 2h1v1h-1zM44 3h3v1h-3zM47 4h1v1h-1zM47 5h1v1h-1zM43 6h4v1h-4zM49 0h5v1h-5zM51 1h1v1h-1zM51 2h1v1h-1zM51 3h1v1h-1zM51 4h1v1h-1zM51 5h1v1h-1zM51 6h1v1h-1z'
 
+/** `assets/logo/mark.svg`, the sword, drawn in place for the same reason. */
+const MARK = [
+  { fill: '#f4f4f5', d: 'M7 1h1v1h-1zM6 2h2v1h-2zM6 3h2v1h-2zM6 4h2v1h-2zM6 5h2v1h-2zM6 6h2v1h-2zM6 7h2v1h-2zM6 8h2v1h-2zM6 9h2v1h-2zM6 10h2v1h-2z' },
+  { fill: '#a1a1aa', d: 'M8 1h1v1h-1zM8 2h2v1h-2zM8 3h2v1h-2zM8 4h2v1h-2zM8 5h2v1h-2zM8 6h2v1h-2zM8 7h2v1h-2zM8 8h2v1h-2zM8 9h2v1h-2zM8 10h2v1h-2z' },
+  { fill: '#d4d4d8', d: 'M3 10h1v1h-1zM12 10h1v1h-1zM3 11h10v1h-10zM6 14h4v1h-4z' },
+  { fill: '#71717a', d: 'M7 12h2v1h-2zM7 13h2v1h-2z' },
+]
+
 const cell = (sen: number) => (sen === 0 ? '–' : formatRm(sen / 100).replace('-', '−'))
 
 /** Each kind of row has its own shade, so one receipt is told from the next at a glance. */
@@ -35,6 +43,10 @@ export function Picture({ bill, ref }: { bill: Pick<Split, 'name' | 'date' | 'fr
     <div aria-hidden style={{ position: 'absolute', top: 0, left: 0, opacity: 0, pointerEvents: 'none', zIndex: -1 }}>
       <div ref={ref} style={{ fontFamily: 'Inter, system-ui, -apple-system, sans-serif', fontSize: 13, lineHeight: 1.5, color: '#e4e4e7', background: '#09090b', padding: 28, width: Math.max(520, 236 + bill.friends.length * 110), boxSizing: 'border-box' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 22 }}>
+          <svg viewBox="0 0 16 16" width="24" height="24" shapeRendering="crispEdges" style={{ display: 'block' }}>
+            <rect width="16" height="16" rx="3.5" fill="#18181b" shapeRendering="auto" />
+            {MARK.map(({ fill, d }) => <path key={fill} fill={fill} d={d} />)}
+          </svg>
           <svg viewBox="0 0 54 7" width="81" height="10.5" shapeRendering="crispEdges" style={{ display: 'block' }}><path fill="#a1a1aa" d={WORDMARK} /></svg>
           <span style={{ fontSize: 11, lineHeight: 1, fontStyle: 'italic', letterSpacing: 0.5, color: '#71717a' }}>· by hzrq</span>
         </div>
