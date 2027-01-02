@@ -1,5 +1,5 @@
 /** The file side of the money close: read inputs, write drafts, closed months and state. */
-import { lastStatements, paidStatements, regularFor, statementsOf, statementsForYear } from './statement-file.ts'
+import { lastStatements, paidStatements, printedDue, regularFor, statementsOf, statementsForYear } from './statement-file.ts'
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join, relative } from 'node:path'
 import { parseWith, readJson, sha256, writeJson, writeJsonOnce } from '../../core/files.ts'
@@ -26,6 +26,7 @@ import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
 import { logGuesses, readGuesses } from './event-guesses-file.ts'
 import { extraCosts } from './loans.ts'
+import { loanChecks } from './loan-scan-file.ts'
 import { loansFacts } from './loans-facts.ts'
 import { taxFacts } from './tax-facts.ts'
 import { refreshSplitsFacts } from './split-file.ts'
@@ -149,6 +150,7 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
       history: closedMonths(paths),
       full: fullSpending(paths, closedMonths(paths), setup.commitments),
       guesses: readGuesses(paths),
+      printed_due: printedDue(paths, month, setup.cards),
     }),
   }
 
@@ -248,7 +250,7 @@ export function savings(paths: DataPaths, now = new Date()) {
   const health = healthScore({
     spending_pct: earned > 0 ? Math.round((paid.reduce((total, m) => total + m.totals.spend_sen, 0) / earned) * 100) : null,
     liquid_months: usual ? Math.round((reachable / usual) * 10) / 10 : null,
-    debt_pct: pay ? Math.round((plan.groups.installment / pay) * 100) : null,
+    debt_pct: pay ? Math.round((plan.totals.loans_sen / pay) * 100) : null,
     month_after_sen: open?.totals.left_after_sen ?? closed.at(-1)?.totals.left_after_sen ?? null,
     spread: spread.outside_retirement,
     credit_ctos: latestCtos(paths),
@@ -510,7 +512,7 @@ export function writeLoansFacts(paths: DataPaths, now = new Date()) {
     current: months.find((m) => m.month === month) ?? preview(paths, month, now),
     history: closed,
   })
-  const result = { today: date, ...loansFacts({ month, setup, worked, months, accounts }), bnpl: PUBLIC.bnpl }
+  const result = { today: date, ...loansFacts({ month, setup, worked, months, accounts, checks: loanChecks(paths, setup, month) }), bnpl: PUBLIC.bnpl }
   writeJson(paths.loansFacts, result)
   return result
 }

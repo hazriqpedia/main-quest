@@ -109,7 +109,7 @@ describe('a goal against the plan', () => {
     edit(paths.setup, (v) => void (v.commitments as object[]).push({ id: 'dear', name: 'Invented phone', kind: 'installment', amount_rm: 110, active: true, variable: false, started: '2026-10', ends: '2027-07', price_rm: 1000 }))
     const life = lifeFacts(paths, NOW)
     expect(life.next_plan_year).toMatchObject({ year: 2027 })
-    const dear = [{ name: 'Invented phone', sen: 10_000, pct_of_price: 10, owed_sen: 88_000, last_payment: '2027-07' }]
+    const dear = [{ name: 'Invented phone', sen: 10_000, pct_of_price: 10, per_payment_pct: 1, owed_sen: 88_000, last_payment: '2027-07' }]
     const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'))
     expect(read(paths.savingsFacts).before_saving_more).toMatchObject({ short_to_december: { through: '2027-12' }, instalments_with_extra_cost: dear })
     expect(read(paths.planFacts).plan.instalments_with_extra_cost).toEqual(dear)

@@ -27,11 +27,13 @@ import type { Coming } from '../domains/home/upcoming.ts'
 import type { SavingsAccount, SavingsOverview } from '../domains/money/savings.ts'
 import type { Insight, Todo } from '../domains/money/savings-insights.ts'
 import type { Plan } from '../domains/money/plan.ts'
-import type { LoanFix, NewLoan } from '../domains/money/loan-scan.ts'
+import type { LoanCheck, LoanFix } from '../domains/money/loan-check.ts'
+import type { NewLoan } from '../domains/money/loan-scan.ts'
 import type { LoanLook } from './server/loanLook.ts'
 import type { LoanScanResult } from '../domains/money/loan-scan-file.ts'
 import type { LenderGroup, Loan, Loans } from '../domains/money/loans.ts'
 import type { Check } from '../domains/money/checks.ts'
+import type { StatementFollow } from '../domains/money/statement-follow.ts'
 import type { LastSuggestion } from '../domains/money/suggestions-file.ts'
 import type { RegularPayments } from '../domains/money/regular.ts'
 import type { CardStatement } from '../domains/money/statement-file.ts'
@@ -50,7 +52,13 @@ import type { BelanjaBill, CreditReport, CreditView, About, Account, AccountEntr
 import type { Receipt } from '../domains/money/schemas.ts'
 
 export type MonthView = DraftMonth | ClosedMonth
-export type { Check, LoanFix, LoanLook, LoanScanResult, NewLoan, RegularPayments, ScoreView, YearScoreView }
+export interface StatementFound {
+  follows: StatementFollow[]
+  checks: Check[]
+  /** How the loans on this month's statements compare, in one line. */
+  loans: string | null
+}
+export type { Check, LoanCheck, LoanFix, LoanLook, LoanScanResult, NewLoan, RegularPayments, ScoreView, YearScoreView }
 export type Commitment = Setup['commitments'][number]
 export type { Everyday, LenderGroup, Loan, Loans, LoansView, MonthLog, PayChange, Plan, PlanView, Setup }
 
@@ -419,6 +427,7 @@ export interface Records {
   belanjaBills: BelanjaBill[]
   /** Card statements attached for this month and what checking them found. */
   statements: CardStatement[]
+  statementFound: StatementFound
   /** Latest entered amount of each variable bill, as a hint. */
   recent: Record<string, number>
   profile: Profile | null
@@ -457,7 +466,7 @@ export interface HomeData {
   /** When each thing was last brought up to date, and when it is next due for what runs on a schedule. */
   upkeep: (Pick<Upkeep, 'id' | 'title' | 'last'> & { next: string | null; href: string | null })[]
   /** This month so far, or as planned while nothing is entered. */
-  month: { month: string; story: Story | null; planned: Fit | null; /** The everyday limit, once it is passed or nearly so. */ limit?: { text: string; tone: 'red' | 'amber' | null } | null }
+  month: { month: string; story: Story | null; planned: Fit | null; /** The everyday limit, once it is passed or nearly so. */ limit?: { text: string; tone: 'red' | 'amber' | null } | null; /** The whole month is short as planned, in one line. */ short?: string | null }
   /** "Hello, Sam", or the day's own greeting. */
   hello: string
   /** The first days of January only: the year that begins, its theme and how many goals it has. */
@@ -465,7 +474,7 @@ export interface HomeData {
   /** This month's pay, statement and due days, and the next few. */
   dates: MonthDates
   /** Whether the coming month fits the pay, by Planning's own forecast. */
-  next_month: { month: string; fit: Fit | null }
+  next_month: { month: string; fit: Fit | null; short?: string | null }
   /** How the latest closed month went out of 100. Null until one can be scored. */
   month_score: { month: string; score: number; label: string; delta: number | null; about_same: boolean; before_month: string | null } | null
   savings: (Pick<SavingsOverview, 'total_sen' | 'hajj'> & { headline: Headline }) | null

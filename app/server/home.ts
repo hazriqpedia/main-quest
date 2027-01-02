@@ -19,9 +19,11 @@ import { weightTrend } from '../../domains/life/weight.ts'
 import { headline } from '../../domains/money/headline.ts'
 import { staleNotes } from '../../domains/money/about.ts'
 import { preview, readAbout } from '../../domains/money/pipeline.ts'
-import { setupSchema } from '../../domains/money/schemas.ts'
+import { setupSchema, logSchema } from '../../domains/money/schemas.ts'
 import { monthDates } from '../../domains/home/month-dates.ts'
 import { greeting, isNewYear } from '../../domains/home/setup.ts'
+import { monthsAhead } from '../../domains/money/plan-months.ts'
+import { wholeMonthShort } from '../../domains/money/plan-words.ts'
 import { fitOf, nextUp, stepTitle } from '../../domains/money/next.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { GOOD } from '../../domains/money/score.ts'
@@ -80,6 +82,9 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
   const unfinished = setup && existsSync(paths.log(last)) && !existsSync(paths.monthFile(last)) ? attempt(() => preview(paths, last, now)) : null
   const profile = existsSync(paths.profile) ? attempt(() => readJson(paths.profile, profileSchema)) : null
   const events = existsSync(paths.goals) ? attempt(() => readJson(paths.goals, goalsFileSchema).events) : null
+
+  // The same months Planning draws, so the two screens name one figure.
+  const ahead = setup && attempt(() => monthsAhead(() => setup, month, events ?? [], existsSync(paths.log(month)) ? readJson(paths.log(month), logSchema).amounts : {}))
 
   // The money advice most recently written, and when.
   const reviewed = Object.keys(months?.advice ?? {}).sort().at(-1)
@@ -320,6 +325,8 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       limit: months?.ahead[month]?.running?.limit ?? null,
       // Before anything is entered there is only the plan to go by.
       planned: thisMonth && story ? null : attempt(() => fitOf(planOf(paths, month))),
+      // A tile that already says “over” for what is spent needs no second warning.
+      short: ahead?.[0] && !story?.over_sen ? wholeMonthShort(ahead[0], !story) : null,
     },
     hello: greeting({ name: profile?.about.name ?? '', birthday: profile?.about.birthday ?? '', payday: setup?.payday, today }),
     new_year: isNewYear(today)
@@ -332,7 +339,7 @@ export function readHome(paths: DataPaths, now = new Date(), backups = configure
       today,
     }),
     // The figure This month shows for a month that has not begun.
-    next_month: { month: next, fit: attempt(() => fitOf(planOf(paths, next))) },
+    next_month: { month: next, fit: attempt(() => fitOf(planOf(paths, next))), short: ahead?.[1] ? wholeMonthShort(ahead[1], true) : null },
     savings: savings && {
       total_sen: savings.total_sen,
       headline: headline({ total_sen: savings.total_sen, change_sen: savings.change_year_sen, change_from: savings.change_from, accounts: stale }),

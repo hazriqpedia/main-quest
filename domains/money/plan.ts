@@ -1,6 +1,6 @@
 /** A usual month as planned: what comes in, where it goes, and what looks off. Pure. */
 import { addMonths, monthIndex } from '../../core/month.ts'
-import { isCurrent, isOnce, isUpcoming, isUtility, payFor } from './assemble.ts'
+import { isCurrent, isOnce, isUpcoming, isUtility, neverPaid, payFor, paymentsIn } from './assemble.ts'
 import type { Category } from './categories.ts'
 import { COMMUTE_ID, WEEKS_A_MONTH, commuteSen, everydayOf } from './everyday.ts'
 import { COMMITMENT_KINDS, type Commitment, type Everyday, type Setup, type SHARES } from './schemas.ts'
@@ -92,6 +92,8 @@ export interface Plan {
       status: 'current' | 'upcoming' | 'paused' | 'finished'
       /** Yearly or occasional payments spread over twelve months. */
       monthly_sen: number
+      /** The same at the usual amount; differs only when another was typed for this month. */
+      usual_sen: number
       /** What it comes to in a year at this amount. */
       yearly_sen: number
       /** Installments with an end month: payments left, from this month or from the first payment if that is later. */
@@ -118,13 +120,17 @@ export interface Plan {
   >
   /** Paid from the bank or in cash. Savings are counted apart. */
   bank: { payments_sen: number; everyday_sen: number }
+  /** Payments whose amount typed for this month is not the usual one. This month's figures use the typed one. */
+  differs: { id: string; name: string; sen: number; usual_sen: number }[]
   totals: {
     pay_sen: number | null
     commitments_sen: number
     /** Bills, subscriptions and insurance: commitments without the loans. */
     payments_sen: number
-    /** Installments and buy now pay later. */
+    /** Installments and buy now pay later, as they are paid each month: the figure the Loans screen leads with. */
     loans_sen: number
+    /** Paid this month and not after: a purchase on one bill, or the last payment of a plan paid off early. */
+    loans_once_sen: number
     /** What goes out: commitments and everyday spending. Savings are kept, so they are not in it. */
     spending_sen: number
     savings_sen: number
@@ -262,20 +268,20 @@ function shortOf(setup: Setup, month: string): Plan['short'] {
 }
 
 /** The same forecast, as far as a chosen month: a goal needs the plan to its own December. */
-export const forecastTo = (setup: Setup, month: string, through: string): Plan['forecast'] =>
-  forecastOf(setup, month, Math.max(monthIndex(through) - monthIndex(month) + 1, 0))
+export const forecastTo = (setup: Setup, month: string, through: string, typed: Typed = {}): Plan['forecast'] =>
+  forecastOf(setup, month, Math.max(monthIndex(through) - monthIndex(month) + 1, 0), typed)
 
-function forecastOf(setup: Setup, month: string, count = AHEAD_MONTHS): Plan['forecast'] {
+function forecastOf(setup: Setup, month: string, count = AHEAD_MONTHS, typed: Typed = {}): Plan['forecast'] {
   const everyMonth = sum(setup.savings_plan.map((s) => toSen(s.amount_rm)))
   return Array.from({ length: count }, (_, i) => {
     const at = addMonths(month, i)
     const due = setup.commitments.filter((c) => isCurrent(c, at) && (!c.due_months || c.due_months.includes(Number(at.slice(5)))))
-    const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1) && !isOnce(c))
+    const finished = setup.commitments.filter((c) => c.active && c.ends === addMonths(at, -1) && !isOnce(c) && !neverPaid(c))
     const pay = payFor(setup.pay, at)
     const everyday = sum(everydayOf(setup, at).map((e) => toSen(e.amount_rm)))
     return {
       month: at,
-      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm) - Math.min(toSen(c.for_someone?.back_rm ?? 0), toSen(c.amount_rm)))) - everyMonth - everyday : null,
+      left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => { const amount = toSen(i === 0 ? typedFor(c, typed) : c.amount_rm); return amount - Math.min(toSen(c.for_someone?.back_rm ?? 0), amount) })) - everyMonth - everyday : null,
       due: due.filter((c) => isOnce(c) || (c.due_months && c.due_months.length <= 2)).map((c) => c.name),
       lands: due.filter((c) => isOnce(c) || (c.due_months && c.due_months.length < 12)).map((c) => ({ name: c.name, sen: toSen(c.amount_rm) })),
       finished: finished.map((c) => c.name),
@@ -355,7 +361,24 @@ function splitOf(
   }
 }
 
-export function planFor(setup: Setup, month: string, lastStatements: LastStatement[] = []): Plan {
+/** Where take-home goes in four parts that make the whole, and the share of each. Null without pay. */
+export function payParts({ totals }: Pick<Plan, 'totals'>): Record<'commitments' | 'everyday' | 'savings' | 'left', { sen: number; pct: number }> | null {
+  const { pay_sen, commitments_sen, back_sen, everyday_sen, savings_sen, balance_sen } = totals
+  if (pay_sen === null || balance_sen === null) return null
+  const part = (sen: number) => ({ sen, pct: Math.round((sen * 100) / Math.max(pay_sen, 1)) })
+  return { commitments: part(commitments_sen - back_sen), everyday: part(everyday_sen), savings: part(savings_sen), left: part(Math.max(balance_sen, 0)) }
+}
+
+/** Amounts typed on This month, by payment, in RM. */
+export type Typed = Record<string, number>
+
+/**
+ * What a line takes in a month someone typed an amount for. A variable bill differs by nature and a
+ * yearly one is spread, so neither moves.
+ */
+const typedFor = (c: Commitment, typed: Typed) => (!c.variable && !c.due_months ? (typed[c.id] ?? c.amount_rm) : c.amount_rm)
+
+export function planFor(setup: Setup, month: string, lastStatements: LastStatement[] = [], typed: Typed = {}): Plan {
   const current = payFor(setup.pay, month)
   const pay = [...setup.pay]
     .sort((a, b) => a.from.localeCompare(b.from))
@@ -375,15 +398,18 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
   for (const c of setup.commitments) {
     const finished = Boolean(c.ends && c.ends < month)
     const amount = toSen(c.amount_rm)
+    const now = toSen(typedFor(c, typed))
     const upcoming = isUpcoming(c, month)
-    const months = c.ends && !finished ? monthIndex(c.ends) - monthIndex(upcoming ? c.started! : month) + 1 : null
+    // Paid off early: nothing is left, even in the month whose instalment was still paid.
+    const months = c.ends && !finished ? (c.settled ? 0 : paymentsIn(c, upcoming ? c.started! : month, c.ends)) : null
     const spread = (sen: number) => Math.round((sen * (c.due_months?.length ?? 12)) / 12)
     commitments[c.id] = {
-      status: finished ? 'finished' : !c.active ? 'paused' : upcoming ? 'upcoming' : 'current',
-      monthly_sen: spread(amount),
+      status: finished || c.settled ? 'finished' : !c.active ? 'paused' : upcoming ? 'upcoming' : 'current',
+      monthly_sen: spread(now),
+      usual_sen: spread(amount),
       yearly_sen: amount * (c.due_months?.length ?? 12),
       left: months === null ? null : { months, sen: amount * months },
-      back_sen: spread(Math.min(toSen(c.for_someone?.back_rm ?? 0), amount)),
+      back_sen: spread(Math.min(toSen(c.for_someone?.back_rm ?? 0), now)),
     }
   }
 
@@ -422,13 +448,16 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
   const savingsSen = sum(setup.savings_plan.map((s) => toSen(s.amount_rm)))
   const everydaySen = everyday(lines)
   const backSen = sum(live.map((c) => commitments[c.id]!.back_sen))
+  const loansOnceSen = monthly(live.filter((c) => c.kind === 'installment' && (isOnce(c) || c.settled)))
+  const loansSen = groups.installment - loansOnceSen
   const leftSen = paySen === null ? null : paySen - commitmentsSen - savingsSen + backSen
   const balanceSen = leftSen === null ? null : leftSen - everydaySen
 
   // Everyday bills sit with the payments called bills.
   const totals = new Map<string, number>()
   const count = (label: string, sen: number) => totals.set(label, (totals.get(label) ?? 0) + sen)
-  for (const kind of COMMITMENT_KINDS) count(KIND_GROUP[kind], groups[kind])
+  for (const kind of COMMITMENT_KINDS) count(KIND_GROUP[kind], kind === 'installment' ? loansSen : groups[kind])
+  count('Loan payments, this month only', loansOnceSen)
   for (const e of lines) count(`${e.category[0]!.toUpperCase()}${e.category.slice(1)}`, toSen(e.amount_rm))
   count('Savings', savingsSen)
   const share = (sen: number) => (paySen ? Math.round((sen / paySen) * 100) : null)
@@ -453,6 +482,10 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     commitments,
     groups,
     cards,
+    differs: live.flatMap((c) => {
+      const { monthly_sen, usual_sen } = commitments[c.id]!
+      return monthly_sen === usual_sen ? [] : [{ id: c.id, name: c.name, sen: monthly_sen, usual_sen }]
+    }),
     bank: {
       payments_sen: monthly(live.filter((c) => !c.card_id)),
       everyday_sen: everyday(lines.filter((e) => !e.card_id)),
@@ -469,7 +502,8 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
       pay_sen: paySen,
       commitments_sen: commitmentsSen,
       payments_sen: commitmentsSen - groups.installment,
-      loans_sen: groups.installment,
+      loans_sen: loansSen,
+      loans_once_sen: loansOnceSen,
       spending_sen: commitmentsSen + everydaySen,
       savings_sen: savingsSen,
       back_sen: backSen,

@@ -729,3 +729,33 @@ Reviewed by `product-owner`, `financial-advisor`, `designer`, `data-scientist` a
 
 - **`check` now opens every screen.** The browser check ran only on a push from the Mac, so an update that merged by itself could leave a blank page.
 - **html-to-image stays on 1.x.** 2.x came as over 100 releases in days, many times the size. Look again once it settles.
+
+## 2027-01-02 (Loans 2.0: what they take, when it eases, and paying early)
+
+- **The large words are the monthly figure** (the user's choice). The product owner and designer wanted the date the loans end, which one long loan pushes years away; the sentence names the next ending and what runs on alone.
+- **Paying early can be tried and then recorded** (the user's choice; the product owner wanted trying only). Recording writes `settled` and shortens `ends`, so every page that reads `ends` keeps working. An older copy of the app refuses the file.
+- **No saving without the lender's figure.** Sources disagree on buy now, pay later, and banks set their own car loan discount (`reference/early-settlement.md`).
+- **No score and no Debt score on the screen.** The share of pay says the same thing, and payments made are counted from the calendar, not from ticks. The 20% "heavy" warning went with it: it disagreed with the score's 35%.
+- **Sums corrected:** plans due only in some months counted every month; a purchase paid on one bill raised the monthly figure.
+- **A typed amount shows at once** (the user's choice; the financial advisor would have kept the large loans figure at the usual and added a line). This month's figures use it and say the usual beside it; it becomes the usual only on a tap, so a late fee never rewrites the plan.
+- **Loans a month is one figure** on Loans, Planning and in health: one-off bills and a final payment already settled are shown apart.
+
+## 2027-01-02 (A statement checks the loans, and the pie has colours)
+
+- **One matcher, surest pairs first.** The earlier one took lines in order, so two loans of one amount could swap their months, and a new price was offered as a second loan. Equal claims now say "cannot tell".
+- **Suggested, never written.** Each correction waits for a tap, can be undone, and can be marked fine.
+- **One reader for every bank's dates and instalment table**, by rule on the Mac. A parser for each bank would break with each new layout; sending the table to Claude would widen what leaves the Mac for figures a rule can read.
+- **Kept in a file of its own**, not as new fields on the lines: an older copy of the app would have refused the lines.
+- **The printed due date wins for its month.** Setup's days are only pointed out when they are over 3 days off.
+- **Pies have colours** (the user's request: greys were hard to tell apart). Five blues, pinks and violets that never mean good or bad, only on a pie and its key. Pointing at either lights the other. A payee keeps its colour when amounts change.
+- **Loans sit under the bank or lender that takes the money** (the user asked: a split or a badge). A heading says it once, with what is still owed there; a badge would repeat it on every row. Progress stays blocks for short plans and a bar for long ones: the user likes seeing each payment.
+- **The pie's five colours are blue, pink, cyan, violet, teal**, checked for colour blindness on the dark card. Red, amber and green stay reserved.
+
+## 2027-01-02 (The guard ignores daily step counts)
+
+`days[].steps` in `health.json` and its history copies no longer counts as private. The user says they are not personal; as 4 and 5 digit numbers they matched ordinary code. Everything else in the file still counts, and so do step figures in any other file. `security` cleared exactly this rule.
+
+## 2027-01-02 (The Dashboard and Planning say one thing about a month)
+
+- **"Left to spend" became "not spent yet"** (the user found it read as free money beside Planning's "short"). It is pay less bills, savings and what is bought so far.
+- **The tile repeats Planning's shortfall** when dated costs make the whole month short, from `monthsAhead`, never a second sum. No third figure; neither calculation changed. This widens the 2026-12-24 rule that month tiles state the plain fact by one fact, still no advice.

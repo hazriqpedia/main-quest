@@ -15,7 +15,7 @@ import { closedMonths, yearBuying } from '../../domains/money/pipeline.ts'
 import { statementsOf } from '../../domains/money/statement-file.ts'
 import { saveStatement } from './records.ts'
 import { markLookedOver } from './documents.ts'
-import { closeMonth, jsonIn, previewStatement, readStatements, refresh } from './refresh.ts'
+import { closeMonth, jsonIn, previewStatement, readStatementFacts, readStatements, refresh } from './refresh.ts'
 
 let root: string
 let paths: DataPaths
@@ -427,6 +427,24 @@ describe('reading a card statement', () => {
     await readStatements(paths, { ...card, seen: true }, never, fake([...nothing, answer], seen), page('01 OCT CONTOH ZZYZX 5550001112  195.00', '20 OCT UNRECORDED PLACE 72.50'))
     expect(seen.input).not.toMatch(/ZZYZX|5550001112/i)
     expect(readFileSync(paths.statementLines('2026-10', 'demo-card'), 'utf8')).not.toMatch(/ZZYZX|5550001112/i)
+  })
+
+  it('keeps its dates and instalment table on this Mac, and the due date beats the day in Setup', async () => {
+    attach()
+    lookOver()
+    const seen: { input?: string } = {}
+    const withDates = page('01 OCT CONTOH MART 195.00', '20 OCT UNRECORDED PLACE 72.50', 'Statement Date 21 Oct 2026 Payment Due Date 11 Nov 2026', 'Summary of Instalment Plan', 'DEMO KETTLE 1,057.20 0.00% 88.10 5 440.50')
+    await readStatements(paths, { month: '2026-10' }, never, fake([...nothing, result(JSON.stringify(lines(267.5)))], seen), withDates)
+    expect(seen.input).not.toContain('KETTLE')
+    expect(JSON.parse(readFileSync(paths.statementFacts('2026-10', 'demo-card'), 'utf8'))).toMatchObject({ due_date: '2026-11-11', plans: [{ description: 'DEMO KETTLE', principal_rm: 1057.2 }] })
+    expect(statementsOf(paths, '2026-10')[0]).toMatchObject({ facts_read: true, dates: { statement: '2026-10-21', due: '2026-11-11' } })
+  })
+
+  it('reads them for a statement read before, without asking Claude', async () => {
+    attach()
+    expect(await readStatementFacts(paths, card, never, page('Statement Date 21 Oct 2026 Payment Due Date 11 Nov 2026'))).toEqual({ read: 1 })
+    expect(statementsOf(paths, '2026-10')[0]!.dates?.due).toBe('2026-11-11')
+    await expect(readStatementFacts(paths, { month: '2026-10', card: '../setup' }, never, read)).rejects.toThrow(/No statement/)
   })
 
   it('tries once more when the lines do not add up, then keeps the second reading with the warning', async () => {

@@ -85,6 +85,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 107 | Review says when Belanja does not have the full price of a bill you shared | financial-advisor | Low | proposed | Q3 | 3 | S | data-scientist, product-owner |
 | 103 | One place to write what you did | life-coach | Low | planned | Q3 | 2 | S | designer, data-scientist |
 | 133 | Add a trip or date by asking Claude; Planning already takes one typed | life-coach | Low | planned | Q3 | 5 | S | security, data-scientist |
+| 138 | Read a statement's lines on this Mac too, with Claude only when they do not add up | engineer | Low | proposed | Q3 | 5 | M | security, data-scientist |
 | 87 | After a trip or festival, what it really cost beside your guess | life-coach | Low | planned | Q3 | 5 | S | 101, data-scientist |
 | 49 | **One path to close the year:** look back, tax, goals, pay and savings plan | life-coach | Medium | planned | Q4 | 5 | M | product-owner, financial-advisor |
 | 31 | Debt, insurance and planning ahead are scored from records, not from your answers | financial-advisor | Medium | planned | Q4 | 4 | M | 29, data-scientist |
@@ -186,6 +187,11 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 75 | Bill jumps explained by public changes. A news list kept by hand, for a rare event | financial-advisor | dropped | 2026-12-27 | 2 |
 | 76 | Spending beside Belanjawanku. Your own usual is the better yardstick | financial-advisor | dropped | 2026-12-27 | 5 |
 | 77 | What paying a loan faster would do. Now part of 36, as a later kind; the early-settlement rules must be sourced first | financial-advisor | merged | 2026-12-27 | 5 |
+| 134 | **Loans answers when it eases:** what loans take, a line a month to nothing, and paying a plan or a lender early, tried and recorded | financial-advisor | built | 2027-01-02 | 5 |
+| 135 | **A statement checks your loans:** months, amount and price against the bank's own count, one tap to correct, and the printed due date | financial-advisor | built | 2027-01-02 | 5 |
+| 136 | **What a statement found, said on This month** where it is added | financial-advisor | built | 2027-01-02 | 5 |
+| 137 | **Two statements in a row:** last bill paid in full, a missing month, how much of the next is decided | financial-advisor | built | 2027-01-02 | data |
+| 139 | **The Dashboard says when a whole month is short**, in Planning's figure, and calls the money so far “not spent yet” | product-owner | built | 2027-01-02 | 3 |
 | 79 | Review opens on what you planned to try. Now part of 4. Plan against real is 72 | financial-advisor | merged | 2026-12-27 | 2 |
 | 80 | Card amount due from Belanja. This month already shows an estimate, and Belanja knows only what was typed | financial-advisor | dropped | 2026-12-27 | 3 |
 | 81 | Missing loans and renewals from Belanja. Loans finds missing ones, and Review checks regular payments | financial-advisor | dropped | 2026-12-27 | 3 |

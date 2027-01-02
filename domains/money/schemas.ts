@@ -69,6 +69,13 @@ export const commitmentSchema = z.strictObject({
    * The lender is still owed in full, so This month, Loans and the debt score keep the full amount; only the plan counts your part.
    */
   for_someone: z.strictObject({ who: z.string().trim().min(1), back_rm: rm.default(0) }).optional(),
+  /**
+   * Installments paid off early: the day, the last month it was meant to run to, and what was paid if said.
+   * `ends` is then the last instalment really paid. The lump sum is a record only and enters no total.
+   */
+  settled: z.strictObject({ on: z.iso.date(), planned_ends: monthSchema.optional(), paid_rm: rm.optional() }).optional(),
+  /** Earlier usual amounts: each held up to and including `until`. `on` is the day it was changed. See `amountFor`. */
+  was: z.array(z.strictObject({ amount_rm: rm, until: monthSchema, on: z.iso.date() })).optional(),
 })
 
 /** A change in pay, effective from a month until the next change. */

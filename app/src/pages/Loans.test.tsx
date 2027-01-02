@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { loanScan } from '../../../domains/money/loan-scan-file.ts'
+import { markChecked } from '../../server/checked.ts'
 import { readRecords, saveSetup } from '../../server/records.ts'
 import { Loans } from './Loans.tsx'
 import { Planning } from './Planning.tsx'
@@ -46,6 +47,7 @@ beforeEach(() => {
     let body: unknown
     if (pathname === '/api/records') body = readRecords(paths, month)
     else if (pathname === '/api/loan-scan') body = loanScan(paths, month)
+    else if (pathname === '/api/check') body = markChecked(paths, month, JSON.parse(options!.body!))
     else if (pathname === '/api/loan-look') body = look
     else if (pathname === '/api/setup') {
       const sent = JSON.parse(options!.body!)
@@ -75,6 +77,18 @@ const open = async () => {
   await screen.findByRole('region', { name: 'Test Lender' })
 }
 
+/** What the page says at the top. */
+const top = () => document.querySelector('header')!.textContent!
+const region = (name: string) => screen.getByRole('region', { name })
+const row = (name: RegExp) => screen.getByRole('button', { name })
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+/** Opens a plan and its form. */
+const edit = (name: RegExp) => {
+  fireEvent.click(row(name))
+  press('Edit')
+}
+const saved = (id: string) => file().commitments.find((c: { id: string }) => c.id === id)
+
 describe('Loans', () => {
   it('writes nothing just by opening', async () => {
     const before = readFileSync(paths.setup, 'utf8')
@@ -83,65 +97,128 @@ describe('Loans', () => {
     expect(readFileSync(paths.setup, 'utf8')).toBe(before)
   })
 
-  it('groups plans by lender, spelled either way, with what each lender takes and when it ends', async () => {
+  it('groups plans by lender, spelled either way, and says what each takes of your pay', async () => {
     await open()
-    const lender = screen.getByRole('region', { name: 'Test Lender' })
+    const lender = region('Test Lender')
     expect(within(lender).getAllByRole('button', { expanded: false }).map((b) => b.textContent)).toEqual([
       expect.stringContaining('Lamp plan'),
       expect.stringContaining('Sofa plan'),
     ])
-    expect(lender.textContent).toContain('RM 79.75 a month')
     expect(lender.textContent).toContain('2 plans')
-    expect(screen.getByRole('region', { name: 'Other loans' }).textContent).toContain('Bike loan')
+    expect(region('Out of your pay').textContent).toContain('RM 79.75')
+    // On a card with no lender: under the card's bank, and said on the line since it is alone.
+    expect(region('Demo card').textContent).toContain('Bike loanDemo card')
   })
 
-  it('says what is paid each month, what is still to pay and when you are free', async () => {
+  it('leads with what is taken each month, then what is still to pay and when it eases', async () => {
     await open()
-    const owed = screen.getByRole('region', { name: 'What you owe' }).textContent!
-    expect(owed).toContain('RM 222.75')
+    expect(region('What loans take').textContent).toBe('RM 222.75 a month')
     // Lamp: Oct to Dec. Sofa: Oct to Mar. Bike: Oct to Jun.
-    expect(owed).toContain(`RM ${(18.5 * 3 + 61.25 * 6 + 143 * 9).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`)
-    expect(owed).toContain('July 2027')
-    expect(screen.getByRole('region', { name: 'When it ends' }).textContent).toContain('Lamp plan')
+    expect(top()).toContain(`RM ${(18.5 * 3 + 61.25 * 6 + 143 * 9).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} still to pay`)
+    expect(top()).toContain('comes back from January 2027')
+    expect(region('The way out').textContent).toContain('★ Lamp plan')
   })
 
-  it('keeps cleared loans out of the way, with what they give back', async () => {
+  it('keeps cleared loans on a shelf', async () => {
     await open()
     expect(screen.queryByRole('button', { name: /^Fan plan/ })).toBeNull()
-    const cleared = screen.getByText(/^Cleared \(1\)/).closest('details')!
+    const cleared = screen.getByText(/^★ Cleared · 1/).closest('details')!
     expect(cleared.open).toBe(false)
-    expect(cleared.textContent).toContain('RM 22.00 a month back')
+    expect(cleared.textContent).toContain('Fan plan · last payment August 2026')
   })
 
-  it('saves a change to a loan, and shows it at once in the summary', async () => {
+  it('saves a change to a loan, and shows it at once at the top', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    edit(/^Sofa plan/)
     type('Sofa plan amount', '100')
-    await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').amount_rm).toBe(100), SAVED)
-    await waitFor(() => expect(screen.getByRole('region', { name: 'What you owe' }).textContent).toContain('RM 261.50'), SAVED)
+    await waitFor(() => expect(saved('sofa').amount_rm).toBe(100), SAVED)
+    await waitFor(() => expect(top()).toContain('RM 261.50 a month'), SAVED)
   })
 
   it('adds a loan with a lender and a last month, as an installment', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: '+ Loan' }))
+    press('+ Loan')
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), { target: { value: 'Desk plan' } })
     type('Desk plan amount', '55')
     await waitFor(() => expect(file().commitments.at(-1)).toMatchObject({ id: 'desk-plan', name: 'Desk plan', kind: 'installment', amount_rm: 55 }), SAVED)
+    // It stays where it was typed until closed, so saving never moves the cursor.
+    expect((within(region('New')).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Desk plan')
+  })
+
+  it('fills in the lender when a plan is added from its heading', async () => {
+    await open()
+    press('Add a Test Lender plan')
+    expect((screen.getByRole('combobox', { name: 'Lender' }) as HTMLInputElement).value).toBe('Test Lender')
   })
 
   it('keeps the optional first payment and price, and shows how far along it is', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Bike loan/ }))
+    edit(/^Bike loan/)
     fireEvent.change(screen.getByRole('textbox', { name: 'First due' }), { target: { value: 'Jan 2026' } })
     fireEvent.blur(screen.getByRole('textbox', { name: 'First due' }))
     type('Bike loan price', '1300')
-    await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'bike')).toMatchObject({ started: '2026-01', price_rm: 1300 }), SAVED)
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Bike loan/ }).textContent).toContain('9 of 18 paid'), SAVED)
+    await waitFor(() => expect(saved('bike')).toMatchObject({ started: '2026-01', price_rm: 1300 }), SAVED)
+    await waitFor(() => expect(within(row(/^Bike loan/)).getByRole('img', { name: '9 of 18 paid' })).toBeTruthy(), SAVED)
+    // 18 payments of RM 143 against RM 1,300.
+    expect(region('Worth knowing').textContent).toContain('Bike loan costs RM 1,274.00 over its price')
+  })
+})
+
+describe('Loans: paying early', () => {
+  const before = () => readFileSync(paths.setup, 'utf8')
+  const tryLender = async () => {
+    await open()
+    press('Try paying early')
+    press('All of Test Lender')
+    return within(region('Try paying early'))
+  }
+
+  it('shows what it would change, and writes nothing', async () => {
+    const file = before()
+    const tried = await tryLender()
+    const figures = region('Try paying early').textContent!
+    // Lamp: Nov and Dec. Sofa: Nov to Mar.
+    expect(figures).toContain(`RM ${(18.5 * 2 + 61.25 * 5).toFixed(2)}`)
+    expect(figures).toContain('RM 222.75 → RM 143.00')
+    expect(figures).not.toContain('Saves')
+    type('The lender’s figure', '300')
+    expect(tried.getByRole('status').textContent).toBe('Saves RM 43.25 against the payments left.')
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(before()).toBe(file)
+    press('Drop')
+    expect(screen.queryByRole('region', { name: 'Try paying early' })).toBeNull()
+  })
+
+  it('records a payoff on every chosen plan, keeps what was paid once, and can be undone', async () => {
+    await tryLender()
+    press('I have paid these off')
+    type('What you paid', '300')
+    fireEvent.click(screen.getByRole('button', { name: 'Covered by the payoff' }))
+    press('Save')
+    await waitFor(() => expect(saved('sofa').settled).toBeTruthy(), SAVED)
+    expect(saved('lamp')).toMatchObject({ ends: '2026-09', settled: { planned_ends: '2026-12' } })
+    expect(saved('sofa')).toMatchObject({ ends: '2026-09', settled: { planned_ends: '2027-03' } })
+    expect([saved('lamp').settled.paid_rm, saved('sofa').settled.paid_rm].filter(Boolean)).toEqual([300])
+    await waitFor(() => expect(top()).toContain('RM 143.00 a month'), SAVED)
+    expect(screen.queryByRole('region', { name: 'Test Lender' })).toBeNull()
+
+    press('Undo paying off Sofa plan')
+    await waitFor(() => expect(saved('sofa')).toMatchObject({ ends: '2027-03' }), SAVED)
+    expect(saved('sofa').settled).toBeUndefined()
+  })
+
+  it('can be started and recorded from one plan', async () => {
+    await open()
+    fireEvent.click(row(/^Sofa plan/))
+    press('I have paid it off')
+    press('Save')
+    // This month's instalment was paid, so October is its last.
+    await waitFor(() => expect(saved('sofa')).toMatchObject({ ends: '2026-10', settled: { planned_ends: '2027-03' } }), SAVED)
+    expect(screen.getByText(/^★ Cleared · 2/).closest('details')!.textContent).toContain('this month’s payment still counted')
   })
 })
 
 describe('Loans: how it is paid', () => {
-  const saved = (id: string) => file().commitments.find((c: { id: string }) => c.id === id)
   const pick = (name: string) => fireEvent.click(within(screen.getByRole('group', { name: 'Payments' })).getByRole('button', { name }))
   const add = async (name: string, amount: string) => {
     await open()
@@ -152,18 +229,17 @@ describe('Loans: how it is paid', () => {
 
   it('takes a purchase paid on the next bill from its due date alone', async () => {
     await add('Beans', '36.13')
-    pick('Next bill')
+    pick('Once')
     type('Due', '7 Jan 2027')
     fireEvent.blur(screen.getByRole('textbox', { name: 'Due' }))
     await waitFor(() => expect(saved('beans')).toMatchObject({ kind: 'installment', amount_rm: 36.13, started: '2027-01', ends: '2027-01', due_day: 7 }), SAVED)
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Beans/ }).textContent).toContain('paid once, 7 Jan 2027'), SAVED)
     for (const gone of ['Beans price', 'Last payment', 'Due day']) expect(screen.queryByRole('textbox', { name: gone })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Only some months' })).toBeNull()
+    press('Done')
+    await waitFor(() => expect(row(/^Beans/).textContent).toContain('once 7 Jan 2027'), SAVED)
     // October pays the same as before; the purchase is owed, once, in January.
-    expect(screen.getByRole('region', { name: 'What you owe' }).textContent).toContain('RM 222.75')
-    const ends = screen.getByRole('region', { name: 'When it ends' }).textContent
-    expect(ends).toContain('RM 36.13 once')
-    expect(ends).not.toContain('RM 36.13 a month back')
+    expect(top()).toContain('RM 222.75 a month')
+    expect(region('The way out').textContent).toContain('RM 36.13 once')
   })
 
   it('works out the last payment, whichever is given first', async () => {
@@ -178,7 +254,7 @@ describe('Loans: how it is paid', () => {
 
   it('keeps the last month of a loan known only by that, even after a wrong tap', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    edit(/^Sofa plan/)
     pick('3')
     pick('12')
     await waitFor(() => expect(saved('sofa')).toMatchObject({ started: '2026-04', ends: '2027-03' }), SAVED)
@@ -186,10 +262,10 @@ describe('Loans: how it is paid', () => {
 
   it('says what is wrong beside the field, and still saves the other loans', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Bike loan/ }))
+    edit(/^Bike loan/)
     type('First due', 'Aug 2027')
     expect(screen.getByRole('alert').textContent).toContain('comes after the last')
-    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    edit(/^Sofa plan/)
     type('Sofa plan amount', '100')
     await waitFor(() => expect(saved('sofa').amount_rm).toBe(100), SAVED)
     expect(saved('bike').started).toBeUndefined()
@@ -198,7 +274,7 @@ describe('Loans: how it is paid', () => {
 
   it('reads the day out of a whole date, and keeps what it cannot read in view', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Bike loan/ }))
+    edit(/^Bike loan/)
     type('Due day', '9 Mar 2027')
     await waitFor(() => expect(saved('bike').due_day).toBe(9), SAVED)
     type('Due day', '45')
@@ -219,7 +295,7 @@ describe('Planning reads the same loans, live', () => {
     unmount()
 
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    edit(/^Sofa plan/)
     type('Sofa plan amount', '100')
     await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').amount_rm).toBe(100), SAVED)
     cleanup()
@@ -232,19 +308,21 @@ describe('Planning reads the same loans, live', () => {
 
   it('marks a loan as paid for someone else, and still counts it in full here', async () => {
     await open()
-    const owed = screen.getByRole('region', { name: 'What you owe' }).textContent
-    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    const owed = top()
+    edit(/^Sofa plan/)
     fireEvent.click(screen.getByText('More'))
     type('Sofa plan paid for', 'Uncle')
     type('Sofa plan given back', '40')
     await waitFor(() => expect(file().commitments.find((c: { id: string }) => c.id === 'sofa').for_someone).toEqual({ who: 'Uncle', back_rm: 40 }), SAVED)
-    expect(screen.getByRole('button', { name: /^Sofa plan/ }).textContent).toContain('for Uncle · RM 40.00 back')
-    expect(screen.getByRole('region', { name: 'What you owe' }).textContent).toBe(owed)
+    press('Done')
+    await waitFor(() => expect(row(/^Sofa plan/).textContent).toContain('for Uncle'), SAVED)
+    expect(region('Worth knowing').textContent).toContain('Uncle pays you back RM 40.00 a month')
+    expect(top()).toBe(owed)
   })
 
   it('marks a loan as fully paid back in one tap, and a second tap undoes it', async () => {
     await open()
-    fireEvent.click(screen.getByRole('button', { name: /^Sofa plan/ }))
+    edit(/^Sofa plan/)
     fireEvent.click(screen.getByText('More'))
     type('Sofa plan paid for', 'Uncle')
     const all = screen.getByRole('button', { name: 'All of it' })
@@ -350,5 +428,51 @@ describe('Loans: find missing ones', () => {
     const found = await scan()
     expect(found.getByText('Nothing missing in what I could read.')).toBeTruthy()
     expect(within(found.getByRole('region', { name: 'Not read yet' })).getByRole('button', { name: 'Read it' })).toBeTruthy()
+  })
+
+  it('holds the list against the statement on its own, updates a loan with one tap and undoes it', async () => {
+    attach('2026-10', [['BIKE CONTOH 3/12 INSTALMENT', 143]])
+    await open()
+    const todo = within(screen.getByRole('region', { name: 'To do' }))
+    expect(await todo.findByText(/so the last is Jul 2027/)).toBeTruthy()
+    expect(screen.getByText('Against your card statements: 1 to correct.')).toBeTruthy()
+
+    fireEvent.click(todo.getByRole('button', { name: 'Update Bike loan' }))
+    expect(await screen.findByText('Against your card statements: 1 agrees.')).toBeTruthy()
+    await waitFor(() => expect(stored('Bike loan')).toMatchObject({ started: '2026-08', ends: '2027-07' }), SAVED)
+    fireEvent.click(screen.getByRole('button', { name: /^Bike loan/, expanded: false }))
+    expect(screen.getByText('Your card statement says the same: payment 3 of 12, paid in Oct 2026.')).toBeTruthy()
+
+    fireEvent.click(todo.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(stored('Bike loan').ends).toBe('2027-06'), SAVED)
+  })
+
+  it('leaves alone what was marked fine', async () => {
+    attach('2026-10', [['BIKE CONTOH 3/12 INSTALMENT', 143]])
+    await open()
+    fireEvent.click(await screen.findByRole('button', { name: 'It’s fine: Bike loan' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Update Bike loan' })).toBeNull())
+    expect(JSON.parse(readFileSync(paths.checked, 'utf8')).checked).toMatchObject([{ month: '2026-10', key: expect.stringMatching(/^fix:bike:/) }])
+  })
+})
+
+describe('the pie and its key', () => {
+  it('names a slice in the middle when its row is pointed at, or with the arrow keys, and lets go after', async () => {
+    await open()
+    const card = within(screen.getByRole('region', { name: 'Out of your pay' }))
+    const ring = card.getByRole('img', { name: 'Loans out of take-home' })
+    expect(card.getByText('to loans')).toBeTruthy()
+    const key = ring.parentElement!.parentElement!.querySelector('dl')!
+    const row = within(key).getByText('Test Lender').closest('div')!
+    fireEvent.pointerEnter(row)
+    expect(card.queryByText('to loans')).toBeNull()
+    expect(card.getAllByText('Test Lender')).toHaveLength(2)
+    fireEvent.pointerLeave(key)
+    expect(card.getByText('to loans')).toBeTruthy()
+
+    fireEvent.keyDown(ring, { key: 'ArrowRight' })
+    expect(card.queryByText('to loans')).toBeNull()
+    fireEvent.keyDown(ring, { key: 'Escape' })
+    expect(card.getByText('to loans')).toBeTruthy()
   })
 })

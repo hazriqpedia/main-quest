@@ -4,7 +4,7 @@
  * headline. Pure. Money is integer sen.
  */
 import { addMonths, daysUntil, lastDay } from '../../core/month.ts'
-import { isCurrent, isOnce } from './assemble.ts'
+import { isCurrent, isOnce, neverPaid } from './assemble.ts'
 import type { Category } from './categories.ts'
 import type { Commitment } from './schemas.ts'
 import { rm } from './story.ts'
@@ -151,7 +151,7 @@ const toSen = (amount: number) => Math.round(amount * 100)
 
 function landing({ month, commitments, events }: AheadInput): { lines: string[]; freed_sen: number } {
   const due = commitments.filter((c) => isCurrent(c, month) && (isOnce(c) || (c.due_months && c.due_months.length <= 2 && c.due_months.includes(Number(month.slice(5))))))
-  const finished = commitments.filter((c) => c.active && c.ends === addMonths(month, -1) && !isOnce(c))
+  const finished = commitments.filter((c) => c.active && c.ends === addMonths(month, -1) && !isOnce(c) && !neverPaid(c))
   const freed = sum(finished.map((c) => toSen(c.amount_rm)))
   const lines = [
     ...due.map((c) => {

@@ -31,7 +31,7 @@ import {
 } from './records.ts'
 import { readLife, saveLife } from './life.ts'
 import { loadAbout, readSavings, saveAbout, saveAccounts } from './savings.ts'
-import { closeMonth, previewCredit, previewStatement, readCreditReports, readStatements, refresh } from './refresh.ts'
+import { closeMonth, previewCredit, previewStatement, readCreditReports, readStatementFacts, readStatements, refresh } from './refresh.ts'
 import { applySync, syncMonth } from './belanjaSync.ts'
 import { readTax, saveTax } from './tax.ts'
 import { readCoffee, removeBag, saveBag, saveCafes, saveCoffeeSettings } from './coffee.ts'
@@ -103,6 +103,7 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   PUT  /api/shops                categories the user agreed to
  *   POST /api/refresh              write Claude's view: {kind: money|plan|loans|tax|credit|savings|life|year, month?}
  *   POST /api/statement-preview    a statement as it would be sent to Claude, private parts out: {month, card}; asks nothing. POST /api/credit-preview {date}
+ *   POST /api/statement-facts      its dates and instalment table, read on this Mac: {month, card}; asks Claude nothing
  *   POST /api/read-statement       read attached card statements into lines: {month, card?, seen?}
  *   POST /api/close-month          close an ended month, or correct a closed one with a reason
  *   PUT  /api/statement?month=     attach a card statement; POST /api/statement-remove
@@ -253,6 +254,11 @@ export function localApi(): Plugin {
             const stop = new AbortController()
             response.on('close', () => stop.abort())
             return send(200, await (url.pathname === '/statement-preview' ? previewStatement : previewCredit)(paths, body, stop.signal))
+          }
+          if (route === 'POST /statement-facts') {
+            const stop = new AbortController()
+            response.on('close', () => stop.abort())
+            return send(200, await readStatementFacts(paths, body, stop.signal))
           }
           if (route === 'POST /read-statement') {
             if (answering) return send(409, { error: 'Claude is still working on something else.' })

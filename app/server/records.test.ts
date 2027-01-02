@@ -79,7 +79,7 @@ describe('records', () => {
     const commitments_sen = 90000 + 11000 + 3500 + 2000
     const left_sen = 400000 - commitments_sen - 50000
     // Everyday lines: food 620, groceries 430 and petrol 150.
-    expect(plan?.totals).toEqual({ pay_sen: 400000, commitments_sen, payments_sen: commitments_sen, loans_sen: 0, spending_sen: commitments_sen + 120000, savings_sen: 50000, back_sen: 0, left_sen, everyday_sen: 120000, balance_sen: left_sen - 120000 })
+    expect(plan?.totals).toEqual({ pay_sen: 400000, commitments_sen, payments_sen: commitments_sen, loans_sen: 0, loans_once_sen: 0, spending_sen: commitments_sen + 120000, savings_sen: 50000, back_sen: 0, left_sen, everyday_sen: 120000, balance_sen: left_sen - 120000 })
     expect(plan?.pay[0]).toMatchObject({ from: '2026-01', status: 'current', change_pct: null })
   })
 
@@ -171,7 +171,11 @@ describe('removing a statement', () => {
     attach()
     attach()
     expect(copies()).toHaveLength(1)
+    const facts = paths.statementFacts('2026-10', 'demo-card')
+    mkdirSync(dirname(facts), { recursive: true })
+    writeFileSync(facts, '{}')
     removeStatement(paths, '2026-10', 'demo-card', true)
+    expect(existsSync(facts)).toBe(false)
     expect(copies()).toEqual([])
     expect(existsSync(paths.statementPdf('2026-10', 'demo-card'))).toBe(false)
   })

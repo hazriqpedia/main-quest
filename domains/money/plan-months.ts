@@ -6,7 +6,7 @@
 import { addMonths } from '../../core/month.ts'
 import { datedCosts, type DatedCost } from '../life/fit.ts'
 import { isCurrent, isOnce } from './assemble.ts'
-import { forecastTo, uncovered, type Plan } from './plan.ts'
+import { forecastTo, uncovered, type Plan, type Typed } from './plan.ts'
 import type { Setup } from './schemas.ts'
 
 /** How many months are drawn; the rest, to December, are only searched for trouble. */
@@ -46,14 +46,14 @@ const shortOf = (known: { month: string; left_sen: number }[]) => [...uncovered(
  * Every month from this one to the December of the sixth. `setupAt` is the setup as it would be in a
  * month, which is the same one each time except while something is being tried.
  */
-export function monthsAhead(setupAt: (month: string) => Setup, month: string, events: PlanEvent[]): MonthAhead[] {
+export function monthsAhead(setupAt: (month: string) => Setup, month: string, events: PlanEvent[], typed: Typed = {}): MonthAhead[] {
   const through = `${addMonths(month, SHOWN - 1).slice(0, 4)}-12`
   const setups: Setup[] = []
   const forecast: Plan['forecast'] = []
   for (let at = month; at <= through; at = addMonths(at, 1)) {
     const setup = setupAt(at)
     setups.push(setup)
-    forecast.push(forecastTo(setup, month, at).at(-1)!)
+    forecast.push(forecastTo(setup, month, at, typed).at(-1)!)
   }
   const years = [...new Set(forecast.map((m) => Number(m.month.slice(0, 4))))]
   const costs = years.flatMap((year) => datedCosts(events, year, `${month}-01`))

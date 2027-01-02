@@ -213,6 +213,8 @@ export interface ComputeInput {
   full?: MonthSpend[]
   /** When each dated cost was guessed, so a late guess is not allowed for. */
   guesses?: Guess[] | undefined
+  /** By card: the due date printed on the month's statement, which beats the day in Setup. */
+  printed_due?: Record<string, string>
 }
 
 export type MonthNumbers = Pick<
@@ -249,7 +251,7 @@ function cardTotals(snapshot: Snapshot): DraftMonth['cards'] {
   })
 }
 
-export function computeMonth({ month, transactions, snapshot, history, full, guesses }: ComputeInput): MonthNumbers {
+export function computeMonth({ month, transactions, snapshot, history, full, guesses, printed_due = {} }: ComputeInput): MonthNumbers {
   const rows = transactions ?? []
   const commitments = commitmentStatus(month, snapshot)
   const inMonth = markBills(rows.filter((t) => t.date.startsWith(`${month}-`)), commitments)
@@ -311,7 +313,7 @@ export function computeMonth({ month, transactions, snapshot, history, full, gue
       id: o.id,
       name: card ? `${card.name} statement` : saving ? `Transfer to ${saving.name}` : (commitment?.name ?? o.id),
       amount_sen: o.amount_rm === undefined ? null : toSen(o.amount_rm),
-      due: card ? cardDueDate(card, month) : day === undefined ? null : dayIn(month, day),
+      due: card ? (printed_due[card.id] ?? cardDueDate(card, month)) : day === undefined ? null : dayIn(month, day),
     }
   })
 

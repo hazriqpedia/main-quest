@@ -55,7 +55,7 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
   const fixed = plan.totals.commitments_sen
   // Owed ones, so a plan that starts next month is not missed; `starts` says it is not paid yet.
   const installments = setup.commitments
-    .filter((c) => c.kind === 'installment' && isOwed(c, month))
+    .filter((c) => c.kind === 'installment' && isOwed(c, month) && !c.settled)
     .map((c) => ({
       name: c.name,
       monthly_sen: plan.commitments[c.id]!.monthly_sen,
@@ -72,7 +72,7 @@ export function adviceFacts({ month, setup, profile, accounts, transfers, curren
   /** One line per lender: a provider sends a single repayment for all its plans, which is what a statement shows. */
   const byLender = [...new Set(installments.flatMap((i) => (i.lender ? [i.lender] : [])))].map((lender) => {
     const plans = installments.filter((i) => i.lender === lender)
-    return { lender, plans: plans.length, monthly_sen: sum(plans.filter((i) => !i.starts).map((i) => i.monthly_sen)), left_sen: sum(plans.map((i) => i.left_sen ?? 0)) }
+    return { lender, plans: plans.length, monthly_sen: sum(plans.filter((i) => !i.starts && !i.paid_once).map((i) => i.monthly_sen)), left_sen: sum(plans.map((i) => i.left_sen ?? 0)) }
   })
 
   const endings = [...new Set(installments.flatMap((i) => (i.ends && !i.paid_once ? [i.ends] : [])))]

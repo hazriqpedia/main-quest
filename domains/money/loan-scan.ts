@@ -8,8 +8,9 @@
  */
 import { addMonths } from '../../core/month.ts'
 import { isDue } from './assemble.ts'
+import { checkLoans, countOf, EXACT_SEN, firstOf, lastOf, latestOf, monthName, plansOn, rm, ROUNDED_SEN, type BankPlan, type LatestStatement, type LoanFix } from './loan-check.ts'
 import type { Transaction } from './parse.ts'
-import { company, names, type Charge, type ReadStatement } from './regular.ts'
+import { names, type Charge, type ReadStatement } from './regular.ts'
 import type { Commitment, CreditReport, Receipt } from './schemas.ts'
 
 export interface NewLoan {
@@ -20,20 +21,12 @@ export interface NewLoan {
   lender: string | null
   started: string | null
   ends: string | null
+  /** What was split, when the statement says. */
+  price_sen?: number | null
   /** Where it was found, in plain words. */
   why: string
   /** False when something is still to be filled in or could be explained another way. */
   sure: boolean
-}
-
-/** The bank's count gives other months than the ones typed, or fills in the first one. */
-export interface LoanFix {
-  key: string
-  id: string
-  name: string
-  started: string
-  ends: string
-  why: string
 }
 
 export interface LoanScan {
@@ -41,48 +34,25 @@ export interface LoanScan {
   fix: LoanFix[]
   /** Things looked at that need nothing, worth saying so nobody wonders. */
   notes: string[]
+  /** What the statements say, so the Loans screen can compare as you type (`loan-check.ts`). */
+  bank: { plans: BankPlan[]; latest: LatestStatement[] }
 }
 
-const EXACT_SEN = 5
-const ROUNDED_SEN = 50
 /** A credit report rounds, and banks round the last payment. */
 const REPORT_SHARE = 0.05
 /** A smaller gap in a repayment is a fee or rounding, not a plan. */
 const GAP_SEN = 200
-/** "2/ 6 INSTALMENT" or ":005/030" at the end of a line. */
-export const COUNT = /[\s:-]*(\d{1,3})\s*\/\s*(\d{1,3})(?:\s*INSTAL\w*)?\s*$/i
 const PROVIDERS: [RegExp, string][] = [[/spaylater/i, 'SPayLater'], [/atome/i, 'Atome'], [/grab\s*paylater/i, 'Grab PayLater']]
+/** Cover is often paid in instalments too, and prints a count like a loan. */
+const COVER_WORDS = /insur|takaful|assur/i
 const LOAN_WORDS = /\b(loans?|hire purchase|instal+ments?|ansuran|pinjaman|ptptn)\b/i
 
 const toSen = (rm: number) => Math.round(rm * 100)
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0)
-const rm = (sen: number) => `RM ${(sen / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-const monthName = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
 const dayName = (date: string) => `${Number(date.slice(8))} ${monthName(date.slice(0, 7))}`
 const key = (text: string) => text.trim().toLowerCase()
 /** "DEMO SHOP-XY-Q7" -> "Demo Shop": the part before the bank's own codes, easier to read. */
 const tidy = (text: string) => (text.split(/\s*-\s*/)[0]!.trim() || text).toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase())
-
-interface Plan { card_id: string; description: string; amount_sen: number; month: string; paid: number; of: number }
-
-/** Each instalment plan on the statements, at its latest count. */
-function plansOn(statements: ReadStatement[]): Plan[] {
-  const plans: Plan[] = []
-  for (const s of [...statements].sort((a, b) => a.month.localeCompare(b.month))) {
-    for (const charge of s.charges) {
-      const count = COUNT.exec(charge.description)
-      if (!count) continue
-      const [paid, of] = [Number(count[1]), Number(count[2])]
-      if (paid < 1 || of < 2 || paid > of) continue
-      const description = charge.description.replace(COUNT, '').trim()
-      const next = { card_id: s.card_id, description, amount_sen: charge.amount_sen, month: s.month, paid, of }
-      const at = plans.findIndex((p) => p.card_id === s.card_id && p.of === of && p.month < s.month && p.paid < paid && company(p.description) === company(description) && Math.abs(p.amount_sen - charge.amount_sen) <= ROUNDED_SEN)
-      if (at < 0) plans.push(next)
-      else plans[at] = next
-    }
-  }
-  return plans
-}
 
 /** Up to three things bought around the day that come to exactly this repayment: it was paid in full, not a plan. */
 function boughtThen(repayment: Charge, purchases: Transaction[]): Transaction[] | null {
@@ -100,7 +70,7 @@ function boughtThen(repayment: Charge, purchases: Transaction[]): Transaction[] 
   return search(0, repayment.amount_sen, [])
 }
 
-export function scanLoans({ month, commitments, statements, purchases, report, receipts = [] }: {
+export function scanLoans({ month, commitments, statements, purchases, report, receipts = [], priced = () => null }: {
   /** The month it is now: anything finished before it is left out. */
   month: string
   commitments: Commitment[]
@@ -110,38 +80,28 @@ export function scanLoans({ month, commitments, statements, purchases, report, r
   report: Pick<CreditReport, 'report_date' | 'facilities'> | null
   /** Found in email, whatever the user did with them. */
   receipts?: Pick<Receipt, 'date' | 'merchant' | 'amount_rm' | 'what' | 'status'>[]
+  /** A plan's price from its statement's own table, in sen. */
+  priced?: (plan: BankPlan) => number | null
 }): LoanScan {
   const add: NewLoan[] = []
   const fix: LoanFix[] = []
   const notes: string[] = []
   const near = (c: Commitment, sen: number, allowed: number) => Math.abs(toSen(c.amount_rm) - sen) <= allowed
 
-  // Instalments on a card. Each payment line is taken once, so two equal plans need two lines.
-  const taken = new Set<string>()
-  for (const plan of plansOn(statements)) {
-    const started = addMonths(plan.month, 1 - plan.paid)
-    const ends = addMonths(plan.month, plan.of - plan.paid)
-    const free = commitments.filter((c) => !taken.has(c.id))
-    const match =
-      free.find((c) => near(c, plan.amount_sen, ROUNDED_SEN) && names(c.name, plan.description)) ??
-      free.find((c) => near(c, plan.amount_sen, EXACT_SEN) && c.card_id === plan.card_id) ??
-      free.find((c) => near(c, plan.amount_sen, EXACT_SEN))
-    const count = `Payment ${plan.paid} of ${plan.of} was on the statement paid in ${monthName(plan.month)}`
-    if (match) {
-      taken.add(match.id)
-      if (match.kind !== 'installment' || !match.active || ends < month) continue
-      if (match.ends === ends && match.started) continue
-      const why = match.ends === ends
-        ? `${count}. Adding the first month shows how far along it is.`
-        : `${count}, so the last is ${monthName(ends)}. ${match.ends ? `You have ${monthName(match.ends)}.` : 'You have no last month.'}`
-      fix.push({ key: `fix:${match.id}`, id: match.id, name: match.name, started, ends, why })
-      continue
-    }
-    const later = statements.some((s) => s.card_id === plan.card_id && s.month > plan.month)
-    if (ends < month || later) continue
+  // Instalments on a card: each goes to the loan it surely is, and what is left over is not listed.
+  const bank = { plans: plansOn(statements).filter((p) => lastOf(p) >= month).map((p) => ({ ...p, price_sen: priced(p) })), latest: latestOf(statements) }
+  const { checks, left: unlisted } = checkLoans({ month, commitments, ...bank })
+  fix.push(...checks.flatMap((c) => c.fix ?? []))
+  for (const plan of unlisted) {
+    if (bank.latest.some((s) => s.card_id === plan.card_id && s.month > plan.month)) continue
+    // The same shop on the same card can be a second buy, or one you have at another price.
+    const like = commitments.find((c) => c.kind === 'installment' && c.active && c.card_id === plan.card_id && names(c.name, plan.description) && !checks.some((x) => x.id === c.id && x.verdict !== 'absent'))
+    const cover = COVER_WORDS.test(plan.description)
     add.push({
-      key: `card:${plan.card_id}:${plan.description}:${started}:${plan.amount_sen}`,
-      name: tidy(plan.description), amount_sen: plan.amount_sen, card_id: plan.card_id, lender: null, started, ends, why: `${count}.`, sure: true,
+      key: `card:${plan.card_id}:${plan.description}:${firstOf(plan)}:${plan.amount_sen}`,
+      name: tidy(plan.description), amount_sen: plan.amount_sen, card_id: plan.card_id, lender: null, started: firstOf(plan), ends: lastOf(plan), price_sen: plan.price_sen ?? null,
+      why: `${countOf(plan)}.${like ? ` It may be your ${like.name} at another amount: if so, correct that one instead.` : ''}${cover ? ' It reads like insurance: if so, add it in Planning instead.' : ''}`,
+      sure: !like && !cover,
     })
   }
 
@@ -225,5 +185,5 @@ export function scanLoans({ month, commitments, statements, purchases, report, r
     else add.push({ key: `receipt:${key(name)}`, name, amount_sen: sen, card_id: null, lender: provider?.[1] ?? null, started: null, ends: null, why: `From ${found}. Add its last month.`, sure: false })
   }
 
-  return { add: add.sort((a, b) => Number(b.sure) - Number(a.sure)), fix, notes }
+  return { add: add.sort((a, b) => Number(b.sure) - Number(a.sure)), fix, notes, bank }
 }

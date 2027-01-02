@@ -40,6 +40,21 @@ export function firstTrouble(months: MonthAhead[]): Trouble | null {
   return plain < 0 ? null : { month: months[plain]!.month, short_sen: months[plain]!.short_sen!, costs: [] }
 }
 
+/** What dated costs leave a month short by, as planned. 0 when it has none, or still fits with them. */
+export const shortWithCosts = (m: MonthAhead) => (m.costs.length ? (m.short_with_costs_sen ?? 0) : 0)
+
+const costNames = (m: MonthAhead) => (m.costs.length > 2 ? 'dated costs' : listed(m.costs.map((c) => c.name)))
+
+/**
+ * The line under a Dashboard month tile when the whole month is short as planned, in Planning's figure.
+ * `overSaid`: the tile's own figure already says the month is over without its dated costs.
+ */
+export function wholeMonthShort(m: MonthAhead, overSaid = false): string | null {
+  const short = shortWithCosts(m)
+  if (short > 0) return `With ${costNames(m)}, ${monthWord(m.month)} is ${rm(short)} short as planned.`
+  return !overSaid && m.left_sen !== null && m.left_sen < 0 ? `${monthWord(m.month)} is ${rm(-m.left_sen)} over as planned.` : null
+}
+
 /** “, even if you keep what February leaves”: what the figure already counts on. */
 function keeping(months: MonthAhead[], month: string): string {
   const saving = months.slice(1, months.findIndex((m) => m.month === month)).filter((x) => (x.left_sen ?? 0) > 0).map((x) => monthWord(x.month))

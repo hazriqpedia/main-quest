@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** The real screen against the real save service, on a throwaway copy of the invented data. */
+import { createHash } from 'node:crypto'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { dataPaths, type DataPaths } from '../../../core/paths.ts'
 import { runDemo } from '../../../domains/money/demo.ts'
 import { loadMonths } from '../../server/dashboardData.ts'
-import { readRecords, saveBelanja, saveLog, saveStatement, summarise } from '../../server/records.ts'
+import { readRecords, saveBelanja, saveLog, saveSetup, saveStatement, summarise } from '../../server/records.ts'
 import { statementsOf } from '../../../domains/money/statement-file.ts'
 import { readSavings } from '../../server/savings.ts'
 import type { Runner } from '../../server/assist.ts'
@@ -66,6 +67,10 @@ beforeEach(() => {
     else if (pathname === '/api/log' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       body = { version: saveLog(paths, month, sent.value, sent.version, sent.correcting), ...summarise(paths, month) }
+    } else if (pathname === '/api/setup' && options?.method === 'PUT') {
+      const sent = JSON.parse(options.body!)
+      const version = saveSetup(paths, sent.value, sent.version)
+      body = { version, plan: readRecords(paths, month).plan }
     } else if (pathname === '/api/statement' && options?.method === 'PUT') {
       const sent = JSON.parse(options.body!)
       try {
@@ -428,6 +433,20 @@ describe('This month: card statement', () => {
   })
 })
 
+describe('This month: what a statement shows', () => {
+  it('says the last bill was paid and what the next already holds, under the cards', async () => {
+    const pdf = Buffer.from('%PDF-1.7\ninvented')
+    saveStatement(paths, '2026-10', 'demo-card', pdf.toString('base64'))
+    const lines = [{ date: '2026-10-11', description: 'LAMP HOUSE 7/12', amount_rm: 88.1, kind: 'purchase' }, { date: '2026-10-12', description: 'PAYMENT', amount_rm: -412.3, kind: 'payment' }]
+    mkdirSync(dirname(paths.statementLines('2026-10', 'demo-card')), { recursive: true })
+    writeFileSync(paths.statementLines('2026-10', 'demo-card'), JSON.stringify({ schema_version: 1, source_sha: createHash('sha256').update(pdf).digest('hex'), previous_balance_rm: 412.3, total_due_rm: 88.1, lines }))
+    await open('2026-10')
+    const found = await screen.findByRole('region', { name: 'What your statements show' })
+    expect(found.textContent).toContain('Last bill paid in full')
+    expect(found.textContent).toMatch(/Next bill: at least .* already decided \(1 instalment and 1 subscription/)
+  })
+})
+
 describe('This month: layout', () => {
   it('starts with the bills, and keeps money in folded under its figure', async () => {
     await open()
@@ -678,6 +697,28 @@ describe('This month: small helps', () => {
     await open()
     expect(screen.getAllByText('last payment')).toHaveLength(2)
     expect(screen.getByText(/1 ends this month, RM 80\.50 a month freed/)).toBeTruthy()
+  })
+
+  it('counts a different amount for this month, until it is made the usual', async () => {
+    const setup = JSON.parse(readFileSync(paths.setup, 'utf8'))
+    const plan = { id: 'chair', name: 'Chair plan', kind: 'installment', amount_rm: 80.5, active: true, variable: false, ends: '2027-06' }
+    writeFileSync(paths.setup, JSON.stringify({ ...setup, commitments: [...setup.commitments, plan] }))
+    const chair = () => JSON.parse(readFileSync(paths.setup, 'utf8')).commitments.find((c: { id: string }) => c.id === 'chair')
+    await open()
+    type('Chair plan amount', '91.20')
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Chair plan amount' }))
+    expect(screen.getByText(/Usually 80\.50, so this counts for November only\./)).toBeTruthy()
+    // Typing alone never changes the usual; the screens read it for this month.
+    await waitFor(() => expect(log().amounts.chair).toBe(91.2), SAVED)
+    expect(chair().amount_rm).toBe(80.5)
+    expect(readRecords(paths, '2026-11').loans).toMatchObject({ differs: [{ id: 'chair', sen: 9120, usual_sen: 8050 }] })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use 91.20 every month from now' }))
+    await waitFor(() => expect(chair()).toMatchObject({ amount_rm: 91.2, was: [{ amount_rm: 80.5, until: '2026-10' }] }), SAVED)
+    expect(await screen.findByText(/Planning and Loans now use 91\.20\. Was 80\.50\./)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(chair()).toEqual(expect.objectContaining({ amount_rm: 80.5 })), SAVED)
+    expect(chair()).not.toHaveProperty('was')
   })
 
   it('says how much is done in place of the hint', async () => {

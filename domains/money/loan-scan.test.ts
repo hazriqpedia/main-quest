@@ -87,7 +87,7 @@ describe('receipts, and a listed amount that differs from the report', () => {
   it('offers a pay-later receipt no statement shows, once', () => {
     expect(scan({ receipts: [receipt(), receipt({ date: '2031-04-04' })] }).add).toMatchObject([{ name: 'Atome', lender: 'Atome', amount_sen: 3313, sure: false }])
     expect(scan({ receipts: [receipt()], commitments: [plan('cup', 'Cup', 33.13)] }).add).toEqual([])
-    expect(scan({ receipts: [receipt({ merchant: 'Kedai Contoh', what: 'Lunch' })] })).toEqual({ add: [], fix: [], notes: [] })
+    expect(scan({ receipts: [receipt({ merchant: 'Kedai Contoh', what: 'Lunch' })] })).toMatchObject({ add: [], fix: [], notes: [] })
   })
 
   it('only mentions one that was dismissed or is paid in full', () => {

@@ -1,4 +1,5 @@
 /** The statements attached to a month, whether each has been read, and what the check found. */
+import { amountFor } from './assemble.ts'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { addMonths } from '../../core/month.ts'
 import { readJson, sha256 } from '../../core/files.ts'
@@ -9,7 +10,9 @@ import { regularPayments, type ReadStatement, type RegularPayments } from './reg
 import { logSchema, merchantRulesSchema, setupSchema } from './schemas.ts'
 import type { PaidStatement } from './plan-facts.ts'
 import type { LastStatement } from './plan.ts'
-import { chargedSen, checkStatement, checkStatements, statementLinesSchema, type StatementCheck, type StatementInput } from './statement.ts'
+import { statementFactsSchema, type StatementFacts } from './statement-facts.ts'
+import { followOf, type StatementFollow } from './statement-follow.ts'
+import { chargedSen, checkStatement, checkStatements, statementLinesSchema, type StatementCheck, type StatementInput, type StatementLines } from './statement.ts'
 
 export interface CardStatement {
   card_id: string
@@ -20,6 +23,10 @@ export interface CardStatement {
   /** Null until the attached file has been read in a money review. */
   check: StatementCheck | null
   problem: string | null
+  /** Its own dates, once read on this Mac. Null when they were not read, or not found in it. */
+  dates: { statement: string; due: string } | null
+  /** False when it can still be read for its dates and instalments. */
+  facts_read: boolean
 }
 
 const toSen = (rm: number) => Math.round(rm * 100)
@@ -65,6 +72,13 @@ export function statementsOf(paths: DataPaths, month: string): CardStatement[] {
       attached_on: attached ? statSync(pdf).mtime.toLocaleDateString('en-CA') : null,
       check: null,
       problem: null,
+      dates: null,
+      facts_read: false,
+    }
+    const facts = attached ? readFacts(paths, month, id) : null
+    if (facts) {
+      result.facts_read = true
+      if (facts.statement_date && facts.due_date) result.dates = { statement: facts.statement_date, due: facts.due_date }
     }
     const read = paths.statementLines(month, id)
     if (!result.attached || !existsSync(read)) return result
@@ -75,7 +89,7 @@ export function statementsOf(paths: DataPaths, month: string): CardStatement[] {
       const entered = log?.card_statements.find((s) => s.card_id === id)?.amount_rm
       const bills = setup.commitments.filter((c) => c.card_id === id && c.active).map((c) => ({
         name: c.name,
-        amount_sen: toSen(c.amount_rm),
+        amount_sen: toSen(amountFor(c, month)),
         variable: c.variable,
         typed_sen: typed.flatMap((amounts) => (amounts[c.id] === undefined ? [] : [toSen(amounts[c.id]!)])),
       }))
@@ -110,6 +124,40 @@ export function readLines(paths: DataPaths, month: string, card: string) {
   } catch {
     return null
   }
+}
+
+/** What was read beside the lines, if it is still the same file. */
+export function readFacts(paths: DataPaths, month: string, card: string): StatementFacts | null {
+  const pdf = paths.statementPdf(month, card)
+  const path = paths.statementFacts(month, card)
+  if (!existsSync(pdf) || !existsSync(path)) return null
+  try {
+    const facts = readJson(path, statementFactsSchema)
+    return facts.source_sha === sha256(readFileSync(pdf)) ? facts : null
+  } catch {
+    return null
+  }
+}
+
+/** The day each card's statement for a month must be paid, as printed on it. */
+export function printedDue(paths: DataPaths, month: string, cards: { id: string }[]): Record<string, string> {
+  return Object.fromEntries(cards.flatMap(({ id }) => {
+    const due = readFacts(paths, month, id)?.due_date
+    return due ? [[id, due]] : []
+  }))
+}
+
+/** Each of the month's read statements held against the one before it. One that does not add up says nothing. */
+export function followsOf(paths: DataPaths, month: string): StatementFollow[] {
+  if (!existsSync(paths.setup)) return []
+  const setup = readJson(paths.setup, setupSchema)
+  const adds = (lines: StatementLines | null) => (lines && checkStatement({ statement: lines, purchases: [], bills: [], entered_sen: null }).read_ok ? lines : null)
+  return setup.cards.flatMap(({ id }) => {
+    const statement = adds(readLines(paths, month, id))
+    if (!statement) return []
+    const earlier = Array.from({ length: LOOK_BACK + 1 }, (_, i) => addMonths(month, -i)).filter((m) => existsSync(paths.statementPdf(m, id)))
+    return [followOf({ month, card_id: id, statement, before: adds(readLines(paths, addMonths(month, -1), id)), earlier, commitments: setup.commitments })]
+  })
 }
 
 /** A year of statements is enough to see what comes monthly. */

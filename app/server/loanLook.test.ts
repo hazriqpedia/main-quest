@@ -50,6 +50,18 @@ describe('what Claude says is checked', () => {
     expect(check({ summary: 'You owe RM 5,555.' }).summary).not.toContain('5,555')
   })
 
+  it('cuts a long answer short instead of losing all of it', () => {
+    const long = `Likely a plan. ${'It needs checking in the app. '.repeat(30)}`
+    const found = check({ summary: long, notes: Array.from({ length: 30 }, () => ({ id: 'F1', note: long })) })
+    expect(found.notes['later:x']!.length).toBeLessThanOrEqual(400)
+    expect(found.notes['later:x']).toMatch(/^Likely a plan\..*…$/)
+    expect(found.summary.length).toBeLessThanOrEqual(500)
+  })
+
+  it('refuses an answer in another shape, in plain words', () => {
+    expect(() => checkLook({ loans: 'none' }, records)).toThrow(/Try again/)
+  })
+
   it('refuses an answer in another shape', () => {
     expect(() => checkLook({ loans: 'none' }, records)).toThrow()
   })

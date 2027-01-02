@@ -3,15 +3,17 @@
  * Everything that is fixed in one sitting is one check, so twenty small buys not recorded are one.
  *
  * Ranked by what it can cost you, then by amount: money the bank may owe back, cover that may have
- * stopped, owing more than planned, money others may owe you, then records that are not complete. Pure.
+ * stopped, owing more than planned, a loan the bank has another way, money others may owe you, then records that are not complete. Pure.
  */
+import type { LoanFix } from './loan-check.ts'
 import type { NewLoan } from './loan-scan.ts'
 import { company, PAY_LATER, type RegularPayments } from './regular.ts'
 import type { Commitment } from './schemas.ts'
+import type { StatementFollow } from './statement-follow.ts'
 import type { Line, StatementCheck } from './statement.ts'
 
 /** In the order they are shown. */
-const KINDS = ['fee', 'twice', 'cover', 'owed', 'short', 'missing', 'plan'] as const
+const KINDS = ['unpaid', 'fee', 'twice', 'cover', 'owed', 'months', 'short', 'missing', 'plan', 'gap'] as const
 
 export interface Check {
   /** The same as long as the matter is the same, so one marked fine stays away. */
@@ -59,14 +61,19 @@ function byShop(lines: Line[]) {
   return [...shops.values()].map((of) => ({ name: shopName(of[0]!.description), times: of.length, sen: sum(of.map((l) => l.amount_sen)) })).sort((a, b) => b.sen - a.sen)
 }
 
-export function checksFor({ month, statements, regular, loans, commitments, done }: {
+export function checksFor({ month, statements, regular, loans, fixes = [], commitments, done, follows = [], cardNames = {} }: {
   month: string
   /** The month's statements that were read. One that does not add up is left out. */
   statements: { card_id: string; charges: Line[]; check: StatementCheck }[]
   regular: RegularPayments | null
   /** What the loan scan would add from these statements. */
   loans: NewLoan[]
+  /** Loans whose months or amount the bank has another way. */
+  fixes?: LoanFix[]
   commitments: Commitment[]
+  /** Each statement against the one before. */
+  follows?: StatementFollow[]
+  cardNames?: Record<string, string>
   /** Keys the user marked fine. */
   done: string[]
 }): Check[] {
@@ -75,6 +82,13 @@ export function checksFor({ month, statements, regular, loans, commitments, done
   const cards = read.map((s) => s.card_id).sort().join('+')
   const found: Omit<Check, 'done'>[] = []
   const add = (check: Omit<Check, 'done' | 'monthly' | 'screen'> & Partial<Pick<Check, 'monthly' | 'screen'>>) => found.push({ monthly: false, screen: null, ...check })
+
+  for (const f of follows) {
+    const card = cardNames[f.card_id] ?? 'Your card'
+    if (f.unpaid_sen) add({ key: `unpaid:${f.card_id}:${f.unpaid_sen}`, kind: 'unpaid', title: `${card}: the last bill was not paid in full`, amount_sen: f.unpaid_sen, detail: 'This statement shows less paid back than the one before left owing. Interest may be charged on what is left, so check with the bank.' })
+    if (f.missing_month) add({ key: `gap:${f.card_id}:${f.missing_month}`, kind: 'gap', title: `${card}: the ${monthName(f.missing_month)} statement was not added`, amount_sen: null, detail: 'Without it nothing on it can be checked. Attach it on This month under that month.' })
+    else if (f.follows === false) add({ key: `gap:${f.card_id}:opening`, kind: 'gap', title: `${card}: this statement does not follow on from the last`, amount_sen: null, detail: 'Its opening balance is not what the one before closed with. One of the two files may be under the wrong month.' })
+  }
 
   const fees = read.flatMap((s) => s.check.fees).filter((f) => !TAX.test(f.description))
   if (fees.length) {
@@ -114,6 +128,11 @@ export function checksFor({ month, statements, regular, loans, commitments, done
     add({
       key: loan.key, kind: 'owed', title: plan ? `An instalment for ${loan.name} is not in your plan` : `${loan.lender} took more than your plans`, amount_sen: loan.amount_sen, monthly: plan, screen: 'loans', detail: loan.why,
     })
+  }
+
+  for (const fix of fixes) {
+    if (fix.fills) continue
+    add({ key: fix.key, kind: 'months', title: `${fix.name} is not what the bank says`, amount_sen: null, screen: 'loans', detail: `${fix.why} Update it on Loans with one tap.` })
   }
 
   // Others' part that Belanja already knows is settled there.

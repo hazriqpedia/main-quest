@@ -44,7 +44,7 @@ export function comingUp({ today, events, commitments }: { today: string; events
     if (isOnce(c)) {
       // This month's is already on This month.
       if (c.ends! > month && c.ends! <= addMonths(month, ENDING_MONTHS)) found.push({ when: c.ends!, title: c.name, kind: 'once', cost_sen: sen(c.amount_rm), saved_sen: null })
-    } else if (c.kind === 'installment' && c.ends && c.ends >= month && c.ends <= addMonths(month, ENDING_MONTHS)) {
+    } else if (c.kind === 'installment' && !c.settled && c.ends && c.ends >= month && c.ends <= addMonths(month, ENDING_MONTHS)) {
       found.push({ when: c.ends, title: c.name, kind: 'ends', cost_sen: sen(c.amount_rm), saved_sen: null })
     }
     // Only the once-or-twice-a-year ones; monthly payments are on This month.

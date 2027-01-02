@@ -1,4 +1,5 @@
 /** Reads the records for the habits: every Belanja export and every read card statement. */
+import { amountFor } from './assemble.ts'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { basename } from 'node:path'
 import { addMonths, isMonth, lastDay } from '../../core/month.ts'
@@ -51,7 +52,7 @@ export function purchasesOf(paths: DataPaths, months: (DraftMonth | ClosedMonth)
         const entered = months.find((m) => m.month === month)
         if (entered?.status === 'closed') return asClosed(markBills(rows, entered.commitments), entered)
         if (entered || !planned) return markBills(rows, entered?.commitments ?? [])
-        return markUnlogged(rows, plannedIn(planned, month).map((c) => ({ id: c.id, name: c.name, amount_sen: Math.round(c.amount_rm * 100), variable: c.variable })))
+        return markUnlogged(rows, plannedIn(planned, month).map((c) => ({ id: c.id, name: c.name, amount_sen: Math.round(amountFor(c, month) * 100), variable: c.variable })))
       } catch {
         // A file that cannot be read is reported when its month is worked out; here it only costs the comparison.
         return []

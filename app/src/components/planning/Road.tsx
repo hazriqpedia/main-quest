@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { SHOWN, type MonthAhead } from '../../../../domains/money/plan-months.ts'
-import { firstTrouble } from '../../../../domains/money/plan-words.ts'
+import { firstTrouble, shortWithCosts } from '../../../../domains/money/plan-words.ts'
 import type { Plan } from '../../../shared.ts'
 import { rm, wholeRm } from '../../format.ts'
 import { Card, Section } from '../ui.tsx'
@@ -30,7 +30,9 @@ function Opened({ months, month, sheet, onJob }: { months: MonthAhead[]; month: 
       </p>
       {over && index > 0 && month.short_sen === 0 && <p className="text-zinc-400">Over, but earlier months cover it.</p>}
       {index > 0 && (month.short_sen ?? 0) > 0 && <p className="text-amber-400">{rm(month.short_sen)} short, even with what earlier months leave.</p>}
-      {month.costs.length > 0 && <p className="text-xs text-zinc-500">{listed(month.costs.map((c) => c.name))} is not in that figure.</p>}
+      {index === 0 && shortWithCosts(month) > 0
+        ? <p className="text-amber-400">{rm(shortWithCosts(month))} short once {listed(month.costs.map((c) => c.name))} {month.costs.length === 1 ? 'is' : 'are'} counted.</p>
+        : month.costs.length > 0 && <p className="text-xs text-zinc-500">{listed(month.costs.map((c) => c.name))} is not in that figure.</p>}
       {onJob && after && month.ends.map((e) => (
         <p key={e.name}><button type="button" className={link} onClick={() => onJob(e.name, e.sen, after)}>Give the {rm(e.sen)} from {e.name} a job</button></p>
       ))}

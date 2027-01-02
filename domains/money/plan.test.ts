@@ -32,7 +32,7 @@ describe('a usual month as planned', () => {
 
   it('takes payments, savings and everyday spending off the take-home', () => {
     // 1500 + 100 + 200 + 240 spread over 12 + 20.
-    expect(plan.totals).toEqual({ pay_sen: 500000, commitments_sen: 184000, payments_sen: 164000, loans_sen: 20000, spending_sen: 267000, savings_sen: 100000, back_sen: 0, left_sen: 216000, everyday_sen: 83000, balance_sen: 133000 })
+    expect(plan.totals).toEqual({ pay_sen: 500000, commitments_sen: 184000, payments_sen: 164000, loans_sen: 20000, loans_once_sen: 0, spending_sen: 267000, savings_sen: 100000, back_sen: 0, left_sen: 216000, everyday_sen: 83000, balance_sen: 133000 })
   })
 
   it('estimates each card from what it carries and what is bought on it, without finished installments', () => {

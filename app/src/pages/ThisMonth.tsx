@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { UsualAmount } from '../components/month/UsualAmount.tsx'
 import { addMonths, daysUntil } from '../../../core/month.ts'
 import { billHints } from '../../../domains/money/belanja-bills.ts'
-import { cardDueDate, dayIn, isAuto, isCurrent, isDue, isOnce, payDate, savingKey } from '../../../domains/money/assemble.ts'
+import { amountFor, cardDueDate, dayIn, isAuto, isCurrent, isDue, isOnce, payDate, savingKey } from '../../../domains/money/assemble.ts'
 import { amountNote, endingIn, fitOf, NEXT, nextUp } from '../../../domains/money/next.ts'
 import type { CameIn, CardStatement, Commitment, Records, Summary } from '../../shared.ts'
 import { AccountInput, linkFor } from '../components/AccountInput.tsx'
@@ -25,6 +26,7 @@ import { ReceiptsInbox } from '../components/ReceiptsInbox.tsx'
 import { ReviewTeaser } from '../components/ReviewTeaser.tsx'
 import { Check, Row, TrashButton } from '../components/rows.tsx'
 import { attachStatement, StatementAttach } from '../components/StatementAttach.tsx'
+import { StatementFoundCard } from '../components/StatementFound.tsx'
 import { SyncBelanja } from '../components/SyncBelanja.tsx'
 import { Card, Section, Tag } from '../components/ui.tsx'
 import { field, quiet, secondary, show, statementAmount, withoutRm } from '../form.ts'
@@ -65,6 +67,8 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const [typing, setTyping] = useState<string>()
   /** What was just ticked together, so one tap can take it back. */
   const [ticked, setTicked] = useState<string[]>([])
+  /** Lines whose usual amount was changed here, as they were before. */
+  const [was, setWas] = useState<Record<string, Commitment>>({})
   const [came, setCame] = useState<CameIn>()
   const [moneyIn, setMoneyIn] = useState<boolean>()
   const [writingNote, setWritingNote] = useState(false)
@@ -145,6 +149,19 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
     const updated = { ...now.form, statements: { ...now.form.statements, [card]: total } }
     setForm(updated)
     queue(updated)
+  }
+  /** Writes one line of the setup. `before` is kept to undo it; without it, this is the undo. */
+  const writeLine = async (line: Commitment, before?: Commitment) => {
+    try {
+      const value = { ...setup, commitments: setup.commitments.map((c) => (c.id === line.id ? line : c)) }
+      const result = await api<{ version: string; plan: Records['plan'] }>('setup', { method: 'PUT', month, body: { value, version: records.setupVersion } })
+      setRecords((now) => now && { ...now, setup: value, setupVersion: result.version, plan: result.plan })
+      setWas((now) => (before ? { ...now, [line.id]: before } : Object.fromEntries(Object.entries(now).filter(([id]) => id !== line.id))))
+      setError(undefined)
+    } catch (reason) {
+      setError((reason as Error).message)
+      setNotice((reason as Error).message)
+    }
   }
   const setAmount = (id: string, text: string) => change({ amounts: { ...form.amounts, [id]: text } })
   const toSen = (text: string) => Math.round(Number(withoutRm(text)) * 100)
@@ -273,8 +290,16 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
       >
         {!auto && tickedOn(c.id)}
         {belanjaHint(c)}
-        {!note && !c.variable && entered(c.id) && !unreadable(text) && toSen(text) !== Math.round(c.amount_rm * 100) && (
-          <span className="text-xs text-zinc-500">usually {formatRm(c.amount_rm)}</span>
+        {!c.variable && typing !== c.id && entered(c.id) && !unreadable(text) && (
+          <UsualAmount
+            commitment={c}
+            month={month}
+            usual={amountFor(c, month)}
+            typed={Number(withoutRm(text))}
+            used={was[c.id]}
+            onUse={!locked && !ends && !c.settled && !isOnce(c) ? (next) => void writeLine(next, c) : undefined}
+            onUndo={() => void writeLine(was[c.id]!)}
+          />
         )}
         {ends && !isOnce(c) && isPaid(c) && (
           <span className="text-xs text-zinc-300">Last one. {formatRm(c.amount_rm)} a month is yours again from {nameOf(addMonths(month, 1))}.</span>
@@ -308,7 +333,13 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const gotStatements = (card: string, statements: CardStatement[]) => {
     setRecords((now) => now && { ...now, statements })
     fillStatement(card, statements, false)
+    void reloadFound()
   }
+  /** What the statements show, worked out again. Only a help, so a failure leaves what is there. */
+  const reloadFound = () =>
+    api<Records>('records', { month })
+      .then((next) => setRecords((now) => now && { ...now, statementFound: next.statementFound }))
+      .catch(() => undefined)
   const attach = async (card: string, file: File) => {
     setDropped(undefined)
     const found = records.statements?.find((s) => s.card_id === card)
@@ -362,13 +393,15 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
   const score = running && things > 0 ? { value: things - owed.length, total: things, words: 'paid or moved' } : undefined
 
   const payday = setup.payday === undefined ? null : payDate(month, setup.payday)
+  /** As printed on the statement once it is read; the day in Setup until then. */
+  const dueOf = (card: (typeof cards)[number]) => records.statements?.find((s) => s.card_id === card.id)?.dates?.due ?? cardDueDate(card, month)
   const calendar: Due[] = [
     ...manual.flatMap((c) => {
       const date = billDue(c)
       return date ? [{ date, name: c.name, done: !(c.variable && !entered(c.id)) && isPaid(c) }] : []
     }),
     ...cards.flatMap((card) => {
-      const date = cardDueDate(card, month)
+      const date = dueOf(card)
       return date?.startsWith(month) ? [{ date, name: card.name, done: Boolean(form.statements[card.id]?.trim()) && form.settled.includes(card.id) }] : []
     }),
   ]
@@ -534,13 +567,13 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
           {cards.length > 0 && (
             <Section title="Credit cards" icon="cards" aside={`Statements for ${monthLabel(addMonths(month, -1))} spending`}>
               <div className="space-y-3">
-                {order(cards, (card) => wasDone.has(card.id), (card) => cardDueDate(card, month)).map((card) => {
+                {order(cards, (card) => wasDone.has(card.id), (card) => dueOf(card)).map((card) => {
                   const auto = here.filter((c) => c.card_id === card.id && isAuto(c)).sort((a, b) => Number(b.variable) - Number(a.variable))
                   const text = form.statements[card.id] ?? ''
                   const statement = Boolean(text.trim())
                   const paid = statement && form.settled.includes(card.id)
                   const ending = endingIn(auto, month)
-                  const dueDate = cardDueDate(card, month)
+                  const dueDate = dueOf(card)
                   const out = card.statement_day ? dayIn(month, card.statement_day) : null
                   // A hint from Planning, never counted.
                   const estimate = records.plan?.cards[card.id]?.estimate_sen
@@ -587,6 +620,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                         <StatementAttach
                           key={card.id}
                           found={found}
+                          card={card}
                           month={month}
                           typed={text}
                           locked={locked}
@@ -597,6 +631,7 @@ export function MonthForm({ month, today, onSaved }: { month: string; today: str
                     </Card>
                   )
                 })}
+                {records.statementFound && <StatementFoundCard found={records.statementFound} cards={cards} month={month} onChanged={reloadFound} />}
               </div>
             </Section>
           )}

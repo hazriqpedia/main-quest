@@ -94,6 +94,8 @@ export function dataPaths(root = configuredDataFolder()) {
     /** A card statement as attached, and the lines copied out of it. By the month it is paid. */
     statementPdf: (month: string, card: string) => join(money, 'raw', 'statements', `${month}-${card}.pdf`),
     statementLines: (month: string, card: string) => join(money, 'statements', `${month}-${card}.json`),
+    /** Its dates and instalment table, read on this Mac. Kept apart: Claude never gets it, and an older app still reads the lines. */
+    statementFacts: (month: string, card: string) => join(money, 'statement-facts', `${month}-${card}.json`),
     /** The inputs as they were when the month was closed. */
     snapshot: (month: string) => join(snapshots, `${month}.json`),
     monthFile: (month: string) => join(months, `${month}.json`),

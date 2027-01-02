@@ -93,6 +93,27 @@ describe('guard', () => {
     expect(commit('src/size.ts', 'export const MAX = 65536 * 2\n').status).toBe(0)
   })
 
+  it('leaves daily step counts out, and only those, only in health.json and its copies', () => {
+    const steps = ['1', '3', '907'].join('')
+    const health = JSON.stringify({ days: [{ date: '2031-01-01', steps: Number(steps) }] })
+    const blocked = () => commit('src/size.ts', `export const N = ${steps}\n`).status !== 0
+    write('data/health.json', health)
+    write('data/history/data-health.2031-01-01T00-00-00-000Z.json', health)
+    expect(blocked()).toBe(false)
+    for (const [file, text] of [
+      ['data/money/health.json', health],
+      ['data/history/data-life.2031-01-01T00-00-00-000Z.json', health],
+      ['data/health.json', JSON.stringify({ days: [], other: Number(steps) })],
+      ['data/health.json', `not json ${steps}`],
+      ['data/notes.md', `walked ${steps}\n`],
+    ] as const) {
+      write('data/health.json', '{"days":[]}')
+      write(file, text)
+      expect(blocked(), `${file} ${text.slice(0, 20)}`).toBe(true)
+      write(file, file === 'data/health.json' ? health : '')
+    }
+  })
+
   it('takes a port in a local address for code, and nothing else beside it', () => {
     const local = [`http://localhost:${SALARY.slice(0, 4)}/#/x`, `const host = '127.0.0.1:${SALARY.slice(0, 4)}'`, `  port: ${SALARY.slice(0, 4)},`, `Port ${SALARY.slice(0, 4)} is in use`]
     write('data/life.md', `Paid ${SALARY.slice(0, 4)}\n`)

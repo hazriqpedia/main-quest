@@ -27,7 +27,7 @@ import type { SentPreview } from '../shared.ts'
 import { assertReadOnly, claudeArgs, runClaude, textOnlyArgs, type Runner } from './assist.ts'
 import { checkDate, findPrivate, privateTerms } from './credit.ts'
 import { withMaskedCopy } from './maskedCopy.ts'
-import { creditToSend, lookedOver, markLookedOver, statementToSend } from './documents.ts'
+import { creditToSend, keepStatementFacts, lookedOver, markLookedOver, statementToSend } from './documents.ts'
 import { RequestError, invalid, keepFacts, save, versionOf } from './records.ts'
 
 export const REFRESH_KINDS = ['money', 'plan', 'loans', 'tax', 'credit', 'savings', 'life', 'year', 'goals_year', 'life_year'] as const
@@ -226,6 +226,8 @@ async function readStatement(paths: DataPaths, month: string, card: string, run:
     // Kept even when it will not add up, so the screen can say so; a second reading is tried first.
     if (add === Math.round(lines.total_due_rm * 100) || tries >= 1) {
       save(paths, paths.statementLines(month, card), lines, versionOf(paths.statementLines(month, card)))
+      // A help, not the reading itself: without it the days in Setup are used.
+      await keepStatementFacts(paths, month, card, read, signal).catch(() => undefined)
       return
     }
     tries += 1
@@ -395,6 +397,15 @@ export async function previewStatement(paths: DataPaths, request: { month?: unkn
   const found = statementsOf(paths, month).find((s) => s.attached && s.card_id === request.card)
   if (!found) throw new RequestError(400, 'No statement is attached for that card.')
   return { ...(await statementToSend(paths, month, found.card_id, read, signal)), seen: lookedOver(paths, found.card_id) }
+}
+
+/** An attached statement's own dates and instalments, read on this Mac. Claude is not asked. */
+export async function readStatementFacts(paths: DataPaths, request: { month?: unknown; card?: unknown }, signal: AbortSignal, read: PdfReader = readPdf): Promise<{ read: number }> {
+  const month = monthOf(request.month)
+  const found = statementsOf(paths, month).find((s) => s.card_id === request.card && s.attached)
+  if (!found) throw new RequestError(400, 'No statement is attached for that card.')
+  await keepStatementFacts(paths, month, found.card_id, read, signal)
+  return { read: 1 }
 }
 
 /** The button on an attached statement: read it now, without writing any advice. The first of a card is sent only once the user has seen it (`seen`). */

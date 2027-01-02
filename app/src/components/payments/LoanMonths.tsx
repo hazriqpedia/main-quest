@@ -47,7 +47,7 @@ export function LoanMonths({ row, onChange }: { row: Row; onChange: (next: Parti
         <div className="mt-1 flex flex-wrap gap-1.5">
           {[...COUNTS, 'other' as const].map((option) => (
             <button key={option} type="button" aria-pressed={choice === option} className={choice === option ? toggleOn : toggleOff} onClick={() => pick(option)}>
-              {option === 1 ? 'Next bill' : option === 'other' ? 'Other' : option}
+              {option === 1 ? 'Once' : option === 'other' ? 'Other' : option}
             </button>
           ))}
         </div>
