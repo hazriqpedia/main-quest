@@ -192,11 +192,11 @@ describe('Life: health', () => {
   })
 })
 
+/** The date `ago` days back by the local calendar, as the app counts it; the UTC date is a day behind until 08:00 here. */
+const localDay = (ago: number) => new Date(Date.now() - ago * 86_400_000).toLocaleDateString('sv')
+
 describe('Life: weight goal and habits', () => {
-  const day = (ago: number) => {
-    const date = new Date(Date.now() - ago * 86_400_000)
-    return date.toISOString().slice(0, 10)
-  }
+  const day = localDay
   const future = day(-150)
   const profile = (weight: [number, number][]) =>
     writeFileSync(paths.profile, JSON.stringify({ schema_version: 1, about: { height_cm: 170 }, weight: weight.map(([ago, kg]) => ({ date: day(ago), kg })) }))
@@ -268,7 +268,7 @@ describe('Life: weight goal and habits', () => {
 
 
 describe('Life: a plan for the weight', () => {
-  const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+  const day = localDay
   /** Two invented losses that came back, then the days given. */
   const weigh = (own: [number, number][], goal: object | null = { target_kg: 80, by: day(-300), start_kg: 90, start_date: day(20) }) => {
     const fall = (from: number, count: number) => Array.from({ length: count }, (_, i): [number, number] => [from - i * 7, 90 - i * 0.5])

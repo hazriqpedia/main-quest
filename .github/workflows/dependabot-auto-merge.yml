@@ -1,0 +1,20 @@
+# Lets GitHub merge Dependabot's small npm updates once `check` passes, which the rule on main requires.
+# Only the "small" group: big jumps, vitest and Actions updates wait for a person. No code is checked out.
+name: dependabot auto-merge
+on: pull_request
+permissions: {}
+jobs:
+  auto-merge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/npm_and_yarn/small-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - run: gh pr merge --auto --merge "$PR_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}

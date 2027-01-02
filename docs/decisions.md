@@ -703,3 +703,9 @@ Reviewed by `product-owner`, `financial-advisor` and `designer`. The same bills 
 - **The box for the printed total shows what the items come to until one is typed** (the user's report: 0.00 beside a receipt with items read as a wrong sum). It says it was added up, not checked.
 - **"Use RM …" empties the box instead of saving the sum as printed.** The saved copy did not follow later items, so adding one said "too much", and a receipt nobody had checked said "Adds up".
 - **The sword stands before the wordmark on the picture** (the user's choice), drawn in place at the wordmark's pixel size.
+
+## 2027-01-02 (Small package updates merge themselves)
+
+- **Dependabot's small npm updates merge once `check` passes** (the user's choice; before this every update was merged by hand). A rule on `main` requires `check`.
+- **The risk taken:** a bad release could reach `main` unseen and run on this Mac after a pull and install. The seven-day wait and blocked install scripts lower it.
+- **Still by hand:** major versions, vitest and its coverage tool, and GitHub Actions.
