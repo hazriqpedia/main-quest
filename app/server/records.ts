@@ -131,6 +131,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     log: read(paths.log(month), () => readJson(paths.log(month), logSchema)),
     logVersion: versionOf(paths.log(month)),
     goals: read(paths.goals, () => readJson(paths.goals, goalsFileSchema)),
+    goalsVersion: versionOf(paths.goals),
     belanjaRows: read(paths.csv(month), () => parseBelanja(readFileSync(paths.csv(month), 'utf8')).length),
     belanjaAddedOn: belanjaAddedOn(paths, month),
     closed: existsSync(paths.monthFile(month)),

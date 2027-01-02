@@ -57,6 +57,24 @@ describe('the plan', () => {
   })
 })
 
+describe('planned beside recorded, for the review', () => {
+  it('counts the way to the office as planned transport', () => {
+    const planned = () => writePlanFacts(paths, NOW).planned_against_recorded.find((c) => c.category === 'transport')?.planned_sen ?? 0
+    const before = planned()
+    const { setup, setupVersion } = readRecords(paths, '2026-11')
+    saveSetup(paths, { ...setup!, commute: { days_per_week: 3, chosen: 'train', options: [{ id: 'train', name: 'Train', monthly_rm: 50, per_day_rm: 0 }] } }, setupVersion)
+    expect(planned()).toBe(before + 5000)
+  })
+
+  it('leaves out a month whose purchases are not in', () => {
+    saveLog(paths, '2026-11', { schema_version: 1, month: '2026-11' }, null, false)
+    const months = writePlanFacts(paths, NOW).planned_against_recorded[0]!.recorded.map((m) => m.month)
+    expect(months.length).toBeGreaterThan(0)
+    // November is under way with no export.
+    expect(months).not.toContain('2026-11')
+  })
+})
+
 const loan = { id: 'demo-loan', name: 'Demo loan', kind: 'installment' as const, amount_rm: 73.5, ends: '2027-02', lender: 'Demo Lender', active: true, variable: false }
 
 describe('the loans', () => {

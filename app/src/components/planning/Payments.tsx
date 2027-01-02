@@ -46,7 +46,7 @@ export function Payments({ money, change, plan, isOpen, toggle }: {
             icon={icon}
             open={isOpen(id)}
             onToggle={() => toggle(id)}
-            summary={<span className="tabular-nums">{rows.length} · {total ? `${rm(total)} a month` : 'nothing yet'}</span>}
+            summary={<><span className="text-base tabular-nums text-zinc-100">{total ? rm(total) : 'nothing yet'}</span></>}
           >
             <Card className="divide-y divide-zinc-800/40 px-0 py-0">
               {rows.map((row) => (

@@ -56,13 +56,16 @@ Review and Savings answer a question, so they lead with the answer.
 
 ## Planning
 
-- It opens with **Your month**: take-home (since when, and the change), planned spending (payments, loans, everyday), saved, and left (or “Over”), with one thin bar and a legend, so the picture is there on a phone too, where the side column is hidden. Savings are kept, not spent, so they are not in planned spending.
-- Order follows the pay: one card with **Worth a look** (the instant checks, each tap opens the section it is about) over Claude's view; then bills, subscriptions and insurance, a **Loans** line that links to the Loans tab, savings, cards and everyday spending by card then bank, and the budget split. Every section is folded to one line (title, count, monthly total) and opens on a tap. Side: **Left in this plan** with where it goes (thin grey bars) in the same card; **Line by line** and **Next 6 months** folded below it, which says when money is short even folded.
+It answers one question: **do my coming months work, and what happens if I change something?** Design 2.0, with no score.
+
+- **Large words** are what a usual month leaves (“RM … left”, or “over by RM …”). One sentence under them names the first trouble: no pay, over take-home, a month nothing covers, a dated cost a month cannot carry, usual shopping, else the months fit.
+- **Months ahead** is the raised card: a line a month, each a button with what happens in it and **spare by then** (what earlier months leave, plus this one, less its dated costs; this month is not carried on), so the money is seen to pile up and drain. Quiet months say nothing. Tapping one shows its own figure and line by line. A dated cost is never taken off a month's own figure.
+- **Try a change** sits on that card. Dashed means not saved. Keep or Drop; Undo after Keep.
+- **A name is said once:** a kind with one line of the same name is one row, and an amount shown on the main column is not repeated beside it.
+- **Order:** dates and trips, bills, subscriptions and insurance, the Loans line, everyday spending (open, with getting to the office inside it), savings. Side: To do, where the pay goes (a pie and the sum under it, which is its key, ending in what is left), needs, wants and savings against the aim, one thing worth a try, how close you came. Claude's view is at the foot.
+- Everyday spending is by kind of spending or by card, and remembers which. A kind is compared with its usual only after six full months; before that it says how many there are.
+- No limit, weekly amount, month-end guess or bank balance: Review has the one limit.
 - Loans are not edited here; the Loans line is read from the same payment lines, never a copy.
-- A card reads like its bill: installments, utilities, insurance and subscriptions (worked out, names folded), then the typed lines.
-- Call it “Left in this plan”, never “Spending money left”. Below nothing reads “over by RM …”.
-- Claude's view opens on its summary and the titles under “Worth questioning”; each explanation and the rest are folded.
-- An everyday amount is typed in place; tap its name for category and what pays it.
 
 ## Credit
 
@@ -217,8 +220,8 @@ The rows are the only list of what is to pay or move. Nothing is named twice.
 
 ## Charts
 
-Greys only, to keep the no-colour rule. Because identity cannot rest on colour, every chart needs a legend or key, a 2px gap between stacked parts, exact values on hover or beside the mark, and a table view of the same figures.
+Greys only, to keep the no-colour rule, but for one slice: what is left on Planning's pie is green, beside the word. Because identity cannot rest on colour, every chart needs a legend or key, a 2px gap between stacked parts, exact values on hover or beside the mark, and a table view of the same figures.
 
 ## Not doing
 
-No pixel fonts for body text or headings, no game wording ("quest log", "level up") apart from Your card on Setup, no sprites or sounds, and no animation except these: the Dashboard greeting changing language, a slow gleam on **Refresh** while a view of Claude's is behind the records, This month's tick stroking in and its large words rising as the count changes, and a multicolour firework (beside **All paid** on This month, once a month; elsewhere as before). It bursts three times in three colours, then turns white and stays. All of it stands still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.
+No pixel fonts for body text or headings, no game wording ("quest log", "level up") apart from Your card on Setup, no sprites or sounds, and no animation except these: the Dashboard greeting changing language, a slow gleam on **Refresh** while a view of Claude's is behind the records, This month's tick stroking in and its large words rising as the count changes, Planning's bars growing to a new figure, and a multicolour firework (beside **All paid** on This month, once a month; elsewhere as before). It bursts three times in three colours, then turns white and stays. All of it stands still for people who prefer reduced motion. Labels say what things are: Goals, Savings, Coming up.

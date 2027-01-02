@@ -36,6 +36,7 @@ function PaymentSummary({ row, plan, cardName, loan, inLenderGroup }: { row: Row
   else if (upcoming && row.started) chips.push(`starts ${showDue(row.started, row.dueDay)}`)
   else if (row.dueDay) chips.push(`due ${row.dueDay}`)
   if (row.kind === 'insurance') chips.push('insurance')
+  if (row.kind === 'subscription' && info) chips.push(`${rm(info.yearly_sen)} a year`)
   if (row.forWho.trim()) {
     const back = amount(row.back.replaceAll(',', '') || '0', `${row.name} back`)
     chips.push(`for ${row.forWho.trim()}${back ? ` · RM ${formatRm(back)} back` : ''}`)
@@ -171,6 +172,13 @@ export function PaymentRow({ row, money, plan, open, onToggle, onChange, onRemov
                   </div>
                 </div>
               )}
+              <label className={`${labelled} max-w-48`}>
+                Counts as
+                <select className={`${field} mt-1 w-full`} value={row.share ?? (row.kind === 'subscription' ? 'want' : 'need')} onChange={(e) => onChange({ share: e.target.value as 'need' | 'want' })}>
+                  <option value="need">Need</option>
+                  <option value="want">Want</option>
+                </select>
+              </label>
               <div className="flex flex-wrap items-center gap-3">
                 {row.kind === 'bill' && (
                   <label className="flex cursor-pointer items-center gap-2 text-zinc-400">

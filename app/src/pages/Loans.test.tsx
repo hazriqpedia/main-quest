@@ -214,7 +214,7 @@ describe('Planning reads the same loans, live', () => {
     await screen.findByRole('region', { name: 'Loans and installments' })
     const row = () => screen.getByRole('region', { name: 'Loans and installments' }).textContent
     const left = () => screen.getByRole('region', { name: 'Left in this plan' }).textContent
-    expect(row()).toContain('RM 222.75 a month')
+    expect(row()).toContain('RM 222.75')
     const before = left()
     unmount()
 
@@ -226,7 +226,7 @@ describe('Planning reads the same loans, live', () => {
 
     render(<Planning month="2026-10" />)
     await screen.findByRole('region', { name: 'Loans and installments' })
-    expect(row()).toContain('RM 261.50 a month')
+    expect(row()).toContain('RM 261.50')
     expect(left()).not.toBe(before)
   })
 

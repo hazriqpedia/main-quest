@@ -183,6 +183,7 @@ function fromJson(file, value, names, small) {
     else if (things && key === 'shop') addCoffeePlace(names, node, 'a shop you bought from')
     // Short ones would match ordinary code.
     else if (things && key === 'serial') { if (node.trim().length >= 6) names.set(node.trim(), 'a serial number of something you own') }
+    else if (/(^|\/)(goals\.json|history\/[^/]*goals[^/]*\.json)$/.test(file) && path === '.events[].name') addPlace(names, node, 'an event you are planning')
     else if (key === 'merchant') addPlace(names, node, inbox ? 'a shop in your receipts inbox' : 'a shop in your records')
     else if (statement && key === 'description') addPlace(names, node, 'a line on a card statement')
     else if (splitter && path === '.receipts[].name') addPlace(names, node, 'a receipt on a shared bill')

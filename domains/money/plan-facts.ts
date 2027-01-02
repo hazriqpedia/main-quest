@@ -4,8 +4,13 @@
  */
 import { sha256 } from '../../core/files.ts'
 import { isCurrent, payFor } from './assemble.ts'
+import { isComplete } from './complete.ts'
+import { everydayOf } from './everyday.ts'
 import type { AdviceFacts } from './insights.ts'
 import { extraCosts } from './loans.ts'
+import { monthsAhead, type PlanEvent } from './plan-months.ts'
+import { planAgainstReal } from './plan-real.ts'
+import type { MonthSpend } from './usual.ts'
 import { planFor, shareOfEveryday, shareOfPayment, type LastStatement } from './plan.ts'
 import type { ClosedMonth, DraftMonth, Setup } from './schemas.ts'
 
@@ -30,7 +35,7 @@ export interface PaidStatement {
   fees_sen: number | null
 }
 
-export function planFacts({ month, setup, last, worked, months, statements }: {
+export function planFacts({ month, setup, last, worked, months, statements, events = [], full = [] }: {
   month: string
   setup: Setup
   last: LastStatement[]
@@ -38,14 +43,21 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
   /** Months with something entered, closed or still open. */
   months: (DraftMonth | ClosedMonth)[]
   statements: PaidStatement[]
+  /** Dated costs: named beside a month, never part of its figure. */
+  events?: PlanEvent[]
+  /** Purchases by kind of each complete month. */
+  full?: MonthSpend[]
 }) {
   const plan = planFor(setup, month, last)
   const cardName = (id: string | undefined) => setup.cards.find((c) => c.id === id)?.name ?? 'bank'
   const recent = [...months].sort((a, b) => a.month.localeCompare(b.month)).slice(-6)
 
   const planned = new Map<string, number>()
-  for (const e of setup.everyday) planned.set(e.category, (planned.get(e.category) ?? 0) + toSen(e.amount_rm))
-  const categories = new Set([...planned.keys(), ...recent.flatMap((m) => Object.keys(m.variable_by_category_sen))])
+  // The way to the office is an everyday line too.
+  for (const e of everydayOf(setup, month)) planned.set(e.category, (planned.get(e.category) ?? 0) + toSen(e.amount_rm))
+  // A month whose purchases are not all in would read as spending nothing.
+  const whole = recent.filter((m) => m.totals.transaction_count > 0 && isComplete(m))
+  const categories = new Set([...planned.keys(), ...whole.flatMap((m) => Object.keys(m.variable_by_category_sen))])
 
   return {
     month,
@@ -85,6 +97,10 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
         for_someone: c.for_someone ? { who: c.for_someone.who, back_sen: plan.commitments[c.id]!.back_sen } : null,
       })),
     everyday: setup.everyday.map((e) => ({ name: e.name, category: e.category, amount_sen: toSen(e.amount_rm), paid_with: cardName(e.card_id), share: shareOfEveryday(e) })),
+    /** Dated costs in the months ahead, and what each month leaves with and without them. */
+    months_with_dated_costs: monthsAhead(() => setup, month, events).filter((m) => m.costs.length).map((m) => ({ month: m.month, left_sen: m.left_sen, costs: m.costs, short_with_costs_sen: m.short_with_costs_sen })),
+    /** Each kind planned beside its usual over complete months, as Planning shows it. */
+    against_usual: planAgainstReal(setup, month, full),
     /** Ways to the office priced at the usual office days; the chosen one is already in the totals. */
     commute: plan.commute && {
       ...plan.commute,
@@ -96,11 +112,11 @@ export function planFacts({ month, setup, last, worked, months, statements }: {
       }),
     },
     savings: setup.savings_plan.map((s) => ({ name: s.name, amount_sen: toSen(s.amount_rm) })),
-    /** Purchases recorded in the export, bills left out, beside what was planned. */
+    /** Purchases recorded in the export, bills left out, beside what was planned. Complete months only. */
     planned_against_recorded: [...categories].sort().map((category) => ({
       category,
       planned_sen: planned.get(category) ?? 0,
-      recorded: recent.map((m) => ({
+      recorded: whole.map((m) => ({
         month: m.month,
         sen: m.variable_by_category_sen[category] ?? 0,
         up_to: m.spending?.recorded_to ?? null,

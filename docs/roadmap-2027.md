@@ -55,7 +55,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 5 | One optional tap at the close: how the month felt | life-coach | Medium | planned | Q2 | 1 | S | nothing |
 | 17 | A log of each Claude run: how long, what it cost, whether it worked | engineer | Medium | planned | Q2 | plan | S | security |
 | 18 | A Claude reply that does not fit is asked for again, within a cost limit | engineer | Medium | planned | Q2 | plan | S | 17, security |
-| 101 | **Write down a trip or date with a guess of its cost,** on Planning or from Ask | life-coach | Medium | planned | Q2 | 5 | M | financial-advisor, security, data-scientist |
 | 100 | **Press once, close the tab,** and Claude finishes the job | engineer | High | planned | Q2 | 1 | M | 18, security |
 | 3 | **Finish the month in one path:** statements, ticks, balances, then one press does the rest | product-owner | High | planned | Q2 | 1 | L | 100, financial-advisor, designer |
 | 102 | **The app backs itself up when you close a month,** and one button checks the backup opens | security | High | planned | Q2 | data | M | 100 |
@@ -76,7 +75,6 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 129 | Next month's review says whether spending stayed within the limit it set | financial-advisor | Low | proposed | Q2 | 2 | S | data-scientist; a new saved field older copies refuse |
 | 130 | A month synced to the 28th no longer counts as complete. Past scores may move, so it ships alone | data-scientist | Low | proposed | Q2 | 2 | S | financial-advisor |
 | 132 | A closed month's totals on This month stay as closed, instead of following today's Setup | financial-advisor | Low | proposed | Q2 | data | S | data-scientist |
-| 36 | **Try a trip or a new monthly payment beside today's plan,** then save it | financial-advisor | Medium | planned | Q3 | 5 | M | 101, data-scientist |
 | 16 | Every figure in Claude's monthly advice is checked against your records | data-scientist | Medium | planned | Q3 | 2 | M | nothing |
 | 11 | Health arrives daily by itself, if a one-week trial on the iPhone works | data-scientist | Medium | planned | Q3 | 3 | M | security |
 | 71 | Ask knows your plan, and says which month each figure is from | product-owner | Medium | planned | Q3 | 5 | S | security |
@@ -85,8 +83,8 @@ Every open piece of work, from every owner. **This is the only place that says w
 | 8 | Setup asks only for what a script or review really reads | data-scientist | Low | planned | Q3 | 1 | S | nothing |
 | 32 | Setup shows when Belanja last arrived, and how many full months are ready | data-scientist | Low | planned | Q3 | 3 | S | nothing |
 | 107 | Review says when Belanja does not have the full price of a bill you shared | financial-advisor | Low | proposed | Q3 | 3 | S | data-scientist, product-owner |
-| 72 | Your plan beside the last three months of real spending | financial-advisor | Low | planned | Q3 | 5 | S | data-scientist |
 | 103 | One place to write what you did | life-coach | Low | planned | Q3 | 2 | S | designer, data-scientist |
+| 133 | Add a trip or date by asking Claude; Planning already takes one typed | life-coach | Low | planned | Q3 | 5 | S | security, data-scientist |
 | 87 | After a trip or festival, what it really cost beside your guess | life-coach | Low | planned | Q3 | 5 | S | 101, data-scientist |
 | 49 | **One path to close the year:** look back, tax, goals, pay and savings plan | life-coach | Medium | planned | Q4 | 5 | M | product-owner, financial-advisor |
 | 31 | Debt, insurance and planning ahead are scored from records, not from your answers | financial-advisor | Medium | planned | Q4 | 4 | M | 29, data-scientist |
@@ -112,6 +110,9 @@ Every open piece of work, from every owner. **This is the only place that says w
 
 | No. | What you got | Owner | Status | When | Bet |
 |---|---|---|---|---|---|
+| 101 | Write down a trip or date with a guess of its cost, on Planning. From Ask Claude is now 133 | life-coach | built | 2027-01-02 | 5 |
+| 36 | Try a change beside today's plan (payment, one-time cost, a line, pay), then keep or drop it | financial-advisor | built | 2027-01-02 | 5 |
+| 72 | Your plan beside real spending, by kind | financial-advisor | built | 2027-01-02 | 5 |
 | 131 | This month: one list ticked in place, the answer first, a calendar, what came in after a sync, quicker typing and file drop | financial-advisor | built | 2027-01-01 | 1 |
 | 6 | Tick the bills Belanja says are paid, in one tap, with undo | financial-advisor | built | 2027-01-01 | 3 |
 | 126 | Review looks ahead: what next month has to spend, what lands and a limit; a month with nothing entered is useful | financial-advisor | built | 2027-01-01 | 2 |
@@ -198,7 +199,7 @@ Every open piece of work, from every owner. **This is the only place that says w
 | Area | State | What holds it back |
 |---|---|---|
 | This month, Review, month score | Strong | Review has no tab; it hides behind This month |
-| Planning | Strong | Plan and real spending sit on different screens |
+| Planning | Strong | Everyday amounts are compared with real spending only after six full months |
 | Savings, EPF, Hajj, gold, zakat | Strong | Every balance is typed by hand |
 | Loans and buy now, pay later | Strong | Two spellings of instalment on screen |
 | Tax | Working | No filing-season flow; receipts are typed |

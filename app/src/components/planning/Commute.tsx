@@ -17,8 +17,11 @@ const SUGGESTIONS = ['Public transport', 'Season parking', 'Daily parking']
 /** Everyday lines that may be the same cost as a way to the office. */
 const LOOKS_LIKE_COMMUTE = /parking|petrol|fuel|toll|train|bus|lrt|mrt|grab/i
 
-/** The form row behind a priced option: matched by id once saved. */
-const rowOf = (money: MoneyForm, id: string) => money.commute.options.find((o) => o.id === id)
+/**
+ * The form row behind a priced option: by id once saved. Before that, by its place among the named
+ * rows, since the figures move as soon as something is typed.
+ */
+const rowOf = (money: MoneyForm, id: string, place: number) => money.commute.options.find((o) => o.id === id) ?? money.commute.options.filter((o) => o.name.trim())[place]
 
 /** Only the way in use is paid: the bills of the others are paused, and its own runs again. */
 const onlyPaying = (money: MoneyForm, chosen: string) =>
@@ -77,7 +80,7 @@ function CommuteChoice({ money, change, plan }: { money: MoneyForm; change: Chan
   const commute = plan?.commute
   if (!commute) return null
   const choose = (id: string) => {
-    const row = rowOf(money, id)
+    const row = rowOf(money, id, commute.options.findIndex((o) => o.id === id))
     if (!row) return
     const again = money.commute.chosen === row.key
     const key = again ? '' : row.key
@@ -149,9 +152,6 @@ export function Commute({ money, change, plan, open, onToggle }: { money: MoneyF
       }
     >
       <CommuteChoice money={money} change={change} plan={plan} />
-      <p className="mb-3 text-xs text-zinc-500">
-        Price each way below, then pick one above; only that one is counted. Each month: a pass (My50 is RM50) or season parking. Each office day: station parking, fares not on a pass, or parking, petrol and toll.
-      </p>
       <Card className="space-y-3">
         <label className="flex items-center gap-2 text-xs text-zinc-500">
           Office days a week
@@ -161,7 +161,8 @@ export function Commute({ money, change, plan, open, onToggle }: { money: MoneyF
 
         <div className="space-y-2">
           {form.options.map((row) => {
-            const price = priced?.options.find((o) => o.id === row.id)
+            const place = form.options.filter((o) => o.name.trim()).indexOf(row)
+            const price = priced?.options.find((o) => o.id === row.id) ?? (row.id ? undefined : priced?.options[place])
             return (
               <div key={row.key} className="group flex flex-wrap items-center gap-2">
                 <input aria-label="Way to the office" placeholder="Public transport, season parking…" className={`${field} min-w-40 flex-1`} value={row.name} onChange={(e) => edit(row, { name: e.target.value })} />

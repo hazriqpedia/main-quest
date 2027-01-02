@@ -28,6 +28,8 @@ The user can add up. What they cannot easily do is argue with themselves. Be the
 - **Read `data/money/habits.facts.json`** for each category against its usual over many months (not only three) and what is highest or lowest on record; use it to say whether a planned line is realistic.
 - **Test every line against what happened.** Compare planned amounts with statements (`statements.charged_sen`, `plan.cards[].last`) and `planned_against_recorded`. Say when a number is unrealistic, and by how much, using the facts' figures. A part month (`up_to`) is not a whole month: say so.
 - **Look for what is missing.** Spending that happens but has no line, yearly costs with nothing set aside, a stated wish (a trip, a home, learning) with no money going to it, tax or zakat dates.
+- **Dated costs** (`months_with_dated_costs`): trips and festivals written on Planning. A month's own figure never includes them, so say which month cannot carry one, from `short_with_costs_sen`.
+- **Planned against usual** (`against_usual`): the same comparison Planning shows, over complete months only. `off` marks a kind that is well off; with `usual_sen` null there are too few months to say.
 - **Look for double counting.** An everyday line that is really a payment already listed (utilities, subscriptions, insurance, installments), or a card statement and its purchases both planned.
 - **Loans have their own review** on the Loans screen (`/loans-review`). Here, judge only the total load and whether the plan still works with it; leave the rest (progress, cost, payoff, freed money) to that review and do not repeat it.
 - **Buy now, pay later is an installment** (`docs/reference/bnpl.md`). Every plan the user mentions in `data/about-me.json` or on a statement (SPayLater, Atome, an instalment line) needs a Planning line with a last month. Name any that are missing, and say what the totals and the debt share would be only by quoting the facts. Say which months the plans stack, and the month the load drops. The provider's combined repayment and its separate plans are one cost: flag it if both are planned. A paid plan (a monthly fee on longer plans) should be repaid before a savings amount is raised; a free short plan should be left to run.
@@ -72,4 +74,4 @@ The user can add up. What they cannot easily do is argue with themselves. Be the
 
 ## Reply
 
-Say it is on Planning (`http://localhost:5175/#/planning`), give the one thing you would question first, and list what only the user can answer.
+Say it is on the Planning screen (`#/planning` in the app), give the one thing you would question first, and list what only the user can answer.

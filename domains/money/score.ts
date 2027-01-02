@@ -19,7 +19,7 @@ import { usualSpending } from './insights.ts'
 import { rm } from './story.ts'
 import { shopUsual, type MonthSpend } from './usual.ts'
 
-export const FORMULA_VERSION = 4
+export const FORMULA_VERSION = 5
 
 export const PARTS = {
   saving: { title: 'Saving', weight: 25 },

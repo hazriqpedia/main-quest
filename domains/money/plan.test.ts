@@ -315,3 +315,25 @@ describe('months nothing covers, to December', () => {
     expect(planFor(setup({ everyday: [] }), MONTH).short).toBeNull()
   })
 })
+
+describe('saving more', () => {
+  it('is not suggested while the months ahead are unknown', () => {
+    expect(codes(setup({ savings_plan: [], everyday: [] }))).not.toContain('savings')
+    expect(codes(setup({ savings_plan: [] }))).toContain('savings')
+  })
+})
+
+describe('what lands in a month', () => {
+  it('is everything not paid monthly, at its full amount', () => {
+    const plan = planFor(setup(), MONTH)
+    expect(plan.forecast.find((m) => m.month === '2027-01')!.lands).toEqual([{ name: 'Road tax', sen: 24000 }])
+    expect(plan.commitments.tax!.yearly_sen).toBe(24000)
+    expect(plan.commitments.music!.yearly_sen).toBe(24000)
+  })
+})
+
+describe('what earlier months leave', () => {
+  it('is carried forward after each month', () => {
+    expect(uncovered([{ month: 'a', left_sen: 500 }, { month: 'b', left_sen: -200 }, { month: 'c', left_sen: -400 }]).map((m) => m.kept_sen)).toEqual([500, 300, 0])
+  })
+})
