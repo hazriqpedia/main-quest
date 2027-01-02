@@ -1,6 +1,7 @@
 /** `money/setup.json` as a form. Setup and Planning each edit their part of the same file. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { savingKey } from '../../domains/money/assemble.ts'
+import { loansOf } from '../../domains/money/loans.ts'
 import { planFor } from '../../domains/money/plan.ts'
 import type { Category } from '../../domains/money/categories.ts'
 import { DEFAULT_BUDGET } from '../../domains/money/schemas.ts'
@@ -32,6 +33,10 @@ export interface Row {
   started: string
   /** Installments only: what it cost at the shop, or was borrowed, for what it costs on top. Empty means not said. */
   price: string
+  /** Installments paid off early; carried through untouched unless the Loans screen sets or clears it. */
+  settled?: Commitment['settled']
+  /** Earlier usual amounts, carried through untouched. */
+  was?: Commitment['was']
   variable: boolean
   active: boolean
   /** Undefined means the default for its kind. */
@@ -114,6 +119,8 @@ const toMoney = (setup: SetupData | null, accounts: Records['accounts']): MoneyF
     lender: c.lender ?? '',
     started: c.started ?? '',
     price: show(c.price_rm),
+    settled: c.settled,
+    was: c.was,
     variable: c.variable,
     active: c.active,
     auto: c.auto,
@@ -239,7 +246,8 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
     if (value === undefined && !row.variable) throw new Error(`${name} still needs an amount.`)
     if (row.ends && !MONTH.test(row.ends)) throw new Error(`${name}: choose the month of the last payment.`)
     if (row.started && !MONTH.test(row.started)) throw new Error(`${name}: choose the month of the first payment.`)
-    if (row.started && row.ends && row.started > row.ends) throw new Error(`${name}: the first payment comes after the last.`)
+    // One paid off before its first instalment ends before it starts, and that is right.
+    if (row.started && row.ends && row.started > row.ends && !row.settled) throw new Error(`${name}: the first payment comes after the last.`)
     const price = amount(row.price, `${name} price`)
     const day = amount(row.dueDay, `${name} due day`)
     if (day !== undefined && (!Number.isInteger(day) || day < 1 || day > 31)) throw new Error(`${name}: the due day is 1 to 31.`)
@@ -258,6 +266,8 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
       ...(row.kind === 'installment' && row.lender.trim() ? { lender: row.lender.trim() } : {}),
       ...(row.started ? { started: row.started } : {}),
       ...(row.kind === 'installment' && price !== undefined ? { price_rm: price } : {}),
+      ...(row.kind === 'installment' && row.settled ? { settled: row.settled } : {}),
+      ...(row.was ? { was: row.was } : {}),
       variable: row.variable,
       active: row.active,
       ...(card && row.auto !== undefined ? { auto: row.auto } : {}),
@@ -324,6 +334,8 @@ function toSetup(form: MoneyForm, ids: Map<string, string>, before: SetupData | 
   return { value, problem }
 }
 
+const NONE: Record<string, number> = {}
+
 /** The save under way, so another screen does not read the file before it lands. */
 let writing: Promise<unknown> = Promise.resolve()
 
@@ -348,6 +360,8 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
   const [draft, setDraft] = useState<SetupData | null>(null)
   const [events, setEvents] = useState<NonNullable<Records['goals']>['events']>([])
   const [error, setError] = useState<string>()
+  /** Amounts typed on This month for the month shown. */
+  const [typed, setTyped] = useState<Record<string, number>>(NONE)
   const version = useRef<string | null>(null)
   const goalsVersion = useRef<string | null>(null)
   /** As last loaded or saved. */
@@ -362,6 +376,7 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
         version.current = records.setupVersion
         before.current = records.setup
         setPlan(records.plan)
+        setTyped(records.log?.amounts ?? NONE)
         setPlanView(records.planView)
         setLoans(records.loans)
         setLoansView(records.loansView)
@@ -407,9 +422,11 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
 
   /** The plan of what is typed, worked out here so it moves with each key. */
   const live = useMemo(
-    () => (draft && planFor(draft, month, Object.values(plan?.cards ?? {}).flatMap((c) => (c.last ? [c.last] : [])))),
-    [draft, month, plan],
+    () => (draft && planFor(draft, month, Object.values(plan?.cards ?? {}).flatMap((c) => (c.last ? [c.last] : [])), typed)),
+    [draft, month, plan, typed],
   )
+
+  const liveLoans = useMemo(() => draft && loansOf(draft, month, planFor(draft, month, [], typed)), [draft, month, typed])
 
   /** Fills the form from a whole setup, as when a tried change is kept. Returns what puts the old form back. */
   const replace = (next: SetupData) => {
@@ -435,5 +452,5 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
     setEvents(result.events)
   }
 
-  return { money, change, replace, retry, setup: draft, live, events, saveDates, status, plan, planView, reloadView, loans, loansView, reloadLoansView, accounts, error }
+  return { money, change, replace, retry, setup: draft, live, liveLoans, typed, events, saveDates, status, plan, planView, reloadView, loans, loansView, reloadLoansView, accounts, error }
 }

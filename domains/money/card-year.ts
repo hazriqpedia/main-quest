@@ -4,7 +4,7 @@
  * what was due: paying early makes the amount due small in a month of normal use. Pure. Integer sen.
  */
 import { addMonths } from '../../core/month.ts'
-import { COUNT } from './loan-scan.ts'
+import { COUNT } from './loan-check.ts'
 import { billCharges, PAY_LATER } from './regular.ts'
 import type { Commitment } from './schemas.ts'
 import { shopKey } from './shop.ts'

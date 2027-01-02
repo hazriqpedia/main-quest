@@ -1,5 +1,6 @@
 /** Attach the bank's PDF for a card, and a line saying what the check found. */
 import { useState } from 'react'
+import { datesSaid } from '../../../domains/money/statement-dates.ts'
 import type { CardStatement, Records } from '../../shared.ts'
 import { api, demo } from '../api.ts'
 import { quiet, statementAmount } from '../form.ts'
@@ -83,8 +84,10 @@ export function AttachButton({ found, month, label, name, onChange }: {
   )
 }
 
-export function StatementAttach({ found, month, typed, locked, onChange, onUse }: {
+export function StatementAttach({ found, card, month, typed, locked, onChange, onUse }: {
   found: CardStatement
+  /** Its days as in Setup. */
+  card: { statement_day?: number | undefined; due_day?: number | undefined }
   month: string
   /** What the card's amount box holds now. */
   typed: string
@@ -95,6 +98,9 @@ export function StatementAttach({ found, month, typed, locked, onChange, onUse }
   onUse: () => void
 }) {
   const [problem, setProblem] = useState<string>()
+  const [reading, setReading] = useState(false)
+  const reload = () => api<Records>('records', { month })
+  const dates = found.dates && datesSaid(found.dates, month, card)
 
   const send = async (run: () => Promise<{ statements: CardStatement[] }>) => {
     setProblem(undefined)
@@ -103,6 +109,15 @@ export function StatementAttach({ found, month, typed, locked, onChange, onUse }
     } catch (reason) {
       setProblem((reason as Error).message)
     }
+  }
+
+  const readDates = async () => {
+    setReading(true)
+    await send(async () => {
+      await api('statement-facts', { method: 'POST', body: { month, card: found.card_id } })
+      return reload()
+    })
+    setReading(false)
   }
 
   return (
@@ -124,7 +139,13 @@ export function StatementAttach({ found, month, typed, locked, onChange, onUse }
           </button>
         )}
       </div>
-      {found.attached && <p className="mt-0.5">{summary(found, month, typed, () => void send(() => api<Records>('records', { month })), onUse)}</p>}
+      {found.attached && <p className="mt-0.5">{summary(found, month, typed, () => void send(reload), onUse)}</p>}
+      {dates && <p className="mt-0.5">{dates.words}{dates.setup && <> <a href="#/setup" className="underline underline-offset-4">Change it in Setup</a></>}</p>}
+      {found.check && !found.facts_read && !demo && (
+        <button type="button" className={`${quiet} mt-0.5 underline decoration-zinc-700 underline-offset-4`} title="On this Mac. Nothing is sent." disabled={reading} onClick={() => void readDates()}>
+          {reading ? 'Reading it on this Mac…' : 'Read its dates and instalments too'}
+        </button>
+      )}
       {problem && <p role="alert" className="mt-0.5 text-zinc-200">{problem}</p>}
     </div>
   )

@@ -12,7 +12,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 const list = (...args) => git(...args).split('\0').filter(Boolean)
@@ -113,14 +113,19 @@ function readTree(path, files = []) {
  */
 const PUBLIC_COPIES = ['public', 'bnpl']
 
+/** Daily step counts are not personal (the user, 2027-01-02) and match ordinary code. Only `days[].steps`, only in health.json and its copies in history/. */
+const STEP_FILES = /^(health\.json|history\/[^/]*-health\.\d{4}-\d\d-\d\dT[\d-]+Z\.json)$/
+
 function ownText(file, text) {
-  if (!/\.facts\.json$/i.test(file)) return text
+  const steps = STEP_FILES.test(relative(DATA, file).replaceAll('\\', '/'))
+  if (!steps && !/\.facts\.json$/i.test(file)) return text
   try {
-    const facts = JSON.parse(text)
-    for (const key of PUBLIC_COPIES) delete facts[key]
-    return JSON.stringify(facts)
+    const value = JSON.parse(text)
+    if (steps) for (const day of value.days) delete day.steps
+    else for (const key of PUBLIC_COPIES) delete value[key]
+    return JSON.stringify(value)
   } catch {
-    return text
+    return text // unreadable or another shape: everything counts
   }
 }
 

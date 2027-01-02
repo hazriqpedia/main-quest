@@ -43,7 +43,7 @@ function whereTo(code: string): { section?: string; href?: string } {
 let held: Change[] = []
 
 export function Planning({ month }: { month: string }) {
-  const { money, change, replace, retry, setup, live, events, saveDates, status, planView, reloadView, loans, accounts, error } = useSetupForm(month)
+  const { money, change, replace, retry, setup, live, events, saveDates, status, planView, reloadView, liveLoans, typed, accounts, error } = useSetupForm(month)
   const [opened, setOpened] = useState<Set<string>>(() => new Set(['everyday']))
   const [real, setReal] = useState<PlanRealData>()
   /** Kinds that had a line when the page opened. */
@@ -59,16 +59,16 @@ export function Planning({ month }: { month: string }) {
   }, [])
   if (setup && !guessed) setGuessed(new Set(setup.everyday.map((e) => e.category)))
 
-  const months = useMemo(() => (setup ? monthsAhead(() => setup, month, events) : []), [setup, month, events])
+  const months = useMemo(() => (setup ? monthsAhead(() => setup, month, events, typed) : []), [setup, month, events, typed])
   const set = (next: Change[]) => {
     held = next
     setChanges(next)
   }
   const tried = useMemo(
-    () => (setup && changes.length ? monthsAhead((at) => applyChanges(setup, changes, at), month, [...events, ...triedCosts(changes)]) : undefined),
-    [setup, changes, month, events],
+    () => (setup && changes.length ? monthsAhead((at) => applyChanges(setup, changes, at), month, [...events, ...triedCosts(changes)], typed) : undefined),
+    [setup, changes, month, events, typed],
   )
-  const triedPlan = useMemo(() => (setup && changes.length ? planFor(applyChanges(setup, changes, month), month) : null), [setup, changes, month])
+  const triedPlan = useMemo(() => (setup && changes.length ? planFor(applyChanges(setup, changes, month), month, [], typed) : null), [setup, changes, month, typed])
   const against = useMemo(() => (setup && real ? planAgainstReal(setup, month, real.full) : null), [setup, month, real])
 
   if (!money || !planView) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
@@ -182,7 +182,7 @@ export function Planning({ month }: { month: string }) {
     <>
       <div ref={header}>
         <PageHeader>
-          <p className="text-sm text-zinc-400">Left in a usual month</p>
+          <p className="text-sm text-zinc-400">{live?.differs.length ? 'Left this month' : 'Left in a usual month'}</p>
           <section aria-label="Left in this plan">
             <h1 className={`${LARGE} mt-1 tabular-nums ${balance !== null && balance < 0 ? 'text-red-400' : ''}`}>{large}</h1>
           </section>
@@ -229,7 +229,7 @@ export function Planning({ month }: { month: string }) {
         <DatesAndTrips events={events as Dated[]} today={month} save={saveDates} open={isOpen('dates')} onToggle={() => toggle('dates')} />
 
           <Payments money={money} change={change} plan={plan} isOpen={isOpen} toggle={toggle} />
-          <LoansRow loans={loans} />
+          <LoansRow loans={liveLoans} />
 
           <Everyday
             money={money}

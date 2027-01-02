@@ -6,7 +6,8 @@ import { monthLabel, rm } from '../../format.ts'
 import type { Kind, MoneyForm, Row } from '../../useSetupForm.ts'
 import { Fold } from '../Fold.tsx'
 import type { IconName } from '../icons.tsx'
-import { KIND_LABEL, newRow, PaymentRow } from '../payments/PaymentRow.tsx'
+import { newRow, PaymentRow } from '../payments/PaymentRow.tsx'
+import { KIND_LABEL } from '../payments/PaymentFields.tsx'
 import { Card } from '../ui.tsx'
 
 export const PAYMENT_GROUPS: { id: string; title: string; icon: IconName; kinds: Kind[] }[] = [

@@ -1,5 +1,5 @@
 /**
- * The header of the loans list, with a scan for what the list is missing. What it finds opens right
+ * A scan for what the loans list is missing. What it finds opens right
  * above the list, because that is where an added loan lands.
  */
 import { useRef, useState } from 'react'
@@ -23,8 +23,12 @@ function rowFrom(found: NewLoan, money: MoneyForm): Row {
     lender: found.lender ?? '',
     started: found.started ?? '',
     ends: found.ends ?? '',
+    ...(found.price_sen ? { price: (found.price_sen / 100).toFixed(2) } : {}),
   }
 }
+
+/** What a correction writes on its line. */
+export const fixed = (fix: LoanFix): Partial<Row> => ({ started: fix.started, ends: fix.ends, ...(fix.amount_sen === null ? {} : { amount: (fix.amount_sen / 100).toFixed(2) }), ...(fix.price_sen === null ? {} : { price: (fix.price_sen / 100).toFixed(2) }) })
 
 /** What Claude adds to something the script found. */
 function ClaudeNote({ text }: { text: string | undefined }) {
@@ -38,9 +42,11 @@ function From({ records }: { records: string[] }) {
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
-export function FindMissing({ month, money, onRows, onOpen }: {
+export function FindMissing({ month, money, said, onRows, onOpen }: {
   month: string
   money: MoneyForm
+  /** How the list compares with the card statements, in one line. */
+  said: string | undefined
   onRows: (rows: Row[]) => void
   /** Opens a loan in the list, to fill in the rest. */
   onOpen: (rowKey: string) => void
@@ -49,7 +55,7 @@ export function FindMissing({ month, money, onRows, onOpen }: {
   const [scanning, setScanning] = useState(false)
   const [failed, setFailed] = useState<string>()
   /** By suggestion: what taking it changed, so it can be undone. */
-  const [done, setDone] = useState<Record<string, { row: string; before?: Pick<Row, 'started' | 'ends'> }>>({})
+  const [done, setDone] = useState<Record<string, { row: string; before?: Pick<Row, 'started' | 'ends' | 'amount' | 'price'> }>>({})
 
   const [look, setLook] = useState<LoanLook>()
   const [looking, setLooking] = useState(false)
@@ -96,8 +102,8 @@ export function FindMissing({ month, money, onRows, onOpen }: {
     for (const fix of fixes) {
       const row = rows.find((r) => r.id === fix.id)
       if (!row) continue
-      rows = rows.map((r) => (r === row ? { ...r, started: fix.started, ends: fix.ends } : r))
-      taken[fix.key] = { row: row.key, before: { started: row.started, ends: row.ends } }
+      rows = rows.map((r) => (r === row ? { ...r, ...fixed(fix) } : r))
+      taken[fix.key] = { row: row.key, before: { started: row.started, ends: row.ends, amount: row.amount, price: row.price } }
     }
     onRows(rows)
     setDone((now) => ({ ...now, ...taken }))
@@ -126,12 +132,9 @@ export function FindMissing({ month, money, onRows, onOpen }: {
 
   return (
     <div className="mb-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className={small}>Your loans</h2>
-          <p className="mt-0.5 text-xs text-zinc-500">Missing one? Check your statements, Belanja and credit report.</p>
-        </div>
-        <button type="button" className={secondary} disabled={scanning} onClick={() => void run()}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p className="text-xs text-zinc-500">{said}</p>
+        <button type="button" className={`${quiet} underline underline-offset-4`} title="Checks your statements, Belanja and credit report" disabled={scanning} onClick={() => void run()}>
           {scanning ? 'Looking…' : scan ? 'Look again' : 'Find missing loans'}
         </button>
       </div>

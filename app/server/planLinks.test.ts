@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { dataPaths, type DataPaths } from '../../core/paths.ts'
 import { lifeFacts } from '../../domains/life/pipeline.ts'
 import { runDemo } from '../../domains/money/demo.ts'
+import { settle } from '../../domains/money/loan-early.ts'
 import { preview, writePlanFacts } from '../../domains/money/pipeline.ts'
 import { monthsAhead, type PlanEvent } from '../../domains/money/plan-months.ts'
 import { applyChanges, type Change } from '../../domains/money/plan-try.ts'
@@ -98,6 +99,14 @@ function agrees() {
   expect(readRecords(paths, MONTH).plan!.forecast[0]!.left_sen).toBe(now!.left_sen)
   expect(readRecords(paths, '2026-11').plan!.forecast[0]!.left_sen).toBe(next!.left_sen)
 }
+
+it('names on the Dashboard the shortfall Planning draws for a month with a dated cost', () => {
+  putEvents([...eventsNow(), { id: 'date-big', name: 'Big Trip', date: '2026-11-13', estimated_cost_rm: 98765 }])
+  const [, next] = columns()
+  const short = (next!.short_with_costs_sen! / 100).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  expect(next!.short_with_costs_sen).toBeGreaterThan(0)
+  expect(home().next_month.short).toBe(`With Big Trip, November is RM ${short} short as planned.`)
+})
 
 const CHANGES: { name: string; change: Change; left: number; also?: () => void }[] = [
   {
@@ -220,6 +229,40 @@ describe('an edit made on Planning', () => {
     expect(left()[1]).toBe(before.left[1]! - 4000)
     agrees()
     undo()
+  })
+})
+
+describe('a loan paid off early', () => {
+  const pay = (paidThisMonth: boolean) => {
+    const before = setupNow()
+    put({ ...before, commitments: before.commitments.map((c) => (c.id === 'laptop-plan' ? settle(c, MONTH, { on: '2026-10-09', paidThisMonth, paid_rm: 1500 }) : c)) })
+    return before
+  }
+  const rows = () => readRecords(paths, MONTH).setup!.commitments.filter((c) => !(c.ends && c.ends < MONTH)).map((c) => c.id)
+
+  it('is no longer asked for, frees the money, and leaves closed months as they were', () => {
+    const was = { pages: pages(), closed: closed(), left: left() }
+    const before = pay(false)
+    expect(rows()).not.toContain('laptop-plan')
+    expect(left()[0]).toBe(was.left[0]! + 18725)
+    expect(left()[1]).toBe(was.left[1]! + 18725)
+    expect(readRecords(paths, MONTH).loans!.finished.map((f) => f.id)).toContain('laptop-plan')
+    agrees()
+    expect(closed()).toEqual(was.closed)
+    expect(changedPages(was.pages, pages())).not.toContain('finance year')
+    put(before)
+    expect(pages()).toEqual(was.pages)
+  })
+
+  it('keeps this month as it was when this month’s instalment was paid', () => {
+    const was = left()
+    pay(true)
+    expect(rows()).toContain('laptop-plan')
+    expect(left()[0]).toBe(was[0])
+    expect(left()[1]).toBe(was[1]! + 18725)
+    expect(readRecords(paths, MONTH).loans!.lenders.flatMap((g) => g.loans.map((l) => l.id))).not.toContain('laptop-plan')
+    expect(readRecords(paths, MONTH).plan!.commitments['laptop-plan']).toMatchObject({ status: 'finished', left: { months: 0, sen: 0 } })
+    agrees()
   })
 })
 

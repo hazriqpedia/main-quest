@@ -165,7 +165,24 @@ export function leaksInRecord(text: string, terms: string[] = []): string[] {
 
 // ---- Card statements ----
 
-const DATED = new RegExp(`^\\W{0,3}\\d{1,2}\\s?[/. -]?\\s?${MONTH}|^\\W{0,3}\\d{1,2}\\s?[/.-]\\s?\\d{1,2}(?![\\d.,])|^\\W{0,3}\\d{4}-\\d{2}-\\d{2}(?!\\d)`, 'i')
+const DAY_MONTH = '(?:0?[1-9]|[12]\\d|3[01])\\.(?:0?[1-9]|1[0-2])'
+/**
+ * A row that begins with a date. "24.35" is an amount, and the row beside it may name a person, so dots
+ * count only with a year, or when a second date follows.
+ */
+const DATED = new RegExp(
+  [
+    `\\d{1,2}\\s?[/. -]?\\s?${MONTH}`,
+    // Day then month: "15-23" at the start of an address is neither.
+    '(?:0?[1-9]|[12]\\d|3[01])\\s?[/-]\\s?(?:0?[1-9]|1[0-2])(?![\\d.,])',
+    `${DAY_MONTH}\\.(?:\\d{4}|\\d{2})(?![\\d.,])`,
+    `${DAY_MONTH}\\s+${DAY_MONTH}(?![\\d.,])`,
+    '\\d{4}-\\d{2}-\\d{2}(?!\\d)',
+  ].map((form) => `^\\W{0,3}${form}`).join('|'),
+  'i',
+)
+/** What a purchase cost in another currency, printed on its own row under it. */
+const FOREIGN = /^\W{0,3}[\d,]+\.\d{2}\s*(?:USD|EUR|GBP|SGD|AUD|NZD|CAD|JPY|CNY|HKD|TWD|KRW|THB|IDR|PHP|VND|INR|SAR|AED|TRY|CHF|SEK|NOK|DKK)\W*$/i
 const has = (pattern: RegExp, text: string) => new RegExp(pattern.source, pattern.flags.replace('g', '')).test(text)
 
 /** Words that say which total a figure is. Nothing here can name a person or a place. */
@@ -194,6 +211,7 @@ export function redactStatement(pages: PdfPage[], terms: string[] = []): Redacte
   const rows = pages.flatMap((page) => rowsOf(page.words))
   const kept = rows.flatMap((row) => {
     if (DATED.test(row) && has(AMOUNT, row)) return [hide(row, terms)]
+    if (FOREIGN.test(row)) return []
     const figures = has(AMOUNT, row) || has(DATE, row)
     if (!figures && !(TOTALS.test(row) && mostlyBanking(row))) return []
     const rest = bankingOnly(row)

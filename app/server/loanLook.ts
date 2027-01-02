@@ -21,7 +21,7 @@ import { creditFileSchema, receiptsFileSchema, setupSchema } from '../../domains
 import { readStatements } from '../../domains/money/statement-file.ts'
 import { runClaude, type Runner } from './assist.ts'
 import { privateTerms } from './credit.ts'
-import { answerFromText, checked, invalidAnswer, jsonIn } from './refresh.ts'
+import { answerFromText, invalidAnswer, jsonIn } from './refresh.ts'
 import { RequestError } from './records.ts'
 
 /** Joining small clues across many records is worth the largest model, and it runs only when asked. */
@@ -37,13 +37,16 @@ export interface LoanLook {
   dropped: number
 }
 
-const text = (max: number) => z.string().trim().min(1).max(max)
-const ids = z.array(z.string()).min(1).max(8)
+/** Cut at a word: a long answer is still a good one, and the run has been paid for. */
+const cut = (words: string, max: number) => (words.length <= max ? words : `${words.slice(0, max - 1).replace(/\s+\S*$/, '')}…`)
+const text = (max: number) => z.string().trim().min(1).transform((words) => cut(words, max))
+const first = <T extends z.ZodType>(item: T, max: number) => z.array(item).transform((items) => items.slice(0, max)).default([])
+const ids = z.array(z.string()).min(1).transform((all) => all.slice(0, 8))
 const answerSchema = z.object({
   summary: text(500),
-  notes: z.array(z.object({ id: z.string(), note: text(400) })).max(20).default([]),
-  loans: z.array(z.object({ name: text(80), amount_from: z.string(), lender: text(60).nullish(), why: text(400), records: ids })).max(6).default([]),
-  points: z.array(z.object({ title: text(120), detail: text(400), records: ids })).max(4).default([]),
+  notes: first(z.object({ id: z.string(), note: text(400) }), 20),
+  loans: first(z.object({ name: text(80), amount_from: z.string(), lender: text(60).nullish(), why: text(400), records: ids }), 6),
+  points: first(z.object({ title: text(120), detail: text(400), records: ids }), 4),
 })
 
 interface Entry { id: string; sen: number | null; label: string; line: string; key?: string }
@@ -104,13 +107,17 @@ Reply with ONLY one JSON object, with no code fence and no words around it:
 - points: at most four other things about their borrowing worth knowing or checking, such as a second pay-later account or two records that disagree. Not advice on spending. Not what the script already says.
 - records: every record you relied on.
 - Any RM figure you write must be copied exactly from a record. Do not write record numbers inside sentences.
+- Keep each note, why and detail under 300 characters, and the summary under 400.
 - Say how sure you are in plain words. A guess is fine when called one.
 - Speak to the person as "you", kindly, with no guilt. ${PLAIN_WORDS}`
 
 const figures = (words: string) => [...words.matchAll(/RM\s?([\d,]+(?:\.\d{1,2})?)/g)].map((m) => toSen(Number(m[1]!.replaceAll(',', ''))))
 
 export function checkLook(answer: unknown, records: Entry[]): LoanLook {
-  const said = checked(answerSchema, answer)
+  const parsed = answerSchema.safeParse(answer)
+  // The list of faults is for a terminal, not a screen.
+  if (!parsed.success) throw new RequestError(502, 'Claude’s answer was not in the shape the app expects. Try again.')
+  const said = parsed.data
   const byId = new Map(records.map((r) => [r.id, r]))
   const known = new Set(records.flatMap((r) => [...(r.sen === null ? [] : [r.sen]), ...figures(r.line)]))
   const backed = (words: string, used: string[] = []) => used.every((id) => byId.has(id)) && figures(words).every((sen) => known.has(sen))

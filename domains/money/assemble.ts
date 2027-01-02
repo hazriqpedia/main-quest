@@ -1,6 +1,6 @@
 /** Joins Setup with what was entered for a month. Pure. */
 import type { z } from 'zod'
-import { addMonths, lastDay } from '../../core/month.ts'
+import { addMonths, lastDay, monthIndex } from '../../core/month.ts'
 import { SCHEMA_VERSION, type goalsFileSchema } from '../../core/schemas.ts'
 import { everydayOf } from './everyday.ts'
 import type { Commitment, MonthLog, PayChange, Setup, Snapshot } from './schemas.ts'
@@ -28,7 +28,44 @@ export function isCurrent(c: Commitment, month: string): boolean {
 
 /** Paid in one go, such as buy now and pay on the next bill. It ends, but frees nothing each month. */
 export function isOnce(c: Commitment): boolean {
-  return c.kind === 'installment' && Boolean(c.ends) && c.started === c.ends
+  // A settled plan's `ends` was moved, so the month it was meant to run to says what it was.
+  return c.kind === 'installment' && Boolean(c.ends) && c.started === (c.settled ? c.settled.planned_ends : c.ends)
+}
+
+/** Paid off before its first instalment: its ending frees nothing, as nothing was being paid. */
+export function neverPaid(c: Pick<Commitment, 'settled' | 'started' | 'ends'>): boolean {
+  return Boolean(c.settled && c.started && c.ends && c.started > c.ends)
+}
+
+/** The months in which payments fall, both ends included: every month, or only the ones it is due in. */
+export function paymentMonths(c: Pick<Commitment, 'due_months'>, from: string, to: string): string[] {
+  const count = Math.max(monthIndex(to) - monthIndex(from) + 1, 0)
+  return Array.from({ length: count }, (_, i) => addMonths(from, i)).filter((m) => !c.due_months || c.due_months.includes(calendarMonth(m)))
+}
+
+/** How many payments fall in these months, both included: every month, or only the ones it is due in. */
+export function paymentsIn(c: Pick<Commitment, 'due_months'>, from: string, to: string): number {
+  return paymentMonths(c, from, to).length
+}
+
+/** The usual amount in a month: a later change does not reprice the months before it. */
+export function amountFor(c: Pick<Commitment, 'amount_rm' | 'was'>, month: string): number {
+  const old = c.was?.filter((w) => month <= w.until).sort((a, b) => a.until.localeCompare(b.until))[0]
+  return old?.amount_rm ?? c.amount_rm
+}
+
+/** The setup with each line at what was usual in a month. */
+export const atMonth = (setup: Setup, month: string): Setup => ({ ...setup, commitments: setup.commitments.map((c) => ({ ...c, amount_rm: amountFor(c, month) })) })
+
+/** Makes an amount the usual from a month on, keeping what it was before. */
+export function usualFrom(c: Commitment, month: string, amount_rm: number, on: string): Commitment {
+  const until = addMonths(month, -1)
+  const was = (c.was ?? []).filter((w) => w.until < until)
+  // Nothing to remember for a line that had not begun.
+  if (!(c.started && c.started >= month)) was.push({ amount_rm: amountFor(c, until), until, on })
+  const next = { ...c, amount_rm, was }
+  if (!was.length) delete (next as Partial<Commitment>).was
+  return next
 }
 
 /** Expected this month: current, and for ones paid on certain months, one of them. */
@@ -80,8 +117,9 @@ export function payFor(pay: PayChange[], month: string): PayChange | undefined {
  * Assume the usual: salary arrives, the savings plan happens and fixed payments are made.
  * Variable bills count only once an amount is entered. Anything counted can still be owed.
  */
-export function assemble(setup: Setup, log: MonthLog, goals: GoalsFile | null): Snapshot {
+export function assemble(written: Setup, log: MonthLog, goals: GoalsFile | null): Snapshot {
   const { month } = log
+  const setup = atMonth(written, month)
   const entered = (c: Commitment) => Object.hasOwn(log.amounts, c.id)
   const commitments = setup.commitments.filter((c) => entered(c) || isCurrent(c, month))
 

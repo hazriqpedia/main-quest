@@ -67,6 +67,10 @@ A flat 1.5% a month sounds like 18% a year. Because the balance falls as you pay
 itself publishes an effective rate of **31.72% a year** for 12 months. A bank card's own instalment plan is often
 0% for the same purchase, and a card's ordinary interest is lower. Only the free short plans are cheap.
 
+## Paying early
+
+See `early-settlement.md`: sources disagree on whether the charge is waived.
+
 ## Who regulates it, and what lenders can see
 
 - **Banks and licensed lenders** offering BNPL fall under Bank Negara's personal financing policy document

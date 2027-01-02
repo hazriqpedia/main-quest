@@ -94,7 +94,21 @@ describe('a card statement', () => {
     expect(text).toBe('5,000.00')
   })
 
+  it('does not take an amount at the start of a row for a date, so a name beside it is left out', () => {
+    expect(sent('24.35  PUAN CONTOH REKAAN')).not.toMatch(/PUAN|CONTOH|REKAAN/)
+    expect(sent('9.05  PUAN CONTOH REKAAN  12.30')).not.toMatch(/PUAN|CONTOH|REKAAN/)
+    for (const row of ['20.11.2026 DEMO MART 12.30', '20.11 19.11 DEMO MART 12.30', '20/11 19/11 DEMO MART 12.30']) expect(sent(row)).toBe(row)
+  })
+
+  it('leaves out a foreign amount printed under a purchase, which is not a second purchase', () => {
+    expect(sent('20 NOV 19 NOV DEMO APP 46.37', '8.67 USD', '118.43 USD')).toBe('20 NOV 19 NOV DEMO APP 46.37')
+  })
+
   it('leaves out the small print', () => {
     expect(sent('If you pay late, a charge on the balance may be added to what you owe under these rules.')).toBe('')
+  })
+
+  it('does not take a house number range for a date', () => {
+    expect(sent('15-23 Jalan Rekaan 10.40')).not.toMatch(/Rekaan/)
   })
 })

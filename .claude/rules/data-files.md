@@ -13,6 +13,8 @@ Every file in the data folder, and who writes it.
 |---|---|---|
 | `money/setup.json` | Pay history, payday, cards and budget split (Setup); payments, savings plan, everyday lines, ways to the office and each line's need or want (Planning); loans and installments, which are payments of kind `installment` (Loans) | Setup, Planning and Loans screens |
 | `money/plan.facts.json`, `money/plan.view.json` | The plan beside what happened, and what Claude thinks of the plan | script, Claude |
+| `settled` on a line in `money/setup.json` | A plan paid off early: `on`, `planned_ends`, `paid_rm` (kept once when several were settled together, on the first). `ends` is then the last instalment paid. An older copy of the app refuses a file that has it: update every Mac first | Loans screen |
+| `was` on a line in `money/setup.json` | Earlier usual amounts: `amount_rm` held up to and including `until`, changed `on`. An older copy of the app refuses a file that has it | This month screen |
 | `money/loans.facts.json`, `money/loans.view.json` | The loans and installments (worked out from `setup.json`), and what Claude thinks of them (`/loans-review`) | script, Claude |
 | `money/tax-YYYY.json` | A year's tax records: dated entries, each under a relief from that year's list, with receipt kept and where it came from; and the day the return was sent (`filed_on`; an older copy of the app refuses it: update every Mac first) | Tax screen |
 | `money/tax-YYYY.facts.json`, `money/tax-YYYY.view.json` | That year's ledger worked out against the caps, what the records could add, and what Claude thinks of it (`/tax-review`) | script, Claude |
@@ -24,6 +26,7 @@ Every file in the data folder, and who writes it.
 | `money/raw/statements/YYYY-MM-<card>.pdf` | Card statement as the bank sent it, by the month it is paid | This month screen |
 | `money/raw/credit/ctos-YYYY-MM-DD.pdf` | A MyCTOS report as received, by its date. It holds a name, IC number and address: only this Mac's own text reader opens it, never Claude | Credit screen |
 | `money/statements/YYYY-MM-<card>.json` | Its lines, without personal details | Claude |
+| `money/statement-facts/YYYY-MM-<card>.json` | Its dates and instalment table (price, rate, payments left), read by rule on this Mac. Claude never gets the file: the masked copy leaves it out | **Read it**, or **Read its dates and instalments too**, on This month |
 | `accounts.json` | Savings and investment accounts with their purpose, where they are held (`provider`, optional) and goal, balance checks (old ones marked `imported`), money added, dividends, withdrawals, gold purchases and prices, the cushion target | Savings screen |
 | `money/event-guesses.json` | What each dated cost was guessed at and when, only added to, so a late guess cannot excuse a month's spending | the app, when a date is saved or a month closed |
 | `goals.json` events | Dated costs: trips, festivals and the like | Dates and trips on Planning; Start 2027 moves yearly ones on |

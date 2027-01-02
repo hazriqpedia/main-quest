@@ -97,7 +97,7 @@ describe('Dashboard', () => {
     having(() => ({
       dates: { month: '2031-04', marks: [{ kind: 'payday', name: '', date: '2031-04-20', days: 10 }], coming: [{ kind: 'payday', name: '', date: '2031-04-20', days: 10 }] },
       month: { month: '2031-04', story: null, planned: { month: '2031-04', pay_sen: 500000, out_sen: 470000, over_sen: null } },
-      next_month: { month: '2031-05', fit: { month: '2031-05', pay_sen: 500000, out_sen: 512300, over_sen: 12300 } },
+      next_month: { month: '2031-05', fit: { month: '2031-05', pay_sen: 500000, out_sen: 512300, over_sen: 12300 }, short: 'With Fair, May is RM 456.00 short as planned.' },
     }))
     render(<Dashboard />)
     const top = within(await screen.findByRole('region', { name: 'At a glance' }))
@@ -105,12 +105,13 @@ describe('Dashboard', () => {
     expect(screen.getByRole('region', { name: 'Your month' }).textContent).toContain('Payday 20 Aprin 10 days')
     const may = top.getByRole('link', { name: 'May' })
     expect(may.textContent).toContain('RM 123.00Overmore than your pay')
+    expect(may.textContent).toContain('With Fair, May is RM 456.00 short as planned.')
     expect(may.getAttribute('href')).toBe('#/month/2031-05')
   })
 
   it('says next month’s figure exactly as This month does', () => {
     const home = readHome(paths, new Date('2026-10-20T12:00:00'))
-    expect(home.next_month).toEqual({ month: '2026-11', fit: fitOf(readRecords(paths, '2026-11').plan) })
+    expect(home.next_month).toMatchObject({ month: '2026-11', fit: fitOf(readRecords(paths, '2026-11').plan) })
   })
 
   it('says on this month’s tile when the everyday limit is passed', async () => {

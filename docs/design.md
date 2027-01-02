@@ -19,7 +19,7 @@ See it: `npm run dev`, then open the address it prints with `?data=fixtures` add
 | Font | Inter, falling back to the system font; tabular figures for numbers |
 | Header | 56px, sticky, translucent with blur |
 
-No gradients, heavy shadows or colour accents.
+No gradients, heavy shadows or colour accents. A pie is the one exception (Charts).
 
 ## Minimal first
 
@@ -76,10 +76,16 @@ It answers one question: **do my coming months work, and what happens if I chang
 
 ## Loans
 
-- A second tab in Finance, after Savings, with the Savings layout: main column and a sticky side column (a bar along the bottom on a phone).
-- Claude's view first (with **Worth a look** above it), then one section per lender (the largest monthly first, loans with no lender last under “Other loans”), each line reading like a Planning payment: name, source, what is left, amount. Cleared loans are folded away with what they give back.
-- Side: **Paid each month** with its share of pay; still to pay, free in (the month after the last payment), the Debt score; **When it ends** lists each last payment and what it frees. Progress is a count (“9 of 18 paid”), only when the first payment is known.
-- **The form asks how many payments and when the first is due**, and works out the last. **Next bill** needs only its due date; price, last payment and “only some months” are hidden. **Other** keeps the first and last month and the due day. A loan paid in one go reads “paid once, 5 Mar 2027”, and “RM … once” under When it ends.
+It answers one question: **what do my loans take, when does it ease, and what if I paid some off early?** Design 2.0, with no score.
+
+- **Large words** are what loans take each month, never counting a purchase paid on one bill. The small line is what is still to pay (“at least” while a plan has no last month). One sentence: share of pay, what comes back next, and what is left alone at the end. With nothing owed: “Nothing owed”, one column.
+- **The way out:** a line for each month a plan starts or ends, with a bar of what is still paid each month after it. A gap over six months is one quiet line (“only Car loan, 3 years 6 months”), kept when a long list folds. A plan with no last month ends it with a hollow bar. Tapping a line says what comes back and links to Planning.
+- **Try paying early** sits on that section (dashed, never saved, Drop only). Tick plans or a whole lender. It shows the most it could take, what comes back, the share of pay and the last payment before and after, and optionally which savings it would come from. A saving is said only against the lender’s own figure.
+- **I have paid it off** records the day, whether this month’s instalment was paid and optionally what was paid, for one plan or several. Undo on the Cleared shelf.
+- **Your loans:** one line a plan (name, one note, progress, payments left, amount), by who takes the money, as the pie splits it: the lender, else the card's bank, else straight from the bank. A heading only for two or more; a lone plan says it in its note. Or dearest first. Progress is one block a payment up to 12 and a bar above that (the user likes seeing each payment); one with no first payment asks for it there. A lender’s + fills in the lender, card and due day. A line opens to its facts; the form is behind Edit.
+- **Side:** To do (a missing last month, price or pay; a paused plan), Out of your pay (a pie by lender, else by the card charged, and the sum under it), Worth knowing (dearest plan, what others give back). **Foot:** Claude’s view, then Credit report.
+- No Debt score here: it restates the share of pay and stays in the month score.
+- **The form asks how many payments and when the first is due**, and works out the last. **Once** needs only its due date; price, last payment and “only some months” are hidden. **Other** keeps the first and last month and the due day.
 - A date is typed as people say it. What cannot be read stays in the box with a hint under it. A loan that cannot be saved yet never holds back the others.
 
 ## Year (Finance)
@@ -112,7 +118,7 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 
 - **The front page answers three things in ten seconds:** am I all right, what must I do and by when, what is coming. Anything else lives on its own page. Before adding a block, say which of the three it answers. About two screens with everything folded.
 - **Design 2.0.** Header: the date, “Hello, name 👋” (Payday or Happy birthday on the day; Happy New Year on 1 to 3 January, with the year's theme and goals under it and one burst on the 1st; the first word changes to “hi” in other languages every 5 seconds), one script-made line on how pressing the list is, **If you only do one thing** (the one raised card, shown in full, with **Ask Claude to explain more**, which opens Ask Claude and sends the question straight away (the user's choice)), and the latest closed month’s score in the corner, opening its Review.
-- **Widgets:** this month so far (spending money left, or **Over**) and next month as planned, each opening its page.
+- **Widgets:** this month so far (money **not spent yet**, or **Over**) and next month as planned, each opening its page. When dated costs make a whole month short, its tile says so in Planning's figure.
 - **Your goals** comes first in the main column: every open goal of the year and the weight goal, each with its next step and a tick, or where a saving stands. One that slipped (10 days without a step or a weigh-in, 60 for a saving) comes first, larger, and says so, “No step ticked for 12 days”; only one is ever marked, never in red, and misses are never counted. Weight leads only when no goal has slipped. After a tick the rows stay where they are, with Undo. Ticking the last step asks “What is next?”. The row that slipped also offers a way back, as three plain buttons: **Make it smaller** (weight has no steps, so not there), **Still on it** and **Pause**. After any of them come two lines that may stay empty: what got in the way, and what to do if it happens again. A paused goal goes last and says until when.
 - **To do** is in the main column too, as it is the list the page is about: overdue, then dates within two weeks, then the month's bills and savings, later dates, and the rest. The first three with a date are large rows with the days left. Up to ten show whole; a longer list shows eight and folds the rest, but never the month's bills or anything overdue. Every unpaid payment is named, from the plan before anything is typed, and last month's until they are ticked; then it asks to close that month.
 - **Claude suggests:** the first in a spotlight with its reason, the rest as rows; none are folded. One that repeats the main point is left out.
@@ -220,7 +226,7 @@ The rows are the only list of what is to pay or move. Nothing is named twice.
 
 ## Charts
 
-Greys only, to keep the no-colour rule, but for one slice: what is left on Planning's pie is green, beside the word. Because identity cannot rest on colour, every chart needs a legend or key, a 2px gap between stacked parts, exact values on hover or beside the mark, and a table view of the same figures.
+Greys only, to keep the no-colour rule, except a **pie**: its slices take the five colours in `SLICES` (`components/Pie.tsx`), which tell parts apart and never mean good or bad; past five is grey, and what is left on Planning is green, beside the word. Pointing at a slice or its row in the key (or the arrow keys) lights both, dims the rest and names it in the middle. Because identity cannot rest on colour, every chart needs a legend or key, a 2px gap between stacked parts, exact values on hover or beside the mark, and a table view of the same figures.
 
 ## Not doing
 

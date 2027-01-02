@@ -146,7 +146,9 @@ export function regularPayments(month: string, statements: ReadStatement[], comm
     const [from, to] = [dates[0], dates.at(-1)]
     // Not on a card that was read, not the same every month, paid through a provider, or not running then.
     if (!from || !to || c.variable || c.due_months || c.lender || current.found.has(c.id)) return []
-    if ((c.ends && c.ends < to.slice(0, 7)) || (c.started && c.started > from.slice(0, 7))) return []
+    // A loan's months are the ones its statements are paid in; anything else goes by the day it is charged.
+    const [begins, until] = c.kind === 'installment' ? [month, month] : [from.slice(0, 7), to.slice(0, 7)]
+    if ((c.ends && c.ends < until) || (c.started && c.started > begins)) return []
     const last = earlier.map((m) => past.get(m)!.found.get(c.id)?.charge).find(Boolean) ?? null
     // Its day has not come yet on this statement: it will be on the next.
     if (last && last.date.slice(0, 7) >= addMonths(to.slice(0, 7), -1) && last.date.slice(8) > to.slice(8)) return []

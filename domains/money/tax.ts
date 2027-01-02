@@ -7,7 +7,7 @@
  * Entries are in ringgit as typed; results are in integer sen.
  */
 import { addMonths, lastDay } from '../../core/month.ts'
-import { dayIn, DEFAULT_PAYDAY, isDue, payDate } from './assemble.ts'
+import { amountFor, dayIn, DEFAULT_PAYDAY, isDue, payDate } from './assemble.ts'
 import { transfersFrom } from './accounts.ts'
 import type { ReadStatement } from './regular.ts'
 import type { Account, MonthLog, Setup, TaxEntry, TaxFigure } from './schemas.ts'
@@ -287,7 +287,7 @@ export function foundIn({ year, entries, setup, accounts, logs, today, dismissed
       // Zakat counts once it is ticked as paid; a premium is assumed paid when it falls due.
       const paid = isZakat ? Boolean(log?.settled.includes(c.id)) : isDue(c, month) || Boolean(log && Object.hasOwn(log.amounts, c.id))
       if (!paid) continue
-      total += log?.amounts[c.id] ?? c.amount_rm
+      total += log?.amounts[c.id] ?? amountFor(c, month)
       count += 1
       last = month
     }
@@ -320,7 +320,7 @@ export function foundIn({ year, entries, setup, accounts, logs, today, dismissed
     for (const c of setup.commitments.filter((x) => (x.kind === 'bill' || x.kind === 'subscription') && /internet|unifi|broadband|fib(re|er)/i.test(x.name))) {
       for (const log of logs.filter((l) => l.month.startsWith(`${year}-`) && l.month <= today.slice(0, 7) && l.settled.includes(c.id))) {
         const day = dayIn(log.month, c.due_day ?? lastDay(log.month))
-        add({ key: 'internet:home', relief: 'lifestyle', item: 'Home internet', date: day > today ? today : day, amount_rm: log.amounts[c.id] ?? c.amount_rm, why: `The months your internet bill was ticked as paid. ${internet}` })
+        add({ key: 'internet:home', relief: 'lifestyle', item: 'Home internet', date: day > today ? today : day, amount_rm: log.amounts[c.id] ?? amountFor(c, log.month), why: `The months your internet bill was ticked as paid. ${internet}` })
       }
     }
   }

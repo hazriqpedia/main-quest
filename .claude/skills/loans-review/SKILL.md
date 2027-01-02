@@ -1,6 +1,6 @@
 ---
 name: loans-review
-description: Judge the loans, installments and buy-now-pay-later on the Loans screen - how far along they are, what the Debt score says and why, what they cost, when the user is free, and what the freed money should do. Use when the user asks about loans, installments, SPayLater, debt, paying off early, or being debt-free.
+description: Judge the loans, installments and buy-now-pay-later on the Loans screen - how far along they are, what they take of pay, what they cost, when the user is free, and what the freed money should do. Use when the user asks about loans, installments, SPayLater, debt, paying off early, or being debt-free.
 ---
 
 # Loans review
@@ -13,7 +13,7 @@ Follow `CLAUDE.md`. The result goes into a file the Loans screen shows at the to
 npm run money:loans
 ```
 
-This writes `data/money/loans.facts.json`: what loans take each month and what is still owed, each lender and each plan with its last payment, the month the user is free, what each month's last payments free, the load in each recent month against pay then (so progress is real), the Debt score for the share of pay, money that will be freed, savings plans and accounts, and the public BNPL figures. Also read:
+This writes `data/money/loans.facts.json`: what loans take each month and what is still owed, each lender and each plan with its last payment, the month the user is free, what each month's last payments free, the load in each recent month against pay then (so progress is real), money that will be freed, savings plans and accounts, and the public BNPL figures. Also read:
 
 - `data/about-me.json`: wishes, faith, work worries, home, travel, answers to earlier questions. **Follow it, and never ask again what is answered there.**
 - `docs/reference/bnpl.md`: how buy now, pay later works and what it costs. Quote figures from `bnpl` in the facts, with their `as_of` date.
@@ -25,11 +25,13 @@ This writes `data/money/loans.facts.json`: what loans take each month and what i
 ## 2. Judge: do not follow
 
 - **Progress.** Use `history`: is the load in the closed months coming down, flat or rising? Say it with the figures. A new plan added is a step back; say when it happened. If `progress` is given for a plan, say how far along it is.
-- **The Debt score.** Say what the score is (`loans.debt_score`), what share of pay it comes from (`share_of_pay_pct`), and what would move it: which plan ends when, and what the share and score are after (use `payoff_schedule`; never work out a score yourself, only quote). Compare with the months in `history`.
+- **Share of pay.** Say what share loans take (`share_of_pay_pct`) and which plan ending moves it, from `payoff_schedule`; never work out a share yourself. Compare with the months in `history`. Do not talk of a Debt score: the screen does not show one.
+- **Paid off early** (`cleared` with `settled`). Count it as progress, by name. Never say it saved money unless the records hold the lender's figure, never say it was worth it or that it helps a credit score, and do not praise spending savings without saying what is left of them (`docs/reference/early-settlement.md`).
 - **Cost.** A plan with a monthly fee costs far more than its monthly figure suggests (`docs/reference/bnpl.md`). Where `extra_cost` is given, quote it. Where it is not, say what would let you work it out (the first payment month and the price) rather than guessing. A free short plan should be left to run; a paid plan is worth repaying before a savings amount is raised, if the figures in the records support it.
 - **Stacking.** Name the months with the heaviest load and the month it drops (`payoff_schedule`). Name a lender's combined repayment against its separate plans: one cost, not two.
 - **Bought for someone else** (`for_someone` on a loan: who, and what they usually give back). It is still owed in full and counts in full in the Debt score, because the lender sees it as the user's. Say how much of the load is for others, and check against This month's Other income in `data/money/log/` whether the money really comes back. If it often does not, say so kindly: the plan is counting money that is not arriving. No judgement of the family.
-- **Missing or doubtful.** Plans with no last month (`loans_without_last_month`), a plan that looks like a bill, a lender spelled two ways, plans listed on a statement but not here.
+- **Missing or doubtful.** Plans with no last month (`loans_without_last_month`), a plan that looks like a bill, a lender spelled two ways.
+- **Checked against the bank** (`statement` on each plan). Say what the card statements confirm and by which month's, in one sentence. `agrees` is the only verdict to call checked; null means nothing was compared, and `cannot_tell` is not a yes. For `absent`, ask whether it was paid off. A `differs` is already on the screen with its Update button: mention that figures resting on it may move, and do not quote that plan's last month as certain.
 - **Freed money gets a job.** For each last payment in `payoff_schedule` within the next six months, say where the freed amount could go, tied to something they said they want (the emergency money, Hajj, a trip, learning), in this order: short months first, then Emergency money up to the cushion target, then instalments that cost extra, then dated costs, and only then a higher savings goal. Name the choice, with its trade-off; do not decide.
 - **Challenge choices, not the person.** If a plan clashes with something they said they want, say so, even if they chose it. Disagree with earlier advice, yours included, when the records now say otherwise, and say why.
 - **Be honest about thin records.** A few closed months is not a trend. Say what would make you surer.

@@ -89,8 +89,8 @@ describe('Planning', () => {
     expect(left()).toContain(`${rm(balance_sen)} left`)
     expect(region('Where your pay goes')).toContain(`Take-home${rm(pay_sen)}`)
     // The sum on the side comes to what the large words say.
-    const { payments_sen, loans_sen, everyday_sen, back_sen } = planOf(paths, '2026-10')!.totals
-    const commitments = payments_sen + loans_sen - back_sen
+    const { payments_sen, loans_sen, loans_once_sen, everyday_sen, back_sen } = planOf(paths, '2026-10')!.totals
+    const commitments = payments_sen + loans_sen + loans_once_sen - back_sen
     expect(pay_sen! - commitments - everyday_sen - savings_sen).toBe(balance_sen)
     expect(region('Where your pay goes')).toContain(`All commitments${rm(commitments)}`)
     expect(region('Where your pay goes')).toContain(`Left${rm(balance_sen)}`)

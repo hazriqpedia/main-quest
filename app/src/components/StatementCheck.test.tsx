@@ -22,7 +22,7 @@ it('lists what was matched by amount alone, with the name it was recorded under'
       { date: '2031-03-04', merchant: 'Sample Mart', rawCategory: 'groceries', amountSen: 2000, method: 'card' },
     ],
   })
-  render(<StatementCheck month="2031-03" onRead={() => undefined} statements={[{ card_id: 'demo', card: 'Demo card', attached: true, attached_on: null, check, problem: null }]} />)
+  render(<StatementCheck month="2031-03" onRead={() => undefined} statements={[{ card_id: 'demo', card: 'Demo card', attached: true, attached_on: null, check, problem: null, dates: null, facts_read: false }]} />)
   const list = screen.getByText('Same amount, different name · 1').closest('details')!
   expect(list.open).toBe(false)
   expect(list.textContent).toContain('CONTOH BOOKS')

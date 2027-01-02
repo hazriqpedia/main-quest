@@ -11,9 +11,12 @@ import { checklistOf } from '../../domains/money/checklist.ts'
 import { parseBelanja } from '../../domains/money/parse.ts'
 import { readBelanjaNote } from '../../domains/money/belanja-sync.ts'
 import { preview } from '../../domains/money/pipeline.ts'
-import { statementsOf } from '../../domains/money/statement-file.ts'
-import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog } from '../../domains/money/schemas.ts'
-import type { MonthStates, Records, Summary } from '../shared.ts'
+import { checksOf } from '../../domains/money/checks-file.ts'
+import { saidOf } from '../../domains/money/loan-check.ts'
+import { loanChecks } from '../../domains/money/loan-scan-file.ts'
+import { followsOf, regularFor, statementsOf } from '../../domains/money/statement-file.ts'
+import { accountsFileSchema, logSchema, merchantRulesSchema, setupSchema, type MonthLog, type Setup } from '../../domains/money/schemas.ts'
+import type { MonthStates, Records, StatementFound, Summary } from '../shared.ts'
 import { loansFor, planOf, readLoansView, readPlanView } from './plan.ts'
 
 export class RequestError extends Error {
@@ -118,7 +121,8 @@ export function readRecords(paths: DataPaths, month: string): Records {
   checkMonth(month)
   const read = <T>(path: string, load: () => T) => (existsSync(path) ? load() : null)
   const setup = read(paths.setup, () => readJson(paths.setup, setupSchema))
-  const plan = setup && planOf(paths, month)
+  const log = read(paths.log(month), () => readJson(paths.log(month), logSchema))
+  const plan = setup && planOf(paths, month, log?.amounts)
   return {
     month,
     setup,
@@ -128,7 +132,7 @@ export function readRecords(paths: DataPaths, month: string): Records {
     loans: loansFor(setup, month, plan),
     loansView: readLoansView(paths, month),
     setupVersion: versionOf(paths.setup),
-    log: read(paths.log(month), () => readJson(paths.log(month), logSchema)),
+    log,
     logVersion: versionOf(paths.log(month)),
     goals: read(paths.goals, () => readJson(paths.goals, goalsFileSchema)),
     goalsVersion: versionOf(paths.goals),
@@ -137,12 +141,27 @@ export function readRecords(paths: DataPaths, month: string): Records {
     closed: existsSync(paths.monthFile(month)),
     belanjaBills: readBelanjaNote(paths, month)?.bills ?? [],
     statements: statementsOf(paths, month),
+    statementFound: foundOnStatements(paths, month, setup),
     recent: recentAmounts(paths, month),
     profile: read(paths.profile, () => readJson(paths.profile, profileSchema)),
     profileVersion: versionOf(paths.profile),
     setupSavedOn: savedOn(paths.setup, paths.profile),
     behind: behindOf(paths, month),
     ...summarise(paths, month),
+  }
+}
+
+/** What the month's statements showed, said on This month where they are added. A broken file costs only this. */
+function foundOnStatements(paths: DataPaths, month: string, setup: Setup | null): StatementFound {
+  const none: StatementFound = { follows: [], checks: [], loans: null }
+  if (!setup) return none
+  try {
+    const statements = statementsOf(paths, month).filter((s) => s.attached)
+    if (!statements.some((s) => s.check)) return none
+    const loans = saidOf(loanChecks(paths, setup, month).filter((c) => c.month === month))
+    return { follows: followsOf(paths, month), checks: checksOf(paths, month, statements, regularFor(paths, [month])[month] ?? null), loans: loans ?? null }
+  } catch {
+    return none
   }
 }
 
@@ -291,6 +310,14 @@ export function removeStatement(paths: DataPaths, month: string, card: unknown, 
     const prefix = historyPrefix(path)
     for (const name of readdirSync(paths.history)) if (name.startsWith(prefix) && name.endsWith('.pdf')) rmSync(join(paths.history, name))
   }
+  // What was read from it beside its lines goes with it: kept in history unless the file is to go for good.
+  const facts = paths.statementFacts(month, card as string)
+  if (!forGood) backUp(paths, facts)
+  else if (existsSync(paths.history)) {
+    const prefix = historyPrefix(facts)
+    for (const name of readdirSync(paths.history)) if (name.startsWith(prefix) && name.endsWith('.json')) rmSync(join(paths.history, name))
+  }
+  rmSync(facts, { force: true })
   rmSync(path, { force: true })
 }
 

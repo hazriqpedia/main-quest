@@ -7,7 +7,7 @@ import { purchasesOf } from './habits-file.ts'
 import { scanLoans } from './loan-scan.ts'
 import type { RegularPayments } from './regular.ts'
 import { checkedFileSchema, setupSchema, type CheckedFile } from './schemas.ts'
-import { readStatements, type CardStatement } from './statement-file.ts'
+import { followsOf, readStatements, type CardStatement } from './statement-file.ts'
 
 export const readChecked = (paths: DataPaths): CheckedFile =>
   existsSync(paths.checked) ? readJson(paths.checked, checkedFileSchema) : { schema_version: 1, checked: [] }
@@ -17,7 +17,7 @@ export function checksOf(paths: DataPaths, month: string, statements: CardStatem
   const setup = readJson(paths.setup, setupSchema)
   // The Loans screen's own scan, on this month's statements only, so both screens say the same.
   const { read } = readStatements(paths, [month], setup.cards)
-  const { add } = scanLoans({ month, commitments: setup.commitments, statements: read, purchases: purchasesOf(paths, []), report: null })
+  const { add, fix } = scanLoans({ month, commitments: setup.commitments, statements: read, purchases: purchasesOf(paths, []), report: null })
   return checksFor({
     month,
     statements: read.flatMap(({ card_id, charges }) => {
@@ -26,7 +26,10 @@ export function checksOf(paths: DataPaths, month: string, statements: CardStatem
     }),
     regular,
     loans: add.filter((a) => /^(card|later):/.test(a.key)),
+    fixes: fix,
     commitments: setup.commitments,
+    follows: followsOf(paths, month),
+    cardNames: Object.fromEntries(setup.cards.map((c) => [c.id, c.name])),
     done: readChecked(paths).checked.filter((c) => c.month === month).map((c) => c.key),
   })
 }

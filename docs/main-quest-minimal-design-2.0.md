@@ -8,7 +8,7 @@ Examples below are invented.
 
 **Say the answer large, list the rest in rows, put what needs a tap on the side, and leave nothing blank.**
 
-- Minimal, dark, greys. Colour only for trouble (section 7).
+- Minimal, dark, greys. Colour only for trouble, and to tell the slices of a pie apart (section 7).
 - Remove before adding. Say each thing once.
 - The most looked-for figure is visible without a tap or a scroll.
 - Few words. A figure and a short label beat a sentence.
@@ -195,7 +195,7 @@ Build Claude's view with `Verdict`: a title with the `ai` symbol, then Refresh, 
 
 ## 7. Colour
 
-Greys carry everything. Colour means something needs attention, and is always next to words that say the same.
+Greys carry everything. Colour means something needs attention, and is always next to words that say the same. The one exception is a pie and its key, where five colours only tell parts apart (`SLICES` in `Pie.tsx`).
 
 | Colour | Means | Examples | Class |
 |---|---|---|---|
@@ -267,7 +267,9 @@ One symbol means one thing across the app. A new meaning gets a new symbol in `i
 
 ## 10. Controls
 
-**Dashed means not saved.** Something being tried is drawn with a dashed outline, over what is real, and its panel says so. It has Keep and Drop, and Undo after Keep. Nothing is written until Keep.
+**Dashed means not saved.** Something being tried is drawn with a dashed outline, over what is real, and its panel says so. It has Keep and Drop, and Undo after Keep. Nothing is written until Keep. A try that can only happen outside the app (paying a lender early) has Drop and no Keep, and its panel says where to record it once done.
+
+**A line a month** draws what is coming: only the months where something changes, each with a bar, and a long quiet stretch as one line (Planning, Loans).
 
 **A thin line** under the header keeps a page's answer in view once the large words have scrolled away (Planning). Only where the answer changes as you type.
 
@@ -302,7 +304,7 @@ The gleam, the firework, on This month the tick stroking in and the count rising
 3. Everything that needs a tap is in To do (or Next up), once.
 4. No name or figure is said twice without a reason.
 5. No column ends far above the other; no folded row without its figure. Every section has its symbol.
-6. Every colour is red, amber or the rare green, with words.
+6. Every colour is red, amber or the rare green, with words, or a slice of a pie.
 7. It works with no data, little data and a lot.
    Each card's tone matches its job.
 8. Put beside Savings: titles, symbols, rows and Claude's view match.
@@ -322,7 +324,8 @@ The gleam, the firework, on This month the tick stroking in and the count rising
 | Review | Yes. The month score is in the corner once a month has ended. The month ahead is its raised card, and the only white button starts a month with nothing entered |
 | This month | Yes. The corner counts what is paid or moved, while the month is open. The rows are the list, so To do holds only what has no row |
 | Planning | Yes. No score: editing the plan would raise it with nothing changed in life. The large words are what a usual month leaves |
-| Loans, Credit, Finance › Year, Life › Year, Career | Not yet |
+| Loans | Yes. No score: a count of payments made comes from the calendar, and the Debt score restates the share of pay |
+| Credit, Finance › Year, Life › Year, Career | Not yet |
 | Health | Yes. No score: the way to a goal reads 0 for weeks and moves with water. The large words are the history while earlier losses came back, else the weight |
 | Dashboard | Yes. Widget-like: two month tiles under the header. To do stays in the main column, as it is the list the page is about; its dated rows are large |
 

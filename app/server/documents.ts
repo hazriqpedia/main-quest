@@ -3,12 +3,13 @@
  * this Mac (`core/pdf-text.ts`), only what is needed is kept and the rest hidden (`domains/money/redact.ts`),
  * and if anything private is still in the text, nothing is sent. There is no way round it that sends the file.
  */
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { z } from 'zod'
-import { readJson } from '../../core/files.ts'
+import { readJson, sha256 } from '../../core/files.ts'
 import type { DataPaths } from '../../core/paths.ts'
 import type { PdfPage, PdfReader } from '../../core/pdf-text.ts'
 import { leaksIn, redactCredit, redactStatement, type Redacted } from '../../domains/money/redact.ts'
+import { factsFrom, statementFactsSchema } from '../../domains/money/statement-facts.ts'
 import type { SentPreview } from '../shared.ts'
 import { privateTerms } from './credit.ts'
 import { RequestError, save, versionOf } from './records.ts'
@@ -35,6 +36,15 @@ function sendable({ text, rows, kept }: Redacted, terms: string[], identity: str
 export async function statementToSend(paths: DataPaths, month: string, card: string, read: PdfReader, signal: AbortSignal): Promise<SentPreview> {
   const terms = privateTerms(paths)
   return sendable(redactStatement(await pagesOf(paths.statementPdf(month, card), read, signal), terms), terms)
+}
+
+/** Its dates and instalment table, kept on this Mac. Asks nothing of Claude and sends nothing. */
+export async function keepStatementFacts(paths: DataPaths, month: string, card: string, read: PdfReader, signal: AbortSignal, now = new Date()): Promise<void> {
+  const pdf = paths.statementPdf(month, card)
+  const pages = await pagesOf(pdf, read, signal)
+  const facts = { schema_version: 1 as const, source_sha: sha256(readFileSync(pdf)), read_on: now.toLocaleDateString('en-CA'), ...factsFrom(pages, privateTerms(paths)) }
+  const path = paths.statementFacts(month, card)
+  save(paths, path, statementFactsSchema.parse(facts), versionOf(path))
 }
 
 export async function creditToSend(paths: DataPaths, date: string, read: PdfReader, signal: AbortSignal): Promise<SentPreview> {
