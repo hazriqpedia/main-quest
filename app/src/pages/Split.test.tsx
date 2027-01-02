@@ -139,9 +139,31 @@ describe('one bill', () => {
     expect(screen.getByText(/Missing an item or tax\?/)).toBeTruthy()
     expect(screen.getByText('Does not add up yet: Dinner')).toBeTruthy()
     await waitFor(() => expect(saved().receipts[0]!.items[1]!.splits).toEqual({ a: 10, b: 20, c: -5.5 }), { timeout: 2000 })
-    fireEvent.click(screen.getByRole('button', { name: 'Use RM 102.85' }))
-    expect(screen.getByText('✓ Adds up')).toBeTruthy()
-    expect((screen.getByLabelText('Total on the receipt, Dinner') as HTMLInputElement).value).toBe('102.85')
+  })
+
+  it('totals a receipt by itself while no printed total is typed, without saying it was checked', async () => {
+    keep(bill({ receipts: [{ ...bill().receipts[0]!, expectedTotal: 0 }] }))
+    await open()
+    const box = screen.getByLabelText('Total on the receipt, Dinner') as HTMLInputElement
+    expect([box.value, box.placeholder]).toEqual(['', '108.90'])
+    expect(screen.getByText(/^Added up for you/)).toBeTruthy()
+    expect(screen.queryByText('✓ Adds up')).toBeNull()
+    fireEvent.blur(type('Murtabak, Ben', '10'))
+    expect(box.placeholder).toBe('119.90')
+    await waitFor(() => expect(saved().receipts[0]!.items[1]!.splits.c).toBe(10), { timeout: 2000 })
+    expect(saved().receipts[0]!.expectedTotal).toBe(0)
+  })
+
+  it('goes on adding up after "Use", so an item added later is not "too much"', async () => {
+    keep(bill({ receipts: [{ ...bill().receipts[0]!, expectedTotal: 88 }] }))
+    await open()
+    const box = () => screen.getByLabelText('Total on the receipt, Dinner') as HTMLInputElement
+    fireEvent.click(screen.getByRole('button', { name: 'Use RM 108.90' }))
+    expect([box().value, box().placeholder]).toEqual(['', '108.90'])
+    fireEvent.blur(type('Murtabak, Ben', '10'))
+    expect(box().placeholder).toBe('119.90')
+    expect(screen.queryByText(/too much/)).toBeNull()
+    expect(screen.queryByText(/^Does not add up yet/)).toBeNull()
   })
 
   it('keeps what is not an amount in the field, unsaved', async () => {
@@ -309,6 +331,14 @@ describe('the picture', () => {
   it('holds no linked image, so nothing is fetched for it', () => {
     const { container } = render(<Picture ref={{ current: null }} bill={bill()} />)
     expect(container.querySelector('img, image, [href]')).toBeNull()
+  })
+
+  it.each(['mark', 'wordmark'])('draws the %s as the logo file has it', (file) => {
+    const { container } = render(<Picture ref={{ current: null }} bill={bill()} />)
+    const drawnPaths = [...container.querySelectorAll('path')].map((p) => p.getAttribute('d'))
+    const logo = [...readFileSync(join(import.meta.dirname, `../../../assets/logo/${file}.svg`), 'utf8').matchAll(/ d="([^"]+)"/g)].map((m) => m[1])
+    expect(logo.length).toBeGreaterThan(0)
+    expect(drawnPaths).toEqual(expect.arrayContaining(logo))
   })
 })
 

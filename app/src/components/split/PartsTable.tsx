@@ -21,11 +21,11 @@ const FIXED = 'sticky left-0 z-10 bg-[#09090b]'
 const RULE = '[&>*]:shadow-[inset_0_-1px_0_#3f3f46]'
 const FIGURE = 'px-3 py-1.5 text-right text-sm tabular-nums'
 
-/** Whether the receipt matches the paper, and what to do when it does not. */
+/** What the receipt comes to, kept up to date until the paper's own total is typed; then whether the two match. */
 function PrintedTotal({ name, sums, onSave }: { name: string; sums: ReceiptSums; onSave: (rm: number) => void }) {
   const off = sums.difference_sen
-  /** Started again when the button fills it in, and never while someone types in it. */
-  const [filled, setFilled] = useState(0)
+  /** Started again when the button empties it, and never while someone types in it. */
+  const [emptied, setEmptied] = useState(0)
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs text-zinc-500">
       {sums.state === 'does_not' && off !== null && (
@@ -34,13 +34,14 @@ function PrintedTotal({ name, sums, onSave }: { name: string; sums: ReceiptSums;
             <span className="font-medium text-red-400">{off > 0 ? `${rm(off)} short.` : `${rm(-off)} too much.`}</span>
             {off > 0 ? ' Missing an item or tax?' : ' Missing a discount? Type it with a minus.'}
           </span>
-          {sums.total_sen > 0 && <button type="button" className={`${quiet} underline decoration-zinc-700 underline-offset-4`} onClick={() => { onSave(sums.total_sen / 100); setFilled((n) => n + 1) }}>Use {rm(sums.total_sen)}</button>}
+          {sums.total_sen > 0 && <button type="button" className={`${quiet} underline decoration-zinc-700 underline-offset-4`} onClick={() => { onSave(0); setEmptied((n) => n + 1) }}>Use {rm(sums.total_sen)}</button>}
         </>
       )}
       {sums.state === 'adds_up' && <span className="text-zinc-300">✓ Adds up{off ? `, ${Math.abs(off)} sen apart` : ''}</span>}
+      {sums.state === 'not_checked' && <span>Added up for you. Type the printed total to check it.</span>}
       <span className="flex items-center gap-2">
         Total on the receipt
-        <AmountInput key={filled} boxed sen={sums.printed_sen ?? 0} placeholder="0.00" label={`Total on the receipt, ${name}`} onSave={(sen) => onSave((sen ?? 0) / 100)} />
+        <AmountInput key={emptied} boxed sen={sums.printed_sen ?? 0} placeholder={sums.total_sen === 0 ? '0.00' : cell(sums.total_sen)} className={sums.state === 'not_checked' ? 'placeholder:text-zinc-300!' : ''} label={`Total on the receipt, ${name}`} onSave={(sen) => onSave((sen ?? 0) / 100)} />
       </span>
     </div>
   )

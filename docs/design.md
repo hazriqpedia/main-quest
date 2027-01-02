@@ -177,8 +177,8 @@ Nothing in the app tells the user to open a terminal. Under each Claude view one
 
 Only these three:
 
-1. **Mark** (`assets/logo/mark.svg`): an 8-bit sword on a 16×16 grid. Also the favicon.
-2. **Wordmark** (`assets/logo/wordmark.svg`): "MAIN QUEST" in pixel blocks. In the header and README only. `banner.svg` is the version with its own background.
+1. **Mark** (`assets/logo/mark.svg`): an 8-bit sword on a 16×16 grid. Also the favicon, and before the wordmark on the picture of a shared bill.
+2. **Wordmark** (`assets/logo/wordmark.svg`): "MAIN QUEST" in pixel blocks. In the header, the README and the picture of a shared bill only. `banner.svg` is the version with its own background.
 3. **XP bar** for goal progress (on Savings): 10 square segments, 3px gaps, zinc-100 filled, zinc-800 empty. Fill `floor(percent / 10)` segments, so it never overstates, and always show the real numbers beside it.
 
 Pixel art is scaled by whole multiples (16, 32, 48 for the mark; heights 7, 14, 21 for the wordmark) so edges stay sharp.
