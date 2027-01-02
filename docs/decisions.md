@@ -203,7 +203,6 @@ A review of Start 2027 from the user's, product and screen side. It was a carry-
 - **Your year still lists only goals reached.** It gained the theme and the Someday count, not a list of what was missed.
 - **Left for later:** ticking off a first step and the quarterly check-in (roadmap 2027, from the end of March).
 
-
 ## 2026-12-20 (Claude drafts the year from every year)
 
 Choosing a year's theme and goals from a blank list is the hard part, and last year alone hides what keeps coming back.
@@ -709,3 +708,18 @@ Reviewed by `product-owner`, `financial-advisor` and `designer`. The same bills 
 - **Dependabot's small npm updates merge once `check` passes** (the user's choice; before this every update was merged by hand). A rule on `main` requires `check`.
 - **The risk taken:** a bad release could reach `main` unseen and run on this Mac after a pull and install. The seven-day wait and blocked install scripts lower it.
 - **Still by hand:** major versions, vitest and its coverage tool, and GitHub Actions.
+
+## 2027-01-02 (Planning in 2.0)
+
+Reviewed by `product-owner`, `financial-advisor`, `designer`, `data-scientist` and `security`. The page was a form for one usual month: it showed the balance twice, hid the coming months and saved every try.
+
+- **Everyday spending is open, the rest folded** (the user's choice). It is the only part that is a guess.
+- **Months ahead is a line a month with what would be spare by then** (the user's choice, after seeing six columns of nearly one height and then a timeline of mostly empty rows).
+- **The side column sums a usual month** (the user asked): a pie of take-home, all commitments in total and what is left. It repeats the rows' totals, which elsewhere is avoided.
+- **The large words are what a usual month leaves** (the user's choice), with no score.
+- **Dated costs can be written here** (the user's choice). They are named beside a month and never taken off its figure, since one may already be a planned payment.
+- **The month score counts only a guess that stood when the month began** (`data/money/event-guesses.json`), so a date added late cannot excuse overspending. A month with no log keeps the current cost. This is formula 5 (`data-scientist`): what counts as usual changed, though no weight or curve did. With no log, and so for every month before it, the figures come out as they did.
+- **A change can be tried before it is saved.** Keep writes it once; Undo puts it back. A saving that starts later is kept once its month has come, since savings have no start month.
+- **Guessing your usual first is allowed here,** though it was turned down before a sync on This month: it changes nothing and is only said after an amount is typed.
+- **A kind is compared with its usual after six full months,** and marked when the two are more than RM 50 apart with four in five months on one side (was two thirds; `data-scientist`).
+- **Fun, chosen by the user:** how close you came, money coming free, a cost in months, guess first.

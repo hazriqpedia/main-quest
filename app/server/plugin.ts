@@ -41,6 +41,8 @@ import { readCredit, removeCreditPdf, saveCredit, saveCreditPdf } from './credit
 import { markChecked } from './checked.ts'
 import { answerSuggestion } from './suggestions.ts'
 import { decideReceipt, readReceiptsFor } from './receipts.ts'
+import { saveEvents } from './events.ts'
+import { readPlanReal } from './plan.ts'
 import { checkRead, checkWrite } from './security.ts'
 
 const DEMO = join(import.meta.dirname, '..', '..', '.demo')
@@ -110,6 +112,8 @@ async function readBody(request: AsyncIterable<unknown>, limit = MAX_BODY): Prom
  *   GET  /api/splits               bills shared with friends; PUT /api/split {value, version, replace?} saves one, POST /api/split-remove {id, version}
  *   GET  /api/coffee               bags, cups at cafés and the grams in a cup; PUT /api/coffee-bag | coffee-cafes | coffee-settings {value, version}, POST /api/coffee-bag-remove {id, version}
  *   GET  /api/things               what is to be bought and what is owned; PUT /api/things {value, version} saves all of it
+ *   GET  /api/plan-real            what was spent by kind in each complete month, for Planning
+ *   PUT  /api/events               dated costs typed on Planning: {events, version}; the goals beside them are left as they are
  *   PUT  /api/setup | profile | log | belanja   (log and belanja answer with new totals)
  *   POST /api/belanja-sync         pull a month from Belanja through Claude and say what would change: {month, save_new?}
  *   POST /api/belanja-sync/apply   save what was pulled, once the person has seen it: {month}
@@ -159,6 +163,7 @@ export function localApi(): Plugin {
             return send(200, readConversation(paths, url.pathname.slice('/assist/'.length)))
           }
           if (route === 'GET /records') return send(200, readRecords(paths, month))
+          if (route === 'GET /plan-real') return send(200, readPlanReal(paths))
           if (route === 'GET /loan-scan') {
             if (!isMonth(month)) return send(400, { error: 'Give a month, like ?month=2026-11.' })
             return send(200, loanScan(paths, month))
@@ -308,6 +313,7 @@ export function localApi(): Plugin {
             const seen = month ? readRecords(paths, month) : null
             return send(200, { version, plan: seen?.plan ?? null, planView: seen?.planView ?? null, loans: seen?.loans ?? null, loansView: seen?.loansView ?? null })
           }
+          if (route === 'PUT /events') return send(200, saveEvents(paths, body.events, body.version))
           if (route === 'PUT /shops') {
             return send(200, { version: saveShops(paths, body.value, body.version) })
           }

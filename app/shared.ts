@@ -392,6 +392,14 @@ export interface BelanjaSyncResult {
 export type MonthStates = Record<string, 'closed' | 'open'>
 export type Profile = z.infer<typeof profileSchema>
 
+/** Behind `GET /api/plan-real`. */
+export interface PlanRealData {
+  /** Purchases by kind of each month whose records are complete, bills left out. */
+  full: { month: string; categories: Record<string, number> }[]
+  /** The latest closed month's everyday plan beside what was spent. */
+  closeness: { month: string; planned_sen: number; spent_sen: number } | null
+}
+
 export interface Records {
   /** Accounts a saving can be linked to. */
   accounts: { id: string; name: string; unit: 'RM' | 'g' }[]
@@ -401,6 +409,7 @@ export interface Records {
   log: MonthLog | null
   logVersion: string | null
   goals: z.infer<typeof goalsFileSchema> | null
+  goalsVersion: string | null
   /** Null when no export has been added for the month. */
   belanjaRows: number | null
   /** The day that export was added or last replaced. */

@@ -5,6 +5,7 @@ import type { Goal } from '../../core/schemas.ts'
 import { cardDueDate, dayIn, savingKey } from './assemble.ts'
 import { markBills } from './bill-match.ts'
 import type { Categorized } from './categorize.ts'
+import { allowedRm, type Guess } from './event-guesses.ts'
 import { categoryUsual, type MonthSpend } from './usual.ts'
 import type { ClosedMonth, DraftMonth, Flag, Snapshot } from './schemas.ts'
 
@@ -170,12 +171,12 @@ function upcomingEvents(month: string, snapshot: Snapshot): DraftMonth['upcoming
  * Expected cost of the events dated in the month. Not renewals: those are bills, never shop spending.
  * A yearly one may already have been moved on to next year by the time the month is closed.
  */
-function eventsIn(month: string, snapshot: Snapshot): number {
+function eventsIn(month: string, snapshot: Snapshot, guesses: Guess[] | undefined): number {
   const nextYear = addMonths(month, 12)
   return sum(
     snapshot.events
       .filter((e) => e.date.startsWith(`${month}-`) || (e.yearly && e.date.startsWith(`${nextYear}-`)))
-      .map((e) => toSen(e.estimated_cost_rm ?? 0)),
+      .map((e) => toSen(allowedRm(month, e, guesses))),
   )
 }
 
@@ -210,6 +211,8 @@ export interface ComputeInput {
   history: ClosedMonth[]
   /** Purchases by kind of every earlier month with complete records, closed or not. */
   full?: MonthSpend[]
+  /** When each dated cost was guessed, so a late guess is not allowed for. */
+  guesses?: Guess[] | undefined
 }
 
 export type MonthNumbers = Pick<
@@ -246,7 +249,7 @@ function cardTotals(snapshot: Snapshot): DraftMonth['cards'] {
   })
 }
 
-export function computeMonth({ month, transactions, snapshot, history, full }: ComputeInput): MonthNumbers {
+export function computeMonth({ month, transactions, snapshot, history, full, guesses }: ComputeInput): MonthNumbers {
   const rows = transactions ?? []
   const commitments = commitmentStatus(month, snapshot)
   const inMonth = markBills(rows.filter((t) => t.date.startsWith(`${month}-`)), commitments)
@@ -417,7 +420,7 @@ export function computeMonth({ month, transactions, snapshot, history, full }: C
     }
   }
 
-  const events = eventsIn(month, snapshot)
+  const events = eventsIn(month, snapshot, guesses)
 
   return {
     spending,

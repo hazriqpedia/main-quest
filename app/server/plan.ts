@@ -6,12 +6,26 @@ import { loansBasis } from '../../domains/money/loans-facts.ts'
 import { loansOf } from '../../domains/money/loans.ts'
 import { planBasis } from '../../domains/money/plan-facts.ts'
 import { planFor, type Plan } from '../../domains/money/plan.ts'
-import { loansViewSchema, planViewSchema, setupSchema, type Setup } from '../../domains/money/schemas.ts'
+import { loansViewSchema, planViewSchema, setupSchema, snapshotSchema, type Setup } from '../../domains/money/schemas.ts'
 import { lastStatements } from '../../domains/money/statement-file.ts'
-import type { PlanViewData } from '../shared.ts'
+import { fullSpending } from '../../domains/money/habits-file.ts'
+import { closedMonths } from '../../domains/money/pipeline.ts'
+import { howClose } from '../../domains/money/plan-real.ts'
+import type { PlanRealData, PlanViewData } from '../shared.ts'
 
 export function planOf(paths: DataPaths, month: string) {
   return existsSync(paths.setup) ? planFor(readJson(paths.setup, setupSchema), month, lastStatements(paths, month)) : null
+}
+
+/** What was really spent, month by month, for Planning to set beside the plan. Read apart: it opens every export. */
+export function readPlanReal(paths: DataPaths): PlanRealData {
+  if (!existsSync(paths.setup)) return { full: [], closeness: null }
+  const closed = closedMonths(paths)
+  const kept = closed.map((m) => {
+    const file = paths.snapshot(m.month)
+    return { ...m, everyday: existsSync(file) ? readJson(file, snapshotSchema).everyday : undefined }
+  })
+  return { full: fullSpending(paths, closed, readJson(paths.setup, setupSchema).commitments), closeness: howClose(kept) }
 }
 
 /** Loans from the same setup and plan Planning reads, so the two can never disagree. */

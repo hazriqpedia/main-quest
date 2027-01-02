@@ -92,6 +92,8 @@ export interface Plan {
       status: 'current' | 'upcoming' | 'paused' | 'finished'
       /** Yearly or occasional payments spread over twelve months. */
       monthly_sen: number
+      /** What it comes to in a year at this amount. */
+      yearly_sen: number
       /** Installments with an end month: payments left, from this month or from the first payment if that is later. */
       left: { months: number; sen: number } | null
       /** What someone else usually gives back for it, spread like `monthly_sen`. Zero when it is all yours. */
@@ -152,7 +154,15 @@ export interface Plan {
    * they fall due, finished installments gone, new ones from their first payment. `due` names what
    * lands only then: yearly payments, and purchases paid in one go.
    */
-  forecast: { month: string; left_sen: number | null; due: string[]; finished: string[]; freed_sen: number }[]
+  forecast: {
+    month: string
+    left_sen: number | null
+    due: string[]
+    /** Every payment that lands in this month and not in every month, at its full amount. */
+    lands: { name: string; sen: number }[]
+    finished: string[]
+    freed_sen: number
+  }[]
   /**
    * After this month, to the December of the last month in `forecast`: the months the plan does not
    * cover, even with what the months before them leave. Null without pay or everyday spending.
@@ -228,13 +238,14 @@ const CARD_PARTS: [string, (c: Commitment) => boolean][] = [
  * How much of each month nothing covers: a yearly bill is no trouble when the months before it leave
  * enough, so what is left is carried forward, starting from nothing.
  */
-export function uncovered(months: { month: string; left_sen: number }[]): { month: string; short_sen: number }[] {
+export function uncovered(months: { month: string; left_sen: number }[]): { month: string; short_sen: number; kept_sen: number }[] {
   let kept = 0
   return months.map(({ month, left_sen }) => {
     kept += left_sen
     const short_sen = Math.max(-kept, 0)
     kept = Math.max(kept, 0)
-    return { month, short_sen }
+    /** `kept_sen`: what this month and those before it still leave afterwards. */
+    return { month, short_sen, kept_sen: kept }
   })
 }
 
@@ -244,7 +255,9 @@ function shortOf(setup: Setup, month: string): Plan['short'] {
   const coming = forecastTo(setup, month, through).slice(1)
   const known = coming.flatMap((m) => (m.left_sen === null ? [] : [{ month: m.month, left_sen: m.left_sen }]))
   if (known.length < coming.length) return null
-  const months = uncovered(known).filter((m) => m.short_sen > 0)
+  const months = uncovered(known)
+    .filter((m) => m.short_sen > 0)
+    .map(({ month, short_sen }) => ({ month, short_sen }))
   return { through, months, total_sen: sum(months.map((m) => m.short_sen)) }
 }
 
@@ -264,6 +277,7 @@ function forecastOf(setup: Setup, month: string, count = AHEAD_MONTHS): Plan['fo
       month: at,
       left_sen: pay ? toSen(pay.net_rm) - sum(due.map((c) => toSen(c.amount_rm) - Math.min(toSen(c.for_someone?.back_rm ?? 0), toSen(c.amount_rm)))) - everyMonth - everyday : null,
       due: due.filter((c) => isOnce(c) || (c.due_months && c.due_months.length <= 2)).map((c) => c.name),
+      lands: due.filter((c) => isOnce(c) || (c.due_months && c.due_months.length < 12)).map((c) => ({ name: c.name, sen: toSen(c.amount_rm) })),
       finished: finished.map((c) => c.name),
       freed_sen: sum(finished.map((c) => toSen(c.amount_rm))),
     }
@@ -287,8 +301,8 @@ function checksOf(setup: Setup, plan: Omit<Plan, 'checks'>): Plan['checks'] {
       add(`under_${card.id}`, `${card.name} is planned at ${rm(estimate_sen)}, but ${said} ${rm(last.sen)}.`)
     }
   }
-  // Saving more is no advice for a plan that some months cannot carry already.
-  const short = plan.budget && !plan.short?.months.length ? plan.budget.savings_sen - savings_sen : 0
+  // Saving more is no advice for a plan that some months cannot carry, or whose months are not known.
+  const short = plan.budget && plan.short && !plan.short.months.length ? plan.budget.savings_sen - savings_sen : 0
   if (short > 0) add('savings', `Savings are ${rm(short)} short of your ${setup.budget.savings}% target.`)
   const pay = plan.totals.pay_sen
   for (const part of plan.split?.parts ?? []) {
@@ -367,6 +381,7 @@ export function planFor(setup: Setup, month: string, lastStatements: LastStateme
     commitments[c.id] = {
       status: finished ? 'finished' : !c.active ? 'paused' : upcoming ? 'upcoming' : 'current',
       monthly_sen: spread(amount),
+      yearly_sen: amount * (c.due_months?.length ?? 12),
       left: months === null ? null : { months, sen: amount * months },
       back_sen: spread(Math.min(toSen(c.for_someone?.back_rm ?? 0), amount)),
     }

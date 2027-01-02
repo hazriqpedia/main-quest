@@ -27,6 +27,7 @@ const PAST_THING_SHOP = ['Magrathea', 'Supplies'].join(' ')
 const SERIAL = ['ZX', 'QQ', 'PLUGH'].join('-')
 const PAID = ['6', '7.85'].join('')
 const RELATIVE_SHOP = ['Warung', 'Pak', 'Contoh'].join(' ')
+const OUTING = ['Beeblebrox', 'Reunion'].join(' ')
 // Small figures with sen, below what counts as distinctive anywhere in a file.
 const BILL = ['1', '31.40'].join('')
 const PURCHASE = ['4', '7.30'].join('')
@@ -90,6 +91,14 @@ describe('guard', () => {
   it('takes a size such as 1024 for code, even when the data holds it', () => {
     write('data/money.md', 'Paid 65536 here\n')
     expect(commit('src/size.ts', 'export const MAX = 65536 * 2\n').status).toBe(0)
+  })
+
+  it('looks for the name of a dated cost, now or in an earlier copy', () => {
+    write('data/goals.json', JSON.stringify({ events: [{ name: OUTING }] }))
+    expect(commit('docs/note.md', `Saving for ${OUTING}.\n`).status).not.toBe(0)
+    rmSync(join(repo, 'data/goals.json'))
+    write('data/history/goals.2030-01-01.json', JSON.stringify({ events: [{ name: OUTING }] }))
+    expect(commit('docs/note.md', `Saving for ${OUTING}.\n`).status).not.toBe(0)
   })
 
   it('lets ordinary files through', () => {

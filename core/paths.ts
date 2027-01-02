@@ -23,6 +23,8 @@ export function dataPaths(root = configuredDataFolder()) {
     history: join(base, 'history'),
     setup: join(money, 'setup.json'),
     goals: join(base, 'goals.json'),
+    /** What each dated cost was guessed at, and when; only added to. */
+    eventGuesses: join(money, 'event-guesses.json'),
     accounts: join(base, 'accounts.json'),
     /** Goals by year, what happened, learning and wins; Claude's view of them and its facts. */
     life: join(base, 'life.json'),

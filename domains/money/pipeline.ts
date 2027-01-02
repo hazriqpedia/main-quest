@@ -24,6 +24,7 @@ import type { SavingsAccount } from './savings.ts'
 import { savingsInsights, savingsTodos } from './savings-insights.ts'
 import { adviceFacts, age, usualSpending } from './insights.ts'
 import { planFacts } from './plan-facts.ts'
+import { logGuesses, readGuesses } from './event-guesses-file.ts'
 import { extraCosts } from './loans.ts'
 import { loansFacts } from './loans-facts.ts'
 import { taxFacts } from './tax-facts.ts'
@@ -147,6 +148,7 @@ function build(paths: DataPaths, month: string, now: Date): { record: DraftMonth
       snapshot: inputs,
       history: closedMonths(paths),
       full: fullSpending(paths, closedMonths(paths), setup.commitments),
+      guesses: readGuesses(paths),
     }),
   }
 
@@ -479,7 +481,9 @@ export function writePlanFacts(paths: DataPaths, now = new Date()) {
     .sort()
     .slice(-6)
     .flatMap((m) => paidStatements(paths, m))
-  const result = { today: date, ...planFacts({ month, setup, last: lastStatements(paths, month), worked, months, statements }) }
+  const events = existsSync(paths.goals) ? readJson(paths.goals, goalsFileSchema).events : []
+  const full = fullSpending(paths, closedMonths(paths), setup.commitments)
+  const result = { today: date, ...planFacts({ month, setup, last: lastStatements(paths, month), worked, months, statements, events, full }) }
   writeJson(paths.planFacts, result)
   return result
 }
@@ -617,6 +621,8 @@ export function close(
   writeJson(paths.review(month), review)
   if (previous) writeJson(target, record)
   else writeJsonOnce(target, record)
+  // Catches a dated cost edited by hand or by an older copy of the app.
+  logGuesses(paths, inputs.events, inputs.events, today(now), false)
   rebuildState(paths, now)
   return record
 }

@@ -1,6 +1,7 @@
 /** `money/setup.json` as a form. Setup and Planning each edit their part of the same file. */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { savingKey } from '../../domains/money/assemble.ts'
+import { planFor } from '../../domains/money/plan.ts'
 import type { Category } from '../../domains/money/categories.ts'
 import { DEFAULT_BUDGET } from '../../domains/money/schemas.ts'
 import type { Share } from '../../domains/money/plan.ts'
@@ -343,8 +344,12 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
   const [loans, setLoans] = useState<Loans | null>(null)
   const [loansView, setLoansView] = useState<PlanViewData>()
   const [accounts, setAccounts] = useState<Records['accounts']>([])
+  /** The setup as typed, which may be ahead of what is saved. A half-typed amount keeps the last good one. */
+  const [draft, setDraft] = useState<SetupData | null>(null)
+  const [events, setEvents] = useState<NonNullable<Records['goals']>['events']>([])
   const [error, setError] = useState<string>()
   const version = useRef<string | null>(null)
+  const goalsVersion = useRef<string | null>(null)
   /** As last loaded or saved. */
   const before = useRef<SetupData | null>(null)
   const ids = useRef(new Map<string, string>())
@@ -361,13 +366,16 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
         setLoans(records.loans)
         setLoansView(records.loansView)
         setAccounts(records.accounts)
+        setDraft(records.setup)
+        setEvents(records.goals?.events ?? [])
+        goalsVersion.current = records.goalsVersion
         setMoney(toMoney(records.setup, records.accounts))
         loaded.current?.(records)
       })
       .catch((reason: Error) => setError(reason.message))
   }, [month])
 
-  const { status, queue } = useAutosave<MoneyForm>(async (form) => {
+  const { status, queue, flush } = useAutosave<MoneyForm>(async (form) => {
     const { value, problem } = toSetup(form, ids.current, before.current)
     const request = api<{ version: string; plan: Plan | null; planView: PlanViewData | null; loans: Loans | null; loansView: PlanViewData | null }>('setup', { method: 'PUT', month, body: { value, version: version.current } })
     writing = request
@@ -389,11 +397,43 @@ export function useSetupForm(month: string, onLoad?: (records: Records) => void)
     const updated = followBills({ ...money!, ...next })
     setMoney(updated)
     queue(updated)
+    try {
+      // A copy of the ids: working it out must not settle a new row's id.
+      setDraft(toSetup(updated, new Map(ids.current), before.current).value)
+    } catch {
+      // Not readable yet; the save says why.
+    }
+  }
+
+  /** The plan of what is typed, worked out here so it moves with each key. */
+  const live = useMemo(
+    () => (draft && planFor(draft, month, Object.values(plan?.cards ?? {}).flatMap((c) => (c.last ? [c.last] : [])))),
+    [draft, month, plan],
+  )
+
+  /** Fills the form from a whole setup, as when a tried change is kept. Returns what puts the old form back. */
+  const replace = (next: SetupData) => {
+    const old = money!
+    change(toMoney(next, accounts))
+    return () => change(old)
+  }
+
+  /** Tries a save again after a refusal, with the form as it is now. */
+  const retry = () => {
+    queue(money!)
+    void flush()
   }
 
   /** Only Claude's view has changed on disk; the form is left as it is. */
   const reloadView = () => api<Records>('records', { month }).then((records) => setPlanView(records.planView))
   const reloadLoansView = () => api<Records>('records', { month }).then((records) => setLoansView(records.loansView))
 
-  return { money, change, status, plan, planView, reloadView, loans, loansView, reloadLoansView, accounts, error }
+  /** Saves the dated costs, which live beside the goals and not in the setup. */
+  const saveDates = async (next: typeof events) => {
+    const result = await api<{ version: string; events: typeof events }>('events', { method: 'PUT', body: { events: next, version: goalsVersion.current } })
+    goalsVersion.current = result.version
+    setEvents(result.events)
+  }
+
+  return { money, change, replace, retry, setup: draft, live, events, saveDates, status, plan, planView, reloadView, loans, loansView, reloadLoansView, accounts, error }
 }
