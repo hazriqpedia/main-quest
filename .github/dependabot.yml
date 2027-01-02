@@ -20,6 +20,9 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+      # 2.x followed nearly two years of silence with over 100 releases in days, many times the size.
+      - dependency-name: html-to-image
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

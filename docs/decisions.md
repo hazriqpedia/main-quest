@@ -724,3 +724,8 @@ Reviewed by `product-owner`, `financial-advisor`, `designer`, `data-scientist` a
 - **A kind is compared with its usual after six full months,** and marked when the two are more than RM 50 apart with four in five months on one side (was two thirds; `data-scientist`).
 - **Fun, chosen by the user:** how close you came, money coming free, a cost in months, guess first.
 - **2027-01-02, notes are re-confirmed, not cleaned by Claude.** Every view follows `about-me.json`, so the risk is a note that is out of date more than the cost of reading it. A note a year old asks Keep, Change or Forget in Setup and on the Dashboard; Claude is told the newer note wins and to ask when records disagree. No run that merges or drops notes, and no filtering by view.
+
+## 2027-01-02 (Screens are opened before an update merges)
+
+- **`check` now opens every screen.** The browser check ran only on a push from the Mac, so an update that merged by itself could leave a blank page.
+- **html-to-image stays on 1.x.** 2.x came as over 100 releases in days, many times the size. Look again once it settles.
