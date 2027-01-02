@@ -169,6 +169,28 @@ describe('Setup: what Claude knows', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Forget: Invented wish.' }))
     await waitFor(() => expect(stored().notes).toEqual([]))
   })
+
+  it('asks whether an old note still holds, and keeping it leaves when it was written', async () => {
+    const recent = new Date().toLocaleDateString('en-CA')
+    writeFileSync(
+      paths.about,
+      JSON.stringify({
+        schema_version: 1,
+        notes: [
+          { id: 'old', text: 'Invented old wish.', updated: '2020-01-05' },
+          { id: 'new', text: 'Invented new wish.', updated: recent },
+        ],
+      }),
+    )
+    render(<Setup month="2026-10" />)
+
+    expect(await screen.findByText('Written 5 Jan 2020')).toBeTruthy()
+    expect(screen.getAllByText('Still true?')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'Keep: Invented old wish.' }))
+
+    await waitFor(() => expect(stored().notes[0]).toMatchObject({ updated: '2020-01-05', checked: recent }))
+    await waitFor(() => expect(screen.queryByText('Still true?')).toBeNull())
+  })
 })
 
 describe('Setup: how pay is shared', () => {

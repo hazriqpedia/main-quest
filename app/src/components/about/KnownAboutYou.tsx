@@ -1,5 +1,6 @@
 /** Everything Claude has been told, to read, correct or add to. The page loads it once and shares it. */
 import { useState } from 'react'
+import { noteDate, staleNotes } from '../../../../domains/money/about.ts'
 import { demo } from '../../api.ts'
 import { field, quiet, secondary, today } from '../../form.ts'
 import { TrashButton } from '../rows.tsx'
@@ -40,6 +41,10 @@ export function KnownAboutYou({ about, save, error }: Shared) {
   const [text, setText] = useState('')
   if (!about) return <p className="text-sm text-zinc-500">{error ?? 'Loading…'}</p>
 
+  const stale = new Set(staleNotes(about.notes, today()).map((n) => n.id))
+  const dated = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  const keep = (id: string) => void save((before) => ({ ...before, notes: before.notes.map((n) => (n.id === id ? { ...n, checked: today() } : n)) })).catch(() => undefined)
+
   const write = (id: string) => {
     const value = text.trim()
     if (!value) return setEditing(undefined)
@@ -73,11 +78,23 @@ export function KnownAboutYou({ about, save, error }: Shared) {
                   <TrashButton
                     label={`Forget: ${note.text}`}
                     onClick={() => {
-                      if (window.confirm('Forget this?')) void save((before) => ({ ...before, notes: before.notes.filter((n) => n.id !== note.id) }))
+                      if (window.confirm(note.question ? 'Forget this? Claude may ask the question again.' : 'Forget this?')) void save((before) => ({ ...before, notes: before.notes.filter((n) => n.id !== note.id) }))
                     }}
                   />
                 )}
               </div>
+            )}
+            {editing !== note.id && (
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-zinc-600">
+                {noteDate(note) > note.updated ? `Checked ${dated(noteDate(note))}` : `Written ${dated(note.updated)}`}
+                {stale.has(note.id) && !demo && (
+                  <>
+                    <span className="text-zinc-300">Still true?</span>
+                    <button type="button" className={quiet} aria-label={`Keep: ${note.text}`} onClick={() => keep(note.id)}>Keep</button>
+                    <button type="button" className={quiet} aria-label={`Change: ${note.text}`} onClick={() => { setText(note.text); setEditing(note.id) }}>Change</button>
+                  </>
+                )}
+              </p>
             )}
           </li>
         ))}

@@ -34,7 +34,7 @@ Every file in the data folder, and who writes it.
 | `life.facts.json`, `life.view.json` | Facts for the life review, and Claude's view shown on Life | script, Claude |
 | `life-YYYY.facts.json`, `life-YYYY.view.json` | Facts for one other year's goals, and Claude's look back on it, or its draft of a year being planned (read from every earlier year); this year's is the Goals part of `life.view.json`, and its January draft stays here. Goals carry `plan_fit` and the file `plan_year` (`life.facts.json` also has `next_plan_year`); the views carry a `verdict`, a `call` and sometimes a `question` for each goal. An older copy of the app refuses a view with `raise`, a verdict or a question: update every Mac first | script, Claude |
 | `life-year-YYYY.facts.json`, `life-year-YYYY.view.json` | A whole year, life and money together, worked out, and Claude's look back on it (`/life-year-review`) | `npm run life:year`, Claude |
-| `about-me.json` | Wishes, answers to Claude's questions, score answers, Hajj registration | Setup, Savings and Review screens |
+| `about-me.json` | Wishes, answers to Claude's questions (each dated; `checked` when confirmed again after a year, `domains/money/about.ts`), score answers, Hajj registration | Setup, Savings and Review screens |
 | `assist/*.json` | Conversations from Ask Claude, with what became of each suggestion | app |
 | `goals.json` | Events, and goals that are not about money | Claude, as asked |
 | `profile.json` | Name, birthday, height, jobs with highlights, skills; weight history | Setup screen (weight: Health) |

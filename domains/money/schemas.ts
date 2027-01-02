@@ -403,6 +403,8 @@ export const aboutSchema = z.strictObject({
       question: z.string().min(1).optional(),
       text: z.string().trim().min(1),
       updated: z.iso.date(),
+      /** When the user last said an older note still holds. Apart from `updated`, which places it in a year. */
+      checked: z.iso.date().optional(),
     }),
   ),
   /** The user's own answers to the score questions, as points out of 100. */

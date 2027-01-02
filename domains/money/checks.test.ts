@@ -70,12 +70,12 @@ describe('what to check first', () => {
   it('tells what changed with a company, and joins the plan’s loose ends', () => {
     const [found] = check([], {
       regular: regular({
-        missing: [{ ...gone('tv', 'Demo TV'), same_company: [{ date: '2031-03-02', description: 'DEMO', amount_sen: 1212 }] }],
+        missing: [{ ...gone('tv', 'Demo TV'), same_company: [{ date: '2031-03-02', description: 'DEMO', amount_sen: 1717 }] }],
         repeats: [{ date: '2031-03-02', description: 'CLOUDY.COM DEMO', amount_sen: 1313, times: 2, first: '2031-02-02', per_year_sen: 15756 }], repeats_monthly_sen: 1313,
       }),
     })
     expect(found).toMatchObject({ kind: 'plan', amount_sen: 1313, monthly: true })
-    expect(found!.detail).toContain('Demo TV was not charged, but the same company took RM 12.12. Cloudy Demo repeats but is not in it.')
+    expect(found!.detail).toContain('Demo TV was not charged, but the same company took RM 17.17. Cloudy Demo repeats but is not in it.')
   })
 
   it('remembers what is fine, and asks again when another card is read', () => {
