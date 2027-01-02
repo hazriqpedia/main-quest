@@ -1,4 +1,4 @@
-# Tests, lint and known package problems, on invented data only. No secrets, read-only.
+# Tests, lint, every screen and known package problems, on invented data only. No secrets, read-only.
 name: check
 on:
   pull_request:
@@ -23,4 +23,6 @@ jobs:
       - run: npm run lint
       - run: npm run test:run
       - run: npm run typecheck
+      # Every screen in the runner's Chrome: Dependabot's merges never pass the pre-push hook.
+      - run: npm run check:screens
       - run: npm audit --audit-level=high
